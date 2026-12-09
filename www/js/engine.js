@@ -285,3 +285,35 @@ export class Game {
     return this.solveFirstMove() || this.matches()[0] || null;
   }
 }
+
+// How forgiving is a deal? Play it many times picking uniformly random legal
+// matches and return the share of games won. Easy deals forgive careless
+// play (high rate); hard deals are full of traps (low rate).
+export function rateDeal(pos, faces, rand, runs = 12) {
+  const nb = buildNeighbours(pos);
+  const group = (f) => (f[0] === 'f' ? 'F' : f[0] === 's' ? 'S' : f);
+  const groups = faces.map(group);
+  let wins = 0;
+  for (let r = 0; r < runs; r++) {
+    const present = pos.map(() => true);
+    let left = pos.length;
+    while (left > 0) {
+      const byG = new Map();
+      for (let i = 0; i < pos.length; i++) {
+        if (present[i] && isFreeIn(nb, present, i)) {
+          const g = groups[i];
+          if (!byG.has(g)) byG.set(g, []);
+          byG.get(g).push(i);
+        }
+      }
+      const moves = [];
+      for (const l of byG.values()) for (let p = 0; p < l.length; p++) for (let q = p + 1; q < l.length; q++) moves.push([l[p], l[q]]);
+      if (!moves.length) break;
+      const [a, b] = moves[Math.floor(rand() * moves.length)];
+      present[a] = present[b] = false;
+      left -= 2;
+    }
+    if (left === 0) wins++;
+  }
+  return wins / runs;
+}

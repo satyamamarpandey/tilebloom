@@ -5,6 +5,7 @@ import { mulberry32, hashString, todayKey } from './rng.js';
 import { sfx, buzz, setSound, setHaptics } from './audio.js';
 import { load, save, reset } from './storage.js';
 import { buildHunt, hexPath } from './hunt.js';
+import { buildLevel, levelInfo, LEVELS_PER_CHAPTER, TOTAL_LEVELS, chapterName, THEMES, nextReward } from './levels.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -26,6 +27,7 @@ function show(id) {
   current = id;
   if (id === 'home') refreshHome();
   if (id === 'boards') renderBoardList();
+  if (id === 'levels') renderLevels();
   if (id === 'stats') renderStats();
   if (id === 'settings') renderSettings();
 }
@@ -70,15 +72,6 @@ function applySettings() {
   setHaptics(s.haptics);
 }
 
-// ---------------------------------------------------------------- levels
-// Levels walk through the boards from small to large, and the number of
-// different tile designs grows so later levels need sharper eyes.
-function levelConfig(n) {
-  const layout = n <= LAYOUTS.length * 3 ? LAYOUTS[Math.floor((n - 1) / 3)] : LAYOUTS[(n - 1) % LAYOUTS.length];
-  const distinct = Math.min(36, 6 + n * 2);
-  return { layout, distinct, seed: hashString('level-' + n) };
-}
-
 // ---------------------------------------------------------------- mahjong
 const G = {
   game: null, mode: 'level', level: 1, title: '', key: '',
@@ -87,10 +80,11 @@ const G = {
 };
 
 function startMahjong(mode, opts = {}) {
-  let layout, distinct, seed, title;
+  let layout, distinct, seed, title, faces = null, spec = null;
   if (mode === 'level') {
-    const cfg = levelConfig(opts.level);
-    ({ layout, distinct, seed } = cfg);
+    spec = buildLevel(opts.level);
+    ({ layout, faces } = spec);
+    seed = hashString('play-' + opts.level);
     title = `Level ${opts.level}`;
   } else if (mode === 'daily') {
     const day = todayKey();
@@ -105,29 +99,52 @@ function startMahjong(mode, opts = {}) {
     title = layout.name;
   }
   const rand = mulberry32(seed);
-  const { faces } = dealSolvable(layout.tiles, pickGroups(layout.tiles.length / 2, distinct, rand), rand);
+  if (!faces) ({ faces } = dealSolvable(layout.tiles, pickGroups(layout.tiles.length / 2, distinct, rand), rand));
   Object.assign(G, {
-    game: new Game(layout, faces), mode, level: opts.level || 0, title,
+    game: new Game(layout, faces), mode, level: opts.level || 0, title, spec,
     sel: -1, elapsed: 0, hints: 0, shuffles: 0, score: 0, combo: 0, lastMatchAt: 0, rand,
   });
   data.stats.played++;
   beginMahjong();
+  if (spec) levelIntro(spec);
+}
+
+// Short intro card before special levels: builds anticipation, and the
+// first-ever level teaches the rules.
+function levelIntro(spec) {
+  if (spec.n === 1 && !data.tutorialDone) {
+    data.tutorialDone = true; save();
+    return modal({
+      title: 'How to play',
+      body: 'Tap two <b>matching free tiles</b> to clear them.<br>A tile is free when nothing is on top of it and its <b>left or right side</b> is open. Dimmed tiles are blocked.<br><br>Clear the whole board to win. Every board can be cleared!',
+      actions: [['Let’s go', null, true]],
+    });
+  }
+  if (spec.boss) {
+    modal({
+      title: `Boss level ${spec.n}`,
+      body: `A tricky deal with ${spec.layout.tiles.length} tiles and plenty of traps. Plan ahead: free the tiles that block the most others first.`,
+      actions: [['I’m ready', null, true]],
+    });
+  }
 }
 
 function resumeMahjong() {
   const s = data.saved;
-  const layout = layoutById(s.layoutId);
+  const layout = s.tiles ? { id: s.layoutId, name: 'Mystery', tiles: s.tiles, generated: true } : layoutById(s.layoutId);
   Object.assign(G, {
     game: Game.fromState(layout, s.state), mode: s.mode, level: s.level, title: s.title,
     sel: -1, elapsed: s.elapsed, hints: s.hints, shuffles: s.shuffles, score: s.score || 0,
     combo: 0, lastMatchAt: 0, rand: mulberry32((Date.now() >>> 0) ^ 0x9e3779b9),
+    spec: s.mode === 'level' ? levelInfo(s.level) : null,
   });
   beginMahjong();
 }
 
 function beginMahjong() {
   show('game');
-  $('#g-title').textContent = G.title;
+  const tag = G.mode === 'level' && G.spec ? (G.spec.tag || '') : '';
+  $('#g-title').innerHTML = G.title + (tag ? ` <span class="badge ${tag.toLowerCase()}">${tag}</span>` : '');
   renderBoard();
   persist();
   startTimer();
@@ -139,6 +156,7 @@ function persist() {
   if (!G.game || G.game.isWon()) { data.saved = null; save(); return; }
   data.saved = {
     mode: G.mode, level: G.level, title: G.title, layoutId: G.game.layout.id,
+    tiles: G.game.layout.generated ? G.game.layout.tiles : undefined,
     state: G.game.toState(), elapsed: G.elapsed, hints: G.hints, shuffles: G.shuffles, score: G.score,
   };
   save();
@@ -301,16 +319,28 @@ function winMahjong() {
   clearInterval(G.timer);
   const g = G.game, n = g.pos.length;
   const assists = G.hints + G.shuffles;
-  const stars = assists === 0 && G.elapsed < n * 2.5 ? 3 : assists <= 2 && G.elapsed < n * 5 ? 2 : 1;
+  const par = G.mode === 'level' ? Math.round(n * (1.6 + levelInfo(G.level).d * 2.2)) : Math.round(n * 2.5);
+  const stars = assists === 0 && G.elapsed <= par ? 3 : assists <= 2 && G.elapsed <= par * 1.8 ? 2 : 1;
   data.stats.won++;
   const id = g.layout.id;
   const newBest = !data.best[id] || G.elapsed < data.best[id];
   if (newBest) data.best[id] = G.elapsed;
-  let body = `Time ${fmt(G.elapsed)} · Score ${G.score}${newBest ? '<br><b>New best on ' + g.layout.name + '!</b>' : ''}`;
+  let body = `Time ${fmt(G.elapsed)} (3★ under ${fmt(par)}) · Score ${G.score}${newBest && !g.layout.generated ? '<br><b>New best on ' + g.layout.name + '!</b>' : ''}`;
   const actions = [];
   if (G.mode === 'level') {
     data.stars[G.level] = Math.max(data.stars[G.level] || 0, stars);
+    const before = data.level;
     if (G.level >= data.level) data.level = G.level + 1;
+    const info = levelInfo(G.level);
+    const done = info.inChapter;
+    body += `<div class="chap"><div>${info.chapterName} · ${done}/${LEVELS_PER_CHAPTER}</div><div class="bar"><i style="width:${(100 * done) / LEVELS_PER_CHAPTER}%"></i></div></div>`;
+    const unlocked = THEMES.find((t) => t.unlock > before && t.unlock <= data.level);
+    if (unlocked) body += `<div class="reward">🎁 New theme unlocked: <b>${unlocked.name}</b></div>`;
+    else {
+      const nr = nextReward(data.level - 1);
+      if (nr) body += `<div class="meta-line">Next reward: ${nr.name} theme at level ${nr.unlock}</div>`;
+    }
+    if (done === LEVELS_PER_CHAPTER) body += `<div class="reward">🏆 Chapter complete! Next: ${chapterName(info.chapter + 1)}</div>`;
     actions.push([`Next: Level ${G.level + 1}`, () => startMahjong('level', { level: G.level + 1 }), true]);
   } else if (G.mode === 'daily') {
     const day = todayKey();
@@ -328,7 +358,8 @@ function winMahjong() {
   data.saved = null;
   save();
   sfx.win(); buzz('success'); confetti();
-  modal({ title: 'Board cleared!', body, stars, actions });
+  const cheers = ['Board cleared!', 'Brilliant!', 'Well played!', 'Superb!', 'Masterful!'];
+  modal({ title: G.mode === 'level' && levelInfo(G.level).boss ? 'Boss defeated!' : cheers[(G.level || 0) % cheers.length], body, stars, actions });
 }
 
 $('#g-hint').onclick = () => {
@@ -463,6 +494,38 @@ $('#board-list').addEventListener('click', (e) => {
   if (b) confirmLeaveSaved(() => startMahjong('free', { layoutId: b.dataset.layout }));
 });
 
+// Level map: chapters of 20, stars per level, locked levels greyed out.
+let openChapter = null;
+function renderLevels() {
+  const unlockedTo = data.level;
+  const lastChapter = Math.floor((Math.min(unlockedTo, TOTAL_LEVELS) - 1) / LEVELS_PER_CHAPTER);
+  if (openChapter === null) openChapter = lastChapter;
+  const shown = Math.min(Math.max(lastChapter + 2, 5), TOTAL_LEVELS / LEVELS_PER_CHAPTER);
+  let html = `<div class="meta-line">${TOTAL_LEVELS.toLocaleString()} levels · then endless</div>`;
+  for (let c = 0; c < shown; c++) {
+    const first = c * LEVELS_PER_CHAPTER + 1;
+    const stars = Array.from({ length: LEVELS_PER_CHAPTER }, (_, k) => data.stars[first + k] || 0).reduce((a, b) => a + b, 0);
+    const locked = first > unlockedTo;
+    html += `<button class="item chapter${locked ? ' locked' : ''}" data-chapter="${c}"><div class="grow"><div class="name">${locked ? '🔒 ' : ''}${c + 1}. ${chapterName(c)}</div><div class="meta">Levels ${first}–${first + LEVELS_PER_CHAPTER - 1} · ★ ${stars}/${LEVELS_PER_CHAPTER * 3}</div></div><span>${openChapter === c ? '▾' : '›'}</span></button>`;
+    if (openChapter === c && !locked) {
+      html += '<div class="lvl-grid">';
+      for (let k = 0; k < LEVELS_PER_CHAPTER; k++) {
+        const n = first + k, info = levelInfo(n), st = data.stars[n] || 0;
+        const cls = n > unlockedTo ? 'locked' : n === unlockedTo ? 'current' : 'done';
+        html += `<button class="lvl ${cls}${info.boss ? ' boss' : ''}" data-level="${n}" ${n > unlockedTo ? 'disabled' : ''}><b>${n}</b><small>${n < unlockedTo ? '★'.repeat(st) + '☆'.repeat(3 - st) : info.boss ? 'BOSS' : n === unlockedTo ? 'PLAY' : '🔒'}</small></button>`;
+      }
+      html += '</div>';
+    }
+  }
+  $('#levels-list').innerHTML = html;
+}
+$('#levels-list').addEventListener('click', (e) => {
+  const lv = e.target.closest('[data-level]');
+  if (lv) return confirmLeaveSaved(() => startMahjong('level', { level: +lv.dataset.level }));
+  const ch = e.target.closest('[data-chapter]');
+  if (ch && !ch.classList.contains('locked')) { openChapter = openChapter === +ch.dataset.chapter ? -1 : +ch.dataset.chapter; renderLevels(); }
+});
+
 function renderStats() {
   const s = data.stats;
   const stars = Object.values(data.stars).reduce((a, b) => a + b, 0);
@@ -480,6 +543,8 @@ function renderStats() {
 }
 
 function renderSettings() {
+  const sel = $('select[data-set=theme]');
+  sel.innerHTML = THEMES.map((t) => `<option value="${t.id}" ${t.unlock > data.level ? 'disabled' : ''}>${t.name}${t.unlock > data.level ? ` (level ${t.unlock})` : ''}</option>`).join('');
   $$('[data-set]').forEach((el) => {
     const k = el.dataset.set;
     if (el.type === 'checkbox') el.checked = !!data.settings[k];
@@ -516,6 +581,7 @@ $('#btn-daily').onclick = () => {
 };
 $('#btn-hunt').onclick = () => startHunt(data.hunt.level);
 $('#btn-boards').onclick = () => show('boards');
+$('#btn-levels').onclick = () => show('levels');
 $('#btn-stats').onclick = () => show('stats');
 $('#btn-settings').onclick = () => show('settings');
 $$('[data-home]').forEach((b) => (b.onclick = () => show('home')));

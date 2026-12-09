@@ -65,6 +65,20 @@ const RAW = [
       { dx: 5, dy: 5, map: Array(2).fill('#') },
     ],
   },
+  { id: 'heart', name: 'Heart', layers: [{map:[' ##  ## ','########','########','########',' ###### ','  ####  ','   ##   ']},{map:['        ',' ##  ## ',' ###### ','  ####  ','   ##   ']},{map:['        ','        ','  ####  ','   ##   ']}] },
+  { id: 'hourglass', name: 'Hourglass', layers: [{map:['########',' ###### ','  ####  ','   ##   ','   ##   ','  ####  ',' ###### ','########']},{map:[' ###### ','  ####  ','        ','        ','        ','        ','  ####  ',' ###### ']},{map:['  ####  ','        ','        ','        ','        ','        ','        ','  ####  ']}] },
+  { id: 'cross', name: 'Cross', layers: [{map:['  ####  ','  ####  ','########','########','########','########','  ####  ','  ####  ']},{map:['   ##   ','   ##   ','   ##   ','########','########','   ##   ','   ##   ','   ##   ']},{map:['        ','        ','        ','   ##   ','   ##   ']}] },
+  { id: 'bridge', name: 'Bridge', layers: [{map:['##        ##','############','############','##        ##']},{map:['            ',' ########## ',' ########## ']},{map:['            ','   ######   ','   ######   ']},{map:['            ','     ##     ','     ##     ']}] },
+  { id: 'ziggurat', name: 'Ziggurat', layers: [{map:Array(8).fill('########')},{dx:2,dy:2,map:Array(6).fill('######')},{dx:4,dy:4,map:Array(4).fill('####')},{dx:6,dy:6,map:Array(2).fill('##')}] },
+  { id: 'towers', name: 'Twin Towers', layers: [{map:[...Array(9).fill('###  ###'),'########']},{dx:1,map:[' ', ...Array(7).fill('##    ##')]},{dx:1,map:['  ','  ',...Array(5).fill(' #    # ')]}] },
+  { id: 'snake', name: 'Snake', layers: [{map:['########','########','##      ','##      ','########','########','      ##','      ##','########','########']},{map:[' ###### ','        ','        ','        ',' ###### ','        ','        ','        ',' ###### ']},{map:['  ####  ','        ','        ','        ','  ####  ','        ','        ','        ','  ####  ']}] },
+  { id: 'ring', name: 'Ring', layers: [{map:[' ###### ','########','##    ##','##    ##','##    ##','##    ##','########',' ###### ']},{map:['  ####  ',' ##  ## ',' #    # ',' #    # ',' #    # ',' #    # ',' ##  ## ','  ####  ']}] },
+  { id: 'arrow', name: 'Arrow', layers: [{map:['   ##   ','  ####  ',' ###### ','########','   ##   ','   ##   ','   ##   ','   ##   ','  ####  ',' ###### ']},{map:['        ','   ##   ','   ##   ','   ##   ','   ##   ','   ##   ','   ##   ','   ##   ','        ','  ####  ']},{map:['        ','        ','   ##   ','   ##   ','   ##   ','   ##   ','   ##   ']}] },
+  { id: 'crown', name: 'Crown', layers: [{map:['#  ##  #','## ## ##','########','########','########',' ###### ']},{map:['        ','   ##   ',' ###### ',' ###### ',' ###### ']},{map:['        ','        ','        ','  ####  ','  ####  ']}] },
+  { id: 'cloud', name: 'Cloud', layers: [{map:['  ##  ##  ',' ######## ','##########','##########',' ######## ']},{dx:1,dy:1,map:['  ######  ',' ######## ','  ######  ']},{dx:2,dy:2,map:['   ##   ','  ####  ']}] },
+  { id: 'fish', name: 'Koi', layers: [{map:['  ####   #','#######  #','##########','##########','#######  #','  ####   #']},{map:['          ',' #####    ',' ######   ',' ######   ',' #####    ']},{map:['          ','          ','  ###     ','  ###     ']}] },
+  { id: 'castle', name: 'Castle', layers: [{map:['# # ## # #','##########','##########','##  ##  ##','##########','##########']},{map:['          ','##########','##      ##','##      ##','##      ##','##########']},{map:['          ','#        #','#        #','          ','#        #','#        #']}] },
+  { id: 'flower', name: 'Lotus', layers: [{map:['   ##   ','  ####  ','## ## ##','########','########','## ## ##','  ####  ','   ##   ']},{map:['        ','   ##   ','  ####  ',' ###### ',' ###### ','  ####  ','   ##   ']},{map:['        ','        ','   ##   ','  ####  ','  ####  ','   ##   ']},{map:['        ','        ','        ','   ##   ','   ##   ']}] },
 ];
 
 function fromMaps(def) {
@@ -92,6 +106,56 @@ function turtle() {
   for (let y = 3; y <= 4; y++) row(3, y, 6, 7);
   t.push({ x: 13, y: 7, z: 4 });
   return t;
+}
+
+// Procedural boards: a random left/right-symmetric footprint, with each upper
+// layer resting on the one below. Seeded, so level N always gets the same board.
+export function proceduralLayout(seed, targetTiles, rand) {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const w = 6 + Math.floor(rand() * 3) * 1;           // 6..8 columns
+    const h = Math.max(6, Math.min(10, Math.round(targetTiles / (w * 1.9))));
+    const half = Math.ceil(w / 2);
+    const grid = [];
+    for (let r = 0; r < h; r++) {
+      const row = [];
+      for (let c = 0; c < half; c++) row.push(rand() < 0.82 ? 1 : 0);
+      const full = w % 2 ? row.concat(row.slice(0, -1).reverse()) : row.concat(row.slice().reverse());
+      grid.push(full);
+    }
+    const layers = [grid];
+    // stack: a cell can hold a tile when the cell below exists; thin it out
+    while (layers.length < 5) {
+      const below = layers[layers.length - 1];
+      const keep = 0.55 + rand() * 0.3;
+      const next = below.map((row, r) => row.map((v, c) => {
+        if (!v) return 0;
+        const m = w - 1 - c; // mirror column decides for both sides
+        const key = Math.min(c, m);
+        const inner = r > 0 && r < h - 1 && key > 0;
+        return inner && hashRand(seed, layers.length, r, key) < keep ? 1 : 0;
+      }));
+      if (next.flat().reduce((a, b) => a + b, 0) < 2) break;
+      layers.push(next);
+    }
+    const tiles = [];
+    layers.forEach((g, z) => g.forEach((row, r) => row.forEach((v, c) => { if (v) tiles.push({ x: c * 2, y: r * 2, z }); })));
+    if (tiles.length % 2) {
+      // drop the highest tile in the centre line to keep the count even
+      let best = -1;
+      tiles.forEach((t, i) => { if (best < 0 || t.z > tiles[best].z) best = i; });
+      tiles.splice(best, 1);
+    }
+    if (tiles.length >= targetTiles * 0.7 && tiles.length <= targetTiles * 1.35) {
+      return { id: `gen-${seed}`, name: 'Mystery', tiles, generated: true };
+    }
+  }
+  return null;
+}
+
+function hashRand(seed, a, b, c) {
+  let h = (seed ^ (a * 374761393) ^ (b * 668265263) ^ (c * 2147483647)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
 export const LAYOUTS = [

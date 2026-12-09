@@ -27,10 +27,13 @@
         <button class="btn" id="btn-hunt"><span class="ico">⬢</span> Number Hunt</button>
       </div>
       <div class="row2">
+        <button class="btn" id="btn-levels"><span class="ico">🗺</span> Levels</button>
         <button class="btn" id="btn-boards"><span class="ico">▦</span> Boards</button>
-        <button class="btn" id="btn-stats"><span class="ico">★</span> Stats</button>
       </div>
-      <button class="btn ghost" id="btn-settings">⚙ Settings</button>
+      <div class="row2">
+        <button class="btn" id="btn-stats"><span class="ico">★</span> Stats</button>
+        <button class="btn" id="btn-settings"><span class="ico">⚙</span> Settings</button>
+      </div>
     </div>
   </section>
 
@@ -77,6 +80,12 @@
     <div class="list" id="board-list"></div>
   </section>
 
+  <!-- LEVEL MAP -->
+  <section id="levels" class="screen hidden">
+    <header class="topbar"><button class="icon-btn" data-home aria-label="Back">‹</button><div class="title-block"><div class="g-title">Levels</div></div><span class="icon-btn"></span></header>
+    <div class="list" id="levels-list"></div>
+  </section>
+
   <!-- STATS -->
   <section id="stats" class="screen hidden">
     <header class="topbar"><button class="icon-btn" data-home aria-label="Back">‹</button><div class="title-block"><div class="g-title">Statistics</div></div><span class="icon-btn"></span></header>
@@ -92,12 +101,7 @@
       <label class="setting"><span>Dim blocked tiles</span><input type="checkbox" data-set="freeHighlight" /></label>
       <label class="setting"><span>Corner numbers on tiles</span><input type="checkbox" data-set="cornerIndex" /></label>
       <div class="setting"><span>Theme</span>
-        <select data-set="theme">
-          <option value="jade">Jade</option>
-          <option value="lavender">Lavender</option>
-          <option value="sunset">Sunset</option>
-          <option value="night">Night</option>
-        </select>
+        <select data-set="theme"></select>
       </div>
       <button class="btn ghost danger" id="btn-reset">Reset all progress</button>
       <p class="about">Tilebloom is free and open source. No ads, no tracking, works offline.<br />Every deal is generated to be solvable, and shuffles keep it that way.</p>
