@@ -59,8 +59,23 @@ span.icon-btn { background: none; }
 .tool:disabled { opacity: .4; }
 
 /* ---------- board ---------- */
-#board-wrap { flex: 1; position: relative; min-height: 0; }
-#board { position: absolute; left: 50%; top: 50%; transform-origin: 0 0; }
+#board-area { flex: 1; position: relative; min-height: 0; display: flex; }
+#board-wrap { flex: 1; min-width: 0; overflow: auto; display: flex; padding: 6px; touch-action: pan-x pan-y; scrollbar-width: none; }
+#board-wrap::-webkit-scrollbar { display: none; }
+#board-sizer { position: relative; margin: auto; flex: 0 0 auto; }
+#board { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.tool.on { background: var(--accent); color: var(--accent-ink); }
+.tool[hidden] { display: none; }
+/* Phones held sideways: toolbar moves to the right edge to give the board height. */
+@media (orientation: landscape) and (max-height: 560px) {
+  #game { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto 1fr; padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+  #game .topbar { grid-column: 1; padding: 4px 10px 2px; }
+  #game .topbar .icon-btn { width: 38px; height: 38px; flex-basis: 38px; font-size: 22px; }
+  #game .progress { grid-column: 1; }
+  #board-area { grid-column: 1; grid-row: 3; }
+  #game .toolbar { grid-column: 2; grid-row: 1 / 4; flex-direction: column; justify-content: center; padding: 8px; gap: 10px; }
+  #game .tool { flex: 0 0 auto; width: 76px; }
+}
 .tile {
   position: absolute; border-radius: calc(var(--w) * .12);
   background: linear-gradient(160deg, var(--tile) 55%, var(--tile2));
@@ -147,3 +162,20 @@ span.icon-btn { background: none; }
 .chap .bar { height: 8px; border-radius: 4px; background: #e8dfcb; overflow: hidden; margin-top: 4px; }
 .chap .bar i { display: block; height: 100%; background: #e8a317; }
 .reward { margin-top: 10px; padding: 8px; border-radius: 12px; background: #fff1c9; color: #5a3d00; }
+
+/* Home screen must always be reachable: scroll if needed, compact when sideways. */
+#home { overflow-y: auto; }
+.home-inner { padding: 16px 0; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .home-inner { width: min(640px, 92vw); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .home-inner .logo { display: none; }
+  .home-inner h1 { font-size: 32px; grid-column: 1 / 3; }
+  .home-inner .tagline { grid-column: 1 / 3; margin: 0; }
+  .home-inner .btn.big { padding: 12px; font-size: 18px; }
+  .home-inner .row2 { gap: 10px; }
+  .home-inner .btn { padding: 11px 12px; }
+}
+#hunt .toolbar, #game .toolbar { flex-shrink: 0; }
+
+#too-old { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 32px; text-align: center; line-height: 1.5; }
+#too-old[hidden] { display: none; }

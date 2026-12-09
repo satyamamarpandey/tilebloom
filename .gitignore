@@ -9,3 +9,9 @@ ios/App/App/public/
 ios/DerivedData/
 *.apk
 .DS_Store
+
+# release signing secrets
+android/keystore.properties
+*.jks
+*.keystore
+*.aab

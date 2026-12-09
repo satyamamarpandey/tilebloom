@@ -142,6 +142,7 @@ function resumeMahjong() {
 }
 
 function beginMahjong() {
+  G.zoomed = false;
   show('game');
   const tag = G.mode === 'level' && G.spec ? (G.spec.tag || '') : '';
   $('#g-title').innerHTML = G.title + (tag ? ` <span class="badge ${tag.toLowerCase()}">${tag}</span>` : '');
@@ -232,12 +233,33 @@ function refreshTiles() {
   });
 }
 
+// Fit the board to the space between the bars. Boards too wide for the
+// screen can be zoomed so tiles stay comfortably tappable; the zoomed board
+// scrolls with a finger.
+const COMFY_TILE = 38; // px
 function fitBoard() {
   if (!G.game || current !== 'game') return;
   const wrap = $('#board-wrap'), r = wrap.getBoundingClientRect();
-  const s = Math.min((r.width - 12) / G.bw, (r.height - 12) / G.bh);
-  $('#board').style.transform = `scale(${s}) translate(-50%, -50%)`;
+  const fit = Math.min((r.width - 12) / G.bw, (r.height - 12) / G.bh);
+  const small = fit * 60 < COMFY_TILE;
+  $('#g-zoom').hidden = !small;
+  if (!small) G.zoomed = false;
+  $('#g-zoom').classList.toggle('on', !!G.zoomed);
+  const s = G.zoomed ? COMFY_TILE / 60 : fit;
+  const sizer = $('#board-sizer');
+  sizer.style.width = G.bw * s + 'px';
+  sizer.style.height = G.bh * s + 'px';
+  $('#board').style.transform = `scale(${s})`;
 }
+$('#g-zoom').onclick = () => {
+  const wrap = $('#board-wrap');
+  const cx = (wrap.scrollLeft + wrap.clientWidth / 2) / Math.max(1, wrap.scrollWidth);
+  const cy = (wrap.scrollTop + wrap.clientHeight / 2) / Math.max(1, wrap.scrollHeight);
+  G.zoomed = !G.zoomed;
+  fitBoard();
+  wrap.scrollLeft = cx * wrap.scrollWidth - wrap.clientWidth / 2;
+  wrap.scrollTop = cy * wrap.scrollHeight - wrap.clientHeight / 2;
+};
 window.addEventListener('resize', fitBoard);
 
 function onTileTap(i) {
@@ -282,7 +304,7 @@ function onTileTap(i) {
   }
 }
 
-$('#board').addEventListener('pointerdown', (e) => {
+$('#board').addEventListener('click', (e) => {
   const el = e.target.closest('.tile');
   if (el) onTileTap(+el.dataset.i);
 });
@@ -596,11 +618,15 @@ function goBack() {
   if (current === 'game') return $('#g-back').click();
   if (current === 'hunt') return $('#h-back').click();
   if (current !== 'home') return show('home');
-  try { window.Capacitor?.registerPlugin?.('App')?.exitApp(); } catch { /* web */ }
+  try { AppPlugin?.exitApp(); } catch { /* web */ }
 }
+let AppPlugin = null;
 try {
   const C = window.Capacitor;
-  if (C?.isNativePlatform?.()) C.registerPlugin('App').addListener('backButton', goBack);
+  if (C?.isNativePlatform?.()) {
+    AppPlugin = C.registerPlugin('App');
+    AppPlugin.addListener('backButton', goBack);
+  }
 } catch { /* not native */ }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') goBack(); });
 

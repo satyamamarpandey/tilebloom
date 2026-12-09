@@ -1,4 +1,4 @@
-package io.github.tilebloom;
+package com.tilebloom.mahjong;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

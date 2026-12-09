@@ -15,8 +15,8 @@ export function load() {
   if (data) return data;
   try { data = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { data = {}; }
   for (const [k, v] of Object.entries(DEFAULTS)) {
-    if (data[k] === undefined) data[k] = structuredClone(v);
-    else if (v && typeof v === 'object' && !Array.isArray(v)) data[k] = { ...structuredClone(v), ...data[k] };
+    if (data[k] === undefined) data[k] = JSON.parse(JSON.stringify(v));
+    else if (v && typeof v === 'object' && !Array.isArray(v)) data[k] = { ...JSON.parse(JSON.stringify(v)), ...data[k] };
   }
   return data;
 }

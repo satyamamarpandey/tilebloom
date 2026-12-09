@@ -26,7 +26,7 @@ export const FACE_BY_ID = Object.fromEntries(FACES.map((f) => [f.id, f]));
 // contribute 4 different faces to a single group.
 export const GROUPS = (() => {
   const g = {};
-  for (const f of FACES) (g[f.group] ||= []).push(f.id);
+  for (const f of FACES) (g[f.group] = g[f.group] || []).push(f.id);
   return g;
 })();
 export const GROUP_IDS = Object.keys(GROUPS);

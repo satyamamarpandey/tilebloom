@@ -1,0 +1,59 @@
+name: Release (signed AAB for Google Play)
+
+# Run from the Actions tab ("Run workflow") or by pushing a tag like v1.0.0.
+# Needs these repository secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+# ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD (see PLAY_STORE.md).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version shown to users, e.g. 1.0.1'
+        required: true
+        default: '1.0.0'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      # versionCode must grow with every upload; 1000+run number never repeats
+      VERSION_CODE: ${{ 1000 + github.run_number }}
+      VERSION_NAME: ${{ github.event.inputs.version_name || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: npm test
+      - run: npx cap sync android
+      - name: Build signed AAB and APK
+        working-directory: android
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          TILEBLOOM_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          TILEBLOOM_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          TILEBLOOM_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::Upload key secrets are missing. See PLAY_STORE.md."; exit 1; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          export TILEBLOOM_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"
+          export VERSION_NAME="${VERSION_NAME#v}"
+          ./gradlew bundleRelease assembleRelease --no-daemon
+          rm "$RUNNER_TEMP/upload.jks"
+      - name: Verify signatures
+        run: |
+          jarsigner -verify android/app/build/outputs/bundle/release/app-release.aab | tail -1
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/apksigner verify --print-certs android/app/build/outputs/apk/release/app-release.apk | head -3
+      - name: Collect files
+        run: |
+          mkdir dist
+          V="${VERSION_NAME#v}"
+          cp android/app/build/outputs/bundle/release/app-release.aab "dist/tilebloom-$V-$VERSION_CODE.aab"
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/tilebloom-$V-$VERSION_CODE.apk"
+          cp android/app/build/outputs/mapping/release/mapping.txt dist/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        with: { name: play-store-release, path: dist/ }

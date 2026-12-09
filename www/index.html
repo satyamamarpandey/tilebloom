@@ -48,11 +48,12 @@
       <button class="icon-btn" id="g-restart" aria-label="Restart">↻</button>
     </header>
     <div class="progress"><div id="g-progress"></div></div>
-    <div id="board-wrap"><div id="board"></div><div id="combo" class="combo"></div></div>
+    <div id="board-area"><div id="board-wrap"><div id="board-sizer"><div id="board"></div></div></div><div id="combo" class="combo"></div></div>
     <footer class="toolbar">
       <button class="tool" id="g-shuffle"><span class="tool-ico">⇄</span><span>Shuffle</span></button>
       <button class="tool" id="g-hint"><span class="tool-ico">💡</span><span>Hint</span></button>
       <button class="tool" id="g-undo"><span class="tool-ico">↶</span><span>Undo</span></button>
+      <button class="tool" id="g-zoom" hidden><span class="tool-ico">⊕</span><span>Zoom</span></button>
     </footer>
   </section>
 
@@ -120,6 +121,24 @@
   <div id="confetti"></div>
   <div id="toast" class="toast"></div>
 
+  <div id="too-old" hidden>
+    <h2>Please update your system</h2>
+    <p>Tilebloom needs a newer <b>Android System WebView</b> (or Chrome). Update it from the Play Store, then reopen the game.</p>
+  </div>
+  <script>
+    // Old WebViews can't run the game's modern JavaScript. Detect that and say
+    // so plainly instead of showing a blank screen. (ES5 on purpose.)
+    (function () {
+      var ok = true;
+      try { new Function('var a = {}; return a?.b ?? [1].flat().includes(1)')(); } catch (e) { ok = false; }
+      if (!('noModule' in document.createElement('script'))) ok = false;
+      if (!ok) {
+        document.getElementById('too-old').hidden = false;
+        document.getElementById('home').className += ' hidden';
+      }
+    })();
+  </script>
+  <script src="vendor/capacitor.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>
