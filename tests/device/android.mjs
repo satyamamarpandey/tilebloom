@@ -51,13 +51,17 @@ function killedBySystem() {
   catch { return false; }
 }
 function pressBack() { quietSystemDialogs(); adb('shell input keyevent 4'); }
-// which app has focus. `dumpsys window` filtered on the device is far lighter than `dumpsys activity activities`,
-// which can stall system_server for a minute on a busy CI emulator; retry a couple of times before giving up
+// which activity is on top. Filtered on the device (small output), with a timeout and retries because dumpsys
+// can stall for a while on a busy CI emulator. (`mCurrentFocus` is unreliable here: it can name the launcher
+// during a transition while the app is visibly in front.)
 function resumedActivity() {
   let last;
+  const q = (cmd) => execSync(`adb shell "${cmd}"`, { encoding: 'utf8', timeout: 25000 }).trim();
   for (let i = 0; i < 3; i++) {
     try {
-      return execSync(`adb shell "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'"`, { encoding: 'utf8', timeout: 25000 }).trim().split('\n')[0] || '';
+      const top = q("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'");
+      if (top) return top;
+      return q("dumpsys window | grep -m1 mFocusedApp");
     } catch (e) { last = e; execSync('sleep 3'); }
   }
   throw last;
