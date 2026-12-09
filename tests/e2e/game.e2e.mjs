@@ -219,6 +219,8 @@ test('back navigation (Android back button / Escape)', async () => {
   await page.keyboard.press('Escape');
   assert.equal(await page.isVisible('#home'), true);
   assert.equal(await page.isVisible('#btn-continue'), true);
+  // one primary action: the saved current level replaces "Play Level 1"
+  assert.equal(await page.isVisible('#btn-play'), false);
   noErrors(page);
   await page.context().close();
 });

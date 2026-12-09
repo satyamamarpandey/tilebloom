@@ -492,9 +492,12 @@ $('#h-restart').onclick = () => startHunt(H.level);
 // ---------------------------------------------------------------- menus
 function refreshHome() {
   $('#home-level').textContent = `Level ${data.level}`;
-  const c = $('#btn-continue');
-  c.hidden = !data.saved;
-  if (data.saved) c.textContent = `Continue ${data.saved.title}`;
+  // exactly one primary button: Continue when there is a save, otherwise Play
+  const c = $('#btn-continue'), play = $('#btn-play'), sv = data.saved;
+  c.hidden = !sv;
+  if (sv) c.textContent = `Continue ${sv.title}`;
+  play.hidden = !!sv && sv.mode === 'level' && sv.level === data.level;
+  play.classList.toggle('primary', !sv);
   const done = data.daily[todayKey()];
   $('#btn-daily').innerHTML = `<span class="ico">☀</span> Daily${done ? ' ✓' : ''}`;
 }
