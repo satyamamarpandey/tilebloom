@@ -55,9 +55,14 @@ function checkLogcat() {
 }
 
 // Accessibility tree (what TalkBack sees), including the WebView's content.
+// The dump sometimes fails while the window is starting ("null root node"): treat it as empty and poll again.
 function ui() {
-  adb('shell uiautomator dump /sdcard/ui.xml');
-  const xml = adb('shell cat /sdcard/ui.xml');
+  let xml = '';
+  try {
+    adb('shell rm -f /sdcard/ui.xml');
+    adb('shell uiautomator dump /sdcard/ui.xml');
+    xml = adb('shell cat /sdcard/ui.xml');
+  } catch { return []; }
   return [...xml.matchAll(/<node [^>]*?text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)]
     .map(([, text, desc, x1, y1, x2, y2]) => ({ label: (text || desc).trim(), x: (+x1 + +x2) >> 1, y: (+y1 + +y2) >> 1 }))
     .filter((n) => n.label);
