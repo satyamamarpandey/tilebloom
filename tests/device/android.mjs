@@ -33,9 +33,9 @@ function quietSystemDialogs() {
     adb('shell input keyevent 111'); // ESC dismisses the dialog (= Wait)
   }
 }
-// a freshly booted emulator keeps Google Play services busy for minutes; on a starved CPU they ANR and
+// a freshly booted emulator stays busy (and Play services, where present, can be) for minutes; on a starved CPU they ANR and
 // Android kills every app bound to them (WebView fonts come from their provider), so wait for calm first
-async function settle(maxMs = 180000) {
+async function settle(maxMs = 120000) {
   const t0 = Date.now();
   for (;;) {
     let load = 99;
