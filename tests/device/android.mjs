@@ -27,7 +27,8 @@ function quietSystemDialogs() {
   try { adb('shell wm dismiss-keyguard'); } catch { /* ignore */ }
   try { adb('shell settings put global hide_error_dialogs 1'); } catch { /* older images */ }
   try { adb('shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS'); } catch { /* ignore */ }
-  const win = adb('shell dumpsys window windows');
+  let win = '';
+  try { win = execSync(`adb shell "dumpsys window | grep -E 'Not Responding|isn.t responding' || true"`, { encoding: 'utf8', timeout: 25000 }); } catch { /* busy: skip */ }
   if (/Application Not Responding|isn't responding/.test(win)) {
     console.log('  closing a system "not responding" dialog');
     adb('shell input keyevent 111'); // ESC dismisses the dialog (= Wait)
@@ -50,7 +51,17 @@ function killedBySystem() {
   catch { return false; }
 }
 function pressBack() { quietSystemDialogs(); adb('shell input keyevent 4'); }
-const resumedActivity = () => adb('shell dumpsys activity activities').match(/(?:top|m)ResumedActivity.*/)?.[0] || '';
+// which app has focus. `dumpsys window` filtered on the device is far lighter than `dumpsys activity activities`,
+// which can stall system_server for a minute on a busy CI emulator; retry a couple of times before giving up
+function resumedActivity() {
+  let last;
+  for (let i = 0; i < 3; i++) {
+    try {
+      return execSync(`adb shell "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'"`, { encoding: 'utf8', timeout: 25000 }).trim().split('\n')[0] || '';
+    } catch (e) { last = e; execSync('sleep 3'); }
+  }
+  throw last;
+}
 
 async function launchApp() {
   quietSystemDialogs();
@@ -316,7 +327,7 @@ const suite = mode === 'release' ? releaseSuite : debugSuite;
   () => { console.log(`\nAll ${mode} device checks passed.`); process.exit(0); },
   (e) => {
     console.error(e);
-    try { console.error('resumed:', adb('shell dumpsys activity activities').match(/mResumedActivity.*|topResumedActivity.*/)?.[0]); } catch {}
+    try { console.error('focus:', resumedActivity()); } catch {}
     try { shot(`zz-failure-${mode}`); } catch {}
     try { fs.writeFileSync(`${OUT}/logcat-${mode}.txt`, adb('logcat -d')); } catch {}
     process.exit(1);
