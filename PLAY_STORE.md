@@ -1,0 +1,118 @@
+# Publishing Tilebloom on Google Play
+
+Everything the Play Console asks for is prepared in this repo. This is the
+order to do it in.
+
+| Item | Where |
+|---|---|
+| Package name | `com.tilebloom.mahjong` (permanent once published) |
+| Target SDK | 37 (Play requires 36+ from 31 Aug 2026) · min SDK 26 (Android 8) |
+| Signed bundle (AAB) | built by the **Release** workflow, or signed by hand (below) |
+| Store text | `fastlane/metadata/android/en-US/*.txt` |
+| Icon, feature graphic, phone and tablet screenshots | `fastlane/metadata/android/en-US/images/` (regenerate: `node tools/store-assets.mjs`) |
+| Privacy policy | `www/privacy.html` (also in the app: Settings → Privacy policy) |
+
+## 1. Keys: keep the upload key safe
+
+Releases are signed with an **upload key** (`tilebloom-upload.jks`, alias `upload`).
+Keep the keystore file and its password in a password manager. **Never commit them.**
+Google Play App Signing holds the real app-signing key. If the upload key is
+ever lost, you can ask Google to reset it from Play Console → *Setup → App signing*.
+
+To let GitHub Actions sign releases, add four repository secrets
+(GitHub → repo → *Settings → Secrets and variables → Actions → New repository secret*):
+
+| Secret | Value |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | output of `base64 -w0 tilebloom-upload.jks` (macOS: `base64 -i tilebloom-upload.jks`) |
+| `ANDROID_KEYSTORE_PASSWORD` | the keystore password |
+| `ANDROID_KEY_ALIAS` | `upload` |
+| `ANDROID_KEY_PASSWORD` | the same password |
+
+Then run **Actions → Release (signed AAB for Google Play) → Run workflow** and
+enter a version such as `1.0.0`. Download `play-store-release` from the run. It
+contains the signed `.aab`, a signed `.apk` for sideload testing, and `mapping.txt`.
+Every run gets a higher `versionCode` automatically, which Play requires.
+
+**Signing an AAB by hand** (for example the unsigned one from the *Test & build* workflow):
+
+```bash
+jarsigner -keystore tilebloom-upload.jks -signedjar tilebloom-signed.aab \
+  tilebloom-release-UNSIGNED.aab upload
+jarsigner -verify tilebloom-signed.aab
+```
+
+Local builds can also sign: create `android/keystore.properties` (git‑ignored):
+
+```
+storeFile=/absolute/path/tilebloom-upload.jks
+storePassword=…
+keyAlias=upload
+keyPassword=…
+```
+
+and run `npx cap sync android && cd android && ./gradlew bundleRelease`.
+
+## 2. Play Console
+
+1. **Developer account.** Create it at play.google.com/console (one-time fee, identity verification).
+   *Personal* accounts created after Nov 13, 2023 must run a **closed test with at least 12
+   testers for 14 days in a row** before they can publish to production. *Organization*
+   accounts (with a D-U-N-S number) currently skip this.
+2. **Create app:** name *Tilebloom: Mahjong Solitaire*, default language English (US), **Game**, **Free**.
+3. **App signing:** accept *Play App Signing*. Upload the first AAB and Play registers your upload key from it.
+4. **Testing → Internal testing:** create a release, upload the `.aab`, add yourself as a tester,
+   install from the opt-in link, and play a few levels on a real phone.
+5. **Testing → Closed testing** (personal accounts): add 12 or more testers (a Google Group or an
+   email list), roll out the same AAB, and keep it running for 14 days. Fix anything testers report.
+6. **Production:** apply for production access, then roll out.
+
+## 3. Policy forms: suggested answers
+
+All of these reflect what the app actually does. Check them before you submit.
+
+**Privacy policy URL.** Play needs a public web address. Options:
+make this repo public and enable GitHub Pages (then use `https://<user>.github.io/tilebloom/privacy.html`),
+or paste `www/privacy.html` into any free page host (Google Sites works). Fill in a contact
+email on the store listing, because the policy refers to it.
+
+**App access:** all functionality is available without special access (no login).
+
+**Ads:** No, the app contains no ads.
+
+**Content rating (IARC questionnaire):** Category *Game* (puzzle). Violence, fear, sexuality,
+gambling, language, controlled substances, user interaction / chat, sharing location,
+digital purchases: **No** to all. Expected rating: *Everyone / PEGI 3*.
+
+**Target audience:** 13+ is simplest. If you include under‑13 age groups, the app must also
+follow the Families policy. Tilebloom has no ads and collects no data, so it should qualify,
+but you'll answer extra questions.
+
+**Data safety:**
+- Does your app collect or share any required user data types? **No.**
+- (Progress is stored only on the device and never transmitted. On‑device storage isn't
+  "collection" under Play's definition.)
+- Is all data encrypted in transit? Not applicable (nothing is transmitted).
+- Account deletion: not applicable (no accounts).
+
+**Government / financial / health / news apps:** No.
+
+**Store listing:**
+- App name: `title.txt` · Short description: `short_description.txt` · Full description: `full_description.txt`
+- App icon: `images/icon.png` (512×512) · Feature graphic: `images/featureGraphic.png` (1024×500)
+- Phone screenshots: `images/phoneScreenshots/1–6.png` · Tablet: `images/tenInchScreenshots/1–6.png`
+- Category: **Games → Puzzle** (or Board) · Tags: mahjong, tile matching, solitaire, puzzle
+- Contact email: yours (required)
+
+## 4. Before every release
+
+- CI must be green: unit tests, end-to-end tests in Chromium and WebKit, Android emulator
+  tests (debug + signed release build), and the iOS simulator launch.
+- Install the signed APK from the release run on a real phone and play a level.
+- Release notes go in `fastlane/metadata/android/en-US/changelogs/default.txt`.
+
+## Optional: automated uploads
+
+The `fastlane/` folder is in the standard layout, so `fastlane supply` can upload text and
+images, and later the AAB, once you create a Play service-account JSON key. Not needed for the
+first release, which has to be uploaded by hand anyway.

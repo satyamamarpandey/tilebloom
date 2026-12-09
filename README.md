@@ -56,6 +56,20 @@ iOS Simulator build on every push, and uploads both as artifacts.
 To publish the web version, enable GitHub Pages (Settings → Pages → Source: GitHub Actions)
 and run the *Deploy web version to GitHub Pages* workflow.
 
+## Testing
+
+- `npm test`: engine and level unit tests (solvability across the whole level range).
+- `npm run test:e2e`: the real UI driven with touch taps on 5 phone and tablet profiles.
+  `BROWSER=webkit npm run test:e2e` runs the same tests in WebKit, the engine iPhones use.
+- CI also installs the app on an **Android 14 emulator**: it drives the debug build inside
+  its WebView, smoke-tests the signed and minified release build, and launches the iOS app
+  on an iPhone simulator.
+
+## Publishing
+
+See **[PLAY_STORE.md](PLAY_STORE.md)** for signing, the release workflow, store listing
+assets (`fastlane/metadata/android/en-US`) and the Play Console checklist.
+
 ## Open source credits
 
 - [Capacitor](https://capacitorjs.com) (MIT) wraps the web game as native Android and iOS apps.
