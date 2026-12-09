@@ -98,12 +98,16 @@ function ui() {
     .map(([, text, desc, x1, y1, x2, y2]) => ({ label: (text || desc).trim(), x: (+x1 + +x2) >> 1, y: (+y1 + +y2) >> 1 }))
     .filter((n) => n.label);
 }
+// waits until a matching node is on screen at the same spot in two dumps in a row, so a tap never lands on a
+// stale position while the page is still laying out (screen fade-in, fonts)
 async function waitFor(re, timeout = 20000) {
   const end = Date.now() + timeout;
+  let prev = null;
   while (Date.now() < end) {
     const hit = ui().find((n) => re.test(n.label));
-    if (hit) return hit;
-    await sleep(1000);
+    if (hit && prev && hit.x === prev.x && hit.y === prev.y) return hit;
+    prev = hit || null;
+    await sleep(hit ? 600 : 1000);
   }
   throw new Error(`nothing on screen matches ${re}. Screen had: ${ui().map((n) => n.label).join(' | ')}`);
 }
