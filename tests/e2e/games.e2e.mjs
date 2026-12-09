@@ -312,14 +312,16 @@ for (const device of Object.keys(DEVICES)) {
     const vp = page.viewportSize();
     for (const id of ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup']) {
       await begin(page, id, id === 'odd' ? 60 : 30);
-      await page.waitForTimeout(400); // let the 180 ms screen-enter slide finish before measuring
+      // let the screen-enter slide finish before measuring (slow CI machines lag behind timers)
+      await page.evaluate(() => Promise.all(document.querySelector('#play').getAnimations().map((x) => x.finished)));
+      await page.waitForTimeout(250);
       const r = await page.evaluate(() => {
         const st = document.querySelector('#p-stage').getBoundingClientRect();
         const targets = [...document.querySelectorAll('#p-stage .ans, #p-stage .cell, #p-stage .glyph:not(g)')].map((e) => e.getBoundingClientRect());
         const se = document.scrollingElement;
         return { st: { l: st.left, t: st.top, r: st.right, b: st.bottom }, min: Math.min(...targets.map((t) => Math.min(t.width, t.height))), max: Math.max(...targets.map((t) => t.bottom)), n: targets.length, scroll: se.scrollHeight > se.clientHeight + 1 };
       });
-      assert.ok(r.st.b <= vp.height + 1 && r.st.r <= vp.width + 1 && r.st.l >= -1, `${id} stage inside viewport on ${device}`);
+      assert.ok(r.st.b <= vp.height + 1 && r.st.r <= vp.width + 1 && r.st.l >= -1, `${id} stage inside viewport on ${device}: ${JSON.stringify(r.st)} vs ${vp.width}x${vp.height}`);
       assert.ok(!r.scroll, `${id} no page scroll on ${device}`);
       if (r.n) {
         assert.ok(r.min >= 40, `${id} targets ${r.min.toFixed(1)}px on ${device}`);
