@@ -13,7 +13,11 @@ export const state = { phase: 'idle', gameId: null, level: 0, spec: null, result
 
 // ---------------------------------------------------------------- clock / loop
 let t = 0, lastTs = 0, frames = [], starts = [], paused = false, rafId = 0, finished = false;
+// the frame loop only runs while a game is on screen, so the hub and menus stay idle (battery, slow GPUs)
+const LIVE = new Set(['ready', 'play', 'paused']);
+function ensureLoop() { if (!rafId) { lastTs = 0; rafId = requestAnimationFrame(loop); } }
 function loop(ts) {
+  if (!LIVE.has(state.phase)) { rafId = 0; return; }
   rafId = requestAnimationFrame(loop);
   const dt = lastTs ? Math.min(100, ts - lastTs) : 16;
   lastTs = ts;
@@ -143,6 +147,7 @@ function mount() {
 export function start() {
   mount();
   state.phase = 'ready';
+  ensureLoop();
   $('#p-ready-name').textContent = gameById(state.gameId).name;
   $('#p-ready').classList.remove('hidden');
   setTimeout(() => {
@@ -160,6 +165,7 @@ export function begin() {
 function go() {
   if (state.phase === 'play') return;
   state.phase = 'play';
+  ensureLoop();
   env.sfx.go();
   for (const f of starts) f();
 }
@@ -174,6 +180,7 @@ export function resume() {
   if (state.phase !== 'paused') return;
   paused = false;
   state.phase = 'play';
+  ensureLoop();
   $('#pause').classList.add('hidden');
 }
 export const clockNow = () => t;
@@ -335,7 +342,6 @@ export function init(e) {
   $('#wd-home').onclick = () => env.show('home');
   $('#gmap-back').onclick = () => back();
   document.addEventListener('visibilitychange', () => { if (document.hidden && state.phase === 'play') pause(); });
-  rafId = requestAnimationFrame(loop);
 }
 
 export { GAMES };
