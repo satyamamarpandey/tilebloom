@@ -21,8 +21,11 @@ xcrun simctl install "$UDID" "$APP"
 xcrun simctl launch "$UDID" com.tilebloom.mahjong
 sleep 20
 xcrun simctl io "$UDID" screenshot "$OUT/ios-home.png"
-if ! xcrun simctl spawn "$UDID" launchctl list | grep -q com.tilebloom.mahjong; then
-  echo "App is not running (crashed?)"; exit 1
+# simulator apps run as ordinary macOS processes
+if ! pgrep -f "/App.app/App" > /dev/null; then
+  echo "App is not running (crashed?)"
+  xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "App"' --style compact | tail -40 || true
+  exit 1
 fi
 # the home screen must not be blank: check the screenshot has varied pixels
 python3 - "$OUT/ios-home.png" <<'PY'

@@ -72,6 +72,7 @@ class Cdp {
   open(url) {
     this.id = 0; this.waiting = new Map(); this.errors = [];
     this.ws = new WebSocket(url);
+    this.ws.onclose = () => { this.closed = true; for (const [, f] of this.waiting) f({ result: { exceptionDetails: { text: 'connection closed' } } }); this.waiting.clear(); };
     this.ws.onmessage = (ev) => {
       const msg = JSON.parse(ev.data);
       if (msg.id && this.waiting.has(msg.id)) { this.waiting.get(msg.id)(msg); this.waiting.delete(msg.id); }
@@ -82,8 +83,12 @@ class Cdp {
   }
   send(method, params = {}) {
     const id = ++this.id;
+    if (this.ws.readyState !== 1) return Promise.reject(new Error(`DevTools connection closed (${method})`));
     this.ws.send(JSON.stringify({ id, method, params }));
-    return new Promise((res) => this.waiting.set(id, res));
+    return new Promise((res, rej) => {
+      const t = setTimeout(() => { this.waiting.delete(id); rej(new Error(`no reply to ${method} within 15s`)); }, 15000);
+      this.waiting.set(id, (m) => { clearTimeout(t); res(m); });
+    });
   }
   async eval(fn, ...args) {
     const expr = `(${fn})(...${JSON.stringify(args)})`;
@@ -181,6 +186,11 @@ async function debugSuite() {
   step('vibration plugin responds');
 
   adb('shell input keyevent 4'); // hardware back
+  await sleep(1500);
+  const resumed = adb('shell dumpsys activity activities').match(/mResumedActivity.*|topResumedActivity.*/)?.[0];
+  console.log('  after back:', resumed, '| devtools connected:', !page.closed);
+  shot('03b-after-back');
+  assert.ok(!page.closed && /tilebloom/.test(resumed || ''), 'app stays open when back is pressed in a game');
   await page.waitFor(() => !!document.querySelector('#home:not(.hidden)'), 'home after back');
   assert.match(await page.text('#btn-continue'), /Level 2/);
   step('Android back button returns home, game saved');
@@ -215,6 +225,7 @@ async function debugSuite() {
 }
 
 async function releaseSuite() {
+  try { adb(`uninstall ${PKG}`); } catch { /* not installed */ }
   const sig = execSync(`"${process.env.ANDROID_HOME}/build-tools/$(ls ${process.env.ANDROID_HOME}/build-tools | sort -V | tail -1)/apksigner" verify --print-certs ${apk}`, { encoding: 'utf8', shell: '/bin/bash' });
   assert.ok(!/Android Debug/.test(sig), 'release APK is not signed with the debug key');
   console.log('  ' + sig.split('\n').find((l) => /certificate DN/.test(l)));
@@ -245,7 +256,15 @@ async function releaseSuite() {
   step('no crashes or JavaScript errors in logcat');
 }
 
+// keep the process alive while waiting on the device (a pending promise alone would let Node exit silently)
+const keepAlive = setInterval(() => {}, 1000);
 (mode === 'release' ? releaseSuite() : debugSuite()).then(
   () => { console.log(`\nAll ${mode} device checks passed.`); process.exit(0); },
-  (e) => { console.error(e); try { shot(`zz-failure-${mode}`); checkLogcat(); } catch {} process.exit(1); },
+  (e) => {
+    console.error(e);
+    try { console.error('resumed:', adb('shell dumpsys activity activities').match(/mResumedActivity.*|topResumedActivity.*/)?.[0]); } catch {}
+    try { shot(`zz-failure-${mode}`); } catch {}
+    try { fs.writeFileSync(`${OUT}/logcat-${mode}.txt`, adb('logcat -d')); } catch {}
+    process.exit(1);
+  },
 );
