@@ -1,0 +1,28 @@
+{
+  "name": "tilebloom",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tilebloom: relaxing, ad-free mahjong solitaire and number hunt puzzles for Android, iOS and the web.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 8080 -d www",
+    "test": "node --test tests/*.test.js",
+    "sync": "npx cap sync",
+    "android": "npx cap sync android && cd android && ./gradlew assembleDebug",
+    "ios": "npx cap sync ios && npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/app": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

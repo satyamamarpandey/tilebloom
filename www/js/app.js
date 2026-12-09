@@ -1,0 +1,549 @@
+import { LAYOUTS, layoutById } from './layouts.js';
+import { Game, dealSolvable, pickGroups } from './engine.js';
+import { faceSVG, FACE_BY_ID } from './faces.js';
+import { mulberry32, hashString, todayKey } from './rng.js';
+import { sfx, buzz, setSound, setHaptics } from './audio.js';
+import { load, save, reset } from './storage.js';
+import { buildHunt, hexPath } from './hunt.js';
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const data = load();
+
+// ---------------------------------------------------------------- helpers
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+function show(id) {
+  $$('.screen').forEach((s) => s.classList.toggle('hidden', s.id !== id));
+  current = id;
+  if (id === 'home') refreshHome();
+  if (id === 'boards') renderBoardList();
+  if (id === 'stats') renderStats();
+  if (id === 'settings') renderSettings();
+}
+let current = 'home';
+
+function modal({ title, body = '', stars = null, actions }) {
+  $('#m-title').textContent = title;
+  $('#m-body').innerHTML = body;
+  $('#m-stars').innerHTML = stars == null ? '' : [1, 2, 3].map((i) => `<span class="${i <= stars ? '' : 'off'}">★</span>`).join('');
+  const box = $('#m-actions');
+  box.innerHTML = '';
+  actions.forEach(([label, fn, primary]) => {
+    const b = document.createElement('button');
+    b.className = 'btn' + (primary ? ' primary' : '');
+    b.textContent = label;
+    b.onclick = () => { closeModal(); fn && fn(); };
+    box.appendChild(b);
+  });
+  $('#modal').classList.remove('hidden');
+}
+const closeModal = () => $('#modal').classList.add('hidden');
+const modalOpen = () => !$('#modal').classList.contains('hidden');
+
+function confetti() {
+  const box = $('#confetti');
+  const colors = ['#f2b544', '#e0457b', '#45c4ff', '#17804a', '#c62f2b', '#8b4fc6'];
+  for (let i = 0; i < 80; i++) {
+    const p = document.createElement('i');
+    p.style.left = Math.random() * 100 + 'vw';
+    p.style.background = colors[i % colors.length];
+    p.style.animationDuration = 1.8 + Math.random() * 1.8 + 's';
+    p.style.animationDelay = Math.random() * 0.5 + 's';
+    box.appendChild(p);
+  }
+  setTimeout(() => (box.innerHTML = ''), 4500);
+}
+
+function applySettings() {
+  const s = data.settings;
+  document.body.className = `theme-${s.theme}`;
+  setSound(s.sound);
+  setHaptics(s.haptics);
+}
+
+// ---------------------------------------------------------------- levels
+// Levels walk through the boards from small to large, and the number of
+// different tile designs grows so later levels need sharper eyes.
+function levelConfig(n) {
+  const layout = n <= LAYOUTS.length * 3 ? LAYOUTS[Math.floor((n - 1) / 3)] : LAYOUTS[(n - 1) % LAYOUTS.length];
+  const distinct = Math.min(36, 6 + n * 2);
+  return { layout, distinct, seed: hashString('level-' + n) };
+}
+
+// ---------------------------------------------------------------- mahjong
+const G = {
+  game: null, mode: 'level', level: 1, title: '', key: '',
+  sel: -1, elapsed: 0, timer: null, hints: 0, shuffles: 0, score: 0,
+  lastMatchAt: 0, combo: 0, els: [], rand: Math.random,
+};
+
+function startMahjong(mode, opts = {}) {
+  let layout, distinct, seed, title;
+  if (mode === 'level') {
+    const cfg = levelConfig(opts.level);
+    ({ layout, distinct, seed } = cfg);
+    title = `Level ${opts.level}`;
+  } else if (mode === 'daily') {
+    const day = todayKey();
+    seed = hashString('daily-' + day);
+    layout = LAYOUTS[seed % LAYOUTS.length];
+    distinct = 24;
+    title = 'Daily · ' + day.slice(5);
+  } else {
+    layout = layoutById(opts.layoutId);
+    distinct = 36;
+    seed = (Math.random() * 2 ** 32) >>> 0;
+    title = layout.name;
+  }
+  const rand = mulberry32(seed);
+  const { faces } = dealSolvable(layout.tiles, pickGroups(layout.tiles.length / 2, distinct, rand), rand);
+  Object.assign(G, {
+    game: new Game(layout, faces), mode, level: opts.level || 0, title,
+    sel: -1, elapsed: 0, hints: 0, shuffles: 0, score: 0, combo: 0, lastMatchAt: 0, rand,
+  });
+  data.stats.played++;
+  beginMahjong();
+}
+
+function resumeMahjong() {
+  const s = data.saved;
+  const layout = layoutById(s.layoutId);
+  Object.assign(G, {
+    game: Game.fromState(layout, s.state), mode: s.mode, level: s.level, title: s.title,
+    sel: -1, elapsed: s.elapsed, hints: s.hints, shuffles: s.shuffles, score: s.score || 0,
+    combo: 0, lastMatchAt: 0, rand: mulberry32((Date.now() >>> 0) ^ 0x9e3779b9),
+  });
+  beginMahjong();
+}
+
+function beginMahjong() {
+  show('game');
+  $('#g-title').textContent = G.title;
+  renderBoard();
+  persist();
+  startTimer();
+  updateHud();
+  if (G.game.isStuck()) setTimeout(stuckDialog, 400);
+}
+
+function persist() {
+  if (!G.game || G.game.isWon()) { data.saved = null; save(); return; }
+  data.saved = {
+    mode: G.mode, level: G.level, title: G.title, layoutId: G.game.layout.id,
+    state: G.game.toState(), elapsed: G.elapsed, hints: G.hints, shuffles: G.shuffles, score: G.score,
+  };
+  save();
+}
+
+function startTimer() {
+  clearInterval(G.timer);
+  G.timer = setInterval(() => {
+    if (current !== 'game' || document.hidden || modalOpen()) return;
+    G.elapsed++;
+    $('#g-time').textContent = fmt(G.elapsed);
+    if (G.elapsed % 5 === 0) persist();
+  }, 1000);
+}
+
+function updateHud() {
+  const g = G.game;
+  $('#g-time').textContent = fmt(G.elapsed);
+  $('#g-left').textContent = g.remaining;
+  $('#g-moves').textContent = g.matches().length;
+  $('#g-progress').style.width = `${(100 * (g.pos.length - g.remaining)) / g.pos.length}%`;
+  $('#g-undo').disabled = g.history.length === 0;
+}
+
+// Board geometry: positions are in half-tile units; higher layers are drawn
+// shifted up-left so the stack looks three dimensional.
+function renderBoard() {
+  const g = G.game, board = $('#board');
+  board.innerHTML = '';
+  const W = 60, H = 80, D = 6;
+  const minX = Math.min(...g.pos.map((p) => p.x)), minY = Math.min(...g.pos.map((p) => p.y));
+  const maxX = Math.max(...g.pos.map((p) => p.x)), maxY = Math.max(...g.pos.map((p) => p.y));
+  const maxZ = Math.max(...g.pos.map((p) => p.z));
+  const bw = ((maxX - minX) / 2 + 1) * W + maxZ * D + D * 2;
+  const bh = ((maxY - minY) / 2 + 1) * H + maxZ * D + D * 2.5;
+  board.style.width = bw + 'px';
+  board.style.height = bh + 'px';
+  board.style.setProperty('--w', W + 'px');
+  board.style.setProperty('--d', D * 0.75 + 'px');
+  G.bw = bw; G.bh = bh;
+  G.els = g.pos.map((p, i) => {
+    const el = document.createElement('div');
+    el.className = 'tile';
+    el.dataset.i = i;
+    el.style.width = W - 2 + 'px';
+    el.style.height = H - 2 + 'px';
+    el.style.left = ((p.x - minX) / 2) * W + (maxZ - p.z) * D + 'px';
+    el.style.top = ((p.y - minY) / 2) * H + (maxZ - p.z) * D + 'px';
+    el.style.zIndex = p.z * 10000 + p.y * 40 + p.x;
+    board.appendChild(el);
+    return el;
+  });
+  paintFaces();
+  refreshTiles();
+  fitBoard();
+}
+
+function paintFaces() {
+  const g = G.game;
+  G.els.forEach((el, i) => {
+    el.innerHTML = faceSVG(g.faces[i], data.settings.cornerIndex);
+    el.setAttribute('aria-label', FACE_BY_ID[g.faces[i]].label);
+  });
+}
+
+function refreshTiles() {
+  const g = G.game, dim = data.settings.freeHighlight;
+  G.els.forEach((el, i) => {
+    const present = g.present[i];
+    el.classList.toggle('gone', !present);
+    el.classList.toggle('blocked', present && dim && !g.isFree(i));
+    el.classList.toggle('sel', i === G.sel);
+  });
+}
+
+function fitBoard() {
+  if (!G.game || current !== 'game') return;
+  const wrap = $('#board-wrap'), r = wrap.getBoundingClientRect();
+  const s = Math.min((r.width - 12) / G.bw, (r.height - 12) / G.bh);
+  $('#board').style.transform = `scale(${s}) translate(-50%, -50%)`;
+}
+window.addEventListener('resize', fitBoard);
+
+function onTileTap(i) {
+  const g = G.game;
+  if (!g.present[i]) return;
+  const el = G.els[i];
+  if (!g.isFree(i)) {
+    el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+    sfx.wrong(); buzz('error');
+    return;
+  }
+  $$('.tile.hint').forEach((t) => t.classList.remove('hint'));
+  if (G.sel === -1 || G.sel === i) {
+    G.sel = G.sel === i ? -1 : i;
+    sfx.tap(); buzz();
+    refreshTiles();
+    return;
+  }
+  if (g.canMatch(G.sel, i)) {
+    g.match(G.sel, i);
+    const now = Date.now();
+    G.combo = now - G.lastMatchAt < 4000 ? G.combo + 1 : 0;
+    G.lastMatchAt = now;
+    G.score += 10 + G.combo * 5;
+    data.stats.matches++;
+    sfx.match(G.combo); buzz('medium');
+    if (G.combo >= 2) {
+      const c = $('#combo');
+      c.textContent = `Combo ×${G.combo + 1}`;
+      c.classList.remove('show'); void c.offsetWidth; c.classList.add('show');
+    }
+    G.sel = -1;
+    refreshTiles();
+    updateHud();
+    persist();
+    if (g.isWon()) setTimeout(winMahjong, 350);
+    else if (g.isStuck()) setTimeout(stuckDialog, 450);
+  } else {
+    G.sel = i;
+    sfx.tap(); buzz();
+    refreshTiles();
+  }
+}
+
+$('#board').addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('.tile');
+  if (el) onTileTap(+el.dataset.i);
+});
+
+function doShuffle() {
+  const ok = G.game.reshuffle(G.rand);
+  G.shuffles++;
+  G.sel = -1;
+  sfx.shuffle(); buzz('medium');
+  G.els.forEach((el) => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); });
+  paintFaces(); refreshTiles(); updateHud(); persist();
+  if (!ok) toast('These tiles can’t all be cleared. Try Undo.');
+  else if (G.game.isStuck()) setTimeout(stuckDialog, 450);
+}
+
+function stuckDialog() {
+  if (current !== 'game' || G.game.isWon()) return;
+  modal({
+    title: 'No more matches',
+    body: 'Shuffle the remaining tiles. Tilebloom re-deals them so the board can still be cleared.',
+    actions: [['Shuffle', doShuffle, true], ['Undo last move', () => { G.game.undo(); afterUndo(); }], ['Restart', restartMahjong]],
+  });
+}
+
+function afterUndo() { G.sel = -1; paintFaces(); refreshTiles(); updateHud(); persist(); }
+
+function restartMahjong() {
+  if (G.mode === 'level') startMahjong('level', { level: G.level });
+  else if (G.mode === 'daily') startMahjong('daily');
+  else startMahjong('free', { layoutId: G.game.layout.id });
+}
+
+function winMahjong() {
+  clearInterval(G.timer);
+  const g = G.game, n = g.pos.length;
+  const assists = G.hints + G.shuffles;
+  const stars = assists === 0 && G.elapsed < n * 2.5 ? 3 : assists <= 2 && G.elapsed < n * 5 ? 2 : 1;
+  data.stats.won++;
+  const id = g.layout.id;
+  const newBest = !data.best[id] || G.elapsed < data.best[id];
+  if (newBest) data.best[id] = G.elapsed;
+  let body = `Time ${fmt(G.elapsed)} · Score ${G.score}${newBest ? '<br><b>New best on ' + g.layout.name + '!</b>' : ''}`;
+  const actions = [];
+  if (G.mode === 'level') {
+    data.stars[G.level] = Math.max(data.stars[G.level] || 0, stars);
+    if (G.level >= data.level) data.level = G.level + 1;
+    actions.push([`Next: Level ${G.level + 1}`, () => startMahjong('level', { level: G.level + 1 }), true]);
+  } else if (G.mode === 'daily') {
+    const day = todayKey();
+    if (!data.daily[day]) {
+      const y = new Date(); y.setDate(y.getDate() - 1);
+      data.stats.streak = data.stats.lastDaily === todayKey(y) ? data.stats.streak + 1 : 1;
+      data.stats.lastDaily = day;
+    }
+    data.daily[day] = Math.min(data.daily[day] || Infinity, G.elapsed);
+    body += `<br>Daily streak: ${data.stats.streak} day${data.stats.streak === 1 ? '' : 's'}`;
+  } else {
+    actions.push(['Play this board again', restartMahjong, true]);
+  }
+  actions.push(['Home', () => show('home')]);
+  data.saved = null;
+  save();
+  sfx.win(); buzz('success'); confetti();
+  modal({ title: 'Board cleared!', body, stars, actions });
+}
+
+$('#g-hint').onclick = () => {
+  const m = G.game.hint();
+  if (!m) { stuckDialog(); return; }
+  G.hints++;
+  G.sel = -1; refreshTiles();
+  m.forEach((i) => { const el = G.els[i]; el.classList.remove('hint'); void el.offsetWidth; el.classList.add('hint'); });
+  sfx.hint(); persist();
+};
+$('#g-shuffle').onclick = doShuffle;
+$('#g-undo').onclick = () => { if (G.game.undo()) { sfx.tap(); afterUndo(); } };
+$('#g-restart').onclick = () => modal({ title: 'Restart this board?', actions: [['Restart', restartMahjong, true], ['Cancel']] });
+$('#g-back').onclick = () => { persist(); clearInterval(G.timer); show('home'); };
+
+// ---------------------------------------------------------------- number hunt
+const H = { level: 1, puzzle: null, next: 1, elapsed: 0, timer: null, mistakes: 0, reveals: 0, cells: [] };
+
+function startHunt(level) {
+  Object.assign(H, { level, puzzle: buildHunt(level), next: 1, elapsed: 0, mistakes: 0, reveals: 0 });
+  show('hunt');
+  $('#hunt-svg').classList.remove('zoomed');
+  renderHunt();
+  clearInterval(H.timer);
+  H.timer = setInterval(() => {
+    if (current !== 'hunt' || document.hidden || modalOpen()) return;
+    H.elapsed++;
+    $('#h-time').textContent = fmt(H.elapsed);
+  }, 1000);
+}
+
+function renderHunt() {
+  const { cells, R, total } = H.puzzle;
+  const xs = cells.map((c) => c.cx), ys = cells.map((c) => c.cy);
+  const pad = R * 1.2;
+  const vb = [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) - Math.min(...xs) + pad * 2, Math.max(...ys) - Math.min(...ys) + pad * 2];
+  const svg = $('#hunt-svg');
+  svg.setAttribute('viewBox', vb.join(' '));
+  const fs = total >= 100 ? 0.72 : 0.85;
+  svg.innerHTML = cells.map((c, i) =>
+    `<g class="hex" data-i="${i}"><polygon points="${hexPath(c.cx, c.cy, R * 0.98)}"/><text x="${c.cx}" y="${c.cy}" font-size="${fs}" text-anchor="middle" dominant-baseline="central">${c.n}</text></g>`).join('');
+  H.cells = $$('#hunt-svg .hex');
+  $('#h-level').textContent = H.level;
+  $('#h-total').textContent = total;
+  updateHunt();
+}
+
+function updateHunt() {
+  const total = H.puzzle.total;
+  $('#h-target').textContent = Math.min(H.next, total);
+  $('#h-found').textContent = H.next - 1;
+  $('#h-time').textContent = fmt(H.elapsed);
+  $('#h-progress').style.width = `${(100 * (H.next - 1)) / total}%`;
+}
+
+$('#hunt-svg').addEventListener('pointerdown', (e) => {
+  const g = e.target.closest('.hex');
+  if (!g) return;
+  const cell = H.puzzle.cells[+g.dataset.i];
+  if (cell.n < H.next) return;
+  if (cell.n === H.next) {
+    const hue = Math.round(((H.next - 1) / H.puzzle.total) * 330);
+    g.classList.add('done');
+    g.classList.remove('reveal');
+    g.querySelector('polygon').style.fill = `hsl(${hue} 75% 55%)`;
+    H.next++;
+    sfx.match(Math.min(6, Math.floor(H.next / 10))); buzz();
+    updateHunt();
+    if (H.next > H.puzzle.total) winHunt();
+  } else {
+    H.mistakes++;
+    g.classList.add('wrong');
+    setTimeout(() => g.classList.remove('wrong'), 350);
+    sfx.wrong(); buzz('error');
+  }
+});
+
+function winHunt() {
+  clearInterval(H.timer);
+  const per = H.elapsed / H.puzzle.total;
+  const stars = per < 2.5 && H.reveals === 0 ? 3 : per < 4.5 ? 2 : 1;
+  // Focus score: rewards speed and accuracy, roughly 70..160.
+  const focus = Math.max(70, Math.round(165 - per * 12 - H.mistakes * 1.5 - H.reveals * 4));
+  data.hunt.best[H.level] = Math.max(data.hunt.best[H.level] || 0, focus);
+  if (H.level >= data.hunt.level) data.hunt.level = H.level + 1;
+  save();
+  sfx.win(); buzz('success'); confetti();
+  modal({
+    title: 'All found!', stars,
+    body: `Time ${fmt(H.elapsed)} · Mistakes ${H.mistakes}<br>Focus score <b>${focus}</b>`,
+    actions: [[`Next: Level ${H.level + 1}`, () => startHunt(H.level + 1), true], ['Home', () => show('home')]],
+  });
+}
+
+$('#h-hint').onclick = () => {
+  const i = H.puzzle.cells.findIndex((c) => c.n === H.next);
+  if (i < 0) return;
+  H.reveals++;
+  const g = H.cells[i];
+  g.classList.remove('reveal'); void g.getBBox(); g.classList.add('reveal');
+  g.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+  sfx.hint();
+};
+$('#h-zoom').onclick = () => $('#hunt-svg').classList.toggle('zoomed');
+$('#h-back').onclick = () => { clearInterval(H.timer); show('home'); };
+$('#h-restart').onclick = () => startHunt(H.level);
+
+// ---------------------------------------------------------------- menus
+function refreshHome() {
+  $('#home-level').textContent = `Level ${data.level}`;
+  const c = $('#btn-continue');
+  c.hidden = !data.saved;
+  if (data.saved) c.textContent = `Continue ${data.saved.title}`;
+  const done = data.daily[todayKey()];
+  $('#btn-daily').innerHTML = `<span class="ico">☀</span> Daily${done ? ' ✓' : ''}`;
+}
+
+function miniLayout(layout) {
+  const t = layout.tiles;
+  const maxX = Math.max(...t.map((p) => p.x)) + 2, maxY = Math.max(...t.map((p) => p.y)) + 2;
+  const rects = t.slice().sort((a, b) => a.z - b.z)
+    .map((p) => `<rect x="${p.x - p.z * 0.3}" y="${p.y - p.z * 0.3}" width="1.9" height="1.9" rx=".3" opacity="${0.55 + p.z * 0.1}"/>`).join('');
+  return `<svg class="mini" viewBox="-1.5 -1.5 ${maxX + 2} ${maxY + 2}" preserveAspectRatio="xMidYMid meet">${rects}</svg>`;
+}
+
+function renderBoardList() {
+  $('#board-list').innerHTML = LAYOUTS.map((l) =>
+    `<button class="item" data-layout="${l.id}">${miniLayout(l)}<div class="grow"><div class="name">${l.name}</div><div class="meta">${l.tiles.length} tiles${data.best[l.id] ? ' · best ' + fmt(data.best[l.id]) : ''}</div></div><span>›</span></button>`).join('');
+}
+$('#board-list').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-layout]');
+  if (b) confirmLeaveSaved(() => startMahjong('free', { layoutId: b.dataset.layout }));
+});
+
+function renderStats() {
+  const s = data.stats;
+  const stars = Object.values(data.stars).reduce((a, b) => a + b, 0);
+  $('#stats-list').innerHTML = `<div class="stat-grid">
+    <div class="stat"><b>${data.level - 1}</b><span>Levels cleared</span></div>
+    <div class="stat"><b>${stars}</b><span>Stars earned</span></div>
+    <div class="stat"><b>${s.won}</b><span>Boards won</span></div>
+    <div class="stat"><b>${s.played ? Math.round((100 * s.won) / s.played) : 0}%</b><span>Win rate</span></div>
+    <div class="stat"><b>${s.matches}</b><span>Pairs matched</span></div>
+    <div class="stat"><b>${s.streak}</b><span>Daily streak</span></div>
+    <div class="stat"><b>${data.hunt.level - 1}</b><span>Hunts solved</span></div>
+    <div class="stat"><b>${Math.max(0, ...Object.values(data.hunt.best))}</b><span>Best focus score</span></div>
+  </div>` + LAYOUTS.filter((l) => data.best[l.id]).map((l) =>
+    `<div class="item"><div class="grow"><div class="name">${l.name}</div><div class="meta">Best time</div></div><b>${fmt(data.best[l.id])}</b></div>`).join('');
+}
+
+function renderSettings() {
+  $$('[data-set]').forEach((el) => {
+    const k = el.dataset.set;
+    if (el.type === 'checkbox') el.checked = !!data.settings[k];
+    else el.value = data.settings[k];
+  });
+}
+$$('[data-set]').forEach((el) => el.addEventListener('change', () => {
+  const k = el.dataset.set;
+  data.settings[k] = el.type === 'checkbox' ? el.checked : el.value;
+  save();
+  applySettings();
+}));
+$('#btn-reset').onclick = () => modal({
+  title: 'Reset all progress?', body: 'Levels, stars, stats and best times will be erased.',
+  actions: [['Erase everything', () => { const s = reset(); Object.assign(data, s); applySettings(); show('home'); toast('Progress reset'); }, true], ['Cancel']],
+});
+
+function confirmLeaveSaved(go) {
+  if (!data.saved) return go();
+  modal({
+    title: 'Start a new game?', body: `Your game on ${data.saved.title} will be lost.`,
+    actions: [['Start new game', go, true], ['Continue saved game', resumeMahjong], ['Cancel']],
+  });
+}
+
+$('#btn-continue').onclick = resumeMahjong;
+$('#btn-play').onclick = () => {
+  if (data.saved && data.saved.mode === 'level' && data.saved.level === data.level) return resumeMahjong();
+  confirmLeaveSaved(() => startMahjong('level', { level: data.level }));
+};
+$('#btn-daily').onclick = () => {
+  if (data.saved && data.saved.mode === 'daily' && data.saved.title.endsWith(todayKey().slice(5))) return resumeMahjong();
+  confirmLeaveSaved(() => startMahjong('daily'));
+};
+$('#btn-hunt').onclick = () => startHunt(data.hunt.level);
+$('#btn-boards').onclick = () => show('boards');
+$('#btn-stats').onclick = () => show('stats');
+$('#btn-settings').onclick = () => show('settings');
+$$('[data-home]').forEach((b) => (b.onclick = () => show('home')));
+$('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal' && $('#m-actions').children.length <= 2) closeModal(); });
+
+// Keep the game saved if the app is backgrounded or closed.
+document.addEventListener('visibilitychange', () => { if (document.hidden && current === 'game') persist(); });
+
+// Android hardware back button (Capacitor App plugin), browser back elsewhere.
+function goBack() {
+  if (modalOpen()) return closeModal();
+  if (current === 'game') return $('#g-back').click();
+  if (current === 'hunt') return $('#h-back').click();
+  if (current !== 'home') return show('home');
+  try { window.Capacitor?.registerPlugin?.('App')?.exitApp(); } catch { /* web */ }
+}
+try {
+  const C = window.Capacitor;
+  if (C?.isNativePlatform?.()) C.registerPlugin('App').addListener('backButton', goBack);
+} catch { /* not native */ }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') goBack(); });
+
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Capacitor?.isNativePlatform?.()) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+applySettings();
+show('home');
+
+// exposed for automated tests
+window.__tilebloom = { G, H, data, startMahjong, startHunt };

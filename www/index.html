@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#0f3d2e" />
+  <meta name="description" content="Tilebloom: relaxing mahjong solitaire and number hunt puzzles. No ads, works offline." />
+  <title>Tilebloom: Mahjong Solitaire</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon-512.png" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="theme-jade">
+  <!-- HOME -->
+  <section id="home" class="screen">
+    <div class="home-inner">
+      <div class="logo" aria-hidden="true">
+        <div class="logo-tile t1"></div><div class="logo-tile t2"></div>
+      </div>
+      <h1>Tilebloom</h1>
+      <p class="tagline">Mahjong solitaire, calm and ad‑free</p>
+      <button class="btn primary big" id="btn-continue" hidden>Continue</button>
+      <button class="btn primary big" id="btn-play">Play <span id="home-level">Level 1</span></button>
+      <div class="row2">
+        <button class="btn" id="btn-daily"><span class="ico">☀</span> Daily</button>
+        <button class="btn" id="btn-hunt"><span class="ico">⬢</span> Number Hunt</button>
+      </div>
+      <div class="row2">
+        <button class="btn" id="btn-boards"><span class="ico">▦</span> Boards</button>
+        <button class="btn" id="btn-stats"><span class="ico">★</span> Stats</button>
+      </div>
+      <button class="btn ghost" id="btn-settings">⚙ Settings</button>
+    </div>
+  </section>
+
+  <!-- MAHJONG GAME -->
+  <section id="game" class="screen hidden">
+    <header class="topbar">
+      <button class="icon-btn" id="g-back" aria-label="Back">‹</button>
+      <div class="title-block">
+        <div class="g-title" id="g-title">Level 1</div>
+        <div class="g-sub"><span id="g-time">0:00</span> · <span id="g-left">0</span> left · <span id="g-moves">0</span> moves</div>
+      </div>
+      <button class="icon-btn" id="g-restart" aria-label="Restart">↻</button>
+    </header>
+    <div class="progress"><div id="g-progress"></div></div>
+    <div id="board-wrap"><div id="board"></div><div id="combo" class="combo"></div></div>
+    <footer class="toolbar">
+      <button class="tool" id="g-shuffle"><span class="tool-ico">⇄</span><span>Shuffle</span></button>
+      <button class="tool" id="g-hint"><span class="tool-ico">💡</span><span>Hint</span></button>
+      <button class="tool" id="g-undo"><span class="tool-ico">↶</span><span>Undo</span></button>
+    </footer>
+  </section>
+
+  <!-- NUMBER HUNT -->
+  <section id="hunt" class="screen hidden">
+    <header class="topbar">
+      <button class="icon-btn" id="h-back" aria-label="Back">‹</button>
+      <div class="title-block">
+        <div class="g-title">Find <span id="h-target" class="target">1</span></div>
+        <div class="g-sub">Level <span id="h-level">1</span> · <span id="h-time">0:00</span> · <span id="h-found">0</span>/<span id="h-total">0</span></div>
+      </div>
+      <button class="icon-btn" id="h-restart" aria-label="Restart">↻</button>
+    </header>
+    <div class="progress"><div id="h-progress"></div></div>
+    <div id="hunt-wrap"><svg id="hunt-svg"></svg></div>
+    <footer class="toolbar">
+      <button class="tool" id="h-hint"><span class="tool-ico">🔍</span><span>Reveal</span></button>
+      <button class="tool" id="h-zoom"><span class="tool-ico">⊕</span><span>Zoom</span></button>
+    </footer>
+  </section>
+
+  <!-- BOARD PICKER -->
+  <section id="boards" class="screen hidden">
+    <header class="topbar"><button class="icon-btn" data-home aria-label="Back">‹</button><div class="title-block"><div class="g-title">Choose a board</div></div><span class="icon-btn"></span></header>
+    <div class="list" id="board-list"></div>
+  </section>
+
+  <!-- STATS -->
+  <section id="stats" class="screen hidden">
+    <header class="topbar"><button class="icon-btn" data-home aria-label="Back">‹</button><div class="title-block"><div class="g-title">Statistics</div></div><span class="icon-btn"></span></header>
+    <div class="list" id="stats-list"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="settings" class="screen hidden">
+    <header class="topbar"><button class="icon-btn" data-home aria-label="Back">‹</button><div class="title-block"><div class="g-title">Settings</div></div><span class="icon-btn"></span></header>
+    <div class="list">
+      <label class="setting"><span>Sound</span><input type="checkbox" data-set="sound" /></label>
+      <label class="setting"><span>Vibration</span><input type="checkbox" data-set="haptics" /></label>
+      <label class="setting"><span>Dim blocked tiles</span><input type="checkbox" data-set="freeHighlight" /></label>
+      <label class="setting"><span>Corner numbers on tiles</span><input type="checkbox" data-set="cornerIndex" /></label>
+      <div class="setting"><span>Theme</span>
+        <select data-set="theme">
+          <option value="jade">Jade</option>
+          <option value="lavender">Lavender</option>
+          <option value="sunset">Sunset</option>
+          <option value="night">Night</option>
+        </select>
+      </div>
+      <button class="btn ghost danger" id="btn-reset">Reset all progress</button>
+      <p class="about">Tilebloom is free and open source. No ads, no tracking, works offline.<br />Every deal is generated to be solvable, and shuffles keep it that way.</p>
+    </div>
+  </section>
+
+  <!-- MODAL -->
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="card">
+      <div id="m-stars" class="stars"></div>
+      <h2 id="m-title"></h2>
+      <p id="m-body"></p>
+      <div id="m-actions" class="actions"></div>
+    </div>
+  </div>
+  <div id="confetti"></div>
+  <div id="toast" class="toast"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

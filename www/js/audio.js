@@ -1,0 +1,64 @@
+// Tiny Web Audio synth: no sound files to ship, works offline.
+let ctx = null;
+let enabled = true;
+export function setSound(on) { enabled = on; }
+
+function ac() {
+  if (!ctx) {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return null;
+    ctx = new C();
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+
+function tone(freq, start, dur, type = 'sine', gain = 0.15) {
+  const c = ac();
+  if (!c) return;
+  const t = c.currentTime + start;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(c.destination);
+  o.start(t);
+  o.stop(t + dur + 0.02);
+}
+
+export const sfx = {
+  tap() { if (enabled) tone(880, 0, 0.06, 'triangle', 0.08); },
+  match(combo = 0) {
+    if (!enabled) return;
+    const base = 523.25 * Math.pow(2, Math.min(combo, 7) / 12);
+    tone(base, 0, 0.18, 'sine', 0.16);
+    tone(base * 1.5, 0.07, 0.22, 'sine', 0.12);
+  },
+  wrong() { if (enabled) { tone(180, 0, 0.12, 'square', 0.05); tone(150, 0.06, 0.14, 'square', 0.05); } },
+  hint() { if (enabled) tone(1046, 0, 0.12, 'sine', 0.1); },
+  shuffle() { if (enabled) [0, 1, 2, 3].forEach((i) => tone(400 + i * 90, i * 0.04, 0.08, 'triangle', 0.06)); },
+  win() { if (enabled) [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, i * 0.11, 0.35, 'sine', 0.14)); },
+};
+
+// Haptics: the native Capacitor plugin on phones, vibrate() on the web.
+let haptics = true;
+export function setHaptics(on) { haptics = on; }
+let native = null;
+try {
+  const C = window.Capacitor;
+  if (C && C.isNativePlatform && C.isNativePlatform() && C.registerPlugin) native = C.registerPlugin('Haptics');
+} catch { native = null; }
+export function buzz(kind = 'light') {
+  if (!haptics) return;
+  try {
+    if (native) {
+      if (kind === 'error') native.notification({ type: 'ERROR' });
+      else if (kind === 'success') native.notification({ type: 'SUCCESS' });
+      else native.impact({ style: kind === 'medium' ? 'MEDIUM' : 'LIGHT' });
+    } else if (navigator.vibrate) {
+      navigator.vibrate(kind === 'error' ? [30, 40, 30] : kind === 'success' ? [20, 30, 60] : 12);
+    }
+  } catch { /* haptics are best-effort */ }
+}
