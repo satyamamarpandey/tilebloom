@@ -17,10 +17,11 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      # versionCode must grow with every upload; 1000+run number never repeats
-      VERSION_CODE: ${{ 1000 + github.run_number }}
       VERSION_NAME: ${{ github.event.inputs.version_name || github.ref_name }}
     steps:
+      - name: Version code
+        # must grow with every upload to Play; 1000 + run number never repeats
+        run: echo "VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }

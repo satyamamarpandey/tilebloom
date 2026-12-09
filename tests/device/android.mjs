@@ -7,8 +7,6 @@
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-import pw from 'playwright';
-import { playToWin, modalTitle } from '../e2e/harness.mjs';
 
 const [mode, apk] = process.argv.slice(2);
 const PKG = 'com.tilebloom.mahjong';
@@ -54,6 +52,73 @@ async function waitFor(re, timeout = 20000) {
   throw new Error(`nothing on screen matches ${re}. Screen had: ${ui().map((n) => n.label).join(' | ')}`);
 }
 
+// Minimal Chrome DevTools Protocol client. (Playwright's connectOverCDP needs
+// browser-context APIs that Android WebView doesn't implement.)
+class Cdp {
+  static async connect(port) {
+    let target;
+    for (let i = 0; i < 60 && !target; i++) {
+      try {
+        const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+        target = list.find((t) => t.type === 'page' && t.url.startsWith('https://localhost'));
+      } catch { /* socket not ready */ }
+      if (!target) await sleep(500);
+    }
+    assert.ok(target, 'game page found in the WebView');
+    const c = new Cdp();
+    await c.open(target.webSocketDebuggerUrl);
+    return c;
+  }
+  open(url) {
+    this.id = 0; this.waiting = new Map(); this.errors = [];
+    this.ws = new WebSocket(url);
+    this.ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.id && this.waiting.has(msg.id)) { this.waiting.get(msg.id)(msg); this.waiting.delete(msg.id); }
+      if (msg.method === 'Runtime.exceptionThrown') this.errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
+      if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') this.errors.push(msg.params.args.map((a) => a.value ?? a.description).join(' '));
+    };
+    return new Promise((res, rej) => { this.ws.onopen = () => this.send('Runtime.enable').then(res); this.ws.onerror = rej; });
+  }
+  send(method, params = {}) {
+    const id = ++this.id;
+    this.ws.send(JSON.stringify({ id, method, params }));
+    return new Promise((res) => this.waiting.set(id, res));
+  }
+  async eval(fn, ...args) {
+    const expr = `(${fn})(...${JSON.stringify(args)})`;
+    const r = await this.send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+    if (r.result?.exceptionDetails) throw new Error('in page: ' + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text));
+    return r.result?.result?.value;
+  }
+  async waitFor(fn, what, timeout = 30000, ...args) {
+    const end = Date.now() + timeout;
+    while (Date.now() < end) {
+      if (await this.eval(fn, ...args).catch(() => false)) return;
+      await sleep(250);
+    }
+    throw new Error(`timed out waiting for ${what}`);
+  }
+  // A real tap at the element's centre (mouse events become click on touch devices too).
+  async tap(selector) {
+    const p = await this.eval((sel) => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const hit = document.elementFromPoint(x, y);
+      return { x, y, ok: !!hit && (hit === el || el.contains(hit)) };
+    }, selector);
+    assert.ok(p, `${selector} exists`);
+    assert.ok(p.ok, `${selector} is the topmost element where we tap`);
+    for (const type of ['mousePressed', 'mouseReleased'])
+      await this.send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 });
+  }
+  text(selector) { return this.eval((s) => document.querySelector(s)?.textContent ?? null, selector); }
+  close() { this.ws.close(); }
+}
+
 async function attachWebView() {
   let sock = null;
   for (let i = 0; i < 40 && !sock; i++) {
@@ -63,19 +128,19 @@ async function attachWebView() {
   assert.ok(sock, 'WebView debugging socket found (debug build)');
   adb('forward --remove-all');
   adb(`forward tcp:9333 localabstract:${sock}`);
-  const browser = await pw.chromium.connectOverCDP('http://127.0.0.1:9333');
-  let page;
-  for (let i = 0; i < 40 && !page; i++) {
-    page = browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().startsWith('https://localhost'));
-    if (!page) await sleep(500);
+  const page = await Cdp.connect(9333);
+  await page.waitFor(() => !!document.querySelector('#home:not(.hidden)') && !!window.__tilebloom, 'home screen');
+  return page;
+}
+
+async function playToWin(page) {
+  for (let guard = 0; guard < 200; guard++) {
+    const m = await page.eval(() => { const g = window.__tilebloom.G.game; return g.isWon() ? null : (g.solveFirstMove(4000, 1500) || g.matches()[0]); });
+    if (!m) break;
+    await page.tap(`.tile[data-i="${m[0]}"]`);
+    await page.tap(`.tile[data-i="${m[1]}"]`);
   }
-  assert.ok(page, 'game page found in WebView');
-  page.useMouse = true;
-  page.errors = [];
-  page.on('pageerror', (e) => page.errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
-  await page.waitForSelector('#home:not(.hidden)', { timeout: 30000 });
-  return { browser, page };
+  await page.waitFor(() => !document.querySelector('#modal').classList.contains('hidden'), 'win dialog');
 }
 
 async function debugSuite() {
@@ -83,65 +148,65 @@ async function debugSuite() {
   adb(`shell pm clear ${PKG}`);
   adb('logcat -c');
   await launchApp();
-  let { browser, page } = await attachWebView();
+  let page = await attachWebView();
   step('app starts and the game loads in the WebView');
-  const native = await page.evaluate(() => ({ native: window.Capacitor?.isNativePlatform?.(), platform: window.Capacitor?.getPlatform?.() }));
+  const native = await page.eval(() => ({ native: window.Capacitor?.isNativePlatform?.(), platform: window.Capacitor?.getPlatform?.() }));
   assert.deepEqual(native, { native: true, platform: 'android' });
   step('running as a native Android app');
-  const ua = await page.evaluate(() => navigator.userAgent);
-  console.log('  WebView:', ua.match(/Chrome\/[\d.]+/)?.[0]);
+  console.log('  WebView:', (await page.eval(() => navigator.userAgent)).match(/Chrome\/[\d.]+/)?.[0]);
   shot('01-home');
 
-  await page.click('#btn-play');
-  await page.waitForSelector('.tile');
-  assert.equal(await modalTitle(page), 'How to play');
-  await page.click('#m-actions .btn');
+  await page.tap('#btn-play');
+  await page.waitFor(() => document.querySelectorAll('.tile').length > 0, 'tiles');
+  assert.equal(await page.text('#m-title'), 'How to play');
+  await page.tap('#m-actions .btn');
   shot('02-level1');
   await playToWin(page);
+  await sleep(600);
   shot('03-win');
-  step(`level 1 won by tapping: "${await modalTitle(page)}"`);
-  await page.click('#m-actions .btn.primary');
-  await page.waitForSelector('.tile');
-  const [a, b] = await page.evaluate(() => window.__tilebloom.G.game.hint());
-  for (const i of [a, b]) await page.locator(`.tile[data-i="${i}"]`).click();
-  const left = await page.textContent('#g-left');
+  step(`level 1 won by tapping: "${await page.text('#m-title')}"`);
+  await page.tap('#m-actions .btn.primary');
+  await page.waitFor(() => window.__tilebloom.G.title === 'Level 2', 'level 2');
+  const [a, b] = await page.eval(() => window.__tilebloom.G.game.hint());
+  await page.tap(`.tile[data-i="${a}"]`);
+  await page.tap(`.tile[data-i="${b}"]`);
+  const left = await page.text('#g-left');
+  assert.equal(+left, await page.eval(() => window.__tilebloom.G.game.pos.length) - 2);
   step('level 2 started and a pair matched');
 
-  const haptic = await page.evaluate(async () => {
+  const haptic = await page.eval(async () => {
     try { await window.Capacitor.registerPlugin('Haptics').impact({ style: 'LIGHT' }); return 'ok'; } catch (e) { return String(e); }
   });
   assert.equal(haptic, 'ok', 'Haptics plugin works');
   step('vibration plugin responds');
 
-  // hardware back button: game → home
-  adb('shell input keyevent 4');
-  await page.waitForSelector('#home:not(.hidden)');
-  assert.match(await page.textContent('#btn-continue'), /Level 2/);
+  adb('shell input keyevent 4'); // hardware back
+  await page.waitFor(() => !!document.querySelector('#home:not(.hidden)'), 'home after back');
+  assert.match(await page.text('#btn-continue'), /Level 2/);
   step('Android back button returns home, game saved');
 
-  // kill and relaunch: progress must survive
-  await browser.close();
+  page.close();
   stopApp();
   await launchApp();
-  ({ browser, page } = await attachWebView());
-  assert.match(await page.textContent('#home-level'), /Level 2/);
-  await page.click('#btn-continue');
-  assert.equal(await page.textContent('#g-left'), left);
+  page = await attachWebView();
+  assert.match(await page.text('#home-level'), /Level 2/);
+  await page.tap('#btn-continue');
+  await page.waitFor(() => document.querySelectorAll('.tile').length > 0, 'resumed board');
+  assert.equal(await page.text('#g-left'), left);
   shot('04-resumed');
   step('progress survives an app restart');
 
-  await page.click('#g-back');
-  await page.click('#btn-hunt');
-  await page.waitForSelector('.hex');
+  await page.tap('#g-back');
+  await page.tap('#btn-hunt');
+  await page.waitFor(() => document.querySelectorAll('.hex').length > 0, 'hunt board');
   shot('05-hunt');
   step('number hunt opens');
   assert.deepEqual(page.errors, [], 'no JavaScript errors');
-  await browser.close();
+  page.close();
 
-  // back on the home screen closes the app
-  adb('shell input keyevent 4');
-  await sleep(500);
-  adb('shell input keyevent 4');
+  adb('shell input keyevent 4'); // hunt → home
+  await sleep(800);
+  adb('shell input keyevent 4'); // home → leave app
   await sleep(1500);
   assert.ok(!/mResumedActivity.*tilebloom/.test(adb('shell dumpsys activity activities')), 'app closed by back on home');
   step('back on the home screen leaves the app');
