@@ -111,7 +111,9 @@ jobs:
             bash tests/device/run-ci.sh release dist/tilebloom-release.apk
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: android-device-results-${{ matrix.emu.name }}, path: device-results/ }
+        with:
+          name: android-device-results-${{ matrix.emu.name }}
+          path: device-results/
 
   ios:
     needs: web-tests
