@@ -12,9 +12,9 @@ const [mode, apk] = process.argv.slice(2);
 const PKG = 'com.tilebloom.mahjong';
 const OUT = process.env.DEVICE_OUT || 'device-results';
 fs.mkdirSync(OUT, { recursive: true });
-const adb = (c) => execSync(`adb ${c}`, { encoding: 'utf8', maxBuffer: 64 << 20 });
+const adb = (c) => execSync(`adb ${c}`, { encoding: 'utf8', maxBuffer: 64 << 20, timeout: 60000 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const shot = (name) => fs.writeFileSync(`${OUT}/${name}.png`, execSync('adb exec-out screencap -p', { maxBuffer: 64 << 20 }));
+const shot = (name) => fs.writeFileSync(`${OUT}/${name}.png`, execSync('adb exec-out screencap -p', { maxBuffer: 64 << 20, timeout: 30000 }));
 const step = (msg) => console.log(`✔ ${msg}`);
 
 // A cold-booted CI emulator often shows "System UI / Pixel Launcher isn't responding"
