@@ -17,6 +17,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const shot = (name) => fs.writeFileSync(`${OUT}/${name}.png`, execSync('adb exec-out screencap -p', { maxBuffer: 64 << 20 }));
 const step = (msg) => console.log(`✔ ${msg}`);
 
+// A cold-booted CI emulator often shows "System UI / Pixel Launcher isn't responding"
+// dialogs. They take key focus and swallow the back key, so turn them off and close
+// any that are already showing before each back press.
+function quietSystemDialogs() {
+  try { adb('shell settings put global hide_error_dialogs 1'); } catch { /* older images */ }
+  try { adb('shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS'); } catch { /* ignore */ }
+  const win = adb('shell dumpsys window windows');
+  if (/Application Not Responding|isn't responding/.test(win)) {
+    console.log('  closing a system "not responding" dialog');
+    adb('shell input keyevent 111'); // ESC dismisses the dialog (= Wait)
+  }
+}
+function pressBack() { quietSystemDialogs(); adb('shell input keyevent 4'); }
+const resumedActivity = () => adb('shell dumpsys activity activities').match(/(?:top|m)ResumedActivity.*/)?.[0] || '';
+
 async function launchApp() {
   adb(`shell am start -W -n ${PKG}/.MainActivity`);
   for (let i = 0; i < 60; i++) {
@@ -149,6 +164,7 @@ async function playToWin(page) {
 }
 
 async function debugSuite() {
+  quietSystemDialogs();
   adb(`install -r -g ${apk}`);
   adb(`shell pm clear ${PKG}`);
   adb('logcat -c');
@@ -185,9 +201,9 @@ async function debugSuite() {
   assert.equal(haptic, 'ok', 'Haptics plugin works');
   step('vibration plugin responds');
 
-  adb('shell input keyevent 4'); // hardware back
+  pressBack(); // hardware back
   await sleep(1500);
-  const resumed = adb('shell dumpsys activity activities').match(/mResumedActivity.*|topResumedActivity.*/)?.[0];
+  const resumed = resumedActivity();
   console.log('  after back:', resumed, '| devtools connected:', !page.closed);
   shot('03b-after-back');
   assert.ok(!page.closed && /tilebloom/.test(resumed || ''), 'app stays open when back is pressed in a game');
@@ -214,17 +230,18 @@ async function debugSuite() {
   assert.deepEqual(page.errors, [], 'no JavaScript errors');
   page.close();
 
-  adb('shell input keyevent 4'); // hunt → home
+  pressBack(); // hunt → home
   await sleep(800);
-  adb('shell input keyevent 4'); // home → leave app
+  pressBack(); // home → leave app
   await sleep(1500);
-  assert.ok(!/mResumedActivity.*tilebloom/.test(adb('shell dumpsys activity activities')), 'app closed by back on home');
+  assert.ok(!/tilebloom/.test(resumedActivity()), 'app closed by back on home');
   step('back on the home screen leaves the app');
   checkLogcat();
   step('no crashes in logcat');
 }
 
 async function releaseSuite() {
+  quietSystemDialogs();
   try { adb(`uninstall ${PKG}`); } catch { /* not installed */ }
   const sig = execSync(`"${process.env.ANDROID_HOME}/build-tools/$(ls ${process.env.ANDROID_HOME}/build-tools | sort -V | tail -1)/apksigner" verify --print-certs ${apk}`, { encoding: 'utf8', shell: '/bin/bash' });
   assert.ok(!/Android Debug/.test(sig), 'release APK is not signed with the debug key');
@@ -247,7 +264,7 @@ async function releaseSuite() {
   // tap some tiles (exercises the Haptics plugin through minified code)
   const tiles = ui().filter((n) => /of (Circles|Bamboo|Characters)|Wind|Dragon|Flower|Season/.test(n.label)).slice(0, 6);
   for (const t of tiles) { adb(`shell input tap ${t.x} ${t.y}`); await sleep(250); }
-  adb('shell input keyevent 4');
+  pressBack();
   await waitFor(/Continue Level 1/);
   shot('13-release-back');
   step('back button returns home with the game saved');
