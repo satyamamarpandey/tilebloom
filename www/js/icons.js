@@ -1,0 +1,32 @@
+// Inline SVG icons: 24×24, 2px round strokes, currentColor. Strings only (no DOM).
+const svg = (body) => `<svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+
+export const ICONS = {
+  spin: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/><path d="M19 4v4h-4"/>'),
+  glow: svg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5" fill="currentColor"/><rect x="3" y="14" width="7" height="7" rx="1.5" fill="currentColor"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
+  sum: svg('<path d="M5 8h6M8 5v6"/><path d="M14 8h5"/><path d="M5 16h6"/><path d="M14 14l5 5M19 14l-5 5"/>'),
+  ink: svg('<path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/>'),
+  odd: svg('<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><rect x="15.5" y="15.5" width="5" height="5" rx="1" fill="currentColor"/>'),
+  nextup: svg('<path d="M3 17l4-4 3 3 5-6"/><path d="M17 6h4v4"/><path d="M21 6l-6 6"/>'),
+  mahjong: svg('<rect x="3" y="4" width="8" height="12" rx="2"/><rect x="13" y="8" width="8" height="12" rx="2"/><circle cx="7" cy="10" r="1.5"/><circle cx="17" cy="14" r="1.5"/>'),
+  zen: svg('<path d="M12 21c-4-2-7-5-7-9 3 0 5 1 7 3 2-2 4-3 7-3 0 4-3 7-7 9z"/><path d="M12 15c0-4 1-7 0-11-2 3-2 7 0 11z"/>'),
+  eye: svg('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  grid: svg('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'),
+  bolt: svg('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
+  swap: svg('<path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/>'),
+  nodes: svg('<circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M7 6h10M6 8l5 8M18 8l-5 8"/>'),
+  flame: svg('<path d="M12 22a7 7 0 0 0 7-7c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-3 3-5 5-5 8a7 7 0 0 0 7 7z"/>'),
+  snow: svg('<path d="M12 2v20M4 7l16 10M20 7L4 17"/>'),
+  heart: svg('<path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z" fill="currentColor"/>'),
+  pause: svg('<path d="M9 5v14M15 5v14"/>'),
+  lock: svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+  star: svg('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="currentColor"/>'),
+  check: svg('<path d="M5 12l5 5 9-10"/>'),
+  back: svg('<path d="M15 5l-7 7 7 7"/>'),
+  map: svg('<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>'),
+  chart: svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+  gear: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'),
+  drop: svg('<path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z" fill="currentColor"/>'),
+  text: svg('<path d="M4 18L9 6l5 12M6 14h6"/><path d="M15 18v-5a3 3 0 0 1 6 0v5M21 15h-6"/>'),
+  turn: svg('<path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v5h-5"/>'),
+};

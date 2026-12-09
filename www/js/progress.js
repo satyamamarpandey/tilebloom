@@ -1,0 +1,295 @@
+// Shared progression for the focus games: difficulty curve, stars, XP and player
+// level, Focus Score, streaks, the daily workout and unlocks.
+// Pure module (no DOM) so node --test can import it. See docs/DESIGN-v2.md §2.
+import { mulberry32, hashString, shuffle, todayKey } from './rng.js';
+import { difficulty as mahjongDifficulty } from './levels.js';
+
+// ---------------------------------------------------------------- curve
+const SAW = [0, 0.02, 0.04, 0.06, -0.04, 0.03, 0.05, 0.07, -0.02, 0.10];
+export const trend = (n) => 0.05 + 0.85 * (1 - Math.exp(-(n - 1) / 45));
+export const curve = (n) => Math.max(0, Math.min(1, trend(n) + SAW[(n - 1) % 10]));
+export const late = (n) => Math.min(1, Math.max(0, n - 150) / 850);
+export const timeScale = (n) => 1 - 0.2 * late(n);
+export const levelTag = (n) => (n % 10 === 0 ? 'Boss' : n % 10 === 5 || n % 10 === 9 ? 'Breather' : '');
+export function firstLevelWith(th) {
+  if (trend(1) >= th) return 1;
+  // trend is monotone: invert, then fix rounding
+  let n = Math.max(1, Math.ceil(1 - 45 * Math.log(1 - (th - 0.05) / 0.85)) - 2);
+  while (trend(n) < th) n++;
+  return n;
+}
+// common fields every game spec starts with
+export function baseSpec(id, level) {
+  const t = trend(level);
+  return { id, level, d: curve(level), t, boss: level % 10 === 0, tag: levelTag(level), ts: timeScale(level) };
+}
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ---------------------------------------------------------------- games and skills
+export const SKILLS = [
+  { key: 'attention', name: 'Attention', icon: 'eye' },
+  { key: 'memory', name: 'Memory', icon: 'grid' },
+  { key: 'speed', name: 'Speed', icon: 'bolt' },
+  { key: 'flex', name: 'Flexibility', icon: 'swap' },
+  { key: 'logic', name: 'Logic', icon: 'nodes' },
+];
+// order matters for workout tie-breaks
+export const GAME_META = [
+  { id: 'spin', name: 'Spin Hunt', skill: 'attention', plv: 1 },
+  { id: 'glow', name: 'Glow Grid', skill: 'memory', plv: 1 },
+  { id: 'sum', name: 'Sum Sprint', skill: 'speed', plv: 1 },
+  { id: 'ink', name: 'Ink Clash', skill: 'flex', plv: 2 },
+  { id: 'odd', name: 'Odd Bloom', skill: 'attention', plv: 3 },
+  { id: 'nextup', name: 'Next Up', skill: 'logic', plv: 4 },
+];
+export const ALL_GAME_IDS = [...GAME_META.map((g) => g.id), 'mahjong'];
+const META = Object.fromEntries(GAME_META.map((g) => [g.id, g]));
+META.mahjong = { id: 'mahjong', name: 'Mahjong', skill: 'logic', plv: 1 };
+export const gameMeta = (id) => META[id];
+
+export function freshGame() { return { level: 1, stars: {}, best: {}, plays: 0, top: [] }; }
+export function ensureGames(data) {
+  data.games = data.games || {};
+  for (const id of ALL_GAME_IDS) {
+    const g = data.games[id] || {};
+    data.games[id] = { ...freshGame(), ...g };
+  }
+  return data.games;
+}
+
+// ---------------------------------------------------------------- stars, XP, levels
+export function starsFor(passed, q) { return !passed ? 0 : q >= 0.8 ? 3 : q >= 0.5 ? 2 : 1; }
+export const qForStars = (s) => ({ 1: 0.4, 2: 0.7, 3: 1.0 }[s] || 0);
+
+export const xpForLevel = (L) => 20 * (L - 1) * (L + 3);
+export function playerLevel(xp = 0) {
+  let L = 1;
+  while (xpForLevel(L + 1) <= xp) L++;
+  const base = xpForLevel(L), next = xpForLevel(L + 1);
+  return { level: L, into: xp - base, need: next - base, frac: (xp - base) / (next - base), next };
+}
+export function rankTitle(L) {
+  return L >= 40 ? 'Grove' : L >= 25 ? 'Garden' : L >= 15 ? 'Bloom' : L >= 10 ? 'Bud' : L >= 5 ? 'Sprout' : 'Seedling';
+}
+
+// ---------------------------------------------------------------- unlocks
+export const THEME_PLV = { jade: 1, night: 1, lavender: 5, sunset: 7, ocean: 9, sakura: 12, ink: 15, gold: 20 };
+const THEME_NAMES = { lavender: 'Lavender', sunset: 'Sunset', ocean: 'Ocean', sakura: 'Sakura', ink: 'Ink & Paper', gold: 'Imperial Gold' };
+export const UNLOCKS = [
+  ...GAME_META.filter((g) => g.plv > 1).map((g) => ({ plv: g.plv, kind: 'game', id: g.id, label: g.name })),
+  ...Object.entries(THEME_PLV).filter(([, v]) => v > 1).map(([id, plv]) => ({ plv, kind: 'theme', id, label: `${THEME_NAMES[id]} theme` })),
+].sort((a, b) => a.plv - b.plv);
+
+export function isUnlocked(id, data) {
+  const m = META[id];
+  return !m || playerLevel(data.xp).level >= m.plv;
+}
+export function unlocksBetween(fromL, toL) { return UNLOCKS.filter((u) => u.plv > fromL && u.plv <= toL); }
+export function nextUnlock(L) {
+  const u = UNLOCKS.find((x) => x.plv > L);
+  if (u) return { plv: u.plv, label: u.label, text: `Next: ${u.label} at level ${u.plv}` };
+  const nextRank = Math.ceil((L + 1) / 5) * 5;
+  const ranks = [5, 10, 15, 25, 40];
+  const r = ranks.find((x) => x > L);
+  if (r) return { plv: r, label: rankTitle(r), text: `Next: ${rankTitle(r)} rank at level ${r}` };
+  return { plv: L + 1, label: `Level ${L + 1}`, text: `Next: level ${L + 1}`, nextRank };
+}
+
+// ---------------------------------------------------------------- Focus Score
+export function perf(d, q, passed, progress = 0) {
+  return passed ? Math.round(1000 * d * (0.5 + 0.5 * q)) : Math.round(1000 * d * 0.4 * progress);
+}
+export function rating(g) {
+  const top = (g && g.top) || [];
+  return Math.round((((top[0] || {}).p || 0) + ((top[1] || {}).p || 0) + ((top[2] || {}).p || 0)) / 3);
+}
+function pushTop(g, n, p) {
+  const top = (g.top || []).slice();
+  const at = top.findIndex((e) => e.n === n);
+  if (at >= 0) { if (top[at].p >= p) return; top.splice(at, 1); }
+  top.push({ n, p });
+  top.sort((a, b) => b.p - a.p);
+  g.top = top.slice(0, 3);
+}
+export function skills(data) {
+  const games = data.games || {};
+  const out = {};
+  for (const s of SKILLS) {
+    const ids = ALL_GAME_IDS.filter((id) => META[id].skill === s.key);
+    out[s.key] = Math.round(ids.reduce((sum, id) => sum + rating(games[id]), 0) / ids.length);
+  }
+  return out;
+}
+export function focus(data) {
+  const s = skills(data);
+  return Math.round(SKILLS.reduce((sum, k) => sum + s[k.key], 0) / SKILLS.length);
+}
+
+// ---------------------------------------------------------------- dates / streak
+let todayFn = () => todayKey();
+export function setToday(fn) { todayFn = fn || (() => todayKey()); }
+export const today = () => todayFn();
+const dayNum = (k) => { const [y, m, d] = k.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); };
+export function daysBetween(a, b) { return a == null ? Infinity : dayNum(b) - dayNum(a); }
+export function addDays(k, n) {
+  const t = new Date((dayNum(k) + n) * 86400000);
+  const p = (x) => String(x).padStart(2, '0');
+  return `${t.getUTCFullYear()}-${p(t.getUTCMonth() + 1)}-${p(t.getUTCDate())}`;
+}
+export function freshStreak() { return { count: 0, best: 0, last: null, freezes: 0, days: {} }; }
+
+// Returns { count, milestone } after marking day D as done.
+export function completeWorkoutDay(data, D = today()) {
+  const s = (data.streak = { ...freshStreak(), ...(data.streak || {}) });
+  s.days = { ...(s.days || {}) };
+  if (s.last === D) return { count: s.count, milestone: 0, changed: false };
+  let gap = daysBetween(s.last, D);
+  if (gap <= 0) gap = 1;
+  if (gap === 1) s.count += 1;
+  else if (gap - 1 <= s.freezes) {
+    s.freezes -= gap - 1;
+    for (let i = 1; i < gap; i++) s.days[addDays(s.last, i)] = 2;
+    s.count += 1;
+  } else s.count = 1;
+  s.last = D;
+  s.days[D] = 1;
+  s.best = Math.max(s.best, s.count);
+  if (s.count % 7 === 0) s.freezes = Math.min(2, s.freezes + 1);
+  // prune to 120 days
+  for (const k of Object.keys(s.days)) if (daysBetween(k, D) > 120) delete s.days[k];
+  const milestone = [3, 7, 14, 30, 60, 100].includes(s.count) ? s.count : 0;
+  return { count: s.count, milestone, changed: true };
+}
+export function shownStreak(data, D = today()) {
+  const s = data.streak;
+  if (!s || !s.last) return 0;
+  if (s.last === D) return s.count;
+  return daysBetween(s.last, D) - 1 <= s.freezes ? s.count : 0;
+}
+export function streakBroken(data, D = today()) {
+  const s = data.streak;
+  return !!(s && s.last && s.count > 0 && shownStreak(data, D) === 0);
+}
+
+// ---------------------------------------------------------------- workout
+export function planWorkout(data, D = today()) {
+  if (data.workout && data.workout.day === D) return data.workout;
+  ensureGames(data);
+  const eligible = GAME_META.filter((g) => isUnlocked(g.id, data));
+  const sk = skills(data);
+  const skillOrder = ['attention', 'memory', 'speed', 'flex', 'logic'];
+  const weakest = eligible.slice().sort((a, b) =>
+    sk[a.skill] - sk[b.skill] || skillOrder.indexOf(a.skill) - skillOrder.indexOf(b.skill)
+    || GAME_META.indexOf(a) - GAME_META.indexOf(b))[0];
+  const chosen = [weakest];
+  const rest = shuffle(eligible.filter((g) => g !== weakest), mulberry32(hashString('workout-' + D)));
+  for (const g of rest) if (chosen.length < 3 && !chosen.some((c) => c.skill === g.skill)) chosen.push(g);
+  for (const g of rest) if (chosen.length < 3 && !chosen.includes(g)) chosen.push(g);
+  data.workout = {
+    day: D, bonusPaid: false,
+    slots: chosen.map((g) => ({ game: g.id, level: data.games[g.id].level, done: false, stars: 0, score: 0 })),
+  };
+  return data.workout;
+}
+export const workoutDoneCount = (w) => (w ? w.slots.filter((s) => s.done).length : 0);
+export const workoutComplete = (w) => !!w && w.slots.length > 0 && w.slots.every((s) => s.done);
+
+// ---------------------------------------------------------------- recording sessions
+function addXp(data, amount) {
+  const before = playerLevel(data.xp || 0).level;
+  data.xp = (data.xp || 0) + amount;
+  const after = playerLevel(data.xp).level;
+  return { before, after, unlocked: unlocksBetween(before, after) };
+}
+function logFocus(data, D) {
+  data.focusLog = data.focusLog || {};
+  data.focusLog[D] = focus(data);
+  for (const k of Object.keys(data.focusLog)) if (daysBetween(k, D) > 90) delete data.focusLog[k];
+}
+
+// result: { game, level, passed, q, score, progress, d?, boss?, stars?, mode? }
+// Returns a summary used by the results screen.
+export function record(data, r) {
+  ensureGames(data);
+  const D = today();
+  const focusBefore = focus(data);
+  let xp = 0, stars = 0, newBest = false, firstClear = false;
+  if (r.game === 'zen') {
+    stars = r.stars || 1;
+    xp = 15 + 5 * stars;
+  } else if (r.game === 'mahjong') {
+    stars = r.stars || 1;
+    const g = data.games.mahjong;
+    g.plays++;
+    if (r.mode === 'level') {
+      const n = r.level, d = mahjongDifficulty(n);
+      const prev = (data.stars || {})[n] || 0; // app updates data.stars itself; caller passes prevStars when known
+      const had = r.prevStars != null ? r.prevStars : prev;
+      firstClear = !had;
+      xp = 30 + 10 * stars + Math.round(40 * d);
+      if (n % 10 === 0) xp *= 1.5;
+      if (firstClear) xp += 15;
+      if (had === 3) xp *= 0.25;
+      pushTop(g, n, perf(d, qForStars(stars), true));
+      g.level = Math.max(g.level, data.level || 1);
+    } else xp = 30;
+  } else {
+    const g = data.games[r.game];
+    const n = r.level, d = r.d != null ? r.d : curve(n);
+    const prev = g.stars[n] || 0;
+    stars = starsFor(r.passed, r.q || 0);
+    g.plays++;
+    if (r.passed) {
+      firstClear = !prev;
+      xp = 20 + 10 * stars + Math.round(40 * d);
+      if (r.boss || n % 10 === 0) xp *= 1.5;
+      if (firstClear) xp += 15;
+      g.stars[n] = Math.max(prev, stars);
+      if (n >= g.level) g.level = n + 1;
+    } else {
+      xp = 5 + Math.round(15 * (r.progress || 0));
+    }
+    if (prev === 3) xp *= 0.25;
+    if ((r.score || 0) > (g.best[n] || 0)) { newBest = r.passed && g.best[n] != null; g.best[n] = r.score || 0; }
+    pushTop(g, n, perf(d, r.q || 0, r.passed, r.progress || 0));
+  }
+  xp = Math.round(xp);
+  const lv = addXp(data, xp);
+  logFocus(data, D);
+  return { xp, stars, newBest, firstClear, levelUp: lv.after > lv.before ? lv.after : 0, unlocked: lv.unlocked,
+    focusBefore, focusAfter: focus(data), player: playerLevel(data.xp) };
+}
+
+// Ticks a workout slot. Returns null, or (when the last slot completes) the
+// workout summary { streak, milestone, xp, levelUp, unlocked }.
+export function tickWorkout(data, slotIndex, summary) {
+  const w = data.workout;
+  if (!w || !w.slots[slotIndex] || w.day !== today()) return null;
+  const s = w.slots[slotIndex];
+  s.done = true;
+  s.stars = Math.max(s.stars, summary.stars || 0);
+  s.score = Math.max(s.score, summary.score || 0);
+  if (!workoutComplete(w) || w.bonusPaid) return null;
+  w.bonusPaid = true;
+  const st = completeWorkoutDay(data, w.day);
+  let xp = 50 + 5 * Math.min(st.count, 10);
+  if (st.milestone) xp += 10 * st.milestone;
+  const lv = addXp(data, xp);
+  logFocus(data, w.day);
+  return { streak: st.count, milestone: st.milestone, xp, levelUp: lv.after > lv.before ? lv.after : 0, unlocked: lv.unlocked };
+}
+
+// One-time credit for play before v2 (DESIGN-v2 §6.1).
+export function backfill(data) {
+  ensureGames(data);
+  if (!data.needsBackfill) return false;
+  const starSum = Object.values(data.stars || {}).reduce((a, b) => a + (+b || 0), 0);
+  const fresh = 25 * ((data.level || 1) - 1) + 5 * starSum + 10 * (((data.hunt || {}).level || 1) - 1);
+  data.xp = Math.max(data.xp || 0, fresh);
+  const lv = Object.keys(data.stars || {}).map(Number).sort((a, b) => b - a).slice(0, 3);
+  const g = data.games.mahjong;
+  for (const n of lv) pushTop(g, n, perf(mahjongDifficulty(n), qForStars(data.stars[n]), true));
+  g.level = data.level || 1;
+  delete data.needsBackfill;
+  return true;
+}

@@ -1,0 +1,180 @@
+// Odd Bloom (DESIGN-v2 §4.4): a grid of identical parametric glyphs, except one. Tap it.
+// Trial runner game with the grid itself as the input. build() and glyphSvg() are pure.
+import { baseSpec, firstLevelWith } from '../progress.js';
+import { mulberry32, hashString } from '../rng.js';
+import { ICONS } from '../icons.js';
+import { runTrials, GOAL } from './trials.js';
+
+export const T_NOISE = 0.50;
+export const T_ROTATE = 0.80;
+export const ROTATE_DEG_PER_S = 6;
+
+// [min t, grid size, difference kinds]
+export const TIERS = [
+  { t: 0, size: 3, kinds: ['petal+2'] },
+  { t: 0.20, size: 4, kinds: ['petal+1', 'gap90'] },
+  { t: 0.40, size: 5, kinds: ['leafMirror', 'gap45', 'dotMissing'] },
+  { t: 0.65, size: 6, kinds: ['leaf20', 'gap30', 'petal+1hi'] },
+];
+export const tierFor = (t) => TIERS.reduce((acc, tier) => (t >= tier.t ? tier : acc), TIERS[0]);
+export const deadlineFor = (spec) => (7.0 - 3.5 * spec.d) * 1000 * spec.ts;
+
+// The shape parameters of a glyph (no tint/size: those are per-cell noise).
+export const shapeKey = (g) => JSON.stringify(g.f === 'petal' ? [g.f, g.n, g.dot]
+  : g.f === 'leaf' ? [g.f, g.angle, g.mirrored] : [g.f, g.angle]);
+export const cellGlyph = (trial, i) => (i === trial.oddIndex ? trial.odd : trial.base);
+
+// ---------------------------------------------------------------- glyphs (original, parametric)
+const r2 = (v) => Math.round(v * 100) / 100;
+const norm = (a) => ((a % 360) + 360) % 360;
+
+export function petal(n, dot) { return { f: 'petal', n, dot }; }
+export function leaf(angle, mirrored) { return { f: 'leaf', angle: norm(angle), mirrored }; }
+export function gap(angle) { return { f: 'gap', angle: norm(angle) }; }
+
+function petalBody(n, dot) {
+  const cy = -27, ry = 17;
+  const rx = r2(Math.min(12, 0.34 * 2 * Math.PI * Math.abs(cy) / n));
+  let s = '';
+  for (let k = 0; k < n; k++) s += `<ellipse cx="0" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(${r2((360 * k) / n)})"/>`;
+  if (dot) s += '<circle r="7"/>';
+  return s;
+}
+
+function leafBody(angle, mirrored) {
+  // asymmetric leaf: fuller on the left, a notch cut into the right edge, a stem bending left
+  const body = 'M0 30C-30 18-28-20 0-44C16-28 25-10 21 0L9 4L19 12C15 23 8 28 0 30Z';
+  return `<g transform="rotate(${angle})${mirrored ? ' scale(-1 1)' : ''}"><path d="${body}"/>`
+    + '<path d="M0 30Q-2 38-8 45" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></g>';
+}
+
+function gapBody(angle) {
+  // ring of radius 30 with a 56 degree opening centred on `angle` (0 = up, clockwise)
+  const R = 30, half = 28;
+  const pt = (a) => { const rad = ((a - 90) * Math.PI) / 180; return `${r2(R * Math.cos(rad))} ${r2(R * Math.sin(rad))}`; };
+  return `<path d="M${pt(angle + half)}A${R} ${R} 0 1 1 ${pt(angle - half)}" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"/>`;
+}
+
+export function glyphSvg(g, opts = {}) {
+  const body = g.f === 'petal' ? petalBody(g.n, g.dot) : g.f === 'leaf' ? leafBody(g.angle, g.mirrored) : gapBody(g.angle);
+  const s = opts.scale && opts.scale !== 1 ? ` style="transform:scale(${opts.scale})"` : '';
+  return `<svg class="odd-svg" viewBox="-50 -50 100 100" fill="currentColor" aria-hidden="true"${s}>${body}</svg>`;
+}
+
+// ---------------------------------------------------------------- build
+function makePair(kind, rand) {
+  const int = (a, b) => a + Math.floor(rand() * (b - a + 1));
+  const angle = () => int(0, 23) * 15;
+  const sign = () => (rand() < 0.5 ? -1 : 1);
+  switch (kind) {
+    case 'petal+2': { const n = int(4, 6), dot = rand() < 0.5; return [petal(n, dot), petal(n + 2, dot)]; }
+    case 'petal+1': { const n = int(5, 7), dot = rand() < 0.5; return [petal(n, dot), petal(n + 1, dot)]; }
+    case 'petal+1hi': { const n = int(7, 9), dot = rand() < 0.5; return [petal(n, dot), petal(n + 1, dot)]; }
+    case 'dotMissing': { const n = int(5, 8); return [petal(n, true), petal(n, false)]; }
+    case 'gap90': case 'gap45': case 'gap30': {
+      const a = angle(), delta = { gap90: 90, gap45: 45, gap30: 30 }[kind];
+      return [gap(a), gap(a + sign() * delta)];
+    }
+    case 'leafMirror': { const a = angle(), m = rand() < 0.5; return [leaf(a, m), leaf(a, !m)]; }
+    case 'leaf20': { const a = angle(), m = rand() < 0.5; return [leaf(a, m), leaf(a + sign() * 20, m)]; }
+    default: throw new Error('unknown kind ' + kind);
+  }
+}
+
+function newsFor(level) {
+  if (level === firstLevelWith(TIERS[1].t)) return 'Bigger 4 × 4 grids, and rings with an opening.';
+  if (level === firstLevelWith(TIERS[2].t)) return '5 × 5 grids and leaves: watch which side the notch is on.';
+  if (level === firstLevelWith(T_NOISE)) return 'Blooms now vary a little in size and tint. Ignore that, find the shape.';
+  if (level === firstLevelWith(TIERS[3].t)) return '6 × 6 grids with finer differences.';
+  if (level === firstLevelWith(T_ROTATE)) return 'The whole grid now turns slowly.';
+  return null;
+}
+
+export function build(level) {
+  const spec = baseSpec('odd', level);
+  const { t } = spec;
+  const rand = mulberry32(hashString('odd-' + level));
+  const tier = tierFor(t);
+  const rows = tier.size, cols = tier.size, cells = rows * cols;
+  const count = spec.boss ? 15 : 12;
+  const trials = [];
+  for (let i = 0; i < count; i++) {
+    const kind = tier.kinds[Math.floor(rand() * tier.kinds.length)];
+    const [base, odd] = makePair(kind, rand);
+    const oddIndex = Math.floor(rand() * cells);
+    const noise = [];
+    for (let c = 0; c < cells; c++) {
+      noise.push(t >= T_NOISE ? { s: r2(0.9 + 0.2 * rand()), tint: Math.floor(rand() * 3) } : { s: 1, tint: 0 });
+    }
+    trials.push({ rows, cols, kind, base, odd, oddIndex, noise, answer: oddIndex });
+  }
+  return { ...spec, news: newsFor(level), rotate: t >= T_ROTATE, deadlineMs: deadlineFor(spec), trials };
+}
+
+// ---------------------------------------------------------------- mount
+function mount(stage, spec, api) {
+  const rotate = spec.rotate && !api.reducedMotion;
+  let choose = null, grid = null, current = null;
+
+  function layout() {
+    if (!grid || !current) return;
+    const r = stage.getBoundingClientRect();
+    const pad = 16;
+    let side = Math.min(r.width, r.height) - pad;
+    // the grid sways ±8°: a square of side s then needs s·(cos8°+sin8°) ≈ 1.13·s of room
+    if (rotate) side = Math.min(side, (Math.min(r.width, r.height) - pad) / 1.13);
+    const gapPx = current.cols >= 6 ? 4 : 6;
+    const cell = Math.max(44, Math.min(120, Math.floor((side - gapPx * (current.cols - 1)) / current.cols)));
+    grid.style.setProperty('--odd-cell', cell + 'px');
+    grid.style.setProperty('--odd-gap', gapPx + 'px');
+  }
+
+  const handle = runTrials(stage, spec, api, {
+    deadlineMs: spec.deadlineMs,
+    prompt: () => 'Tap the odd one out',
+    renderStimulus(tr, el) {
+      current = tr;
+      el.classList.add('odd-stim');
+      const n = tr.rows * tr.cols;
+      let html = `<div class="odd-grid" style="grid-template-columns:repeat(${tr.cols},var(--odd-cell))">`;
+      for (let i = 0; i < n; i++) {
+        const nz = tr.noise[i] || { s: 1, tint: 0 };
+        html += `<button class="glyph odd-t${nz.tint}" data-i="${i}" data-v="${i}" aria-label="bloom ${i + 1}">${glyphSvg(cellGlyph(tr, i), { scale: nz.s })}</button>`;
+      }
+      el.innerHTML = html + '</div>';
+      grid = el.firstChild;
+      grid.onclick = (e) => {
+        const b = e.target.closest('.glyph');
+        if (b && choose) choose(+b.dataset.i, b);
+      };
+      layout();
+      if (rotate) spin(api.clock.now());
+    },
+    // runTrials gives `choose` only to renderPad, so a hidden pad hands it to the grid.
+    renderPad(tr, el, ch) { choose = ch; el.hidden = true; el.style.display = 'none'; },
+  });
+  handle.root.classList.add('no-pad', 'odd-root');
+
+  function spin(now) {
+    // gentle sway (peak speed ROTATE_DEG_PER_S) so a 6×6 grid stays on a 320 px screen
+    if (grid) grid.style.transform = `rotate(${(8 * Math.sin((now / 1000) * ROTATE_DEG_PER_S / 8)).toFixed(2)}deg)`;
+  }
+  if (rotate) api.onFrame(spin);
+  window.addEventListener('resize', layout);
+
+  return {
+    destroy() { window.removeEventListener('resize', layout); handle.destroy(); },
+    debug: handle.debug,
+  };
+}
+
+export default {
+  id: 'odd',
+  name: 'Odd Bloom',
+  skill: 'attention',
+  icon: ICONS.odd,
+  rules: ['All the blooms match, except one.', 'Tap the odd one out.', 'Three slips and the level ends.'],
+  goal: GOAL,
+  build,
+  mount,
+};

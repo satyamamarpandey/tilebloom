@@ -1,0 +1,32 @@
+/* Odd Bloom (DESIGN-v2 §4.4). Layout is self-sufficient; trials.css adds the generic look. */
+.trials.g-odd { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
+.g-odd .pad { display: none !important; }
+.g-odd .stim-wrap { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.g-odd .stim.odd-stim { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; background: none; box-shadow: none; padding: 0; }
+
+.odd-grid {
+  --odd-cell: 56px; --odd-gap: 6px;
+  display: grid; gap: var(--odd-gap); padding: var(--odd-gap);
+  border-radius: var(--r-lg, 24px); background: var(--surface, var(--panel, rgba(255, 255, 255, .1)));
+  box-shadow: inset 0 0 0 1px var(--stroke, rgba(255, 255, 255, .14));
+  will-change: transform;
+}
+.g-odd .glyph {
+  width: var(--odd-cell); height: var(--odd-cell); min-width: 44px; min-height: 44px;
+  display: flex; align-items: center; justify-content: center; padding: 12%; box-sizing: border-box;
+  border: 0; border-radius: var(--r-sm, 10px); background: rgba(0, 0, 0, .14); cursor: pointer;
+  color: var(--paper, var(--tile, #fffaf0));
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.g-odd .glyph.odd-t1 { color: #f6e3b4; }
+.g-odd .glyph.odd-t2 { color: #d9e8ef; }
+.odd-svg { width: 100%; height: 100%; display: block; pointer-events: none; overflow: visible; }
+
+.g-odd .glyph:active { background: rgba(255, 255, 255, .12); }
+.g-odd .glyph.is-good { background: color-mix(in srgb, var(--good, #3ddc97) 45%, transparent); box-shadow: 0 0 0 3px var(--good, #3ddc97); animation: odd-pop .12s ease-out; }
+.g-odd .glyph.is-bad { background: color-mix(in srgb, var(--bad, #ff6b6b) 45%, transparent); box-shadow: 0 0 0 3px var(--bad, #ff6b6b); }
+.g-odd .glyph.is-answer { box-shadow: 0 0 0 3px var(--good, #3ddc97), 0 0 0 6px rgba(0, 0, 0, .4); background: color-mix(in srgb, var(--good, #3ddc97) 30%, transparent); }
+@keyframes odd-pop { 50% { transform: scale(1.12); } }
+
+body.reduce-motion .g-odd .glyph { animation: none !important; }
+body.reduce-motion .odd-grid { transform: none !important; }

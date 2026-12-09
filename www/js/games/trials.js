@@ -1,0 +1,143 @@
+// Shared trial runner (DESIGN-v2 §4.0) for Ink Clash, Sum Sprint, Odd Bloom and Next Up.
+// A level is a fixed list of trials (spec.trials, each with an `answer`). One trial is shown at a
+// time with its own deadline; 3 lives; wrong answer or timeout costs a life.
+//
+// opts:
+//   deadlineMs                       per-trial deadline (already scaled by timeScale)
+//   renderStimulus(trial, el, info)  fill the stimulus area (info: { index, total, choose })
+//   renderPad(trial, el, choose)     fill the pad; call choose(value) on input. Answer elements must
+//                                    carry data-v="<value>". Default: 4 .ans buttons from trial.options.
+//   answerEl(trial, root)            optional: the element holding the correct answer
+//   onTrialStart(trial, root)        optional hook (e.g. rule-change animation)
+//   noPad                            true when the stimulus itself is the input (Odd Bloom)
+//   prompt(trial)                    optional HUD prompt html
+
+export function defaultPad(trial, el, choose) {
+  el.classList.add('pad-grid');
+  el.innerHTML = trial.options.map((v) => `<button class="ans" data-v="${v}">${v}</button>`).join('');
+  el.onclick = (e) => {
+    const b = e.target.closest('.ans');
+    if (b) choose(isNaN(+b.dataset.v) ? b.dataset.v : +b.dataset.v, b);
+  };
+}
+
+// 3 stars needs no slips and a mean answer under this fraction of the deadline (DESIGN-v2 §4).
+export const FAST_FRAC = 0.73;
+export const GOAL = `3 stars: no slips, ${Math.round(100 - FAST_FRAC * 100)}% of the time left`;
+
+export function runTrials(stage, spec, api, opts) {
+  const trials = spec.trials;
+  const total = trials.length;
+  const D = opts.deadlineMs;
+  const root = document.createElement('div');
+  root.className = `trials g-${spec.id}${opts.noPad ? ' no-pad' : ''}`;
+  root.innerHTML = `<div class="stim-wrap"><div class="stim"></div></div>${opts.noPad ? '' : '<div class="pad"></div>'}`;
+  stage.appendChild(root);
+  const stimEl = root.querySelector('.stim');
+  const padEl = root.querySelector('.pad');
+
+  let index = 0, lives = 3, combo = 0, score = 0, correct = 0;
+  const rts = [];
+  let phase = 'wait'; // wait | answer | feedback | done
+  let trialStart = 0, feedbackUntil = 0;
+  let destroyed = false;
+
+  const answerEl = () => (opts.answerEl ? opts.answerEl(trials[index], root)
+    : root.querySelector(`[data-v="${CSS.escape(String(trials[index].answer))}"]`));
+
+  function show() {
+    const tr = trials[index];
+    stimEl.innerHTML = '';
+    opts.renderStimulus(tr, stimEl, { index, total, choose });
+    if (padEl) {
+      padEl.innerHTML = '';
+      padEl.className = 'pad';
+      (opts.renderPad || defaultPad)(tr, padEl, choose);
+    }
+    api.setProgress(index + 1, total);
+    if (opts.prompt) api.setPrompt(opts.prompt(tr));
+    if (opts.onTrialStart) opts.onTrialStart(tr, root);
+    trialStart = api.clock.now();
+    phase = 'answer';
+    root.classList.remove('fb-good', 'fb-bad');
+  }
+
+  function choose(value, el) {
+    if (phase !== 'answer') return;
+    const tr = trials[index];
+    const rt = api.clock.now() - trialStart;
+    if (String(value) === String(tr.answer)) {
+      rts.push(rt);
+      correct++;
+      score += Math.round((10 + 10 * (1 - rt / D)) * (1 + 0.1 * Math.min(combo, 10)) * (1 + spec.d));
+      combo++;
+      api.setScore(score);
+      api.feedback('good', combo);
+      const a = el || answerEl();
+      if (a) a.classList.add('is-good');
+      root.classList.add('fb-good');
+      phase = 'feedback';
+      feedbackUntil = api.clock.now() + 350;
+    } else miss(el);
+  }
+
+  function miss(el) {
+    lives--;
+    combo = 0;
+    api.setLives(lives);
+    api.feedback('bad');
+    if (el) el.classList.add('is-bad');
+    const a = answerEl();
+    if (a) a.classList.add('is-answer');
+    root.classList.add('fb-bad');
+    phase = 'feedback';
+    feedbackUntil = api.clock.now() + 700;
+  }
+
+  function finish() {
+    phase = 'done';
+    const passed = lives > 0;
+    const meanRT = rts.length ? rts.reduce((a, b) => a + b, 0) / rts.length : D;
+    const speedPart = Math.max(0, Math.min(1, (1 - meanRT / D) / 0.45));
+    const q = 0.5 * Math.max(0, lives) / 3 + 0.5 * speedPart;
+    let tip = null;
+    if (passed && q < 0.8) {
+      tip = lives < 3 ? '3 stars needs a clean run.'
+        : `3 stars needs answers about ${Math.max(0.1, (meanRT - FAST_FRAC * D * 0.999) / 1000).toFixed(1)} s faster.`;
+    }
+    api.finish({
+      passed, q, score, progress: passed ? 1 : index / total,
+      stats: [['Correct', `${correct}/${total}`], ['Average answer', `${(meanRT / 1000).toFixed(1)} s`]],
+      tip,
+    });
+  }
+
+  api.setLives(lives);
+  api.setScore(0);
+  api.setTimer(1, D / 1000);
+  api.onFrame(() => {
+    if (destroyed || phase === 'done') return;
+    const now = api.clock.now();
+    if (phase === 'wait') { show(); return; }
+    if (phase === 'answer') {
+      const left = D - (now - trialStart);
+      api.setTimer(Math.max(0, left / D), Math.max(0, left / 1000));
+      if (left <= 0) miss(null);
+    } else if (phase === 'feedback' && now >= feedbackUntil) {
+      if (lives <= 0) return finish();
+      index++;
+      if (index >= total) return finish();
+      show();
+    }
+  });
+
+  return {
+    root,
+    destroy() { destroyed = true; root.remove(); },
+    debug: {
+      trial: () => ({ index, answer: trials[index] && trials[index].answer, phase }),
+      answerEl: () => (phase === 'answer' ? answerEl() : null),
+      phase: () => phase,
+    },
+  };
+}

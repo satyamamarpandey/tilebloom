@@ -40,6 +40,15 @@ export const sfx = {
   hint() { if (enabled) tone(1046, 0, 0.12, 'sine', 0.1); },
   shuffle() { if (enabled) [0, 1, 2, 3].forEach((i) => tone(400 + i * 90, i * 0.04, 0.08, 'triangle', 0.06)); },
   win() { if (enabled) [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, i * 0.11, 0.35, 'sine', 0.14)); },
+  // focus games
+  good(combo = 0) { sfx.match(combo); },
+  bad() { sfx.wrong(); },
+  tick() { if (enabled) tone(1320, 0, 0.04, 'square', 0.04); },
+  switch() { if (enabled) { tone(660, 0, 0.07, 'triangle', 0.08); tone(990, 0.05, 0.08, 'triangle', 0.08); } },
+  star(i = 1) { if (enabled) tone(784 * Math.pow(2, (i - 1) * 4 / 12), 0, 0.22, 'sine', 0.13); },
+  levelUp() { if (enabled) [392, 523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.08, 0.28, 'triangle', 0.1)); },
+  fail() { if (enabled) { tone(392, 0, 0.3, 'sine', 0.1); tone(294, 0.18, 0.4, 'sine', 0.1); } },
+  go() { if (enabled) tone(988, 0, 0.12, 'sine', 0.1); },
 };
 
 // Haptics: the native Capacitor plugin on phones, vibrate() on the web.

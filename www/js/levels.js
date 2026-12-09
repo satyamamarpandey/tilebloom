@@ -78,14 +78,14 @@ export function buildLevel(n) {
 
 // Cosmetic rewards that unlock as you progress.
 export const THEMES = [
-  { id: 'jade', name: 'Jade', unlock: 1 },
-  { id: 'night', name: 'Night', unlock: 1 },
-  { id: 'lavender', name: 'Lavender', unlock: 15 },
-  { id: 'sunset', name: 'Sunset', unlock: 35 },
-  { id: 'ocean', name: 'Ocean', unlock: 60 },
-  { id: 'sakura', name: 'Sakura', unlock: 90 },
-  { id: 'ink', name: 'Ink & Paper', unlock: 130 },
-  { id: 'gold', name: 'Imperial Gold', unlock: 200 },
+  { id: 'jade', name: 'Jade', unlock: 1, plv: 1 },
+  { id: 'night', name: 'Night', unlock: 1, plv: 1 },
+  { id: 'lavender', name: 'Lavender', unlock: 15, plv: 5 },
+  { id: 'sunset', name: 'Sunset', unlock: 35, plv: 7 },
+  { id: 'ocean', name: 'Ocean', unlock: 60, plv: 9 },
+  { id: 'sakura', name: 'Sakura', unlock: 90, plv: 12 },
+  { id: 'ink', name: 'Ink & Paper', unlock: 130, plv: 15 },
+  { id: 'gold', name: 'Imperial Gold', unlock: 200, plv: 20 },
 ];
 export function nextReward(level) {
   return THEMES.find((t) => t.unlock > level) || null;

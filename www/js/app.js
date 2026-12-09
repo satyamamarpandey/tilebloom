@@ -6,6 +6,10 @@ import { sfx, buzz, setSound, setHaptics } from './audio.js';
 import { load, save, reset } from './storage.js';
 import { buildHunt, hexPath } from './hunt.js';
 import { buildLevel, levelInfo, LEVELS_PER_CHAPTER, TOTAL_LEVELS, chapterName, THEMES, nextReward } from './levels.js';
+import * as progress from './progress.js';
+import * as shell from './shell.js';
+import * as hub from './hub.js';
+import { GAMES } from './games/index.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -23,13 +27,24 @@ function toast(msg) {
 }
 
 function show(id) {
-  $$('.screen').forEach((s) => s.classList.toggle('hidden', s.id !== id));
+  $$('.screen').forEach((s) => {
+    const on = s.id === id;
+    s.classList.toggle('hidden', !on);
+    if (on && current !== id) { s.classList.remove('enter'); void s.offsetWidth; s.classList.add('enter'); }
+  });
   current = id;
-  if (id === 'home') refreshHome();
+  if (id === 'home') { refreshHome(); hub.render(); }
   if (id === 'boards') renderBoardList();
   if (id === 'levels') renderLevels();
-  if (id === 'stats') renderStats();
+  if (id === 'stats') { hub.renderStats(); renderStats(); }
   if (id === 'settings') renderSettings();
+}
+function showGmap(gameId) { hub.renderGmap(gameId); show('gmap'); }
+// XP line (and level-up / unlock lines) appended to the Mahjong and Zen Hunt win dialogs
+function xpLines(sum) {
+  let h = `<div class="meta-line">+${sum.xp} XP${sum.levelUp ? ` · <b>Level up! ${sum.levelUp}</b>` : ''}</div>`;
+  if (sum.unlocked && sum.unlocked.length) h += `<div class="reward">Unlocked: <b>${sum.unlocked.map((u) => u.label).join(', ')}</b></div>`;
+  return h;
 }
 let current = 'home';
 
@@ -67,7 +82,7 @@ function confetti() {
 
 function applySettings() {
   const s = data.settings;
-  document.body.className = `theme-${s.theme}`;
+  document.body.className = `theme-${s.theme}${s.reduceMotion ? ' reduce-motion' : ''}`;
   setSound(s.sound);
   setHaptics(s.haptics);
 }
@@ -349,6 +364,7 @@ function winMahjong() {
   if (newBest) data.best[id] = G.elapsed;
   let body = `Time ${fmt(G.elapsed)} (3★ under ${fmt(par)}) · Score ${G.score}${newBest && !g.layout.generated ? '<br><b>New best on ' + g.layout.name + '!</b>' : ''}`;
   const actions = [];
+  const prevStars = G.mode === 'level' ? data.stars[G.level] || 0 : 0;
   if (G.mode === 'level') {
     data.stars[G.level] = Math.max(data.stars[G.level] || 0, stars);
     const before = data.level;
@@ -378,6 +394,7 @@ function winMahjong() {
   }
   actions.push(['Home', () => show('home')]);
   data.saved = null;
+  body += xpLines(progress.record(data, { game: 'mahjong', mode: G.mode, level: G.level, passed: true, stars, prevStars }));
   save();
   sfx.win(); buzz('success'); confetti();
   const cheers = ['Board cleared!', 'Brilliant!', 'Well played!', 'Superb!', 'Masterful!'];
@@ -467,11 +484,12 @@ function winHunt() {
   const focus = Math.max(70, Math.round(165 - per * 12 - H.mistakes * 1.5 - H.reveals * 4));
   data.hunt.best[H.level] = Math.max(data.hunt.best[H.level] || 0, focus);
   if (H.level >= data.hunt.level) data.hunt.level = H.level + 1;
+  const sum = progress.record(data, { game: 'zen', stars });
   save();
   sfx.win(); buzz('success'); confetti();
   modal({
     title: 'All found!', stars,
-    body: `Time ${fmt(H.elapsed)} · Mistakes ${H.mistakes}<br>Focus score <b>${focus}</b>`,
+    body: `Time ${fmt(H.elapsed)} · Mistakes ${H.mistakes}<br>Calm score <b>${focus}</b>${xpLines(sum)}`,
     actions: [[`Next: Level ${H.level + 1}`, () => startHunt(H.level + 1), true], ['Home', () => show('home')]],
   });
 }
@@ -499,7 +517,7 @@ function refreshHome() {
   play.hidden = !!sv && sv.mode === 'level' && sv.level === data.level;
   play.classList.toggle('primary', !sv);
   const done = data.daily[todayKey()];
-  $('#btn-daily').innerHTML = `<span class="ico">☀</span> Daily${done ? ' ✓' : ''}`;
+  $('#btn-daily').textContent = `Daily ☀${done ? ' ✓' : ''}`;
 }
 
 function miniLayout(layout) {
@@ -562,14 +580,16 @@ function renderStats() {
     <div class="stat"><b>${s.matches}</b><span>Pairs matched</span></div>
     <div class="stat"><b>${s.streak}</b><span>Daily streak</span></div>
     <div class="stat"><b>${data.hunt.level - 1}</b><span>Hunts solved</span></div>
-    <div class="stat"><b>${Math.max(0, ...Object.values(data.hunt.best))}</b><span>Best focus score</span></div>
+    <div class="stat"><b>${Math.max(0, ...Object.values(data.hunt.best))}</b><span>Best Zen Hunt score</span></div>
   </div>` + LAYOUTS.filter((l) => data.best[l.id]).map((l) =>
     `<div class="item"><div class="grow"><div class="name">${l.name}</div><div class="meta">Best time</div></div><b>${fmt(data.best[l.id])}</b></div>`).join('');
 }
 
 function renderSettings() {
   const sel = $('select[data-set=theme]');
-  sel.innerHTML = THEMES.map((t) => `<option value="${t.id}" ${t.unlock > data.level ? 'disabled' : ''}>${t.name}${t.unlock > data.level ? ` (level ${t.unlock})` : ''}</option>`).join('');
+  const plv = progress.playerLevel(data.xp).level;
+  const ok = (t) => data.level >= t.unlock || plv >= t.plv;
+  sel.innerHTML = THEMES.map((t) => `<option value="${t.id}" ${ok(t) ? '' : 'disabled'}>${t.name}${ok(t) ? '' : ` (Mahjong ${t.unlock} or level ${t.plv})`}</option>`).join('');
   $$('[data-set]').forEach((el) => {
     const k = el.dataset.set;
     if (el.type === 'checkbox') el.checked = !!data.settings[k];
@@ -618,6 +638,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && cur
 // Android hardware back button (Capacitor App plugin), browser back elsewhere.
 function goBack() {
   if (modalOpen()) return closeModal();
+  if (shell.back()) return;
   if (current === 'game') return $('#g-back').click();
   if (current === 'hunt') return $('#h-back').click();
   if (current !== 'home') return show('home');
@@ -637,8 +658,17 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Ca
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
+progress.backfill(data);
+save();
+shell.init({ data, save, show, confetti, toast, sfx, buzz, current: () => current, showGmap });
+hub.init({ data, save, show, toast, openIntro: shell.openIntro, startWorkout: shell.startWorkout, timeToMidnight: shell.timeToMidnight });
 applySettings();
 show('home');
 
 // exposed for automated tests
-window.__tilebloom = { G, H, data, startMahjong, startHunt };
+window.__tilebloom = {
+  G, H, data, startMahjong, startHunt, progress, games: GAMES, shell,
+  startGame: (id, level) => shell.openIntro(id, level),
+  startWorkout: () => shell.startWorkout(),
+  show,
+};

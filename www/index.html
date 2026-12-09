@@ -4,36 +4,67 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
   <meta name="theme-color" content="#0f3d2e" />
-  <meta name="description" content="Tilebloom: relaxing mahjong solitaire and number hunt puzzles. No ads, works offline." />
-  <title>Tilebloom: Mahjong Solitaire</title>
+  <meta name="description" content="Tilebloom: daily focus training. Short games for attention, memory and quick thinking, plus mahjong solitaire. Calm, offline, ad-free." />
+  <title>Tilebloom: Focus Games &amp; Mahjong</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-512.png" />
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/games.css" />
+  <link rel="stylesheet" href="css/games/trials.css" />
+  <link rel="stylesheet" href="css/games/spin.css" />
+  <link rel="stylesheet" href="css/games/glow.css" />
+  <link rel="stylesheet" href="css/games/sum.css" />
+  <link rel="stylesheet" href="css/games/ink.css" />
+  <link rel="stylesheet" href="css/games/odd.css" />
+  <link rel="stylesheet" href="css/games/nextup.css" />
 </head>
 <body class="theme-jade">
-  <!-- HOME -->
+  <!-- HOME (hub) -->
   <section id="home" class="screen">
-    <div class="home-inner">
-      <div class="logo" aria-hidden="true">
-        <div class="logo-tile t1"></div><div class="logo-tile t2"></div>
+    <div class="hub">
+      <header id="hub-head">
+        <button id="hub-level" class="lvl-ring" aria-label="Player level"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" class="ring-bg"/><circle cx="22" cy="22" r="19" class="ring-fg" id="hub-ring"/></svg><b id="hub-plv">1</b></button>
+        <div class="hub-who"><div class="hub-rank" id="hub-rank">Seedling</div><div class="hub-next" id="hub-next">Next: Ink Clash at level 2</div></div>
+        <div class="hub-streak" id="hub-streak" aria-label="Streak"><span class="ic-slot" data-icon="flame"></span><b id="hub-streak-n">0</b></div>
+        <button class="icon-btn sm" id="btn-stats" aria-label="Statistics"><span class="ic-slot" data-icon="chart"></span></button>
+        <button class="icon-btn sm" id="btn-settings" aria-label="Settings"><span class="ic-slot" data-icon="gear"></span></button>
+      </header>
+
+      <div id="workout-card" class="card2 hero">
+        <div class="wk-top"><div><div class="h2">Today’s Focus Workout</div><div class="small" id="wk-meta">3 games · about 4 min</div></div></div>
+        <div class="wk-slots"><div class="wk-slot" id="wk-slot-0"></div><div class="wk-slot" id="wk-slot-1"></div><div class="wk-slot" id="wk-slot-2"></div></div>
+        <div class="small wk-line" id="wk-line"></div>
+        <button class="btn primary" id="btn-workout">Start workout</button>
       </div>
-      <h1>Tilebloom</h1>
-      <p class="tagline">Mahjong solitaire, calm and ad‑free</p>
-      <button class="btn primary big" id="btn-continue" hidden>Continue</button>
-      <button class="btn primary big" id="btn-play">Play <span id="home-level">Level 1</span></button>
-      <div class="row2">
-        <button class="btn" id="btn-daily"><span class="ico">☀</span> Daily</button>
-        <button class="btn" id="btn-hunt"><span class="ico">⬢</span> Number Hunt</button>
+
+      <button id="hub-focus" class="card2 focus-strip" aria-label="Focus Score">
+        <div class="fs-score"><div class="micro">Focus Score</div><div class="display" id="hub-focus-n">0</div></div>
+        <div class="fs-bars" id="hub-focus-bars"></div>
+        <div class="fs-cap" id="hub-focus-cap">Reflects your play in Tilebloom only.</div>
+      </button>
+
+      <div id="mahjong-card" class="card2 mj-card">
+        <div class="mj-head">
+          <div class="mj-art" aria-hidden="true"><div class="logo-tile t1"></div><div class="logo-tile t2"></div></div>
+          <div class="grow"><div class="h2">Mahjong Solitaire</div><div class="small" id="mj-meta">Bamboo Grove · 1 of 2,000</div></div>
+        </div>
+        <div class="mj-actions">
+          <button class="btn tonal" id="btn-continue" hidden>Continue</button>
+          <button class="btn tonal" id="btn-play">Play <span id="home-level">Level 1</span></button>
+        </div>
+        <div class="chips">
+          <button class="chip" id="btn-levels">Levels</button>
+          <button class="chip" id="btn-boards">Boards</button>
+          <button class="chip" id="btn-daily">Daily ☀</button>
+        </div>
       </div>
-      <div class="row2">
-        <button class="btn" id="btn-levels"><span class="ico">🗺</span> Levels</button>
-        <button class="btn" id="btn-boards"><span class="ico">▦</span> Boards</button>
-      </div>
-      <div class="row2">
-        <button class="btn" id="btn-stats"><span class="ico">★</span> Stats</button>
-        <button class="btn" id="btn-settings"><span class="ico">⚙</span> Settings</button>
-      </div>
+
+      <div class="micro sec-title">Focus games</div>
+      <div id="game-grid" class="game-grid"></div>
+
+      <div class="micro sec-title">Unwind</div>
+      <div id="unwind"><button class="card2 unwind-btn" id="btn-hunt"><span class="ic-slot" data-icon="zen"></span><span class="grow"><b>Zen Hunt</b><span class="small" id="zen-meta"> · Level 1</span></span><span class="small">No timer</span></button></div>
     </div>
   </section>
 
@@ -90,7 +121,7 @@
   <!-- STATS -->
   <section id="stats" class="screen hidden">
     <header class="topbar"><button class="icon-btn" data-home aria-label="Back">‹</button><div class="title-block"><div class="g-title">Statistics</div></div><span class="icon-btn"></span></header>
-    <div class="list" id="stats-list"></div>
+    <div class="list"><div id="stats-v2"></div><div id="stats-list"></div></div>
   </section>
 
   <!-- SETTINGS -->
@@ -101,12 +132,92 @@
       <label class="setting"><span>Vibration</span><input type="checkbox" data-set="haptics" /></label>
       <label class="setting"><span>Dim blocked tiles</span><input type="checkbox" data-set="freeHighlight" /></label>
       <label class="setting"><span>Corner numbers on tiles</span><input type="checkbox" data-set="cornerIndex" /></label>
+      <label class="setting"><span>Reduce motion</span><input type="checkbox" data-set="reduceMotion" /></label>
       <div class="setting"><span>Theme</span>
         <select data-set="theme"></select>
       </div>
       <button class="btn ghost danger" id="btn-reset">Reset all progress</button>
-      <p class="about">Tilebloom is free and open source. No ads, no tracking, works offline.<br />Every deal is generated to be solvable, and shuffles keep it that way.<br /><a href="privacy.html" style="color:inherit">Privacy policy</a></p>
+      <p class="about">Tilebloom: daily focus training. No ads, no tracking, works offline.<br />Every deal is generated to be solvable, and shuffles keep it that way.<br />Tilebloom is for practice and fun. It is not a medical product.<br /><a href="privacy.html" style="color:inherit">Privacy policy</a></p>
     </div>
+  </section>
+
+  <!-- FOCUS GAME: INTRO -->
+  <section id="intro" class="screen hidden">
+    <header class="topbar"><button class="icon-btn" id="intro-back" aria-label="Back">‹</button><div class="title-block"><div class="g-title" id="intro-title">Game</div></div><button class="icon-btn" id="intro-levels" aria-label="Level map"><span class="ic-slot" data-icon="map"></span></button></header>
+    <div class="scroll"><div class="card2 intro-card">
+      <div class="intro-wk small" id="intro-wk" hidden></div>
+      <div class="intro-icon" id="intro-icon"></div>
+      <div class="micro skill-tag" id="intro-skill"></div>
+      <div class="h1" id="intro-level">Level 1</div>
+      <ul class="rules" id="intro-rules"></ul>
+      <div class="intro-new" id="intro-new" hidden></div>
+      <div class="small" id="intro-best"></div>
+      <div class="small" id="intro-goal"></div>
+      <button class="btn primary big" id="intro-start">Start</button>
+    </div></div>
+  </section>
+
+  <!-- FOCUS GAME: PLAY -->
+  <section id="play" class="screen hidden">
+    <div class="hud">
+      <div class="hud-row">
+        <button class="icon-btn" id="p-pause" aria-label="Pause"><span class="ic-slot" data-icon="pause"></span></button>
+        <div class="title-block"><div class="g-title" id="p-title">Game</div></div>
+        <div class="p-score" id="p-score">0</div>
+      </div>
+      <div id="p-timer" class="p-timer" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="p-timer-fill"></div><span id="p-floater" class="p-floater"></span></div>
+      <div class="hud-row small-row">
+        <div id="p-lives" class="p-lives"></div>
+        <div id="p-prompt" class="p-prompt"></div>
+        <div id="p-progress" class="p-progress"></div>
+      </div>
+    </div>
+    <div id="p-stage"></div>
+    <div id="p-ready" class="p-ready hidden"><div><div class="h1" id="p-ready-name"></div><div class="display">Ready</div></div></div>
+    <div id="pause" class="pause hidden"><div class="card2 pause-card"><div class="h1">Paused</div>
+      <button class="btn primary big" id="pause-resume">Resume</button>
+      <button class="btn" id="pause-restart">Restart level</button>
+      <button class="btn ghost" id="pause-quit">Quit</button></div></div>
+  </section>
+
+  <!-- FOCUS GAME: RESULTS -->
+  <section id="results" class="screen hidden">
+    <div class="scroll"><div class="card2 results-card">
+      <h2 id="r-title" class="h1">Level complete</h2>
+      <div id="r-stars" class="stars"></div>
+      <div class="display" id="r-score">0</div>
+      <div class="badge-new" id="r-best" hidden>New best</div>
+      <div id="r-stats" class="r-stats"></div>
+      <div id="r-xp" class="r-xp"><div class="r-xp-label" id="r-xp-label"></div><div class="bar"><i id="r-xp-bar"></i></div></div>
+      <div class="small" id="r-focus" hidden></div>
+      <div id="r-unlock" class="small"></div>
+      <div id="r-tip" class="r-tip" hidden></div>
+      <div class="actions">
+        <button class="btn primary big" id="r-next">Next level</button>
+        <button class="btn" id="r-retry">Play again</button>
+        <button class="btn ghost" id="r-home">Home</button>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- WORKOUT COMPLETE -->
+  <section id="wdone" class="screen hidden">
+    <div class="scroll"><div class="card2 results-card">
+      <div class="wd-flame"><span class="ic-slot" data-icon="flame"></span><b id="wd-streak">1</b></div>
+      <h2 class="h1">Workout complete</h2>
+      <div id="wd-slots" class="wd-slots"></div>
+      <div id="wd-milestone" class="reward" hidden></div>
+      <div class="r-xp"><div class="r-xp-label" id="wd-xp"></div></div>
+      <div class="small" id="wd-focus"></div>
+      <div class="small" id="wd-next"></div>
+      <div class="actions"><button class="btn primary big" id="wd-home">Done</button></div>
+    </div></div>
+  </section>
+
+  <!-- PER-GAME LEVEL MAP -->
+  <section id="gmap" class="screen hidden">
+    <header class="topbar"><button class="icon-btn" id="gmap-back" aria-label="Back">‹</button><div class="title-block"><div class="g-title" id="gmap-title">Levels</div></div><span class="icon-btn"></span></header>
+    <div class="list" id="gmap-list"></div>
   </section>
 
   <!-- MODAL -->

@@ -59,7 +59,7 @@ and run `npx cap sync android && cd android && ./gradlew bundleRelease`.
    *Personal* accounts created after Nov 13, 2023 must run a **closed test with at least 12
    testers for 14 days in a row** before they can publish to production. *Organization*
    accounts (with a D-U-N-S number) currently skip this.
-2. **Create app:** name *Tilebloom: Mahjong Solitaire*, default language English (US), **Game**, **Free**.
+2. **Create app:** name *Tilebloom: Focus Games*, default language English (US), **Game**, **Free**.
 3. **App signing:** accept *Play App Signing*. Upload the first AAB and Play registers your upload key from it.
 4. **Testing → Internal testing:** create a release, upload the `.aab`, add yourself as a tester,
    install from the opt-in link, and play a few levels on a real phone.
@@ -100,8 +100,9 @@ but you'll answer extra questions.
 **Store listing:**
 - App name: `title.txt` · Short description: `short_description.txt` · Full description: `full_description.txt`
 - App icon: `images/icon.png` (512×512) · Feature graphic: `images/featureGraphic.png` (1024×500)
-- Phone screenshots: `images/phoneScreenshots/1–6.png` · Tablet: `images/tenInchScreenshots/1–6.png`
-- Category: **Games → Puzzle** (or Board) · Tags: mahjong, tile matching, solitaire, puzzle
+- Phone screenshots: `images/phoneScreenshots/1–8.png` · Tablet: `images/tenInchScreenshots/1–8.png`
+- Category: **Games → Puzzle** · Tags: brain games, focus, memory, puzzle, mahjong
+- Copy rules: describe it as focus *training* and *practice*. Never claim it raises IQ, makes you smarter or has medical benefits (Play policy on misleading claims). The app says "Tilebloom is for practice and fun. It is not a medical product."
 - Contact email: yours (required)
 
 ## 4. Before every release

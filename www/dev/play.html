@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Game dev harness</title>
+<link rel="stylesheet" href="../css/style.css"><link rel="stylesheet" href="../css/games.css">
+<style>body{display:flex;flex-direction:column;height:100vh;margin:0}#hud{font:13px monospace;padding:6px;color:#fff;background:#0008}
+#bar{height:6px;background:#ffd166}#stage{position:relative;flex:1;min-height:0;margin:6px}</style></head>
+<body class="theme-jade"><div id="hud"></div><div id="bar"></div><div id="stage"></div>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const id = q.get('game') || 'spin', level = +(q.get('level') || 1);
+const mod = (await import(`../js/games/${id}.js`)).default;
+for (const g of [id, 'trials']) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `../css/games/${g}.css`; document.head.appendChild(l); }
+const spec = mod.build(level);
+const hud = { timer: 1, secs: 0, lives: '-', progress: '', prompt: '', score: 0, result: null };
+const draw = () => { document.getElementById('hud').textContent = JSON.stringify({ id, level, d: +spec.d.toFixed(2), ...hud, timer: +hud.timer.toFixed(2), secs: +(+hud.secs).toFixed(1) }); document.getElementById('bar').style.width = hud.timer * 100 + '%'; };
+let t = 0, last = 0, playing = false, paused = false; const frames = [], starts = [];
+const api = {
+  clock: { now: () => t }, onFrame: (f) => frames.push(f), onStart: (f) => starts.push(f),
+  setTimer: (f, s) => { hud.timer = f; hud.secs = s; }, setLives: (n) => { hud.lives = n; }, setProgress: (a, b) => { hud.progress = `${a}/${b}`; },
+  setPrompt: (h) => { hud.prompt = h; }, setScore: (n) => { hud.score = n; }, floater: (txt) => console.log('floater', txt),
+  feedback: (k) => console.log('feedback', k), sound: (n) => {}, reducedMotion: q.get('rm') === '1',
+  finish: (r) => { hud.result = r; playing = false; window.result = r; draw(); },
+};
+window.spec = spec; window.api = api;
+window.pause = (p) => { paused = p; };
+window.handle = mod.mount(document.getElementById('stage'), spec, api);
+setTimeout(() => { playing = true; starts.forEach((f) => f()); }, q.get('fast') ? 0 : 500);
+function loop(ts) { const dt = Math.min(100, last ? ts - last : 16); last = ts; if (playing && !paused) { t += dt; frames.forEach((f) => f(t)); } draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script></body></html>

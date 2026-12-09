@@ -1,0 +1,56 @@
+/* Shared trial layout (DESIGN-v2 §4.0): stimulus on top, answer pad at the bottom in thumb reach. */
+.trials {
+  position: absolute; inset: 0; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: var(--sp-3, 12px);
+  padding: var(--sp-2, 8px) 0 calc(var(--sp-3, 12px) + var(--safe-bottom, 0px));
+  user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.trials .stim-wrap {
+  flex: 1 1 auto; min-height: 0; min-width: 0;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: clamp(20px, 7vh, 64px); box-sizing: border-box;
+  container-type: inline-size;
+}
+.trials .stim { max-width: 100%; max-height: 100%; display: flex; align-items: center; justify-content: center; }
+.trials .pad { flex: 0 0 auto; width: 100%; max-width: 480px; margin: 0 auto; }
+
+.pad-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3, 12px); }
+.trials .ans {
+  min-height: 64px; min-width: 0; padding: var(--sp-3, 12px) var(--sp-2, 8px);
+  border: 0; border-radius: var(--r-md, 16px);
+  background: var(--surface-2, rgba(255, 255, 255, .16)); color: var(--ink, #fff);
+  box-shadow: inset 0 0 0 1px var(--stroke, rgba(255, 255, 255, .14)), var(--shadow-1, 0 4px 0 rgba(0, 0, 0, .25));
+  font: 800 30px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform .08s, background-color .12s;
+}
+.trials .ans:active { transform: translateY(2px); }
+.trials .ans:focus-visible { outline: 3px solid var(--accent, #f2b544); outline-offset: 2px; }
+
+@media (min-height: 900px) and (min-width: 600px) {
+  .trials .pad { max-width: 560px; }
+  .trials .ans { min-height: 76px; font-size: 38px; }
+}
+
+/* feedback */
+.trials .is-good { animation: trials-pop .12s ease-out; box-shadow: 0 0 0 3px var(--good, #3ddc97); }
+.trials .ans.is-good { background: var(--good, #3ddc97); color: #06301f; }
+.trials .is-bad { animation: trials-shake .3s; box-shadow: 0 0 0 3px var(--bad, #ff6b6b); }
+.trials .ans.is-bad { background: var(--bad, #ff6b6b); color: #3a0606; }
+.trials .is-answer { outline: 3px solid var(--good, #3ddc97); outline-offset: 3px; }
+@keyframes trials-pop { 50% { transform: scale(1.12); } }
+@keyframes trials-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+body.reduce-motion .trials * { animation: none !important; transition: none !important; }
+
+/* the stimulus itself is the input (Odd Bloom): it fills the stage */
+.trials.no-pad .stim-wrap { flex: 1 1 auto; align-items: center; padding-bottom: 0; }
+.trials.no-pad .stim { width: 100%; height: 100%; }
+
+/* phone landscape: stimulus left, pad right */
+@media (max-height: 560px) and (orientation: landscape) {
+  .trials:not(.no-pad) { flex-direction: row; align-items: center; padding-bottom: var(--sp-2, 8px); }
+  .trials:not(.no-pad) .stim-wrap { align-self: stretch; align-items: center; padding-bottom: 0; }
+  .trials:not(.no-pad) .pad { width: min(46%, 380px); margin: 0; }
+  .trials .ans { font-size: 26px; }
+}

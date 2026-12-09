@@ -1,0 +1,58 @@
+/* Glow Grid (DESIGN-v2 §4.1) */
+.glow-root { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.glow-board { position: relative; }
+.glow-grid {
+  width: 100%; height: 100%; display: grid; gap: 6px;
+  grid-template-columns: repeat(var(--g), 1fr); grid-template-rows: repeat(var(--g), 1fr);
+  will-change: transform;
+}
+.glow-cell {
+  position: relative; min-width: 0; min-height: 0; padding: 0; margin: 0; border: 0;
+  border-radius: var(--r-sm, 10px); cursor: pointer;
+  background: var(--surface-2, rgba(255,255,255,.16));
+  box-shadow: inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14)), var(--shadow-1, 0 4px 0 rgba(0,0,0,.25));
+  color: #fff; display: flex; align-items: center; justify-content: center;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.glow-cell .ic { width: 44%; height: 44%; max-width: 32px; max-height: 32px; }
+.glow-root[data-phase="show"] .glow-cell, .glow-root[data-phase="flicker"] .glow-cell,
+.glow-root[data-phase="turn"] .glow-cell, .glow-root[data-phase="ready"] .glow-cell { cursor: default; }
+
+.glow-cell.glow-lit {
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent), 0 0 22px 4px var(--accent), var(--shadow-1, 0 4px 0 rgba(0,0,0,.25));
+}
+.glow-cell.glow-flick { background: transparent; box-shadow: inset 0 0 0 3px var(--accent); }
+.glow-cell.glow-good {
+  background: var(--good, #3ddc97); color: #0b3a26;
+  box-shadow: 0 0 0 2px var(--good, #3ddc97), var(--shadow-1, 0 4px 0 rgba(0,0,0,.25));
+  animation: glow-pop .12s ease-out;
+}
+.glow-cell.glow-bad {
+  background: var(--bad, #ff6b6b); color: #fff;
+  animation: glow-shake .3s;
+}
+.glow-cell.glow-missed {
+  background: transparent; color: var(--accent);
+  box-shadow: inset 0 0 0 3px var(--accent), 0 0 16px var(--accent);
+  animation: glow-blink .35s ease-in-out 2 alternate;
+}
+.glow-root.glow-perfect .glow-grid { filter: drop-shadow(0 0 10px var(--good, #3ddc97)); }
+
+.glow-badge {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: var(--accent); color: var(--accent-ink, #3a2500); box-shadow: var(--shadow-2, 0 12px 30px rgba(0,0,0,.3));
+  pointer-events: none;
+}
+.glow-badge[hidden] { display: none; }
+.glow-badge .ic { width: 40px; height: 40px; }
+.glow-badge.glow-ccw .ic { transform: scaleX(-1); }
+
+@keyframes glow-pop { 50% { transform: scale(1.12); } }
+@keyframes glow-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@keyframes glow-blink { to { opacity: .45; } }
+
+body.reduce-motion .glow-cell { transition: none; animation: none !important; }
+body.reduce-motion .glow-grid { transition: none; }
+@media (prefers-reduced-motion: reduce) { .glow-cell { transition: none; animation: none !important; } }
