@@ -21,6 +21,10 @@ const step = (msg) => console.log(`✔ ${msg}`);
 // dialogs. They take key focus and swallow the back key, so turn them off and close
 // any that are already showing before each back press.
 function quietSystemDialogs() {
+  // keep the display on and unlocked: a sleeping screen gives the WebView no layout to tap
+  try { adb('shell svc power stayon true'); } catch { /* ignore */ }
+  adb('shell input keyevent 224'); // WAKEUP
+  try { adb('shell wm dismiss-keyguard'); } catch { /* ignore */ }
   try { adb('shell settings put global hide_error_dialogs 1'); } catch { /* older images */ }
   try { adb('shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS'); } catch { /* ignore */ }
   const win = adb('shell dumpsys window windows');
@@ -33,6 +37,7 @@ function pressBack() { quietSystemDialogs(); adb('shell input keyevent 4'); }
 const resumedActivity = () => adb('shell dumpsys activity activities').match(/(?:top|m)ResumedActivity.*/)?.[0] || '';
 
 async function launchApp() {
+  quietSystemDialogs();
   adb(`shell am start -W -n ${PKG}/.MainActivity`);
   for (let i = 0; i < 60; i++) {
     if (adb(`shell pidof ${PKG}`).trim()) return;
