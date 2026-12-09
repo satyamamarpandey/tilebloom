@@ -46,7 +46,8 @@ Requires Node 24+.
 
 CI (`.github/workflows/build.yml`) runs the tests, builds the Android APK and an
 iOS Simulator build on every push, and uploads both as artifacts.
-Pushing to `main` also publishes the web version with GitHub Pages.
+To publish the web version, enable GitHub Pages (Settings → Pages → Source: GitHub Actions)
+and run the *Deploy web version to GitHub Pages* workflow.
 
 ## Open source credits
 
