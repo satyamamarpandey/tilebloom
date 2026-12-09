@@ -33,6 +33,22 @@ function quietSystemDialogs() {
     adb('shell input keyevent 111'); // ESC dismisses the dialog (= Wait)
   }
 }
+// a freshly booted emulator keeps Google Play services busy for minutes; on a starved CPU they ANR and
+// Android kills every app bound to them (WebView fonts come from their provider), so wait for calm first
+async function settle(maxMs = 180000) {
+  const t0 = Date.now();
+  for (;;) {
+    let load = 99;
+    try { load = parseFloat(adb('shell cat /proc/loadavg').split(' ')[0]); } catch { /* ignore */ }
+    if (load < 3 || Date.now() - t0 > maxMs) { console.log(`  emulator load ${load} after ${Math.round((Date.now() - t0) / 1000)}s`); return; }
+    await sleep(5000);
+  }
+}
+// true when Android itself killed our process (system pressure), as opposed to the app crashing
+function killedBySystem() {
+  try { return new RegExp(`Killing \\d+:${PKG.replace(/\./g, '\\.')}/\\S+ \\(adj \\d+\\): (depends on provider|bg anr|lowmem|empty)`).test(adb('logcat -d -b main,system')); }
+  catch { return false; }
+}
 function pressBack() { quietSystemDialogs(); adb('shell input keyevent 4'); }
 const resumedActivity = () => adb('shell dumpsys activity activities').match(/(?:top|m)ResumedActivity.*/)?.[0] || '';
 
@@ -285,7 +301,18 @@ async function releaseSuite() {
 
 // keep the process alive while waiting on the device (a pending promise alone would let Node exit silently)
 const keepAlive = setInterval(() => {}, 1000);
-(mode === 'release' ? releaseSuite() : debugSuite()).then(
+const suite = mode === 'release' ? releaseSuite : debugSuite;
+(async () => {
+  await settle();
+  try { await suite(); }
+  catch (e) {
+    if (!killedBySystem()) throw e;
+    console.log(`  Android killed the app for system reasons (${e.message}); settling and running the ${mode} suite again`);
+    try { fs.writeFileSync(`${OUT}/logcat-${mode}-attempt1.txt`, adb('logcat -d')); } catch {}
+    await settle();
+    await suite();
+  }
+})().then(
   () => { console.log(`\nAll ${mode} device checks passed.`); process.exit(0); },
   (e) => {
     console.error(e);
