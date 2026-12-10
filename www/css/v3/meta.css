@@ -51,7 +51,7 @@
 .t-medal .medal { width: 52px; height: auto; filter: drop-shadow(0 3px 4px rgba(0,0,0,.3)); }
 .trophy.locked .t-medal .medal { filter: none; }
 .t-name { font-size: calc(13px * var(--fs, 1)); line-height: 1.2; font-weight: 800; text-align: center;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  max-width: 100%; overflow-wrap: break-word; text-wrap: balance; }
 .trophy.locked .t-name { color: var(--muted, rgba(255,255,255,.78)); }
 .t-date, .t-prog { font-size: calc(11px * var(--fs, 1)); font-weight: 700; color: var(--faint, rgba(255,255,255,.56)); font-variant-numeric: tabular-nums; }
 .trophy .t-bar { width: 72%; margin-top: auto; }

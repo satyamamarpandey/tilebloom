@@ -94,6 +94,10 @@
 #journey > .topbar .title-block, #trophies > .topbar .title-block, #stats > .topbar .title-block { text-align: left; padding-left: 4px; }
 #journey > .topbar .g-title, #trophies > .topbar .g-title, #stats > .topbar .g-title { font-size: calc(26px * var(--fs)); letter-spacing: -.01em; }
 
+/* screen titles wrap onto a second line (balanced) instead of an ellipsis: long titles, wide system
+   fonts and Extra large text. The Mahjong and Number Hunt in-game bars keep their one-line title. */
+.screen:not(#game):not(#hunt) > .topbar .g-title { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; overflow-wrap: break-word; text-wrap: balance; }
+
 /* #btn-stats left the hub header: close its grid column on narrow phones */
 @media (max-width: 359px) {
   #hub-head { grid-template-columns: 48px minmax(0, 1fr) auto 44px; }

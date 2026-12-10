@@ -54,9 +54,9 @@
 .wk-state { position: absolute; right: -2px; bottom: -2px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--good); color: #053; box-shadow: 0 0 0 2px var(--sheet); }
 .wk-state:not(.done) { display: none; }
 .wk-state .ic { width: 14px; height: 14px; stroke-width: 3; }
-.wk-name { font-size: calc(12px * var(--fs)); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.wk-name { font-size: calc(12px * var(--fs)); font-weight: 700; line-height: 1.2; max-width: 100%; overflow-wrap: break-word; text-wrap: balance; }
 .wk-slot .stars-sm { margin-top: -2px; }
-.wk-week-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.wk-week-row { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
 .wk-week { display: flex; gap: 4px; }
 .day.dmini { width: 20px; height: 20px; }
 .day.dmini .ic { width: 12px; height: 12px; }
@@ -87,6 +87,12 @@
 .mj-card .chips { flex-wrap: wrap; }
 .mj-card .chip { flex: 1 1 76px; min-width: 0; padding: 8px 10px; }
 .mj-card .chip .ic { width: 18px; height: 18px; }
+/* 320 px phones: a smaller tile pair so "Mahjong Solitaire" and its chapter line keep to one line each
+   with wide system fonts, which keeps Play above the fold (§3.1) */
+@media (max-width: 359px) {
+  .mj-head { gap: 10px; }
+  .mj-art { zoom: .74; }
+}
 
 /* ---------------------------------------------------------------- focus strip */
 .focus-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; row-gap: 4px; width: 100%; padding: 12px 16px; }
@@ -120,7 +126,8 @@
 .gc-ring.crown { color: var(--star); }
 .gc-ring.crown .ic { width: 26px; height: 26px; }
 .gc-name { font-weight: 800; font-size: calc(16px * var(--fs)); line-height: 1.2; }
-.gc-skill { display: inline-flex; align-items: center; gap: 4px; font-size: calc(11px * var(--fs)); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); }
+.gc-skill { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font-size: calc(11px * var(--fs)); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink); overflow-wrap: anywhere; }
+.gc-skill .ic-wrap { flex: none; }
 .gc-skill .ic { width: 13px; height: 13px; color: var(--skc); }
 .gc-level { margin-top: 8px; font-size: calc(13px * var(--fs)); font-weight: 700; line-height: 1.3; }
 .gc-stage { font-size: calc(12px * var(--fs)); font-weight: 600; color: var(--muted); line-height: 1.3; }
@@ -147,7 +154,8 @@ html[data-contrast="high"] .gcard.locked { outline: 2px dashed var(--stroke); ou
 }
 @media (max-width: 359px) {
   .day.dmini { width: 18px; height: 18px; }
-  .wk-week { gap: 3px; }
+  .wk-week { gap: 2px; }
+  .wk-week-row { column-gap: 4px; }
   .hub-streak { padding: 0 10px; }
 }
 
