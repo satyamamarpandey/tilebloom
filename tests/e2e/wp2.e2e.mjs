@@ -1,0 +1,164 @@
+// End-to-end checks for WP2 · hub and session flow (DESIGN-v3 §11, WP2 acceptance).
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { serve, launch } from './harness.mjs';
+
+let srv, browser;
+before(async () => { srv = await serve(); browser = await launch(); });
+after(async () => { await browser.close(); srv.server.close(); });
+
+const FRESH = { tutorialDone: true, settings: { sound: false, haptics: false, theme: 'jade' } };
+
+async function openAt(w, h, seed = FRESH, { reduce = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, reducedMotion: reduce ? 'reduce' : 'no-preference' });
+  const page = await ctx.newPage();
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
+  await page.addInitScript((s) => { if (!localStorage.getItem('tilebloom.v1')) localStorage.setItem('tilebloom.v1', JSON.stringify(s)); }, seed);
+  await page.goto(srv.url);
+  await page.waitForSelector('#home:not(.hidden)');
+  return page;
+}
+const close = (page) => page.context().close();
+const noErrors = (page) => assert.deepEqual(page.errors, [], 'no console/page errors');
+const rect = (page, sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, b: r.bottom, r: r.right }; }, sel);
+const inside = async (page, sel, w, h) => {
+  const r = await rect(page, sel);
+  assert.ok(r.w > 0 && r.h > 0 && r.x >= 0 && r.y >= 0 && r.r <= w + 0.5 && r.b <= h + 0.5, `${sel} inside ${w}x${h}: ${JSON.stringify(r)}`);
+};
+
+async function passSum(page, level) {
+  await page.evaluate((l) => { const T = window.__tilebloom; T.data.xp = Math.max(T.data.xp, 0); T.startGame('sum', l); T.shell.begin(); }, level);
+  for (let g = 0; g < 200; g++) {
+    if ((await page.evaluate(() => window.__tilebloom.shell.state.phase)) !== 'play') break;
+    await page.evaluate(() => { const el = window.__tilebloom.shell.state.handle?.debug.answerEl(); if (el) el.click(); });
+    await page.waitForTimeout(40);
+  }
+  await page.waitForSelector('#results:not(.hidden)');
+}
+
+test('fresh hub: Play button above the fold at 320x658; campaign line on game cards', async () => {
+  const page = await openAt(320, 658);
+  const r = await rect(page, '#btn-play');
+  assert.ok(r.b <= 598, `#btn-play bottom ${r.b}`);
+  const card = await page.textContent('#card-spin');
+  assert.match(card, /of 200|Stage \d+/);
+  assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
+  noErrors(page); await close(page);
+});
+
+test('intro, results and workout-done primary buttons fit in landscape and small phones', async () => {
+  for (const [w, h] of [[640, 360], [844, 390], [320, 568]]) {
+    const page = await openAt(w, h);
+    await page.evaluate(() => { window.__tilebloom.data.xp = 4000; window.__tilebloom.startGame('glow', 41); });
+    await page.waitForSelector('#intro:not(.hidden)');
+    if (w === 320) assert.match(await page.textContent('#intro'), /New at this level/);
+    await inside(page, '#intro-start', w, h);
+    await page.evaluate(() => window.__tilebloom.shell.back && window.__tilebloom.show('home'));
+    if (w !== 320) {
+      await passSum(page, 1);
+      await inside(page, '#r-next', w, h);
+      await page.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ streak: 2, milestone: 0, xp: 120, levelUp: 0, unlocked: [] }));
+      await page.waitForSelector('#wdone:not(.hidden)');
+      await inside(page, '#wd-home', w, h);
+    }
+    noErrors(page); await close(page);
+  }
+});
+
+test('tablet: Sum Sprint answers and Spin board are centred in the stage', async () => {
+  for (const [w, h] of [[768, 1024], [1024, 1366]]) {
+    const page = await openAt(w, h);
+    const centre = (sel) => page.evaluate((s) => {
+      const st = document.querySelector('#p-stage').getBoundingClientRect();
+      const rs = [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect());
+      const el = { top: Math.min(...rs.map((r) => r.top)), bottom: Math.max(...rs.map((r) => r.bottom)), left: Math.min(...rs.map((r) => r.left)), right: Math.max(...rs.map((r) => r.right)) };
+      return { dy: Math.abs((el.top + el.bottom) / 2 - (st.top + st.bottom) / 2) / st.height, dx: Math.abs((el.left + el.right) / 2 - (st.left + st.right) / 2) / st.width };
+    }, sel);
+    await page.evaluate(() => { const T = window.__tilebloom; T.data.xp = 4000; T.startGame('sum', 12); T.shell.begin(); });
+    await page.waitForTimeout(600);
+    const s = await centre('#p-stage .stim, #p-stage .pad');
+    assert.ok(s.dy <= 0.12, `sum group off-centre ${JSON.stringify(s)}`);
+    await page.evaluate(() => { const T = window.__tilebloom; T.shell.pause(); T.show('home'); T.startGame('spin', 12); T.shell.begin(); });
+    await page.waitForTimeout(600);
+    const b = await centre('#p-stage .spin-wrap svg');
+    assert.ok(b.dy <= 0.04 && b.dx <= 0.04, `spin board off-centre ${JSON.stringify(b)}`);
+    noErrors(page); await close(page);
+  }
+});
+
+test('results: Next clickable at once, XP bar starts at pre-session fraction, level-up and unlock appear', async () => {
+  const page = await openAt(390, 844);
+  await page.evaluate(() => { window.__tilebloom.data.xp = 95; });
+  await passSum(page, 1);
+  const first = await page.evaluate(() => {
+    const bar = document.querySelector('#r-xp-bar');
+    const w = parseFloat(bar.style.width) / 100;
+    const n = document.querySelector('#r-next').getBoundingClientRect();
+    const top = document.elementsFromPoint(n.x + n.width / 2, n.y + n.height / 2)[0];
+    return { w, from: window.__tilebloom.shell.state.xpFrom, hit: !!top.closest('#r-next') };
+  });
+  assert.ok(first.hit, 'nothing covers #r-next');
+  assert.ok(Math.abs(first.w - first.from) < 0.02, `first-frame bar ${first.w} vs ${first.from}`);
+  await page.waitForTimeout(3000);
+  assert.match(await page.textContent('#r-xp-label'), /Level up/);
+  assert.equal(await page.isVisible('#r-level'), true);
+  noErrors(page); await close(page);
+});
+
+test('fail state shows progress ring and Try again', async () => {
+  const page = await openAt(390, 844);
+  await page.evaluate(() => { const T = window.__tilebloom; T.startGame('spin', 3); T.shell.begin(); });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => window.__tilebloom.shell.state.handle.debug.setTimeLeft(0.1));
+  await page.waitForSelector('#results:not(.hidden)');
+  assert.equal(await page.isVisible('#r-progress'), true);
+  assert.equal(await page.isVisible('#r-stars'), false);
+  assert.match(await page.textContent('#r-next'), /Try again/);
+  noErrors(page); await close(page);
+});
+
+test('reduced motion: results are final immediately', async () => {
+  const page = await openAt(390, 844, { ...FRESH, settings: { ...FRESH.settings, reduceMotion: true } }, { reduce: true });
+  await passSum(page, 1);
+  await page.waitForTimeout(100);
+  const r = await page.evaluate(() => {
+    const score = window.__tilebloom.shell.state.result?.score ?? window.__tilebloom.shell.state.score;
+    const long = document.getAnimations().filter((a) => {
+      const t = a.effect?.target; const d = a.effect?.getComputedTiming().duration;
+      return t && t.closest && t.closest('#results') && typeof d === 'number' && d > 150;
+    }).length;
+    return { text: document.querySelector('#r-score').textContent, score, long };
+  });
+  assert.equal(r.long, 0, 'no long animations on #results');
+  if (r.score != null) assert.ok(r.text.includes(String(r.score)), `score ${r.text} vs ${r.score}`);
+  noErrors(page); await close(page);
+});
+
+test('workout complete shows week strip and final streak', async () => {
+  const page = await openAt(390, 844);
+  await page.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ streak: 4, milestone: 0, xp: 120, levelUp: 0, unlocked: [] }));
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator('#wd-week .day').count(), 7);
+  assert.match(await page.textContent('#wd-streak'), /^\s*\d+\s*$/);
+  noErrors(page); await close(page);
+});
+
+test('coach mode: clock frozen until first tap, bubble then hides', async () => {
+  const page = await openAt(390, 844);
+  await page.evaluate(() => { const T = window.__tilebloom; T.shell.openIntro('spin', 1, { coach: true }); T.shell.begin(); });
+  await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
+  assert.equal(await page.isVisible('#coach'), true);
+  const t0 = await page.evaluate(() => window.__tilebloom.shell.state.handle.debug.timeLeft());
+  await page.waitForTimeout(1000);
+  const t1 = await page.evaluate(() => window.__tilebloom.shell.state.handle.debug.timeLeft());
+  assert.ok(Math.abs(t1 - t0) < 0.05, `frozen ${t0} -> ${t1}`);
+  const p = await page.evaluate(() => { const d = window.__tilebloom.shell.state.handle.debug; return d.pos(d.next()); });
+  await page.touchscreen.tap(p.x, p.y);
+  await page.waitForTimeout(600);
+  const t2 = await page.evaluate(() => window.__tilebloom.shell.state.handle.debug.timeLeft());
+  assert.ok(t2 < t1, `clock running ${t1} -> ${t2}`);
+  assert.equal(await page.isVisible('#coach'), false);
+  noErrors(page); await close(page);
+});

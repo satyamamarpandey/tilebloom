@@ -49,6 +49,28 @@ export const sfx = {
   levelUp() { if (enabled) [392, 523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.08, 0.28, 'triangle', 0.1)); },
   fail() { if (enabled) { tone(392, 0, 0.3, 'sine', 0.1); tone(294, 0.18, 0.4, 'sine', 0.1); } },
   go() { if (enabled) tone(988, 0, 0.12, 'sine', 0.1); },
+  // v3 (DESIGN-v3 §1.6)
+  tabTick() { if (enabled) tone(1560, 0, 0.03, 'triangle', 0.035); },
+  count(i = 0) { if (enabled) tone(1200 + 40 * Math.min(i, 8), 0, 0.025, 'triangle', 0.025); },
+  fill() {
+    const c = enabled && ac();
+    if (!c) return;
+    const t = c.currentTime;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(330, t);
+    o.frequency.exponentialRampToValueAtTime(880, t + 0.6);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.06, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.62);
+    o.connect(g).connect(c.destination);
+    o.start(t);
+    o.stop(t + 0.65);
+  },
+  stage() { if (enabled) [523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.1, 0.3, 'triangle', 0.11)); },
+  campaign() { if (enabled) [392, 523, 659, 784, 659, 784, 1046, 1318].forEach((f, i) => tone(f, i * 0.12, i === 7 ? 0.7 : 0.3, 'triangle', 0.11)); },
+  badge() { if (enabled) { tone(1046, 0, 0.18, 'sine', 0.11); tone(1568, 0.1, 0.32, 'sine', 0.1); } },
+  quest() { if (enabled) { tone(1318, 0, 0.5, 'sine', 0.09); tone(2637, 0, 0.25, 'sine', 0.025); } },
 };
 
 // Haptics: the native Capacitor plugin on phones, vibrate() on the web.

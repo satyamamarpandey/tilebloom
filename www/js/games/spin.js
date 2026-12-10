@@ -168,13 +168,24 @@ function mount(stage, spec, api) {
 
   let started = false, done = false, destroyed = false;
   let next = 1, found = 0, wrong = 0, combo = 0, adj = 0, lastTick = null, score = 0;
-  const T = () => api.clock.now() / 1000;
+  // Coach mode (DESIGN-v3 §7.3, level 1 of the guided first workout): the clock and the spin wait
+  // for the first correct tap. While waiting, game time stays at 0.
+  const coach = !!api.coach && spec.level === 1;
+  let waiting = coach, tOff = 0;
+  const T = () => {
+    const raw = api.clock.now() / 1000;
+    if (waiting) tOff = raw;
+    return raw - tOff;
+  };
+  function coachMark() {
+    for (const o of toks) o.g.classList.toggle('coach', coach && !o.tk.ghost && !o.found && o.tk.n === next && next <= 3);
+  }
   const timeLeft = () => Math.min(limit, Math.max(0, limit - T() + adj));
 
-  // ---- sizing: square of side min(w, h, 560), centred
+  // ---- sizing: square of side min(w, h, 600), centred (DESIGN-v3 §2.4)
   function size() {
     const r = wrap.getBoundingClientRect();
-    const S = Math.max(0, Math.floor(Math.min(r.width, r.height, 560)));
+    const S = Math.max(0, Math.floor(Math.min(r.width, r.height, 600)));
     svg.setAttribute('width', S);
     svg.setAttribute('height', S);
   }
@@ -264,6 +275,7 @@ function mount(stage, spec, api) {
     if (best < 0) return;
     const o = toks[best];
     if (!o.tk.ghost && o.tk.n === next) {
+      if (waiting) { waiting = false; if (api.coachDone) api.coachDone(); }
       o.found = true;
       o.g.classList.add('spin-found');
       flash(o, 'spin-pop', 0.15);
@@ -275,10 +287,12 @@ function mount(stage, spec, api) {
         api.floater('+1s', 'good');
       }
       score = scoreOf(spec, found, 0, false, wrong);
+      if (coach) coachMark();
       hud();
       if (found === N) end(true);
     } else {
-      wrong++; combo = 0; adj -= 2;
+      wrong++; combo = 0;
+      if (!waiting) adj -= 2; // the clock has not started yet in coach mode
       flash(o, 'spin-shake', 0.3);
       api.feedback('bad');
       score = scoreOf(spec, found, 0, false, wrong);
@@ -300,6 +314,7 @@ function mount(stage, spec, api) {
 
   draw(0);
   hud();
+  if (coach) { coachMark(); if (api.coachHint) api.coachHint('Tap 1, then 2, then 3 …'); }
 
   const posOf = (n) => {
     const i = spec.tokens.findIndex((tk) => !tk.ghost && tk.n === n);
