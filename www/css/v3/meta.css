@@ -30,25 +30,6 @@
 #quests .quest.done .q-text { color: var(--muted, rgba(255,255,255,.78)); }
 #quests .q-foot { color: var(--faint, rgba(255,255,255,.56)); font-size: calc(12px * var(--fs, 1)); }
 
-/* ------------------------------------------------------------ week dots + weekly goal */
-.wk-week-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.wk-week, .wd-week { display: flex; gap: 4px; align-items: flex-start; }
-.wd-week { justify-content: center; margin: 4px 0; }
-.wk-week .wk-d, .wd-week .wk-d { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 22px; }
-.wk-week .day, .wd-week .day { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--glass-3, rgba(255,255,255,.12)); color: #05301f; box-shadow: none; opacity: 1; }
-.wd-week .day { width: 28px; height: 28px; }
-.wk-week .day .ic, .wd-week .day .ic { width: 12px; height: 12px; stroke-width: 3.2; }
-.wd-week .day .ic { width: 16px; height: 16px; }
-.wk-week .day.done, .wd-week .day.done { background: var(--good, #3ddc97); }
-.wk-week .day.rain, .wd-week .day.rain { background: #9fd3ff; }
-.wk-week .day.today, .wd-week .day.today { box-shadow: 0 0 0 2px var(--accent, #3ddc97); }
-.wk-week .day.future, .wd-week .day.future { background: transparent; box-shadow: inset 0 0 0 1.5px var(--stroke, rgba(255,255,255,.14)); }
-.wk-week .day.today.future, .wd-week .day.today.future { box-shadow: 0 0 0 2px var(--accent, #3ddc97); }
-.wk-l { font-size: 10px; line-height: 12px; font-weight: 800; color: var(--faint, rgba(255,255,255,.56)); }
-#wk-goal { font-weight: 700; color: var(--muted, rgba(255,255,255,.78)); }
-.wd-week .day.today { animation: tb-pop var(--t-slow, 320ms) var(--spring, ease) both; }
-
 /* ------------------------------------------------------------ trophies screen */
 #trophies .list { width: min(560px, 100%); }
 .trophy-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-content: start; }
@@ -106,7 +87,6 @@ html[data-contrast="high"] .trophy.locked { box-shadow: none; outline: 2px dashe
   .t-medal .medal { width: 46px; }
   #quests .quest { gap: 8px; padding: 8px; }
   #quests .q-ic { flex-basis: 30px; width: 30px; height: 30px; }
-  .wk-week { gap: 2px; }
 }
 
 /* ------------------------------------------------------------ result chips + records */
@@ -116,14 +96,6 @@ html[data-contrast="high"] .trophy.locked { box-shadow: none; outline: 2px dashe
   font-size: calc(13px * var(--fs, 1)); font-weight: 800; color: var(--ink, #fff); animation: tb-pop var(--t-slow, 320ms) var(--spring, ease) both; }
 .r-chip .ic { width: 18px; height: 18px; color: var(--good, #3ddc97); }
 .r-chip .medal { width: 20px; height: auto; }
-#records .rec-title { margin: 6px 0 2px; color: var(--muted, rgba(255,255,255,.78)); }
-#records .rec-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0;
-  border-bottom: 1px solid var(--stroke, rgba(255,255,255,.14)); font-size: calc(14px * var(--fs, 1)); }
-#records .rec-row:last-child { border-bottom: 0; }
-#records .rec-row span { color: var(--muted, rgba(255,255,255,.78)); }
-#records .rec-row b { font-variant-numeric: tabular-nums; }
-#records .rec-row small { color: var(--faint, rgba(255,255,255,.56)); font-weight: 700; }
-
 /* ------------------------------------------------------------ toasts: never intercept input */
 #toasts { pointer-events: none; }
 #toasts, #toasts * { pointer-events: none !important; }

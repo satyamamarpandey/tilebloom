@@ -59,7 +59,7 @@ function show(id) {
   $$('#tabbar [data-tab]').forEach((b) => { if (b.dataset.tab === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (id === 'home') { refreshHome(); hub.render(); }
   if (id === 'boards') renderBoardList();
-  if (id === 'levels') renderLevels();
+  if (id === 'levels') { if (from === 'journey') levelsFrom = 'journey'; else if (from !== 'game') levelsFrom = 'home'; renderLevels(); }
   if (id === 'stats') { hub.renderStats(); renderStats(); }
   if (id === 'settings') { renderSettings(); settings2.render(); }
   if (id === 'journey') journey.renderJourney();
@@ -96,10 +96,16 @@ function modal({ title, body = '', stars = null, actions }) {
 const closeModal = () => $('#modal').classList.add('hidden');
 const modalOpen = () => !$('#modal').classList.contains('hidden');
 
+// Confetti (DESIGN-v3 §1.5): at most 60 pieces in the theme accent plus the five skill colours.
+const CONFETTI_MAX = 60;
 function confetti() {
+  if (data.settings.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const box = $('#confetti');
-  const colors = ['#f2b544', '#e0457b', '#45c4ff', '#17804a', '#c62f2b', '#8b4fc6'];
-  for (let i = 0; i < 80; i++) {
+  const cs = getComputedStyle(document.body);
+  const colors = ['--accent', '--sk-attention', '--sk-memory', '--sk-speed', '--sk-flex', '--sk-logic']
+    .map((v) => cs.getPropertyValue(v).trim()).map((c, i) => c || ['#f2b544', '#6fd3ff', '#c4a5ff', '#ffc266', '#ff9cc7', '#5fe3ab'][i]);
+  const room = CONFETTI_MAX - box.querySelectorAll(':scope > i:not(.spark)').length;
+  for (let i = 0; i < room; i++) {
     const p = document.createElement('i');
     p.style.left = Math.random() * 100 + 'vw';
     p.style.background = colors[i % colors.length];
@@ -107,7 +113,8 @@ function confetti() {
     p.style.animationDelay = Math.random() * 0.5 + 's';
     box.appendChild(p);
   }
-  setTimeout(() => (box.innerHTML = ''), 4500);
+  clearTimeout(confetti.t);
+  confetti.t = setTimeout(() => box.querySelectorAll(':scope > i:not(.spark)').forEach((p) => p.remove()), 4500);
 }
 
 function applySettings() {
@@ -718,7 +725,7 @@ $('#theme-swatches').addEventListener('click', (e) => {
 });
 $('#btn-reset').onclick = () => modal({
   title: 'Reset all progress?', body: 'Levels, stars, stats and best times will be erased.',
-  actions: [['Erase everything', () => { const s = reset(); Object.assign(data, s); applySettings(); show('home'); toast('Progress reset'); }, true], ['Cancel']],
+  actions: [['Erase everything', () => { const s = reset(); Object.assign(data, s); progress.backfill(data); meta.migrate(data); save(); applySettings(); show('home'); toast('Progress reset'); }, true], ['Cancel']],
 });
 
 function confirmLeaveSaved(go) {
@@ -740,7 +747,11 @@ $('#btn-daily').onclick = () => {
 };
 $('#btn-hunt').onclick = () => startHunt(data.hunt.level);
 $('#btn-boards').onclick = () => show('boards');
-$('#btn-levels').onclick = () => show('levels');
+// #levels returns to the Journey tab when it was opened from there (WP3)
+let levelsFrom = 'home';
+$('#btn-levels').onclick = () => { levelsFrom = 'home'; show('levels'); };
+$('#levels [data-home]').removeAttribute('data-home');
+$('#levels .topbar .icon-btn').onclick = () => show(levelsFrom === 'journey' ? 'journey' : 'home');
 $('#btn-stats').onclick = () => show('stats');
 $('#tab-home').onclick = () => show('home');
 $('#tab-journey').onclick = () => show('journey');
@@ -756,10 +767,12 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && cur
 
 // Android hardware back button (Capacitor App plugin), browser back elsewhere.
 function goBack() {
+  if (onboard.opened()) return onboard.back();
   if (modalOpen()) return closeModal();
   if (shell.back()) return;
   if (current === 'game') return $('#g-back').click();
   if (current === 'hunt') return $('#h-back').click();
+  if (current === 'levels' && levelsFrom === 'journey') return show('journey');
   if (current !== 'home') return show('home');
   try { AppPlugin?.exitApp(); } catch { /* web */ }
 }
@@ -781,7 +794,7 @@ fillIcons(document);
 progress.backfill(data);
 meta.migrate(data);
 save();
-shell.init({ data, save, show, confetti, toast, sfx, buzz, current: () => current, showGmap });
+shell.init({ data, save, show, confetti, toast, sfx, buzz, current: () => current, showGmap, applySettings, playMahjong: () => $('#btn-play').click() });
 hub.init({ data, save, show, toast, openIntro: shell.openIntro, startWorkout: shell.startWorkout, timeToMidnight: shell.timeToMidnight });
 // shared env for the v3 feature modules (they talk to each other through events.js)
 const v3env = {
@@ -807,3 +820,5 @@ window.__tilebloom = {
   events, campaigns, meta, achievements, quests, rate, remind, backup, native, onboard,
   journey, trophies, share, settings2,
 };
+// the mutable facade, so tests can stub requestReview / share / notifPermission (WP5)
+window.__tilebloom.native = native.api;

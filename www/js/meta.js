@@ -1,5 +1,5 @@
 // Meta progress: migration, event subscriber (sessions, quests, weekly goal, stages, badges), records,
-// and the WP4 views (#quests, #wk-week, #wk-goal, #wd-week, #wd-goal, #records fallback, #toasts).
+// and the WP4 views (#quests, #trophy-grid via trophies.js, #toasts); helpers for the WP2-rendered week, badges and records.
 // DESIGN-v3 §6, §9.2, §9.3. Owner: WP4. Nothing touches window/document at import time, so the pure
 // parts (migrate, handleSession, handleWorkout, records) run under node --test.
 import * as P from './progress.js';
@@ -250,34 +250,7 @@ export function weekGoalText(data, day = P.today(), long = false) {
   if (long) return wp.done >= wp.target ? `Weekly goal reached: ${wp.done} of ${wp.target} workouts this week` : `${wp.done} of ${wp.target} workouts this week`;
   return wp.done >= wp.target ? `Weekly goal ${n} / ${wp.target} · done` : `Weekly goal ${n} / ${wp.target}`;
 }
-// #wk-week + #wk-goal on the hub Today card
-export function renderWeek() {
-  if (!env) return;
-  const wk = $('#wk-week'), goal = $('#wk-goal');
-  if (wk) { wk.innerHTML = weekDotsHtml(env.data); wk.setAttribute('role', 'group'); wk.setAttribute('aria-label', 'This week'); }
-  if (goal) goal.textContent = weekGoalText(env.data);
-  const row = wk && wk.closest('.wk-week-row');
-  if (row) row.hidden = false;
-}
-// Workout complete: #wd-week (7 dots) and #wd-goal. Fills only when empty or still showing our last render.
-const mine = new Map(); // element id -> html we wrote last
-function fillOwned(id, html) {
-  const el = $('#' + id);
-  if (!el) return null;
-  const cur = el.innerHTML.trim();
-  if (cur && cur !== mine.get(id)) return null; // another package rendered it
-  el.innerHTML = html;
-  mine.set(id, el.innerHTML.trim());
-  return el;
-}
-export function renderWorkoutDone() {
-  if (!env) return;
-  const w = fillOwned('wd-week', weekDotsHtml(env.data));
-  if (w) { w.hidden = false; w.setAttribute('role', 'group'); w.setAttribute('aria-label', 'This week'); }
-  const g = fillOwned('wd-goal', esc(weekGoalText(env.data, P.today(), true)));
-  if (g) g.hidden = false;
-}
-// Chips for #r-badges (WP2 may call this; shell.renderResults owns the element).
+// Chips for #r-badges (shell.renderResults owns the element and calls this).
 export function badgeChips(o = outcome) {
   const chips = [];
   for (const b of o.badges) chips.push(`<span class="r-chip r-chip-badge" data-ach="${b.id}">${medal(b.id, true, 22)}<span>Badge · ${esc(b.name)}</span></span>`);
@@ -286,12 +259,7 @@ export function badgeChips(o = outcome) {
   if (o.week) chips.push(`<span class="r-chip r-chip-quest">${svg(QI.calendar)}<span>Weekly goal · +${o.week.xp} XP</span></span>`);
   return chips.join('');
 }
-function renderResultBadges() {
-  const html = badgeChips();
-  const el = fillOwned('r-badges', html);
-  if (el) el.hidden = !html;
-}
-// #records card: data for WP2's stats renderer; filled here only when nothing else did.
+// Records and totals as rows (hub.js renders the #records card itself from records()).
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 export function recordsHtml(data) {
   const r = records(data);
@@ -310,10 +278,6 @@ export function recordsHtml(data) {
     + row('Sessions played', fmtN(r.totals.sessions))
     + row('Days played', fmtN(r.totals.playDays));
   return h;
-}
-function renderRecords() {
-  const el = fillOwned('records', recordsHtml(env.data));
-  if (el) el.hidden = false;
 }
 
 // ---------------------------------------------------------------- toasts (#toasts, pointer-events: none)
@@ -376,14 +340,11 @@ export function init(e) {
     outcome.grants = [];
     updateDot();
   });
-  env.events.on('screen', ({ id }) => {
-    if (id === 'home') { renderQuests(); renderWeek(); }
-    if (id === 'stats') renderRecords();
-  });
-  env.events.on('results-shown', () => renderResultBadges());
-  env.events.on('wdone-shown', () => renderWorkoutDone());
+  // #quests and #trophy-grid are rendered here. #wk-week, #wk-goal, #wd-week, #wd-goal, #r-badges
+  // and #records are rendered by hub.js / shell.js (WP2) from the helpers in this module.
+  env.events.on('screen', ({ id }) => { if (id === 'home') renderQuests(); });
   // the hub is already showing when init runs from app.js
-  if (env.current && env.current() === 'home') { renderQuests(); renderWeek(); }
+  if (env.current && env.current() === 'home') renderQuests();
   updateDot();
 }
 export const _env = () => env;

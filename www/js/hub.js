@@ -295,7 +295,8 @@ function recordsHTML(data) {
   const fastest = r.fastestMahjong || (bestTimes.length ? Math.min(...bestTimes) : null);
   const cell = (ic, label, value) => `<div class="rec well"><span class="ic-wrap">${icon(ic)}</span><span class="rec-l">${label}</span><b>${value}</b></div>`;
   const scores = GAMES.map((g) => {
-    const best = (r.bestScores || {})[g.id] ?? Math.max(0, ...Object.values(data.games[g.id].best || {}));
+    const bs = (r.bestScores || {})[g.id];
+    const best = bs && typeof bs === 'object' ? bs.score || 0 : bs ?? Math.max(0, ...Object.values(data.games[g.id].best || {}));
     return `<div class="rec-row"><span class="ic-wrap" style="color:var(--sk-${g.skill})">${g.icon}</span><span class="grow">${esc(g.name)}</span><b>${fmtN(best)}</b></div>`;
   }).join('');
   return `<div class="h2">Records</div>

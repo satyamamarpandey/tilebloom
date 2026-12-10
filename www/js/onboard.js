@@ -60,7 +60,7 @@ function go(n) {
   const last = idx === CARDS.length - 1;
   $('#ob-next').hidden = last;
   $('#ob-start').hidden = !last;
-  (last ? $('#ob-start') : $('#ob-next')).focus({ preventScroll: true });
+  (last ? $('#ob-start') : $('#ob-next')).focus({ preventScroll: true, focusVisible: false });
 }
 
 // Opens the overlay. opts.tour: from Settings → "Replay the welcome tour" (#ob-start reads "Done").
@@ -153,6 +153,7 @@ function renderWhatsNew() {
   const box = $('#whatsnew');
   if (!box) return;
   const v3 = env.data.v3;
+  if (v3.seenVersion !== APP_VERSION && isFreshSave(env.data)) { v3.seenVersion = APP_VERSION; env.save(); } // e.g. after a reset
   if (v3.seenVersion === APP_VERSION) { box.hidden = true; box.innerHTML = ''; return; }
   box.innerHTML = `<div class="wn-head"><span class="wn-ic">${icon('sparkle') || icon('star')}</span><div class="h2">What’s new in ${APP_VERSION}</div></div>
     <ul class="wn-list">${whatsNewLines().map((l) => `<li>${l}</li>`).join('')}</ul>
@@ -177,6 +178,8 @@ export function init(e) {
   if (data.v3.seenVersion !== APP_VERSION && (show || isFreshSave(data))) { data.v3.seenVersion = APP_VERSION; dirty = true; }
   if (dirty) e.save();
   renderWhatsNew();
+  // the card is part of the hub flow: re-check it whenever the hub shows (a reset, a restore)
+  if (e.events) e.events.on('screen', ({ id }) => { if (id === 'home') renderWhatsNew(); });
   if (show) open();
 }
 export const _env = () => env;

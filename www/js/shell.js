@@ -8,8 +8,7 @@ import * as campaigns from './campaigns.js';
 import * as meta from './meta.js';
 import * as achievements from './achievements.js';
 import * as quests from './quests.js';
-import * as share from './share.js';
-import * as native from './native.js';
+import * as journey from './journey.js';
 import { weekStripHTML, weekGoal, campInfo } from './hub.js';
 
 const $ = (s) => document.querySelector(s);
@@ -470,6 +469,8 @@ function achName(id) {
   return a ? a.name : String(id).replace(/-/g, ' ');
 }
 function badgesHTML(out) {
+  // chips come from meta.js (WP4) so badges, quests, the all-quests bonus and the weekly goal match
+  try { if (Array.isArray(out.badges) && Array.isArray(out.quests)) return meta.badgeChips(out); } catch { /* fall back */ }
   const chips = [];
   for (const q of out.quests || []) {
     const text = typeof q === 'string' ? ((quests.QUEST_POOL || []).find((x) => x.id === q) || {}).text : q.text;
@@ -513,16 +514,6 @@ function unlockHTML(list) {
   }).join('');
 }
 
-function doShare(kind, info) {
-  let text = '';
-  try { text = share.resultText(kind, info) || ''; } catch { text = ''; }
-  if (!text) {
-    text = kind === 'workout' ? `Tilebloom · Focus Workout done · ${info.streak}-day streak`
-      : `Tilebloom · ${info.name} Level ${info.level} · ${'★'.repeat(info.stars)}${'☆'.repeat(3 - info.stars)} · ${fmtN(info.score)} points`;
-    text += ` ${share.LISTING_URL}`;
-  }
-  Promise.resolve(native.share({ title: 'Tilebloom', text })).then((res) => { if (res === 'copied') env.toast('Copied'); }).catch(() => {});
-}
 
 let coachTipShown = false;
 function renderResults(r, s, wsum) {
@@ -613,10 +604,9 @@ function renderResults(r, s, wsum) {
   if (live) live.textContent = r.passed ? `Level ${r.level} complete, ${s.stars} star${s.stars === 1 ? '' : 's'}, score ${fmtN(r.score || 0)}` : `${title}. ${Math.round(pr * 100)}% of the way through.`;
 
   // actions (texts exactly as v2)
-  const next = $('#r-next'), retry = $('#r-retry'), home = $('#r-home'), shareBtn = $('#r-share');
+  // #r-share / #wd-share are wired by settings2.js (WP5) on results-shown / wdone-shown
+  const next = $('#r-next'), retry = $('#r-retry'), home = $('#r-home');
   retry.hidden = false; home.hidden = false;
-  shareBtn.hidden = !r.passed;
-  shareBtn.onclick = () => doShare('session', { game: r.game, name: g.name, level: r.level, stars: s.stars, score: r.score || 0 });
   const w = data.workout;
   if (state.slot != null && w) {
     const nextSlot = w.slots.findIndex((x) => !x.done);
@@ -800,12 +790,9 @@ export function showWorkoutDone(wsum) {
       if (!b) return;
       seqStop();
       env.show('home');
-      if (b.dataset.x === 'mahjong') { const p = $('#btn-play'); if (p) p.click(); }
+      if (b.dataset.x === 'mahjong') { if (env.playMahjong) env.playMahjong(); else { const p = $('#btn-play'); if (p) p.click(); } }
     };
   }
-  const sh = $('#wd-share');
-  sh.hidden = false;
-  sh.onclick = () => doShare('workout', { streak: count });
   state.slot = null;
   state.coach = false;
   state.phase = 'idle';
@@ -841,6 +828,7 @@ export function back() {
     else if (state.phase === 'play' || state.phase === 'ready') { if (state.phase === 'ready') go(); pause(); }
     return true;
   }
+  if (cur === 'gmap' && journey.mapOrigin && journey.mapOrigin() === 'journey') { env.show('journey'); return true; }
   if (cur === 'gmap') { if (state.from === 'intro') openIntro(state.gameId, state.level, { slot: state.slot, coach: state.coach }); else env.show('home'); return true; }
   if (cur === 'intro' || cur === 'results' || cur === 'wdone') { seqStop(); state.phase = 'idle'; state.slot = null; state.coach = false; env.show('home'); return true; }
   return false;
