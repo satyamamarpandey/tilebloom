@@ -1,4 +1,6 @@
-/* Shared trial layout (DESIGN-v2 §4.0): stimulus on top, answer pad at the bottom in thumb reach. */
+/* Shared trial layout (DESIGN-v2 §4.0, v3 §2.4). Phones: the pad stays at the bottom in thumb reach
+   and the stimulus is centred in the space above it, at most 96 px below the HUD (H13).
+   Tablets: stimulus and pad form one centred group (W2). */
 .trials {
   position: absolute; inset: 0; box-sizing: border-box;
   display: flex; flex-direction: column; gap: var(--sp-3, 12px);
@@ -7,10 +9,12 @@
 }
 .trials .stim-wrap {
   flex: 1 1 auto; min-height: 0; min-width: 0;
-  display: flex; align-items: flex-end; justify-content: center;
-  padding-bottom: clamp(20px, 7vh, 64px); box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  padding-bottom: 16px; box-sizing: border-box;
   container-type: inline-size;
 }
+.trials .stim-wrap::before, .trials .stim-wrap::after { content: ""; flex: 1 1 0; min-height: 0; }
+.trials .stim-wrap::before { max-height: 96px; }
 .trials .stim { max-width: 100%; max-height: 100%; display: flex; align-items: center; justify-content: center; }
 .trials .pad { flex: 0 0 auto; width: 100%; max-width: 480px; margin: 0 auto; }
 
@@ -44,7 +48,16 @@
 body.reduce-motion .trials * { animation: none !important; transition: none !important; }
 
 /* the stimulus itself is the input (Odd Bloom): it fills the stage */
-.trials.no-pad .stim-wrap { flex: 1 1 auto; align-items: center; padding-bottom: 0; }
+.trials.no-pad .stim-wrap { flex: 1 1 auto; align-items: center; justify-content: center; padding-bottom: 0; }
+.trials.no-pad .stim-wrap::before, .trials.no-pad .stim-wrap::after { display: none; }
+
+/* tablet and wide (not phone landscape): one centred group, max 560 wide, 32 px gap */
+@media (min-width: 600px) and (min-height: 561px) {
+  .trials:not(.no-pad) { justify-content: center; gap: 32px; padding-bottom: var(--sp-2, 8px); }
+  .trials:not(.no-pad) .stim-wrap { flex: 0 1 auto; width: 100%; max-width: 560px; margin: 0 auto; padding-bottom: 0; }
+  .trials:not(.no-pad) .stim-wrap::before, .trials:not(.no-pad) .stim-wrap::after { display: none; }
+  .trials .pad { max-width: 560px; }
+}
 .trials.no-pad .stim { width: 100%; height: 100%; }
 
 /* phone landscape: stimulus left, pad right */

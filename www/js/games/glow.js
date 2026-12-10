@@ -87,10 +87,14 @@ function mount(stage, spec, api) {
   let roundClean = true;
   let destroyed = false;
   const tileScore = Math.round(10 * (1 + spec.d));
+  // Coach mode (DESIGN-v3 §7.3): round 1 recall is untimed at level 1 of the guided first workout
+  const coach = !!api.coach && spec.level === 1;
+  let coachTip = coach;
 
   function layout() {
     const r = stage.getBoundingClientRect();
-    const side = Math.max(0, Math.floor(Math.min(r.width, r.height, 480)));
+    // 8 px of air above and below the grid (phone landscape, DESIGN-v3 §2.4); width is unchanged
+    const side = Math.max(0, Math.floor(Math.min(r.width, r.height - 16, 480)));
     board.style.width = board.style.height = side + 'px';
   }
   layout();
@@ -190,6 +194,7 @@ function mount(stage, spec, api) {
     if (found.has(i) || el.classList.contains('glow-bad')) return;
     if (pattern.includes(i)) {
       found.add(i);
+      if (coachTip) { coachTip = false; if (api.coachDone) api.coachDone(); }
       el.classList.add('glow-good');
       el.innerHTML = ICONS.check;
       score += tileScore;
@@ -234,6 +239,7 @@ function mount(stage, spec, api) {
   api.setProgress(1, total);
   api.setPrompt('Watch');
   api.setTimer(1, rounds[0].recallMs / 1000);
+  if (coach && api.coachHint) api.coachHint('Watch the tiles … now tap the ones that lit up');
 
   api.onFrame(() => {
     if (destroyed || phase === 'done') return;
@@ -241,6 +247,7 @@ function mount(stage, spec, api) {
     if (phase === 'wait') return startRound();
     const el = now - phaseStart;
     if (phase === 'recall') {
+      if (coach && index === 0) { api.setTimer(1, phaseLen / 1000); return; }
       const left = phaseLen - el;
       api.setTimer(Math.max(0, left / phaseLen), Math.max(0, left / 1000));
       if (left <= 0) { loseLife(); endRound(false, true); }

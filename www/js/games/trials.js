@@ -25,6 +25,15 @@ export function defaultPad(trial, el, choose) {
 export const FAST_FRAC = 0.73;
 export const GOAL = `3 stars: no slips, ${Math.round(100 - FAST_FRAC * 100)}% of the time left`;
 
+// Coach mode (DESIGN-v3 §7.3): at level 1 of the guided first workout the first trial has no
+// deadline and a bubble explains what to do. Untimed answers count as instant for q.
+export const COACH_TEXT = {
+  sum: 'Tap the answer',
+  ink: 'Tap the colour of the ink',
+  odd: 'Tap the one that looks different',
+  nextup: 'Which number comes next?',
+};
+
 export function runTrials(stage, spec, api, opts) {
   const trials = spec.trials;
   const total = trials.length;
@@ -41,6 +50,9 @@ export function runTrials(stage, spec, api, opts) {
   let phase = 'wait'; // wait | answer | feedback | done
   let trialStart = 0, feedbackUntil = 0;
   let destroyed = false;
+  const coach = !!api.coach && spec.level === 1;
+  let coachTip = coach;
+  const untimed = () => coach && index === 0;
 
   const answerEl = () => (opts.answerEl ? opts.answerEl(trials[index], root)
     : root.querySelector(`[data-v="${CSS.escape(String(trials[index].answer))}"]`));
@@ -65,8 +77,9 @@ export function runTrials(stage, spec, api, opts) {
   function choose(value, el) {
     if (phase !== 'answer') return;
     const tr = trials[index];
-    const rt = api.clock.now() - trialStart;
+    const rt = untimed() ? 0 : api.clock.now() - trialStart;
     if (String(value) === String(tr.answer)) {
+      if (coachTip) { coachTip = false; if (api.coachDone) api.coachDone(); }
       rts.push(rt);
       correct++;
       score += Math.round((10 + 10 * (1 - rt / D)) * (1 + 0.1 * Math.min(combo, 10)) * (1 + spec.d));
@@ -115,11 +128,13 @@ export function runTrials(stage, spec, api, opts) {
   api.setLives(lives);
   api.setScore(0);
   api.setTimer(1, D / 1000);
+  if (coach && api.coachHint) api.coachHint(opts.coachText || COACH_TEXT[spec.id] || 'Tap the answer');
   api.onFrame(() => {
     if (destroyed || phase === 'done') return;
     const now = api.clock.now();
     if (phase === 'wait') { show(); return; }
     if (phase === 'answer') {
+      if (untimed()) { api.setTimer(1, D / 1000); return; }
       const left = D - (now - trialStart);
       api.setTimer(Math.max(0, left / D), Math.max(0, left / 1000));
       if (left <= 0) miss(null);

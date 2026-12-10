@@ -1,6 +1,10 @@
 /* Ink Clash (DESIGN-v2 §4.2). Layout is self-sufficient; trials.css adds the generic look. */
 .trials.g-ink { position: absolute; inset: 0; display: flex; flex-direction: column; gap: var(--sp-3, 12px); padding: 8px 0; box-sizing: border-box; }
-.g-ink .stim-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: clamp(16px, 5vh, 48px); box-sizing: border-box; gap: var(--sp-3, 12px); }
+.g-ink .stim-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-bottom: 16px; box-sizing: border-box; gap: var(--sp-3, 12px); }
+@media (min-width: 600px) and (min-height: 561px) {
+  .trials.g-ink { justify-content: center; gap: 32px; }
+  .g-ink .stim-wrap { flex: 0 1 auto; padding-bottom: 0; }
+}
 
 .ink-rule {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2, 8px);
