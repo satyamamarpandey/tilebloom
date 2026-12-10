@@ -2,6 +2,7 @@
 import { GAMES, gameById } from './games/index.js';
 import * as P from './progress.js';
 import { ICONS } from './icons.js';
+import * as events from './events.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -9,7 +10,7 @@ const fmtN = (n) => Math.round(n).toLocaleString('en-US');
 const skillName = (k) => (P.SKILLS.find((s) => s.key === k) || {}).name || k;
 
 let env = null; // { data, save, show, confetti, toast, sfx, buzz, current() }
-export const state = { phase: 'idle', gameId: null, level: 0, spec: null, result: null, summary: null, handle: null, slot: null, wsum: null, from: null };
+export const state = { phase: 'idle', gameId: null, level: 0, spec: null, result: null, summary: null, handle: null, slot: null, wsum: null, from: null, coach: false };
 
 // ---------------------------------------------------------------- clock / loop
 let t = 0, lastTs = 0, frames = [], starts = [], paused = false, rafId = 0, finished = false;
@@ -72,6 +73,7 @@ function makeApi(spec) {
     },
     sound(name, arg) { if (env.sfx[name]) env.sfx[name](arg); },
     reducedMotion: !!env.data.settings.reduceMotion,
+    coach: !!state.coach, // DESIGN-v3 §7.3: guided first workout (games honour it at level 1)
     finish: (r) => finish(r),
     spec,
   };
@@ -86,6 +88,7 @@ export function openIntro(id, level, opts = {}) {
   state.gameId = id;
   state.level = level || data.games[id].level;
   state.slot = opts.slot != null ? opts.slot : null;
+  state.coach = !!opts.coach; // only the onboarding entry point sets this
   state.spec = g.build(state.level);
   state.phase = 'intro';
   const spec = state.spec;
@@ -201,6 +204,12 @@ function finish(r) {
   if (state.slot != null) wsum = P.tickWorkout(data, state.slot, summary);
   state.wsum = wsum;
   env.save();
+  events.emit('session', {
+    game: result.game, mode: 'level', level: result.level, passed: !!result.passed, stars: summary.stars, score: summary.score,
+    firstClear: summary.firstClear, newBest: summary.newBest, levelUp: summary.levelUp, unlocked: summary.unlocked,
+    inWorkout: state.slot != null, coach: !!state.coach, summary,
+  });
+  if (wsum) events.emit('workout', { streak: wsum.streak, milestone: wsum.milestone, xp: wsum.xp });
   setTimeout(() => { teardown(); renderResults(result, summary, wsum); }, r.passed ? 450 : 650);
 }
 
@@ -255,10 +264,10 @@ function renderResults(r, s, wsum) {
     next.onclick = () => openIntro(r.game, r.level + 1);
   } else {
     next.textContent = 'Try again';
-    next.onclick = () => { state.slot = null; start(); };
+    next.onclick = () => { state.slot = null; state.coach = false; start(); };
     retry.hidden = true;
   }
-  retry.onclick = () => { state.slot = null; state.level = r.level; start(); };
+  retry.onclick = () => { state.slot = null; state.coach = false; state.level = r.level; start(); };
   home.onclick = () => env.show('home');
   env.show('results');
   // celebration
@@ -269,12 +278,14 @@ function renderResults(r, s, wsum) {
     if (s.stars === 3 || boss || s.newBest || s.levelUp || un.length) env.confetti();
   } else env.sfx.fail();
   if (s.levelUp) setTimeout(() => env.sfx.levelUp(), 800);
+  events.emit('results-shown', { passed: !!r.passed, stars: s.stars, inWorkout: state.slot != null, lastSlot: !!wsum || (state.slot != null && !!w && w.slots.every((x) => x.done)) });
 }
 
 // ---------------------------------------------------------------- workout
 export function startWorkout() {
   const w = P.planWorkout(env.data);
   env.save();
+  state.coach = false; // coach mode only comes from onboarding (openIntro with opts.coach)
   const i = w.slots.findIndex((s) => !s.done);
   if (i < 0) return showWorkoutDone(null);
   startSlot(i);
@@ -283,7 +294,7 @@ function startSlot(i) {
   const w = env.data.workout;
   const slot = w.slots[i];
   slot.level = env.data.games[slot.game].level;
-  openIntro(slot.game, slot.level, { slot: i });
+  openIntro(slot.game, slot.level, { slot: i, coach: state.coach });
 }
 export function timeToMidnight() {
   const now = new Date(), m = new Date(now); m.setHours(24, 0, 0, 0);
@@ -310,11 +321,14 @@ export function showWorkoutDone(wsum) {
   if (wsum && wsum.milestone) ms.innerHTML = `${wsum.milestone}-day streak! <b>+${10 * wsum.milestone} XP</b>`;
   $('#wd-next').textContent = `New workout in ${timeToMidnight()}`;
   state.slot = null;
+  state.coach = false;
   state.phase = 'idle';
   env.show('wdone');
   env.sfx.win();
   env.buzz('success');
   if (wsum) env.confetti();
+  const first = !!wsum && Object.values(data.streak.days || {}).filter((v) => v === 1).length === 1;
+  events.emit('wdone-shown', { first });
 }
 
 // ---------------------------------------------------------------- navigation
@@ -325,8 +339,8 @@ export function back() {
     else if (state.phase === 'play' || state.phase === 'ready') { if (state.phase === 'ready') go(); pause(); }
     return true;
   }
-  if (cur === 'gmap') { if (state.from === 'intro') openIntro(state.gameId, state.level, { slot: state.slot }); else env.show('home'); return true; }
-  if (cur === 'intro' || cur === 'results' || cur === 'wdone') { state.phase = 'idle'; state.slot = null; env.show('home'); return true; }
+  if (cur === 'gmap') { if (state.from === 'intro') openIntro(state.gameId, state.level, { slot: state.slot, coach: state.coach }); else env.show('home'); return true; }
+  if (cur === 'intro' || cur === 'results' || cur === 'wdone') { state.phase = 'idle'; state.slot = null; state.coach = false; env.show('home'); return true; }
   return false;
 }
 
@@ -338,7 +352,7 @@ export function init(e) {
   $('#p-pause').onclick = () => pause();
   $('#pause-resume').onclick = () => resume();
   $('#pause-restart').onclick = () => { $('#pause').classList.add('hidden'); start(); };
-  $('#pause-quit').onclick = () => { teardown(); state.phase = 'idle'; state.slot = null; env.show('home'); };
+  $('#pause-quit').onclick = () => { teardown(); state.phase = 'idle'; state.slot = null; state.coach = false; env.show('home'); };
   $('#wd-home').onclick = () => env.show('home');
   $('#gmap-back').onclick = () => back();
   document.addEventListener('visibilitychange', () => { if (document.hidden && state.phase === 'play') pause(); });

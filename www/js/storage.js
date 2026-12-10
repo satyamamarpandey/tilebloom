@@ -6,7 +6,7 @@ const DEFAULTS = {
   daily: {},            // yyyy-mm-dd -> seconds
   hunt: { level: 1, best: {} },
   stats: { played: 0, won: 0, matches: 0, streak: 0, lastDaily: null },
-  settings: { sound: true, haptics: true, freeHighlight: true, cornerIndex: true, theme: 'jade' },
+  settings: { sound: true, haptics: true, freeHighlight: true, cornerIndex: true, theme: 'jade', textSize: 'm', highContrast: false },
   saved: null,          // in-progress mahjong game
   // v2 (DESIGN-v2 §6)
   xp: 0,
@@ -15,6 +15,25 @@ const DEFAULTS = {
   workout: null,
   focusLog: {},
   seen: {},
+  // v3 (DESIGN-v3 §9.1); schema stays 2, merged two levels deep in load()
+  v3: {
+    rev: 1,
+    onboarded: false,
+    firstDay: null,       // set to today on the first v3 load (meta.migrate)
+    seenVersion: null,
+    sessions: 0,          // finished sessions, all modes, pass or fail
+    playDays: 0, lastPlayDay: null,
+    ach: {},              // id -> day earned
+    achSeen: {},          // id -> true once viewed in Trophies
+    counters: { workouts: 0, threeStar: 0, questsDone: 0 },
+    records: { starsDay: 0, focusBest: 0 },
+    today: null,          // quests.freshToday(day)
+    week: { key: null, paid: false },
+    campaignsDone: {},    // campaign id -> day
+    rate: { asks: [], lastVersion: null },
+    remind: { on: false, hour: 19, minute: 0, asked: 0 },
+    coached: false,       // true after the guided first workout or a skip
+  },
 };
 const GAME_IDS = ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'mahjong'];
 const prefersReducedMotion = () => {
@@ -28,6 +47,12 @@ export function load() {
   for (const [k, v] of Object.entries(DEFAULTS)) {
     if (data[k] === undefined) data[k] = JSON.parse(JSON.stringify(v));
     else if (v && typeof v === 'object' && !Array.isArray(v)) data[k] = { ...JSON.parse(JSON.stringify(v)), ...data[k] };
+  }
+  // second level for v3: nested objects (counters, records, week, rate, remind, ...) keep new keys
+  for (const [k, v] of Object.entries(DEFAULTS.v3)) {
+    const cur = data.v3[k];
+    if (v && typeof v === 'object' && !Array.isArray(v) && cur && typeof cur === 'object' && !Array.isArray(cur)) data.v3[k] = { ...JSON.parse(JSON.stringify(v)), ...cur };
+    else if (cur === undefined || (v && typeof v === 'object' && (cur === null || typeof cur !== 'object'))) data.v3[k] = JSON.parse(JSON.stringify(v));
   }
   for (const id of GAME_IDS) data.games[id] = { level: 1, stars: {}, best: {}, plays: 0, top: [], ...(data.games[id] || {}) };
   if (data.schema !== 2) {

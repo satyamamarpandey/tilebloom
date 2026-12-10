@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-text="m" data-contrast="normal">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
@@ -18,6 +18,13 @@
   <link rel="stylesheet" href="css/games/ink.css" />
   <link rel="stylesheet" href="css/games/odd.css" />
   <link rel="stylesheet" href="css/games/nextup.css" />
+  <link rel="stylesheet" href="css/v3/tokens.css" />
+  <link rel="stylesheet" href="css/v3/shell.css" />
+  <link rel="stylesheet" href="css/v3/hub.css" />
+  <link rel="stylesheet" href="css/v3/flow.css" />
+  <link rel="stylesheet" href="css/v3/journey.css" />
+  <link rel="stylesheet" href="css/v3/meta.css" />
+  <link rel="stylesheet" href="css/v3/extras.css" />
 </head>
 <body class="theme-jade">
   <!-- HOME (hub) -->
@@ -25,30 +32,28 @@
     <div class="hub">
       <header id="hub-head">
         <button id="hub-level" class="lvl-ring" aria-label="Player level"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" class="ring-bg"/><circle cx="22" cy="22" r="19" class="ring-fg" id="hub-ring"/></svg><b id="hub-plv">1</b></button>
-        <div class="hub-who"><div class="hub-rank" id="hub-rank">Seedling</div><div class="hub-next" id="hub-next">Next: Ink Clash at level 2</div></div>
+        <div class="hub-who"><div class="hub-rank" id="hub-rank">Seedling</div><div class="small" id="hub-xp" hidden></div></div>
         <div class="hub-streak" id="hub-streak" aria-label="Streak"><span class="ic-slot" data-icon="flame"></span><b id="hub-streak-n">0</b></div>
-        <button class="icon-btn sm" id="btn-stats" aria-label="Statistics"><span class="ic-slot" data-icon="chart"></span></button>
         <button class="icon-btn sm" id="btn-settings" aria-label="Settings"><span class="ic-slot" data-icon="gear"></span></button>
       </header>
+
+      <div id="whatsnew" class="card2" hidden></div>
 
       <div id="workout-card" class="card2 hero">
         <div class="wk-top"><div><div class="h2">Today’s Focus Workout</div><div class="small" id="wk-meta">3 games · about 4 min</div></div></div>
         <div class="wk-slots"><div class="wk-slot" id="wk-slot-0"></div><div class="wk-slot" id="wk-slot-1"></div><div class="wk-slot" id="wk-slot-2"></div></div>
+        <div class="wk-week-row" hidden><div class="wk-week" id="wk-week"></div><div class="small" id="wk-goal"></div></div>
         <div class="small wk-line" id="wk-line"></div>
         <button class="btn primary" id="btn-workout">Start workout</button>
+        <div class="hub-next" id="hub-next">Next: Ink Clash at level 2</div>
       </div>
-
-      <button id="hub-focus" class="card2 focus-strip" aria-label="Focus Score">
-        <div class="fs-score"><div class="micro">Focus Score</div><div class="display" id="hub-focus-n">0</div></div>
-        <div class="fs-bars" id="hub-focus-bars"></div>
-        <div class="fs-cap" id="hub-focus-cap">Reflects your play in Tilebloom only.</div>
-      </button>
 
       <div id="mahjong-card" class="card2 mj-card">
         <div class="mj-head">
           <div class="mj-art" aria-hidden="true"><div class="logo-tile t1"></div><div class="logo-tile t2"></div></div>
           <div class="grow"><div class="h2">Mahjong Solitaire</div><div class="small" id="mj-meta">Bamboo Grove · 1 of 2,000</div></div>
         </div>
+        <div class="bar" id="mj-bar" hidden><i></i></div>
         <div class="mj-actions">
           <button class="btn tonal" id="btn-continue" hidden>Continue</button>
           <button class="btn tonal" id="btn-play">Play <span id="home-level">Level 1</span></button>
@@ -59,6 +64,14 @@
           <button class="chip" id="btn-daily">Daily ☀</button>
         </div>
       </div>
+
+      <div id="quests" class="card2" hidden></div>
+
+      <button id="hub-focus" class="card2 focus-strip" aria-label="Focus Score">
+        <div class="fs-score"><div class="micro">Focus Score</div><div class="display" id="hub-focus-n">0</div></div>
+        <div class="fs-bars" id="hub-focus-bars"></div>
+        <div class="fs-cap" id="hub-focus-cap">Reflects your play in Tilebloom only.</div>
+      </button>
 
       <div class="micro sec-title">Focus games</div>
       <div id="game-grid" class="game-grid"></div>
@@ -120,23 +133,62 @@
 
   <!-- STATS -->
   <section id="stats" class="screen hidden">
-    <header class="topbar"><button class="icon-btn" data-home aria-label="Back">‹</button><div class="title-block"><div class="g-title">Statistics</div></div><span class="icon-btn"></span></header>
-    <div class="list"><div id="stats-v2"></div><div id="stats-list"></div></div>
+    <header class="topbar"><button class="icon-btn" data-home aria-label="Back">‹</button><div class="title-block"><div class="g-title">Statistics</div></div><button class="icon-btn to-settings" aria-label="Settings"><span class="ic-slot" data-icon="gear"></span></button></header>
+    <div class="list"><div id="stats-v2"></div><div id="records" class="card2" hidden></div><div id="stats-list"></div></div>
+  </section>
+
+  <!-- JOURNEY (v3) -->
+  <section id="journey" class="screen hidden">
+    <header class="topbar"><button class="icon-btn" data-home aria-label="Back">‹</button><div class="title-block"><div class="g-title">Journey</div></div><button class="icon-btn to-settings" aria-label="Settings"><span class="ic-slot" data-icon="gear"></span></button></header>
+    <div class="list" id="journey-list"><div id="journey-total" class="card2"></div></div>
+  </section>
+
+  <!-- TROPHIES (v3) -->
+  <section id="trophies" class="screen hidden">
+    <header class="topbar"><button class="icon-btn" data-home aria-label="Back">‹</button><div class="title-block"><div class="g-title">Trophies</div><div class="g-sub" id="trophy-count"></div></div><button class="icon-btn to-settings" aria-label="Settings"><span class="ic-slot" data-icon="gear"></span></button></header>
+    <div class="list"><div id="trophy-grid" class="trophy-grid"></div></div>
   </section>
 
   <!-- SETTINGS -->
   <section id="settings" class="screen hidden">
     <header class="topbar"><button class="icon-btn" data-home aria-label="Back">‹</button><div class="title-block"><div class="g-title">Settings</div></div><span class="icon-btn"></span></header>
     <div class="list">
-      <label class="setting"><span>Sound</span><input type="checkbox" data-set="sound" /></label>
-      <label class="setting"><span>Vibration</span><input type="checkbox" data-set="haptics" /></label>
-      <label class="setting"><span>Dim blocked tiles</span><input type="checkbox" data-set="freeHighlight" /></label>
-      <label class="setting"><span>Corner numbers on tiles</span><input type="checkbox" data-set="cornerIndex" /></label>
-      <label class="setting"><span>Reduce motion</span><input type="checkbox" data-set="reduceMotion" /></label>
-      <div class="setting"><span>Theme</span>
-        <select data-set="theme"></select>
+      <div class="set-group" id="set-play"><div class="micro sec-title">Play</div>
+        <label class="setting"><span>Sound</span><input type="checkbox" data-set="sound" /></label>
+        <label class="setting"><span>Vibration</span><input type="checkbox" data-set="haptics" /></label>
+        <label class="setting"><span>Dim blocked tiles</span><input type="checkbox" data-set="freeHighlight" /></label>
+        <label class="setting"><span>Corner numbers on tiles</span><input type="checkbox" data-set="cornerIndex" /></label>
       </div>
-      <button class="btn ghost danger" id="btn-reset">Reset all progress</button>
+      <div class="set-group" id="set-display"><div class="micro sec-title">Display</div>
+        <div class="setting"><span>Theme</span>
+          <select data-set="theme"></select>
+        </div>
+        <div id="theme-swatches" class="theme-swatches" hidden></div>
+        <label class="setting"><span>Text size</span>
+          <select data-set="textSize"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option><option value="xl">Extra large</option></select>
+        </label>
+        <label class="setting"><span>High contrast</span><input type="checkbox" data-set="highContrast" /></label>
+        <label class="setting"><span>Reduce motion</span><input type="checkbox" data-set="reduceMotion" /></label>
+      </div>
+      <div class="set-group" id="set-remind"><div class="micro sec-title">Reminders</div>
+        <label class="setting"><span>Daily reminder</span><input type="checkbox" id="remind-on" /></label>
+        <label class="setting"><span>Reminder time</span><input type="time" id="remind-time" value="19:00" /></label>
+      </div>
+      <div class="set-group" id="set-data"><div class="micro sec-title">Your data</div>
+        <button class="btn" id="btn-export">Back up progress</button>
+        <button class="btn" id="btn-import">Restore from backup</button>
+        <div id="backup-panel" hidden><textarea id="backup-code" readonly></textarea><textarea id="import-code"></textarea></div>
+      </div>
+      <div class="set-group" id="set-about"><div class="micro sec-title">About</div>
+        <button class="btn" id="btn-rate">Rate Tilebloom</button>
+        <button class="btn" id="btn-share-app">Share Tilebloom</button>
+        <button class="btn" id="btn-whatsnew">What’s new</button>
+        <button class="btn" id="btn-tour">Replay the welcome tour</button>
+        <div class="setting"><span>Version</span><span id="app-version">3.0.0</span></div>
+      </div>
+      <div class="set-group" id="set-danger"><div class="micro sec-title">Danger zone</div>
+        <button class="btn ghost danger" id="btn-reset">Reset all progress</button>
+      </div>
       <p class="about">Tilebloom: daily focus training. No ads, no tracking, works offline.<br />Every deal is generated to be solvable, and shuffles keep it that way.<br />Tilebloom is for practice and fun. It is not a medical product.<br /><a href="privacy.html" style="color:inherit">Privacy policy</a></p>
     </div>
   </section>
@@ -149,6 +201,7 @@
       <div class="intro-icon" id="intro-icon"></div>
       <div class="micro skill-tag" id="intro-skill"></div>
       <div class="h1" id="intro-level">Level 1</div>
+      <div class="small" id="intro-stage" hidden></div>
       <ul class="rules" id="intro-rules"></ul>
       <div class="intro-new" id="intro-new" hidden></div>
       <div class="small" id="intro-best"></div>
@@ -163,6 +216,7 @@
       <div class="hud-row">
         <button class="icon-btn" id="p-pause" aria-label="Pause"><span class="ic-slot" data-icon="pause"></span></button>
         <div class="title-block"><div class="g-title" id="p-title">Game</div></div>
+        <div class="p-combo" id="p-combo" hidden></div>
         <div class="p-score" id="p-score">0</div>
       </div>
       <div id="p-timer" class="p-timer" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="p-timer-fill"></div><span id="p-floater" class="p-floater"></span></div>
@@ -172,6 +226,7 @@
         <div id="p-progress" class="p-progress"></div>
       </div>
     </div>
+    <div id="coach" class="coach" hidden></div>
     <div id="p-stage"></div>
     <div id="p-ready" class="p-ready hidden"><div><div class="h1" id="p-ready-name"></div><div class="display">Ready</div></div></div>
     <div id="pause" class="pause hidden"><div class="card2 pause-card"><div class="h1">Paused</div>
@@ -185,17 +240,21 @@
     <div class="scroll"><div class="card2 results-card">
       <h2 id="r-title" class="h1">Level complete</h2>
       <div id="r-stars" class="stars"></div>
+      <div id="r-progress" class="r-progress" hidden></div>
       <div class="display" id="r-score">0</div>
       <div class="badge-new" id="r-best" hidden>New best</div>
       <div id="r-stats" class="r-stats"></div>
-      <div id="r-xp" class="r-xp"><div class="r-xp-label" id="r-xp-label"></div><div class="bar"><i id="r-xp-bar"></i></div></div>
+      <div id="r-xp" class="r-xp"><div class="r-xp-label" id="r-xp-label"></div><div class="r-level" id="r-level" hidden></div><div class="bar"><i id="r-xp-bar"></i></div></div>
       <div class="small" id="r-focus" hidden></div>
       <div id="r-unlock" class="small"></div>
+      <div id="r-badges" class="r-badges" hidden></div>
+      <div id="r-stage" class="r-stage" hidden></div>
       <div id="r-tip" class="r-tip" hidden></div>
       <div class="actions">
         <button class="btn primary big" id="r-next">Next level</button>
         <button class="btn" id="r-retry">Play again</button>
         <button class="btn ghost" id="r-home">Home</button>
+        <button class="icon-btn" id="r-share" aria-label="Share" hidden></button>
       </div>
     </div></div>
   </section>
@@ -205,20 +264,31 @@
     <div class="scroll"><div class="card2 results-card">
       <div class="wd-flame"><span class="ic-slot" data-icon="flame"></span><b id="wd-streak">1</b></div>
       <h2 class="h1">Workout complete</h2>
+      <div id="wd-week" class="wd-week" hidden></div>
       <div id="wd-slots" class="wd-slots"></div>
       <div id="wd-milestone" class="reward" hidden></div>
       <div class="r-xp"><div class="r-xp-label" id="wd-xp"></div></div>
       <div class="small" id="wd-focus"></div>
+      <div class="small" id="wd-goal" hidden></div>
       <div class="small" id="wd-next"></div>
-      <div class="actions"><button class="btn primary big" id="wd-home">Done</button></div>
+      <div id="wd-remind" class="wd-remind" hidden></div>
+      <div class="actions"><button class="btn primary big" id="wd-home">Done</button><button class="icon-btn" id="wd-share" aria-label="Share" hidden></button></div>
     </div></div>
   </section>
 
   <!-- PER-GAME LEVEL MAP -->
   <section id="gmap" class="screen hidden">
-    <header class="topbar"><button class="icon-btn" id="gmap-back" aria-label="Back">‹</button><div class="title-block"><div class="g-title" id="gmap-title">Levels</div></div><span class="icon-btn"></span></header>
+    <header class="topbar"><button class="icon-btn" id="gmap-back" aria-label="Back">‹</button><div class="title-block"><div class="g-title" id="gmap-title">Levels</div><div class="g-sub" id="gmap-campaign" hidden></div></div><span class="icon-btn"></span></header>
     <div class="list" id="gmap-list"></div>
   </section>
+
+  <!-- TAB BAR (v3 §2.3): shown on home, journey, trophies, stats -->
+  <nav id="tabbar" aria-label="Main">
+    <button class="tab" id="tab-home" data-tab="home" aria-current="page"><span class="ic-slot" data-icon="home"></span><span class="tab-label">Home</span></button>
+    <button class="tab" id="tab-journey" data-tab="journey"><span class="ic-slot" data-icon="path"></span><span class="tab-label">Journey</span></button>
+    <button class="tab" id="tab-trophies" data-tab="trophies"><span class="ic-slot" data-icon="trophy"></span><span class="tab-label">Trophies</span><span class="tab-dot" hidden></span></button>
+    <button class="tab" id="btn-stats" data-tab="stats" aria-label="Statistics"><span class="ic-slot" data-icon="chart"></span><span class="tab-label">Progress</span></button>
+  </nav>
 
   <!-- MODAL -->
   <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
@@ -231,6 +301,18 @@
   </div>
   <div id="confetti"></div>
   <div id="toast" class="toast"></div>
+  <div id="toasts" aria-live="polite"></div>
+
+  <!-- ONBOARDING (v3 §7) -->
+  <div id="onboard" class="onboard hidden" role="dialog" aria-modal="true" aria-label="Welcome to Tilebloom">
+    <div class="sheet ob-sheet">
+      <button class="btn ghost" id="ob-skip">Skip</button>
+      <div id="ob-cards"></div>
+      <div id="ob-dots" class="ob-dots"></div>
+      <button class="btn primary" id="ob-next">Next</button>
+      <button class="btn primary" id="ob-start" hidden>Play my first game</button>
+    </div>
+  </div>
 
   <div id="too-old" hidden>
     <h2>Please update your system</h2>

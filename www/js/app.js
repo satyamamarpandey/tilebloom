@@ -10,6 +10,21 @@ import * as progress from './progress.js';
 import * as shell from './shell.js';
 import * as hub from './hub.js';
 import { GAMES } from './games/index.js';
+// v3 modules (DESIGN-v3 §11.0). Most are skeleton stubs filled in by WP3–WP5.
+import * as events from './events.js';
+import * as campaigns from './campaigns.js';
+import * as journey from './journey.js';
+import * as meta from './meta.js';
+import * as achievements from './achievements.js';
+import * as quests from './quests.js';
+import * as trophies from './trophies.js';
+import * as onboard from './onboard.js';
+import * as rate from './rate.js';
+import * as remind from './remind.js';
+import * as share from './share.js';
+import * as backup from './backup.js';
+import * as native from './native.js';
+import * as settings2 from './settings2.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -26,20 +41,29 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
 }
 
+// top-level screens that show the tab bar (DESIGN-v3 §2.3)
+const TABBED = new Set(['home', 'journey', 'trophies', 'stats']);
 function show(id) {
+  const from = current;
   $$('.screen').forEach((s) => {
     const on = s.id === id;
     s.classList.toggle('hidden', !on);
     if (on && current !== id) { s.classList.remove('enter'); void s.offsetWidth; s.classList.add('enter'); }
   });
   current = id;
+  $('#tabbar').classList.toggle('hidden', !TABBED.has(id));
+  $$('#tabbar [data-tab]').forEach((b) => { if (b.dataset.tab === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (id === 'home') { refreshHome(); hub.render(); }
   if (id === 'boards') renderBoardList();
   if (id === 'levels') renderLevels();
   if (id === 'stats') { hub.renderStats(); renderStats(); }
-  if (id === 'settings') renderSettings();
+  if (id === 'settings') { renderSettings(); settings2.render(); }
+  if (id === 'journey') journey.renderJourney();
+  if (id === 'trophies') trophies.render();
+  $('#tabbar .tab-dot').hidden = !trophies.hasNew(data);
+  events.emit('screen', { id, from });
 }
-function showGmap(gameId) { hub.renderGmap(gameId); show('gmap'); }
+function showGmap(gameId) { if (!journey.renderGmap(gameId)) hub.renderGmap(gameId); show('gmap'); }
 // XP line (and level-up / unlock lines) appended to the Mahjong and Zen Hunt win dialogs
 function xpLines(sum) {
   let h = `<div class="meta-line">+${sum.xp} XP${sum.levelUp ? ` · <b>Level up! ${sum.levelUp}</b>` : ''}</div>`;
@@ -83,6 +107,9 @@ function confetti() {
 function applySettings() {
   const s = data.settings;
   document.body.className = `theme-${s.theme}${s.reduceMotion ? ' reduce-motion' : ''}`;
+  // v3 display settings live on <html> so body.className stays exactly theme-<id> (DESIGN-v3 §0)
+  document.documentElement.dataset.text = s.textSize || 'm';
+  document.documentElement.dataset.contrast = s.highContrast ? 'high' : 'normal';
   setSound(s.sound);
   setHaptics(s.haptics);
 }
@@ -394,11 +421,17 @@ function winMahjong() {
   }
   actions.push(['Home', () => show('home')]);
   data.saved = null;
-  body += xpLines(progress.record(data, { game: 'mahjong', mode: G.mode, level: G.level, passed: true, stars, prevStars }));
+  const sum = progress.record(data, { game: 'mahjong', mode: G.mode, level: G.level, passed: true, stars, prevStars });
+  body += xpLines(sum);
   save();
+  events.emit('session', {
+    game: 'mahjong', mode: G.mode, level: G.level, passed: true, stars, score: G.score, firstClear: sum.firstClear,
+    newBest, levelUp: sum.levelUp, unlocked: sum.unlocked, inWorkout: false, coach: false, summary: sum,
+  });
   sfx.win(); buzz('success'); confetti();
   const cheers = ['Board cleared!', 'Brilliant!', 'Well played!', 'Superb!', 'Masterful!'];
   modal({ title: G.mode === 'level' && levelInfo(G.level).boss ? 'Boss defeated!' : cheers[(G.level || 0) % cheers.length], body, stars, actions });
+  events.emit('mahjong-win-shown', { stars, mode: G.mode });
 }
 
 $('#g-hint').onclick = () => {
@@ -482,10 +515,16 @@ function winHunt() {
   const stars = per < 2.5 && H.reveals === 0 ? 3 : per < 4.5 ? 2 : 1;
   // Focus score: rewards speed and accuracy, roughly 70..160.
   const focus = Math.max(70, Math.round(165 - per * 12 - H.mistakes * 1.5 - H.reveals * 4));
+  const prevBest = data.hunt.best[H.level];
   data.hunt.best[H.level] = Math.max(data.hunt.best[H.level] || 0, focus);
-  if (H.level >= data.hunt.level) data.hunt.level = H.level + 1;
+  const firstClear = H.level >= data.hunt.level;
+  if (firstClear) data.hunt.level = H.level + 1;
   const sum = progress.record(data, { game: 'zen', stars });
   save();
+  events.emit('session', {
+    game: 'zen', mode: 'level', level: H.level, passed: true, stars, score: focus, firstClear,
+    newBest: prevBest != null && focus > prevBest, levelUp: sum.levelUp, unlocked: sum.unlocked, inWorkout: false, coach: false, summary: sum,
+  });
   sfx.win(); buzz('success'); confetti();
   modal({
     title: 'All found!', stars,
@@ -539,7 +578,11 @@ $('#board-list').addEventListener('click', (e) => {
 
 // Level map: chapters of 20, stars per level, locked levels greyed out.
 let openChapter = null;
+let levelsByJourney = false; // true when journey.js drew #levels-list (it then handles its own taps)
+const playMahjongLevel = (n) => confirmLeaveSaved(() => startMahjong('level', { level: n }));
 function renderLevels() {
+  levelsByJourney = !!journey.renderMahjongMap({ data, play: playMahjongLevel });
+  if (levelsByJourney) return;
   const unlockedTo = data.level;
   const lastChapter = Math.floor((Math.min(unlockedTo, TOTAL_LEVELS) - 1) / LEVELS_PER_CHAPTER);
   if (openChapter === null) openChapter = lastChapter;
@@ -563,6 +606,7 @@ function renderLevels() {
   $('#levels-list').innerHTML = html;
 }
 $('#levels-list').addEventListener('click', (e) => {
+  if (levelsByJourney) return;
   const lv = e.target.closest('[data-level]');
   if (lv) return confirmLeaveSaved(() => startMahjong('level', { level: +lv.dataset.level }));
   const ch = e.target.closest('[data-chapter]');
@@ -628,7 +672,12 @@ $('#btn-hunt').onclick = () => startHunt(data.hunt.level);
 $('#btn-boards').onclick = () => show('boards');
 $('#btn-levels').onclick = () => show('levels');
 $('#btn-stats').onclick = () => show('stats');
+$('#tab-home').onclick = () => show('home');
+$('#tab-journey').onclick = () => show('journey');
+$('#tab-trophies').onclick = () => show('trophies');
 $('#btn-settings').onclick = () => show('settings');
+$$('.to-settings').forEach((b) => (b.onclick = () => show('settings')));
+$('#app-version').textContent = native.APP_VERSION;
 $$('[data-home]').forEach((b) => (b.onclick = () => show('home')));
 $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal' && $('#m-actions').children.length <= 2) closeModal(); });
 
@@ -659,11 +708,24 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Ca
 }
 
 progress.backfill(data);
+meta.migrate(data);
 save();
 shell.init({ data, save, show, confetti, toast, sfx, buzz, current: () => current, showGmap });
 hub.init({ data, save, show, toast, openIntro: shell.openIntro, startWorkout: shell.startWorkout, timeToMidnight: shell.timeToMidnight });
+// shared env for the v3 feature modules (they talk to each other through events.js)
+const v3env = {
+  data, save, show, toast, modal, confetti, sfx, buzz, events, current: () => current,
+  openIntro: shell.openIntro, startWorkout: shell.startWorkout, startHunt, startMahjong, playMahjongLevel, applySettings,
+};
+journey.init(v3env);
+trophies.init(v3env);
+meta.init(v3env);
 applySettings();
 show('home');
+onboard.init(v3env);
+rate.init(v3env);
+remind.init(v3env);
+settings2.init(v3env);
 
 // exposed for automated tests
 window.__tilebloom = {
@@ -671,4 +733,6 @@ window.__tilebloom = {
   startGame: (id, level) => shell.openIntro(id, level),
   startWorkout: () => shell.startWorkout(),
   show,
+  events, campaigns, meta, achievements, quests, rate, remind, backup, native, onboard,
+  journey, trophies, share, settings2,
 };

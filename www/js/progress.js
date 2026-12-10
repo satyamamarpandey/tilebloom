@@ -201,6 +201,12 @@ function addXp(data, amount) {
   const after = playerLevel(data.xp).level;
   return { before, after, unlocked: unlocksBetween(before, after) };
 }
+// Extra XP outside a session (quests, weekly goal). DESIGN-v3 §6.3. Callers emit the `xp` event.
+// Returns { levelUp (new level or 0), unlocked }.
+export function grantXp(data, amount) {
+  const lv = addXp(data, Math.max(0, Math.round(amount || 0)));
+  return { levelUp: lv.after > lv.before ? lv.after : 0, unlocked: lv.unlocked };
+}
 function logFocus(data, D) {
   data.focusLog = data.focusLog || {};
   data.focusLog[D] = focus(data);
