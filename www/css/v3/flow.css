@@ -160,7 +160,8 @@ body.reduce-motion #r-stars span.pop { animation-name: fadeK; }
 /* sticky action row */
 .results-card .actions { flex: none; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px 16px; box-shadow: 0 -1px 0 var(--stroke); margin: 0; }
 #r-next, #wd-home { flex: 1 1 100%; min-height: 52px; padding: 13px 16px; font-size: calc(19px * var(--fs)); }
-#r-retry, #r-home { flex: 1 1 0; min-height: 48px; padding: 10px; }
+#r-retry, #r-home { flex: 1 1 0; min-height: 48px; padding: 10px; white-space: nowrap; }
+#r-home.ghost { flex: 0 1 auto; padding: 10px 14px; } /* text-only Home takes its own width, so "Play again" stays on one line at 320 px */
 #r-share, #wd-share { flex: none; width: 48px; height: 48px; border-radius: var(--r-md); background: var(--glass-3); box-shadow: inset 0 0 0 1px var(--stroke); }
 #wd-home { flex: 1 1 0; }
 #r-share .ic, #wd-share .ic { width: 22px; height: 22px; }
@@ -209,7 +210,7 @@ body.reduce-motion #r-stars span.pop { animation-name: fadeK; }
   .rc-body > * { grid-column: 1 / -1; }
   #results .rc-body > #r-stats { grid-column: 1; justify-self: stretch; align-self: stretch; grid-template-columns: 1fr; }
   #results .rc-body > #r-xp { grid-column: 2; justify-self: stretch; align-self: stretch; justify-content: center; }
-  #wdone .rc-body > #wd-slots { grid-column: 1; }
+  #wdone .rc-body > #wd-slots { grid-column: 1; justify-self: stretch; align-self: center; }
   #wdone .rc-body > .wd-xp-wrap { grid-column: 2; align-self: stretch; justify-content: center; }
   .results-card .actions, .intro-actions { padding: 14px 24px 20px; }
   .pause-card { width: min(420px, 100%); }
@@ -227,6 +228,7 @@ body.reduce-motion #r-stars span.pop { animation-name: fadeK; }
   .intro-actions { grid-column: 2; grid-row: 2; padding: 8px 12px 12px; }
   .rc-body { grid-column: 1; grid-row: 1 / 3; padding: 14px 16px; gap: 10px; }
   .results-card .actions { grid-column: 2; grid-row: 1 / 3; flex-direction: column; flex-wrap: nowrap; justify-content: center; padding: 12px; box-shadow: -1px 0 0 var(--stroke); }
+  .results-card .actions { align-items: stretch; }
   #r-next, #wd-home, #r-retry, #r-home { flex: none; }
   #r-share, #wd-share { align-self: center; }
   #r-stars span { width: 40px; height: 40px; }
@@ -234,6 +236,7 @@ body.reduce-motion #r-stars span.pop { animation-name: fadeK; }
   #r-stars { min-height: 48px; }
   .wd-badge { width: 96px; height: 96px; }
   #wd-streak { font-size: 36px; }
+  html[data-screen="results"] #toasts, html[data-screen="wdone"] #toasts { top: auto; bottom: calc(var(--safe-bottom) + 12px); left: auto; width: min(320px, 40%); }
   .pause-card { width: min(600px, 100%); display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto; column-gap: 20px; align-items: center; }
   .pause-card > .h1 { grid-column: 1; grid-row: 1 / 3; align-self: end; }
   .pause-card > .pause-sub { grid-column: 1; grid-row: 3; align-self: start; margin: 0; }

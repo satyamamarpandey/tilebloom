@@ -71,7 +71,7 @@
 #gmap-campaign[hidden] { display: none; }
 #gmap-campaign .gc-strip-bar { height: 4px; }
 #gmap-campaign .gc-strip-bar > i, .jm-strip .gc-strip-bar > i { background: var(--accent); }
-.gc-strip-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gc-strip-text { line-height: 1.25; text-wrap: balance; }
 
 .jm-strip { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: var(--r-md, 16px); background: var(--glass-1, rgba(6, 14, 11, .30)); box-shadow: var(--e-1, inset 0 0 0 1px rgba(255, 255, 255, .14)); }
 .jm-strip-text { font-weight: 800; font-size: calc(15px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
