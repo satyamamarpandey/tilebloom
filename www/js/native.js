@@ -1,26 +1,129 @@
 // The one place that talks to Capacitor plugins. DESIGN-v3 §8. Owner: WP1 (file, APP_VERSION);
-// WP5 fills the function bodies. SKELETON: web-safe stubs that resolve to safe defaults.
+// WP5 fills the function bodies. Every call resolves to a safe default on the web and when a
+// plugin is missing. No bundler: plugins are reached by their registered JS name
+// ('InAppReview', 'LocalNotifications', 'Share'), as the app already does for 'App' / 'Haptics'.
 export const APP_VERSION = '3.0.0';
 export const APP_STORE_ID = ''; // iOS review link stays hidden until set (F19)
 export const PACKAGE_ID = 'com.tilebloom.mahjong';
+export const MARKET_URL = `market://details?id=${PACKAGE_ID}`;
+export const LISTING_URL = `https://play.google.com/store/apps/details?id=${PACKAGE_ID}`;
 
-const cap = () => (typeof window !== 'undefined' ? window.Capacitor : undefined);
+const hasWin = typeof window !== 'undefined';
+const cap = () => (hasWin ? window.Capacitor : undefined);
 export const isNative = !!cap()?.isNativePlatform?.();
 export const platform = isNative ? (cap()?.getPlatform?.() || 'web') : 'web'; // 'android' | 'ios' | 'web'
 
-// Capacitor plugin by name, or null on the web / when missing.
+// Capacitor plugin by name, or null on the web / when missing. Cached per name.
+const plugins = new Map();
 export function plugin(name) {
-  try { return isNative ? cap().registerPlugin(name) : null; } catch { return null; }
+  if (!isNative) return null;
+  if (plugins.has(name)) return plugins.get(name);
+  let p = null;
+  try {
+    const C = cap();
+    // registerPlugin returns a proxy even when the native side lacks the plugin; check first
+    if (!C.isPluginAvailable || C.isPluginAvailable(name)) p = C.registerPlugin(name);
+  } catch { p = null; }
+  plugins.set(name, p);
+  return p;
 }
-// InAppReview.requestReview(); web: no-op → false
-export async function requestReview() { return false; }
+
+// InAppReview.requestReview(); web: no-op → false. Never tells whether the sheet appeared.
+export async function requestReview() {
+  const p = plugin('InAppReview');
+  if (!p) return false;
+  try { await p.requestReview(); return true; } catch { return false; }
+}
+
+// Listing URL per platform: iOS only when APP_STORE_ID is set (F19), else the Play listing.
+export function storeListingUrl(pf = platform) {
+  if (pf === 'ios') return APP_STORE_ID ? `https://apps.apple.com/app/id${APP_STORE_ID}?action=write-review` : '';
+  return LISTING_URL;
+}
 // market:// → https listing (Android), https listing (web), App Store (iOS, when APP_STORE_ID is set)
-export function openStoreListing() { return false; }
+export function openStoreListing() {
+  if (!hasWin) return false;
+  try {
+    if (platform === 'android') {
+      window.location.href = MARKET_URL;
+      // still visible after 800 ms → no Play Store app: open the web listing instead
+      setTimeout(() => { if (!document.hidden) window.open(LISTING_URL, '_blank'); }, 800);
+      return true;
+    }
+    const url = storeListingUrl();
+    if (!url) return false;
+    window.open(url, '_blank');
+    return true;
+  } catch { return false; }
+}
+
+export async function copyText(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true; }
+  } catch { /* fall through to the textarea trick */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return !!ok;
+  } catch { return false; }
+}
+const isCancel = (e) => /cancel|abort/i.test(String((e && `${e.name} ${e.message}`) || e));
+
 // Share.share → navigator.share → clipboard → 'shared' | 'copied' | 'failed'
-export async function share({ title, text, url } = {}) { return 'failed'; }
+// A cancelled share sheet counts as 'shared': the player saw it and chose; no fallback needed.
+export async function share({ title, text, url } = {}) {
+  const p = plugin('Share');
+  if (p) {
+    try { await p.share({ title, text, url, dialogTitle: title }); return 'shared'; } catch (e) { if (isCancel(e)) return 'shared'; }
+  }
+  if (hasWin && navigator.share) {
+    try { await navigator.share({ title, text, url }); return 'shared'; } catch (e) { if (isCancel(e)) return 'shared'; }
+  }
+  const all = [text, url && !String(text || '').includes(url) ? url : ''].filter(Boolean).join('\n');
+  return (await copyText(all)) ? 'copied' : 'failed';
+}
+
 // LocalNotifications.checkPermissions / requestPermissions → 'granted' | 'denied' | 'prompt' | 'unsupported'
-export async function notifPermission(ask = false) { return 'unsupported'; }
-export async function requestNotifPermission() { return notifPermission(true); }
-// list: [{ id, at: Date, title, body }]
-export async function scheduleNotifs(list) { return false; }
-export async function cancelNotifs(ids) { return false; }
+export async function notifPermission(ask = false) {
+  const p = plugin('LocalNotifications');
+  if (!p) return 'unsupported';
+  try {
+    const r = ask ? await p.requestPermissions() : await p.checkPermissions();
+    const v = r && r.display;
+    return v === 'granted' ? 'granted' : v === 'denied' ? 'denied' : 'prompt';
+  } catch { return 'unsupported'; }
+}
+export async function requestNotifPermission() { return api.notifPermission(true); }
+
+// list: [{ id, at: Date, title, body }]. Inexact one-off notifications (no exact-alarm permission).
+export async function scheduleNotifs(list) {
+  const p = plugin('LocalNotifications');
+  if (!p || !list || !list.length) return false;
+  try {
+    await p.schedule({
+      notifications: list.map((n) => ({
+        id: n.id, title: n.title, body: n.body,
+        schedule: { at: n.at instanceof Date ? n.at : new Date(n.at) },
+        isExactNotification: false,
+        autoCancel: true,
+      })),
+    });
+    return true;
+  } catch { return false; }
+}
+export async function cancelNotifs(ids) {
+  const p = plugin('LocalNotifications');
+  if (!p || !ids || !ids.length) return false;
+  try { await p.cancel({ notifications: ids.map((id) => ({ id })) }); return true; } catch { return false; }
+}
+
+// Mutable facade. The feature modules call native.api.*, so tests can replace a function
+// (`__tilebloom.native.requestReview = …`); an ES module namespace object cannot be assigned to.
+export const api = {
+  APP_VERSION, APP_STORE_ID, PACKAGE_ID, MARKET_URL, LISTING_URL, isNative, platform,
+  plugin, requestReview, openStoreListing, storeListingUrl, share, copyText,
+  notifPermission, requestNotifPermission, scheduleNotifs, cancelNotifs,
+};

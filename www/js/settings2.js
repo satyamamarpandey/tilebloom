@@ -1,8 +1,198 @@
-// Handlers for the v3 settings rows (reminders, backup, rate, share, what's new, tour, version).
-// DESIGN-v3 §3.10. Owner: WP5. SKELETON STUB. (Theme, text size, high contrast and the
-// existing switches are generic [data-set] rows handled by app.js.)
+// Handlers for the v3 settings rows (reminders, backup, rate, share, what's new, tour) and the
+// share buttons on results / workout complete. DESIGN-v3 §3.10, §8.1–8.4, §8.6. Owner: WP5.
+// (Theme, text size, high contrast and the existing switches are generic [data-set] rows
+// handled by app.js.)
+import { api as native } from './native.js';
+import * as remind from './remind.js';
+import * as backup from './backup.js';
+import * as onboard from './onboard.js';
+import { resultText } from './share.js';
+import { ICONS } from './icons.js';
+
 let env = null;
-export function init(e) { env = e; }
+const STORAGE_KEY = 'tilebloom.v1'; // storage.js KEY
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const SHARE_SVG = '<svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
+const shareIcon = () => ICONS.share || SHARE_SVG;
+
+async function doShare(text) {
+  const r = await native.share({ title: 'Tilebloom', text });
+  if (r === 'copied') env.toast('Copied');
+  else if (r === 'failed') env.toast('Could not share on this device');
+  return r;
+}
+
+// ---------------------------------------------------------------- reminders
+function remindNote(text) {
+  let n = $('#remind-note');
+  if (!n) {
+    n = document.createElement('div');
+    n.id = 'remind-note';
+    n.className = 'small set-note';
+    $('#set-remind').appendChild(n);
+  }
+  n.textContent = text || '';
+  n.hidden = !text;
+}
+async function renderRemind() {
+  const r = env.data.v3.remind;
+  $('#remind-on').checked = !!r.on;
+  $('#remind-time').value = remind.timeValue(r);
+  $('#remind-time').disabled = false;
+  let perm = 'unsupported';
+  try { perm = await native.notifPermission(false); } catch { /* ignore */ }
+  $('#set-remind').hidden = perm === 'unsupported';
+  if (r.on && perm === 'denied') remindNote(remind.DENIED_LINE);
+  else remindNote('');
+}
+
+// ---------------------------------------------------------------- backup / restore (§8.4)
+function panel(html) {
+  const p = $('#backup-panel');
+  p.innerHTML = html;
+  p.hidden = false;
+  p.querySelector('.bk-close').onclick = closePanel;
+  return p;
+}
+function closePanel() {
+  const p = $('#backup-panel');
+  p.hidden = true;
+  // keep both textareas in the DOM (ids are part of the contract)
+  p.innerHTML = '<textarea id="backup-code" readonly></textarea><textarea id="import-code"></textarea>';
+}
+function openExport() {
+  const code = backup.encode(env.data);
+  const p = panel(`<div class="bk-head"><b class="h2">Back up progress</b><button class="icon-btn bk-close" aria-label="Close">${ICONS.close || '×'}</button></div>
+    <p class="small bk-sum">${esc(backup.summary(env.data))}</p>
+    <p class="small">Save this code somewhere safe, like a note or an email to yourself. Paste it into “Restore from backup” on any device to get this progress back.</p>
+    <textarea id="backup-code" readonly rows="4" aria-label="Backup code"></textarea>
+    <div class="bk-row">
+      <button class="btn tonal" id="backup-copy">Copy</button>
+      <button class="btn tonal" id="backup-share">Share / save</button>
+      ${native.isNative ? '' : '<a class="btn tonal" id="backup-download" download="tilebloom-backup.txt">Download .txt</a>'}
+    </div>
+    <textarea id="import-code" hidden></textarea>`);
+  const ta = p.querySelector('#backup-code');
+  ta.value = code;
+  ta.onfocus = () => ta.select();
+  $('#backup-copy').onclick = async () => { env.toast((await native.copyText(code)) ? 'Copied' : 'Select the code and copy it'); };
+  $('#backup-share').onclick = async () => {
+    const r = await native.share({ title: 'Tilebloom backup', text: code });
+    if (r === 'copied') env.toast('Copied');
+  };
+  const dl = $('#backup-download');
+  if (dl) {
+    try { dl.href = URL.createObjectURL(new Blob([code + '\n'], { type: 'text/plain' })); } catch { dl.remove(); }
+  }
+}
+function openImport() {
+  const p = panel(`<div class="bk-head"><b class="h2">Restore from backup</b><button class="icon-btn bk-close" aria-label="Close">${ICONS.close || '×'}</button></div>
+    <p class="small">Paste a backup code that starts with TB1.</p>
+    <textarea id="import-code" rows="4" aria-label="Backup code" placeholder="TB1.…" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+    <div class="bk-row"><button class="btn tonal" id="import-check">Check code</button></div>
+    <div id="import-result" class="bk-result" aria-live="polite"></div>
+    <textarea id="backup-code" readonly hidden></textarea>`);
+  const out = p.querySelector('#import-result');
+  $('#import-code').oninput = () => { out.innerHTML = ''; };
+  $('#import-check').onclick = () => {
+    const res = backup.decode($('#import-code').value);
+    if (!res.ok) {
+      out.innerHTML = `<p class="bk-bad" data-reason="${res.reason}">${esc(backup.REASONS[res.reason])}</p>`;
+      return;
+    }
+    out.innerHTML = `<div class="bk-compare">
+        <div class="well"><span class="micro">Backup</span><span class="small">${esc(backup.summary(res.data))}</span></div>
+        <div class="well"><span class="micro">This device</span><span class="small">${esc(backup.summary(env.data))}</span></div>
+      </div>
+      <button class="btn primary" id="import-replace">Replace my progress</button>`;
+    $('#import-replace').onclick = () => {
+      out.querySelector('#import-replace').remove();
+      const c = document.createElement('div');
+      c.className = 'bk-confirm';
+      c.innerHTML = `<p class="small">This replaces everything on this device with the backup. It can’t be undone.</p>
+        <div class="bk-row"><button class="btn primary" id="import-confirm">Yes, replace</button><button class="btn ghost" id="import-cancel">Cancel</button></div>`;
+      out.appendChild(c);
+      $('#import-cancel').onclick = () => { out.innerHTML = ''; };
+      $('#import-confirm').onclick = () => restore(res.data);
+    };
+  };
+}
+function restore(d) {
+  // written straight to storage, then a reload runs the normal load() defaults and migrations
+  d.v3 = { ...(d.v3 || {}), onboarded: true };
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); } catch { env.toast('Could not restore: storage is full or disabled'); return; }
+  location.reload();
+}
+
+// ---------------------------------------------------------------- what's new
+function showWhatsNew() {
+  env.modal({
+    title: 'What’s new',
+    body: `<ul class="wn-list">${onboard.whatsNewLines().map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`,
+    actions: [['Close', null, true]],
+  });
+}
+
+// ---------------------------------------------------------------- share buttons (results, workout done)
+const FOCUS = new Set(['spin', 'glow', 'sum', 'ink', 'odd', 'nextup']);
+let lastSession = null;
+function wireShareButtons() {
+  const ev = env.events;
+  ev.on('session', (s) => { lastSession = s || null; });
+  ev.on('results-shown', (p) => {
+    const b = $('#r-share');
+    if (!b) return;
+    const s = lastSession;
+    b.hidden = !(p && p.passed && s);
+    if (b.hidden) return;
+    if (!b.querySelector('svg')) b.innerHTML = shareIcon();
+    const campaign = FOCUS.has(s.game) && s.level === 200 && s.firstClear;
+    const text = campaign ? resultText('campaign', { game: s.game, levels: 200 })
+      : resultText('session', { game: s.game, level: s.level, stars: s.stars, score: s.score });
+    b.onclick = () => doShare(text);
+  });
+  ev.on('wdone-shown', () => {
+    const b = $('#wd-share');
+    if (!b) return;
+    if (!b.querySelector('svg')) b.innerHTML = shareIcon();
+    b.hidden = false;
+    b.onclick = () => doShare(resultText('workout', { streak: env.data.streak.count }));
+  });
+}
+
+// ---------------------------------------------------------------- init / render
+export function init(e) {
+  env = e;
+  $('#remind-on').addEventListener('change', async (ev) => {
+    const el = ev.target;
+    const t = remind.parseTime($('#remind-time').value);
+    remindNote('');
+    const res = await remind.setOn(el.checked, t);
+    el.checked = res.on;
+    if (!res.on && res.perm && res.perm !== 'granted') remindNote(res.perm === 'unsupported' ? 'Reminders are not available on this device.' : remind.DENIED_LINE);
+  });
+  $('#remind-time').addEventListener('change', (ev) => {
+    const t = remind.parseTime(ev.target.value);
+    if (!t) return;
+    Object.assign(env.data.v3.remind, t);
+    env.save();
+    remind.sync();
+  });
+  $('#btn-export').onclick = openExport;
+  $('#btn-import').onclick = openImport;
+  // never requestReview() from a button: this only opens the store listing
+  $('#btn-rate').onclick = () => native.openStoreListing();
+  $('#btn-rate').hidden = native.platform === 'ios' && !native.storeListingUrl('ios');
+  $('#btn-share-app').onclick = () => doShare(resultText('app'));
+  $('#btn-whatsnew').onclick = showWhatsNew;
+  $('#btn-tour').onclick = () => onboard.open({ tour: true });
+  wireShareButtons();
+}
 // Called by app.show('settings') after the generic rows are filled.
-export function render() {}
+export function render() {
+  if (!env) return;
+  closePanel();
+  renderRemind().catch(() => {});
+}
 export const _env = () => env;

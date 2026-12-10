@@ -1,6 +1,6 @@
 {
   "name": "tilebloom",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "description": "Tilebloom: relaxing, ad-free mahjong solitaire and number hunt puzzles for Android, iOS and the web.",
   "license": "MIT",
@@ -15,11 +15,14 @@
     "postinstall": "node -e \"require('fs').copyFileSync('node_modules/@capacitor/core/dist/capacitor.js','www/vendor/capacitor.js')\""
   },
   "dependencies": {
+    "@capacitor-community/in-app-review": "^8.0.0",
     "@capacitor/android": "^9.0.0",
     "@capacitor/app": "^9.0.0",
     "@capacitor/core": "^9.0.0",
     "@capacitor/haptics": "^9.0.0",
-    "@capacitor/ios": "^9.0.0"
+    "@capacitor/ios": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.0",
+    "@capacitor/share": "^9.0.2"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.0.0",

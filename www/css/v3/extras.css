@@ -1,1 +1,127 @@
-/* Tilebloom v3 · extras.css · owner: WP5 (docs/DESIGN-v3.md §11). */
+/* Tilebloom v3 · extras.css · owner: WP5 (docs/DESIGN-v3.md §11).
+   Onboarding overlay (§7.2), what's-new card (§8.6), reminder offer (§8.2), backup sheet (§8.4),
+   share buttons (§8.3). Tokens from tokens.css (§1.1–1.3) with static fallbacks. */
+
+/* author display rules would otherwise beat the [hidden] attribute */
+#onboard [hidden], #whatsnew[hidden], #wd-remind[hidden], #wd-remind [hidden], #backup-panel[hidden], #backup-panel [hidden],
+#set-remind[hidden], #remind-note[hidden], #btn-rate[hidden], #r-share[hidden], #wd-share[hidden] { display: none !important; }
+
+/* ---------------------------------------------------------------- onboarding overlay */
+#onboard {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: stretch; justify-content: center;
+  background: #14201b; background: var(--sheet, #14201b);
+  padding: var(--safe-top, 0px) var(--safe-r, 0px) var(--safe-bottom, 0px) var(--safe-l, 0px);
+}
+#onboard .ob-sheet {
+  position: relative; width: 100%; max-width: 560px; display: flex; flex-direction: column; align-items: stretch;
+  background: transparent; box-shadow: none; border-radius: 0; color: var(--ink, #fff);
+  padding: var(--sp-4, 16px) var(--sp-5, 24px) var(--sp-5, 24px); gap: var(--sp-4, 16px); overflow-y: auto;
+}
+#ob-skip { align-self: flex-end; min-height: 48px; min-width: 64px; padding: 10px 16px; color: var(--muted, rgba(255,255,255,.78)); font-size: calc(16px * var(--fs, 1)); }
+#ob-cards { flex: 1; display: flex; flex-direction: column; justify-content: center; touch-action: pan-y; min-height: 0; }
+.ob-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--sp-3, 12px); animation: ob-in var(--t-base, 200ms) var(--ease, ease) both; }
+@keyframes ob-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+.ob-art { width: 220px; height: 180px; position: relative; display: grid; place-items: center; margin-bottom: var(--sp-3, 12px); }
+.ob-title { margin: 0; font-size: calc(28px * var(--fs, 1)); line-height: 1.15; font-weight: 800; letter-spacing: -.01em; }
+.ob-body { margin: 0; max-width: 34ch; font-size: calc(17px * var(--fs, 1)); line-height: 1.4; font-weight: 600; color: var(--muted, rgba(255,255,255,.78)); }
+.ob-dots { display: flex; justify-content: center; gap: 10px; min-height: 12px; }
+.ob-dots i { width: 8px; height: 8px; border-radius: 99px; background: var(--stroke-strong, rgba(255,255,255,.28)); transition: width var(--t-fast, 120ms), background var(--t-fast, 120ms); }
+.ob-dots i.on { width: 24px; background: var(--accent); }
+#ob-next, #ob-start { width: 100%; min-height: 52px; font-size: calc(18px * var(--fs, 1)); }
+
+/* card 1: logo tiles in a ring of the six game icons */
+.ob-ring { position: absolute; inset: 0; }
+.ob-ring .ob-logo { position: absolute; left: 50%; top: 50%; width: 92px; height: 66px; transform: translate(-50%, -50%); }
+.ob-ring .ob-logo .logo-tile { width: 40px; height: 54px; top: 4px; border-radius: 8px; animation: none; box-shadow: 3px 4px 0 var(--side), 4px 6px 10px rgba(0,0,0,.35); }
+.ob-ring .ob-logo .logo-tile.t1 { left: 4px; transform: rotate(-8deg); background-image: radial-gradient(circle at 50% 50%, #c62f2b 0 8px, #fff 8.5px 10px, #c62f2b 10.5px 13px, transparent 13.5px), linear-gradient(160deg, var(--tile), var(--tile2)); }
+.ob-ring .ob-logo .logo-tile.t2 { left: 46px; transform: rotate(7deg); background-image: radial-gradient(circle at 50% 30%, #17804a 0 5px, transparent 5.5px), radial-gradient(circle at 30% 70%, #e0457b 0 5px, transparent 5.5px), radial-gradient(circle at 70% 70%, #1f5fae 0 5px, transparent 5.5px), linear-gradient(160deg, var(--tile), var(--tile2)); }
+.ob-gi { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--glass-2, rgba(6,14,11,.44)); box-shadow: inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14));
+  transform: rotate(calc(var(--i) * 60deg - 90deg)) translate(84px) rotate(calc(var(--i) * -60deg + 90deg)); }
+.ob-gi .ic { width: 24px; height: 24px; }
+
+/* card 2: the three-node workout path filling, and a flame */
+.ob-path { position: absolute; inset: 0; }
+.ob-path .ob-line { position: absolute; left: 34px; right: 34px; top: 74px; height: 6px; border-radius: 3px; background: var(--stroke, rgba(255,255,255,.14)); overflow: hidden; }
+.ob-path .ob-line b { position: absolute; inset: 0 auto 0 0; width: 100%; background: var(--accent); transform-origin: left; animation: ob-fill 2.4s var(--ease, ease) infinite alternate; }
+@keyframes ob-fill { from { transform: scaleX(0); } 70%, to { transform: scaleX(1); } }
+.ob-node { position: absolute; top: 49px; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--glass-2, rgba(6,14,11,.44)); box-shadow: inset 0 0 0 2px var(--accent); }
+.ob-node.n0 { left: 6px; } .ob-node.n1 { left: calc(50% - 28px); } .ob-node.n2 { right: 6px; }
+.ob-node em { position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--good, #3ddc97); color: #06331f; }
+.ob-node em .ic { width: 14px; height: 14px; stroke-width: 3; }
+.ob-path .ob-flame { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); color: var(--warn, #ffd166); }
+.ob-path .ob-flame .ic { width: 48px; height: 48px; }
+
+/* card 3: the Journey bar and a small padlock */
+.ob-journey { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+.ob-jbar { width: 200px; height: 14px; display: flex; gap: 3px; border-radius: 7px; overflow: hidden; }
+.ob-jbar i { flex: 1; opacity: .9; }
+.ob-jnum { font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ob-lock { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--glass-3, rgba(255,255,255,.12)); }
+
+@media (max-height: 620px) {
+  #onboard .ob-sheet { gap: var(--sp-2, 8px); padding-top: var(--sp-2, 8px); padding-bottom: var(--sp-4, 16px); }
+  .ob-art { transform: scale(.78); margin: -20px 0 -16px; }
+  .ob-title { font-size: calc(24px * var(--fs, 1)); }
+  .ob-body { font-size: calc(16px * var(--fs, 1)); }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  #onboard .ob-sheet { max-width: 760px; display: grid; grid-template-columns: 1fr 260px; grid-template-rows: auto 1fr auto auto; column-gap: var(--sp-5, 24px); }
+  #ob-skip { grid-column: 2; grid-row: 1; }
+  #ob-cards { grid-column: 1; grid-row: 1 / 5; }
+  #ob-dots { grid-column: 2; grid-row: 3; }
+  #ob-next, #ob-start { grid-column: 2; grid-row: 4; }
+  .ob-card { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; text-align: left; align-items: center; }
+  .ob-card .ob-art { grid-row: 1 / 3; transform: scale(.8); margin: -18px -22px; }
+}
+body.reduce-motion .ob-card, body.reduce-motion .ob-path .ob-line b { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ob-card, .ob-path .ob-line b { animation: none; } }
+
+/* ---------------------------------------------------------------- what's new card (hub) */
+#whatsnew { display: flex; flex-direction: column; gap: var(--sp-3, 12px); padding: var(--sp-4, 16px); border-radius: var(--r-lg, 24px);
+  background: var(--glass-1, rgba(6,14,11,.30)); box-shadow: var(--e-1, inset 0 0 0 1px rgba(255,255,255,.14)); }
+#whatsnew .wn-head { display: flex; align-items: center; gap: var(--sp-2, 8px); }
+#whatsnew .wn-ic { color: var(--accent); display: grid; place-items: center; }
+#whatsnew-ok { align-self: flex-start; min-height: 48px; padding: 10px 20px; background: var(--glass-3, rgba(255,255,255,.12)); box-shadow: inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14)); }
+.wn-list { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; font-size: calc(15px * var(--fs, 1)); line-height: 1.35; font-weight: 600; color: var(--muted, rgba(255,255,255,.78)); text-align: left; }
+
+/* ---------------------------------------------------------------- reminder offer (#wdone) */
+#wd-remind { display: flex; flex-direction: column; gap: var(--sp-2, 8px); padding: var(--sp-3, 12px); border-radius: var(--r-md, 16px);
+  background: var(--glass-2, rgba(6,14,11,.44)); text-align: left; }
+#wd-remind .rm-q { font-weight: 700; font-size: calc(16px * var(--fs, 1)); }
+#wd-remind .rm-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px); }
+#wd-remind .rm-row .btn { min-height: 48px; padding: 10px 16px; font-size: calc(16px * var(--fs, 1)); }
+#wd-remind .btn.tonal { background: var(--glass-3, rgba(255,255,255,.12)); box-shadow: inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14)); }
+#wd-remind .rm-time { display: inline-flex; align-items: center; min-height: 48px; padding: 0 10px; border-radius: var(--r-pill, 999px);
+  background: var(--glass-3, rgba(255,255,255,.12)); box-shadow: inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14)); }
+#wd-remind .rm-time input { min-height: 44px; min-width: 88px; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; color-scheme: dark; }
+#wd-remind .rm-note { color: var(--muted, rgba(255,255,255,.78)); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------------------------------------------------------------- settings rows owned by WP5 */
+#set-remind .set-note { padding: 0 var(--sp-4, 16px); color: var(--muted, rgba(255,255,255,.78)); }
+#remind-time { min-height: 44px; min-width: 96px; padding: 4px 8px; border: 0; border-radius: var(--r-sm, 10px); background: var(--glass-3, rgba(255,255,255,.12)); color: inherit; color-scheme: dark; }
+#backup-panel { display: flex; flex-direction: column; gap: var(--sp-3, 12px); padding: var(--sp-4, 16px); border-radius: var(--r-lg, 24px);
+  background: #14201b; background: var(--sheet, #14201b); box-shadow: var(--e-3, 0 20px 50px rgba(0,0,0,.45)); color: var(--ink, #fff); }
+#backup-panel .bk-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2, 8px); }
+#backup-panel .bk-close { flex: 0 0 44px; font-size: 22px; }
+#backup-panel p { margin: 0; }
+#backup-panel .bk-sum { color: var(--ink, #fff); font-weight: 700; }
+#backup-panel textarea { width: 100%; min-height: 96px; resize: vertical; padding: 10px 12px; border-radius: var(--r-md, 16px); border: 0;
+  background: var(--glass-2, rgba(6,14,11,.44)); color: var(--ink, #fff); box-shadow: inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14));
+  font: 13px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; user-select: text; -webkit-user-select: text; }
+#backup-panel .bk-row { display: flex; flex-wrap: wrap; gap: var(--sp-2, 8px); }
+#backup-panel .bk-row .btn { flex: 1 1 auto; min-height: 48px; text-align: center; text-decoration: none; color: inherit; font-size: calc(16px * var(--fs, 1)); }
+#backup-panel .btn.tonal { background: var(--glass-3, rgba(255,255,255,.12)); box-shadow: inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14)); }
+#backup-panel .btn.primary { min-height: 52px; }
+#backup-panel .bk-result { display: flex; flex-direction: column; gap: var(--sp-3, 12px); }
+#backup-panel .bk-result:empty { display: none; }
+#backup-panel .bk-compare { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2, 8px); }
+#backup-panel .bk-compare .well { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--r-md, 16px); background: var(--glass-2, rgba(6,14,11,.44)); }
+#backup-panel .bk-bad { color: var(--warn, #ffd166); font-weight: 700; }
+#backup-panel .bk-confirm { display: flex; flex-direction: column; gap: var(--sp-2, 8px); }
+@media (max-width: 359px) { #backup-panel .bk-compare { grid-template-columns: 1fr; } }
+
+/* ---------------------------------------------------------------- share icon buttons */
+#r-share .ic, #wd-share .ic { width: 22px; height: 22px; }
