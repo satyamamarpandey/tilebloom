@@ -1,1 +1,151 @@
-/* Tilebloom v3 · meta.css · owner: WP4 (docs/DESIGN-v3.md §11). */
+/* Tilebloom v3 · meta.css · owner: WP4 (docs/DESIGN-v3.md §11).
+   Quests (#quests), week dots (#wk-week, #wd-week), weekly goal, Trophies (#trophy-grid),
+   result chips (#r-badges content), records (#records content), toasts (#toasts). */
+
+/* ------------------------------------------------------------ daily quests */
+#quests { display: flex; flex-direction: column; gap: var(--sp-2, 8px); }
+#quests .q-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#quests .q-title { font-size: calc(18px * var(--fs, 1)); line-height: 1.2; font-weight: 800; }
+.q-ring { position: relative; display: inline-flex; align-items: center; gap: 6px; font-size: calc(13px * var(--fs, 1)); font-weight: 800; color: var(--muted, rgba(255,255,255,.78)); }
+.q-ring svg { width: 28px; height: 28px; transform: rotate(-90deg); }
+.q-ring circle { fill: none; stroke-width: 4; }
+.q-ring-bg { stroke: var(--stroke, rgba(255,255,255,.14)); }
+.q-ring-fg { stroke: var(--accent, #3ddc97); stroke-linecap: round; transition: stroke-dashoffset var(--t-fill, 600ms) var(--ease, ease); }
+#quests .quest { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 10px;
+  background: var(--glass-2, rgba(6,14,11,.44)); border-radius: var(--r-md, 16px); }
+#quests .q-ic { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--glass-3, rgba(255,255,255,.12)); color: var(--ink, #fff); }
+#quests .q-ic .ic { width: 18px; height: 18px; }
+#quests .q-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+#quests .q-text { font-size: calc(15px * var(--fs, 1)); line-height: 1.25; font-weight: 700; color: var(--ink, #fff); }
+#quests .q-bar { display: block; height: 4px; border-radius: 2px; background: var(--stroke, rgba(255,255,255,.14)); overflow: hidden; }
+#quests .q-bar i { display: block; height: 100%; background: var(--accent, #3ddc97); border-radius: 2px; }
+#quests .q-val, #quests .q-xp { flex: 0 0 auto; font-size: calc(13px * var(--fs, 1)); font-weight: 800; font-variant-numeric: tabular-nums; color: var(--muted, rgba(255,255,255,.78)); }
+#quests .q-check { flex: 0 0 24px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  box-shadow: inset 0 0 0 2px var(--stroke-strong, rgba(255,255,255,.28)); }
+#quests .quest.done .q-check { background: var(--good, #3ddc97); box-shadow: none; color: #05301f; }
+#quests .quest.done .q-check .ic { width: 16px; height: 16px; stroke-width: 3; }
+#quests .quest.done .q-ic { background: rgba(61,220,151,.2); color: var(--good, #3ddc97); }
+#quests .quest.done .q-xp { color: var(--good, #3ddc97); }
+#quests .quest.done .q-text { color: var(--muted, rgba(255,255,255,.78)); }
+#quests .q-foot { color: var(--faint, rgba(255,255,255,.56)); font-size: calc(12px * var(--fs, 1)); }
+
+/* ------------------------------------------------------------ week dots + weekly goal */
+.wk-week-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.wk-week, .wd-week { display: flex; gap: 4px; align-items: flex-start; }
+.wd-week { justify-content: center; margin: 4px 0; }
+.wk-week .wk-d, .wd-week .wk-d { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 22px; }
+.wk-week .day, .wd-week .day { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--glass-3, rgba(255,255,255,.12)); color: #05301f; box-shadow: none; opacity: 1; }
+.wd-week .day { width: 28px; height: 28px; }
+.wk-week .day .ic, .wd-week .day .ic { width: 12px; height: 12px; stroke-width: 3.2; }
+.wd-week .day .ic { width: 16px; height: 16px; }
+.wk-week .day.done, .wd-week .day.done { background: var(--good, #3ddc97); }
+.wk-week .day.rain, .wd-week .day.rain { background: #9fd3ff; }
+.wk-week .day.today, .wd-week .day.today { box-shadow: 0 0 0 2px var(--accent, #3ddc97); }
+.wk-week .day.future, .wd-week .day.future { background: transparent; box-shadow: inset 0 0 0 1.5px var(--stroke, rgba(255,255,255,.14)); }
+.wk-week .day.today.future, .wd-week .day.today.future { box-shadow: 0 0 0 2px var(--accent, #3ddc97); }
+.wk-l { font-size: 10px; line-height: 12px; font-weight: 800; color: var(--faint, rgba(255,255,255,.56)); }
+#wk-goal { font-weight: 700; color: var(--muted, rgba(255,255,255,.78)); }
+.wd-week .day.today { animation: tb-pop var(--t-slow, 320ms) var(--spring, ease) both; }
+
+/* ------------------------------------------------------------ trophies screen */
+#trophies .list { width: min(560px, 100%); }
+.trophy-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-content: start; }
+.trophy-grid .t-summary { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
+  background: var(--glass-1, rgba(6,14,11,.30)); border-radius: var(--r-lg, 24px); box-shadow: var(--e-1, inset 0 0 0 1px rgba(255,255,255,.14)); }
+.t-sum-bar, .t-bar { display: block; height: 6px; border-radius: 3px; background: var(--stroke, rgba(255,255,255,.14)); overflow: hidden; }
+.t-sum-bar i, .t-bar i { display: block; height: 100%; background: var(--accent, #3ddc97); border-radius: 3px; }
+.trophy { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px;
+  min-height: 148px; min-width: 44px; padding: 12px 6px 10px; border: 0; border-radius: var(--r-md, 16px); font: inherit; color: var(--ink, #fff);
+  background: var(--glass-1, rgba(6,14,11,.30)); box-shadow: var(--e-1, inset 0 0 0 1px rgba(255,255,255,.14)); cursor: pointer;
+  animation: tb-rise var(--t-slow, 320ms) var(--ease, ease) both; animation-delay: calc(var(--i, 0) * 30ms); }
+.trophy.locked { background: transparent; box-shadow: inset 0 0 0 1.5px var(--stroke, rgba(255,255,255,.14)); }
+.trophy.earned.tier-3 { box-shadow: inset 0 0 0 1px rgba(255,215,106,.55), 0 0 18px rgba(255,215,106,.12); }
+.trophy.earned.tier-2 { box-shadow: inset 0 0 0 1px rgba(220,230,240,.42); }
+.trophy.earned.tier-1 { box-shadow: inset 0 0 0 1px rgba(232,160,110,.42); }
+.trophy:active { transform: scale(.97); }
+.trophy:focus-visible { outline: 3px solid var(--accent, #3ddc97); outline-offset: 2px; }
+.t-medal { display: block; line-height: 0; }
+.t-medal .medal { width: 52px; height: auto; filter: drop-shadow(0 3px 4px rgba(0,0,0,.3)); }
+.trophy.locked .t-medal .medal { filter: none; }
+.t-name { font-size: calc(13px * var(--fs, 1)); line-height: 1.2; font-weight: 800; text-align: center;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.trophy.locked .t-name { color: var(--muted, rgba(255,255,255,.78)); }
+.t-date, .t-prog { font-size: calc(11px * var(--fs, 1)); font-weight: 700; color: var(--faint, rgba(255,255,255,.56)); font-variant-numeric: tabular-nums; }
+.trophy .t-bar { width: 72%; margin-top: auto; }
+.trophy .t-date { margin-top: auto; color: var(--muted, rgba(255,255,255,.78)); }
+.t-new { position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent, #3ddc97);
+  box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
+html[data-contrast="high"] .trophy.locked { box-shadow: none; outline: 2px dashed rgba(255,255,255,.5); outline-offset: -2px; }
+/* sheet body (inside #m-body) */
+.t-sheet { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.t-sheet .medal { width: 88px; height: auto; }
+.t-sheet-tier { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, rgba(255,255,255,.78)); }
+.t-sheet-desc { font-size: 16px; line-height: 1.35; font-weight: 600; }
+.t-sheet-status { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 800; font-size: 14px; width: 100%; }
+.t-sheet-status .t-bar { width: 70%; }
+
+@media (min-width: 600px) {
+  #trophies .list { width: min(720px, 100%); }
+  .trophy-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .t-medal .medal { width: 60px; }
+}
+@media (min-width: 960px) {
+  #trophies .list { width: min(1040px, 100%); }
+  .trophy-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  #trophies .list { width: min(900px, 100%); }
+  .trophy-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .trophy { min-height: 132px; }
+}
+@media (max-width: 359px) {
+  .trophy-grid { gap: 8px; }
+  .trophy { padding: 10px 4px 8px; min-height: 138px; }
+  .t-medal .medal { width: 46px; }
+  #quests .quest { gap: 8px; padding: 8px; }
+  #quests .q-ic { flex-basis: 30px; width: 30px; height: 30px; }
+  .wk-week { gap: 2px; }
+}
+
+/* ------------------------------------------------------------ result chips + records */
+.r-badges:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.r-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px 4px 6px; border-radius: var(--r-pill, 999px);
+  background: var(--glass-3, rgba(255,255,255,.12)); box-shadow: inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14));
+  font-size: calc(13px * var(--fs, 1)); font-weight: 800; color: var(--ink, #fff); animation: tb-pop var(--t-slow, 320ms) var(--spring, ease) both; }
+.r-chip .ic { width: 18px; height: 18px; color: var(--good, #3ddc97); }
+.r-chip .medal { width: 20px; height: auto; }
+#records .rec-title { margin: 6px 0 2px; color: var(--muted, rgba(255,255,255,.78)); }
+#records .rec-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0;
+  border-bottom: 1px solid var(--stroke, rgba(255,255,255,.14)); font-size: calc(14px * var(--fs, 1)); }
+#records .rec-row:last-child { border-bottom: 0; }
+#records .rec-row span { color: var(--muted, rgba(255,255,255,.78)); }
+#records .rec-row b { font-variant-numeric: tabular-nums; }
+#records .rec-row small { color: var(--faint, rgba(255,255,255,.56)); font-weight: 700; }
+
+/* ------------------------------------------------------------ toasts: never intercept input */
+#toasts { pointer-events: none; }
+#toasts, #toasts * { pointer-events: none !important; }
+.tb-toast { display: flex; align-items: center; gap: 8px; max-width: min(360px, calc(100vw - 32px)); min-height: 40px; padding: 6px 14px 6px 8px;
+  border-radius: var(--r-pill, 999px); background: var(--sheet, #14201b); color: var(--ink, #fff);
+  box-shadow: var(--e-2, 0 8px 24px rgba(0,0,0,.28)), inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14));
+  font-size: calc(14px * var(--fs, 1)); font-weight: 800; animation: tb-drop 240ms var(--spring, ease) both;
+  transition: opacity 280ms ease, transform 280ms ease; }
+.tb-toast .ic { width: 22px; height: 22px; padding: 3px; border-radius: 50%; background: rgba(61,220,151,.2); color: var(--good, #3ddc97); flex: 0 0 auto; }
+.tb-toast .medal { width: 24px; height: auto; flex: 0 0 auto; }
+.tb-toast.toast-badge { box-shadow: var(--e-2, 0 8px 24px rgba(0,0,0,.28)), inset 0 0 0 1px rgba(255,215,106,.5); }
+.tb-toast.out { opacity: 0; transform: translateY(-8px); }
+
+@keyframes tb-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes tb-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes tb-drop { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+
+body.reduce-motion .trophy, body.reduce-motion .r-chip, body.reduce-motion .tb-toast, body.reduce-motion .wd-week .day.today { animation: tb-fade 120ms linear both; animation-delay: 0s; }
+body.reduce-motion .tb-toast.out { transform: none; }
+body.reduce-motion .q-ring-fg { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .trophy, .r-chip, .tb-toast, .wd-week .day.today { animation: tb-fade 120ms linear both; animation-delay: 0s; }
+  .tb-toast.out { transform: none; }
+}
+@keyframes tb-fade { from { opacity: 0; } to { opacity: 1; } }
