@@ -1,17 +1,31 @@
 name: Release (signed AAB for Google Play)
 
-# Run from the Actions tab ("Run workflow") or by pushing a tag like v1.0.0.
+# Run from the Actions tab ("Run workflow") or by pushing a tag like v3.0.1.
 # Needs these repository secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
 # ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD (see PLAY_STORE.md).
+# With PLAY_SERVICE_ACCOUNT_JSON also set, the signed AAB and its mapping file are
+# uploaded to the chosen Google Play track (Internal testing by default).
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'Version shown to users, e.g. 1.0.1'
+        description: 'Version shown to users, e.g. 3.0.1 (blank = package.json version)'
+        required: false
+        default: ''
+      track:
+        description: 'Google Play track to upload to (none = build only)'
         required: true
-        default: '1.0.0'
+        default: internal
+        type: choice
+        options: [internal, alpha, beta, production, none]
+      status:
+        description: 'Release status (use draft while the app has never been reviewed)'
+        required: true
+        default: completed
+        type: choice
+        options: [completed, draft]
 
 jobs:
   release:
@@ -23,6 +37,9 @@ jobs:
         # must grow with every upload to Play; 1000 + run number never repeats
         run: echo "VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
+      - name: Version name
+        if: env.VERSION_NAME == ''
+        run: echo "VERSION_NAME=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
       - uses: actions/setup-java@v5
@@ -58,3 +75,28 @@ jobs:
           cp android/app/build/outputs/mapping/release/mapping.txt dist/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         with: { name: play-store-release, path: dist/ }
+
+      - name: Release notes for Play
+        run: |
+          mkdir -p whatsnew
+          head -c 500 fastlane/metadata/android/en-US/changelogs/default.txt > whatsnew/whatsnew-en-US
+      - name: Upload to Google Play
+        if: ${{ (github.event.inputs.track || 'internal') != 'none' }}
+        env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$PLAY_JSON" ]; then
+            echo "::warning::PLAY_SERVICE_ACCOUNT_JSON is not set, so nothing was uploaded. Download the play-store-release artifact instead."
+            echo "SKIP_PLAY=1" >> "$GITHUB_ENV"
+          fi
+      - uses: r0adkll/upload-google-play@v1
+        if: ${{ env.SKIP_PLAY != '1' && (github.event.inputs.track || 'internal') != 'none' }}
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.tilebloom.mahjong
+          releaseFiles: dist/*.aab
+          releaseName: ${{ env.VERSION_NAME }} (${{ env.VERSION_CODE }})
+          track: ${{ github.event.inputs.track || 'internal' }}
+          status: ${{ github.event.inputs.status || 'completed' }}
+          mappingFile: android/app/build/outputs/mapping/release/mapping.txt
+          whatsNewDirectory: whatsnew

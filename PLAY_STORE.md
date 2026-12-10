@@ -120,8 +120,35 @@ but you'll answer extra questions.
   complete, 3-star Mahjong win), after 8 sessions on 3 days, at most 3 times a year. Check on an
   internal-test build that it appears once the conditions are met.
 
-## Optional: automated uploads
+## 5. Automatic uploads to Google Play (Internal testing)
 
-The `fastlane/` folder is in the standard layout, so `fastlane supply` can upload text and
-images, and later the AAB, once you create a Play service-account JSON key. Not needed for the
-first release, which has to be uploaded by hand anyway.
+The *Release* workflow can sign the AAB and upload it, with its mapping file and release
+notes, straight to a Play track. One-time setup:
+
+1. **The first upload must be manual.** Google's API can't create an app or accept its very
+   first AAB. Upload one signed AAB in Play Console under *Test and release → Testing →
+   Internal testing* first.
+2. **Create a service account.** Go to [Google Cloud Console](https://console.cloud.google.com/).
+   Pick or create a project, then enable the **Google Play Android Developer API**
+   (*APIs & Services → Library*). Under *IAM & Admin → Service accounts → Create service
+   account*, create an account and skip the optional roles. Open the account and use
+   *Keys → Add key → JSON* to download the key file.
+3. **Give it access in Play Console.** Go to *Users and permissions → Invite new users* and enter
+   the service account's email, which ends in `iam.gserviceaccount.com`. Under *App
+   permissions*, add Tilebloom and tick **Release to testing tracks**. Tick **Release to
+   production** only if you want that. Then click *Invite user*. The permission can take a
+   few minutes to apply.
+4. **Add the GitHub secrets.** Add the four signing secrets from section 1, plus one more:
+
+   | Secret | Value |
+   |---|---|
+   | `PLAY_SERVICE_ACCOUNT_JSON` | the whole contents of the JSON key file |
+
+5. **Publish.** Go to *Actions → Release (signed AAB for Google Play) → Run workflow*. Leave
+   the version blank to use `package.json`'s, and keep the track on **internal**. Status
+   **completed** sends the build to your internal testers right away. Use **draft** while the
+   app has never been through review, because Play rejects completed releases for draft apps.
+
+Release notes come from `fastlane/metadata/android/en-US/changelogs/default.txt`, cut to
+500 characters. The version code is 1000 + the run number, so it always goes up. Delete the
+downloaded JSON key file once it's stored as a secret.
