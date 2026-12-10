@@ -34,7 +34,7 @@
         <button id="hub-level" class="lvl-ring" aria-label="Player level"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" class="ring-bg"/><circle cx="22" cy="22" r="19" class="ring-fg" id="hub-ring"/></svg><b id="hub-plv">1</b></button>
         <div class="hub-who"><div class="hub-rank" id="hub-rank">Seedling</div><div class="small" id="hub-xp" hidden></div></div>
         <div class="hub-streak" id="hub-streak" aria-label="Streak"><span class="ic-slot" data-icon="flame"></span><b id="hub-streak-n">0</b></div>
-        <button class="icon-btn sm" id="btn-settings" aria-label="Settings"><span class="ic-slot" data-icon="gear"></span></button>
+        <button class="icon-btn" id="btn-settings" aria-label="Settings"><span class="ic-slot" data-icon="gear"></span></button>
       </header>
 
       <div id="whatsnew" class="card2" hidden></div>
@@ -61,7 +61,7 @@
         <div class="chips">
           <button class="chip" id="btn-levels">Levels</button>
           <button class="chip" id="btn-boards">Boards</button>
-          <button class="chip" id="btn-daily">Daily ☀</button>
+          <button class="chip" id="btn-daily"><span class="ic-slot" data-icon="sun"></span><span>Daily</span></button>
         </div>
       </div>
 
@@ -84,118 +84,117 @@
   <!-- MAHJONG GAME -->
   <section id="game" class="screen hidden">
     <header class="topbar">
-      <button class="icon-btn" id="g-back" aria-label="Back">‹</button>
+      <button class="icon-btn" id="g-back" aria-label="Back"><span class="ic-slot" data-icon="back"></span></button>
       <div class="title-block">
         <div class="g-title" id="g-title">Level 1</div>
         <div class="g-sub"><span id="g-time">0:00</span> · <span id="g-left">0</span> left · <span id="g-moves">0</span> moves</div>
       </div>
-      <button class="icon-btn" id="g-restart" aria-label="Restart">↻</button>
+      <button class="icon-btn" id="g-restart" aria-label="Restart"><span class="ic-slot" data-icon="restart"></span></button>
     </header>
     <div class="progress"><div id="g-progress"></div></div>
     <div id="board-area"><div id="board-wrap"><div id="board-sizer"><div id="board"></div></div></div><div id="combo" class="combo"></div></div>
     <footer class="toolbar">
-      <button class="tool" id="g-shuffle"><span class="tool-ico">⇄</span><span>Shuffle</span></button>
-      <button class="tool" id="g-hint"><span class="tool-ico">💡</span><span>Hint</span></button>
-      <button class="tool" id="g-undo"><span class="tool-ico">↶</span><span>Undo</span></button>
-      <button class="tool" id="g-zoom" hidden><span class="tool-ico">⊕</span><span>Zoom</span></button>
+      <button class="tool" id="g-shuffle"><span class="tool-ico ic-slot" data-icon="shuffle"></span><span>Shuffle</span></button>
+      <button class="tool" id="g-hint"><span class="tool-ico ic-slot" data-icon="bulb"></span><span>Hint</span></button>
+      <button class="tool" id="g-undo"><span class="tool-ico ic-slot" data-icon="undo"></span><span>Undo</span></button>
+      <button class="tool" id="g-zoom" aria-pressed="false" hidden><span class="tool-ico ic-slot" data-icon="zoomIn"></span><span>Zoom</span></button>
     </footer>
   </section>
 
   <!-- NUMBER HUNT -->
   <section id="hunt" class="screen hidden">
     <header class="topbar">
-      <button class="icon-btn" id="h-back" aria-label="Back">‹</button>
+      <button class="icon-btn" id="h-back" aria-label="Back"><span class="ic-slot" data-icon="back"></span></button>
       <div class="title-block">
         <div class="g-title">Find <span id="h-target" class="target">1</span></div>
         <div class="g-sub">Level <span id="h-level">1</span> · <span id="h-time">0:00</span> · <span id="h-found">0</span>/<span id="h-total">0</span></div>
       </div>
-      <button class="icon-btn" id="h-restart" aria-label="Restart">↻</button>
+      <button class="icon-btn" id="h-restart" aria-label="Restart"><span class="ic-slot" data-icon="restart"></span></button>
     </header>
     <div class="progress"><div id="h-progress"></div></div>
     <div id="hunt-wrap"><svg id="hunt-svg"></svg></div>
     <footer class="toolbar">
-      <button class="tool" id="h-hint"><span class="tool-ico">🔍</span><span>Reveal</span></button>
-      <button class="tool" id="h-zoom"><span class="tool-ico">⊕</span><span>Zoom</span></button>
+      <button class="tool" id="h-hint"><span class="tool-ico ic-slot" data-icon="search"></span><span>Reveal</span></button>
+      <button class="tool" id="h-zoom" aria-pressed="false"><span class="tool-ico ic-slot" data-icon="zoomIn"></span><span>Zoom</span></button>
     </footer>
   </section>
 
   <!-- BOARD PICKER -->
   <section id="boards" class="screen hidden">
-    <header class="topbar"><button class="icon-btn" data-home aria-label="Back">‹</button><div class="title-block"><div class="g-title">Choose a board</div></div><span class="icon-btn"></span></header>
+    <header class="topbar"><button class="icon-btn" data-home aria-label="Back"><span class="ic-slot" data-icon="back"></span></button><div class="title-block"><div class="g-title">Choose a board</div></div><span class="icon-btn"></span></header>
     <div class="list" id="board-list"></div>
   </section>
 
   <!-- LEVEL MAP -->
   <section id="levels" class="screen hidden">
-    <header class="topbar"><button class="icon-btn" data-home aria-label="Back">‹</button><div class="title-block"><div class="g-title">Levels</div></div><span class="icon-btn"></span></header>
+    <header class="topbar"><button class="icon-btn" data-home aria-label="Back"><span class="ic-slot" data-icon="back"></span></button><div class="title-block"><div class="g-title">Levels</div></div><span class="icon-btn"></span></header>
     <div class="list" id="levels-list"></div>
   </section>
 
   <!-- STATS -->
   <section id="stats" class="screen hidden">
-    <header class="topbar"><button class="icon-btn" data-home aria-label="Back">‹</button><div class="title-block"><div class="g-title">Statistics</div></div><button class="icon-btn to-settings" aria-label="Settings"><span class="ic-slot" data-icon="gear"></span></button></header>
+    <header class="topbar"><button class="icon-btn" data-home aria-label="Back"><span class="ic-slot" data-icon="back"></span></button><div class="title-block"><div class="g-title">Progress</div></div><button class="icon-btn to-settings" aria-label="Settings"><span class="ic-slot" data-icon="gear"></span></button></header>
     <div class="list"><div id="stats-v2"></div><div id="records" class="card2" hidden></div><div id="stats-list"></div></div>
   </section>
 
   <!-- JOURNEY (v3) -->
   <section id="journey" class="screen hidden">
-    <header class="topbar"><button class="icon-btn" data-home aria-label="Back">‹</button><div class="title-block"><div class="g-title">Journey</div></div><button class="icon-btn to-settings" aria-label="Settings"><span class="ic-slot" data-icon="gear"></span></button></header>
+    <header class="topbar"><button class="icon-btn" data-home aria-label="Back"><span class="ic-slot" data-icon="back"></span></button><div class="title-block"><div class="g-title">Journey</div></div><button class="icon-btn to-settings" aria-label="Settings"><span class="ic-slot" data-icon="gear"></span></button></header>
     <div class="list" id="journey-list"><div id="journey-total" class="card2"></div></div>
   </section>
 
   <!-- TROPHIES (v3) -->
   <section id="trophies" class="screen hidden">
-    <header class="topbar"><button class="icon-btn" data-home aria-label="Back">‹</button><div class="title-block"><div class="g-title">Trophies</div><div class="g-sub" id="trophy-count"></div></div><button class="icon-btn to-settings" aria-label="Settings"><span class="ic-slot" data-icon="gear"></span></button></header>
+    <header class="topbar"><button class="icon-btn" data-home aria-label="Back"><span class="ic-slot" data-icon="back"></span></button><div class="title-block"><div class="g-title">Trophies</div><div class="g-sub" id="trophy-count"></div></div><button class="icon-btn to-settings" aria-label="Settings"><span class="ic-slot" data-icon="gear"></span></button></header>
     <div class="list"><div id="trophy-grid" class="trophy-grid"></div></div>
   </section>
 
   <!-- SETTINGS -->
   <section id="settings" class="screen hidden">
-    <header class="topbar"><button class="icon-btn" data-home aria-label="Back">‹</button><div class="title-block"><div class="g-title">Settings</div></div><span class="icon-btn"></span></header>
+    <header class="topbar"><button class="icon-btn" data-home aria-label="Back"><span class="ic-slot" data-icon="back"></span></button><div class="title-block"><div class="g-title">Settings</div></div><span class="icon-btn"></span></header>
     <div class="list">
-      <div class="set-group" id="set-play"><div class="micro sec-title">Play</div>
-        <label class="setting"><span>Sound</span><input type="checkbox" data-set="sound" /></label>
-        <label class="setting"><span>Vibration</span><input type="checkbox" data-set="haptics" /></label>
-        <label class="setting"><span>Dim blocked tiles</span><input type="checkbox" data-set="freeHighlight" /></label>
-        <label class="setting"><span>Corner numbers on tiles</span><input type="checkbox" data-set="cornerIndex" /></label>
+      <div class="set-group" id="set-play"><div class="micro sec-title">Play</div><div class="set-card">
+        <label class="setting"><span class="ic-slot s-ic" data-icon="volume"></span><span class="s-label">Sound</span><input type="checkbox" data-set="sound" /></label>
+        <label class="setting"><span class="ic-slot s-ic" data-icon="vibrate"></span><span class="s-label">Vibration</span><input type="checkbox" data-set="haptics" /></label>
+        <label class="setting"><span class="ic-slot s-ic" data-icon="dim"></span><span class="s-label">Dim blocked tiles</span><input type="checkbox" data-set="freeHighlight" /></label>
+        <label class="setting"><span class="ic-slot s-ic" data-icon="hash"></span><span class="s-label">Corner numbers on tiles</span><input type="checkbox" data-set="cornerIndex" /></label>
+      </div></div>
+      <div class="set-group" id="set-display"><div class="micro sec-title">Display</div><div class="set-card">
+        <div class="setting"><span class="ic-slot s-ic" data-icon="palette"></span><span class="s-label">Theme</span><select data-set="theme" aria-label="Theme"></select></div>
+        <div id="theme-swatches" class="theme-swatches" role="group" aria-label="Themes" hidden></div>
+        <div class="set-hint small" id="theme-hint" hidden></div>
+        <label class="setting"><span class="ic-slot s-ic" data-icon="textSize"></span><span class="s-label">Text size</span><select data-set="textSize" aria-label="Text size"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option><option value="xl">Extra large</option></select></label>
+        <label class="setting"><span class="ic-slot s-ic" data-icon="contrast"></span><span class="s-label">High contrast</span><input type="checkbox" data-set="highContrast" /></label>
+        <label class="setting"><span class="ic-slot s-ic" data-icon="motion"></span><span class="s-label">Reduce motion</span><input type="checkbox" data-set="reduceMotion" /></label>
+      </div></div>
+      <div class="set-group" id="set-remind"><div class="micro sec-title">Reminders</div><div class="set-card">
+        <label class="setting"><span class="ic-slot s-ic" data-icon="bell"></span><span class="s-label">Daily reminder</span><input type="checkbox" id="remind-on" /></label>
+        <label class="setting"><span class="ic-slot s-ic" data-icon="clock"></span><span class="s-label">Reminder time</span><input type="time" id="remind-time" value="19:00" /></label>
+      </div></div>
+      <div class="set-group" id="set-data"><div class="micro sec-title">Your data</div><div class="set-card">
+        <button class="setting set-link" id="btn-export"><span class="ic-slot s-ic" data-icon="download"></span><span class="s-label">Back up progress</span><span class="ic-slot s-chev" data-icon="chevronR"></span></button>
+        <button class="setting set-link" id="btn-import"><span class="ic-slot s-ic" data-icon="upload"></span><span class="s-label">Restore from backup</span><span class="ic-slot s-chev" data-icon="chevronR"></span></button>
       </div>
-      <div class="set-group" id="set-display"><div class="micro sec-title">Display</div>
-        <div class="setting"><span>Theme</span>
-          <select data-set="theme"></select>
-        </div>
-        <div id="theme-swatches" class="theme-swatches" hidden></div>
-        <label class="setting"><span>Text size</span>
-          <select data-set="textSize"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option><option value="xl">Extra large</option></select>
-        </label>
-        <label class="setting"><span>High contrast</span><input type="checkbox" data-set="highContrast" /></label>
-        <label class="setting"><span>Reduce motion</span><input type="checkbox" data-set="reduceMotion" /></label>
-      </div>
-      <div class="set-group" id="set-remind"><div class="micro sec-title">Reminders</div>
-        <label class="setting"><span>Daily reminder</span><input type="checkbox" id="remind-on" /></label>
-        <label class="setting"><span>Reminder time</span><input type="time" id="remind-time" value="19:00" /></label>
-      </div>
-      <div class="set-group" id="set-data"><div class="micro sec-title">Your data</div>
-        <button class="btn" id="btn-export">Back up progress</button>
-        <button class="btn" id="btn-import">Restore from backup</button>
         <div id="backup-panel" hidden><textarea id="backup-code" readonly></textarea><textarea id="import-code"></textarea></div>
       </div>
-      <div class="set-group" id="set-about"><div class="micro sec-title">About</div>
-        <button class="btn" id="btn-rate">Rate Tilebloom</button>
-        <button class="btn" id="btn-share-app">Share Tilebloom</button>
-        <button class="btn" id="btn-whatsnew">What’s new</button>
-        <button class="btn" id="btn-tour">Replay the welcome tour</button>
-        <div class="setting"><span>Version</span><span id="app-version">3.0.0</span></div>
-      </div>
+      <div class="set-group" id="set-about"><div class="micro sec-title">About</div><div class="set-card">
+        <button class="setting set-link" id="btn-rate"><span class="ic-slot s-ic" data-icon="starOutline"></span><span class="s-label">Rate Tilebloom</span><span class="ic-slot s-chev" data-icon="chevronR"></span></button>
+        <button class="setting set-link" id="btn-share-app"><span class="ic-slot s-ic" data-icon="share"></span><span class="s-label">Share Tilebloom</span><span class="ic-slot s-chev" data-icon="chevronR"></span></button>
+        <button class="setting set-link" id="btn-whatsnew"><span class="ic-slot s-ic" data-icon="sparkle"></span><span class="s-label">What’s new</span><span class="ic-slot s-chev" data-icon="chevronR"></span></button>
+        <button class="setting set-link" id="btn-tour"><span class="ic-slot s-ic" data-icon="flag"></span><span class="s-label">Replay the welcome tour</span><span class="ic-slot s-chev" data-icon="chevronR"></span></button>
+        <a class="setting set-link" id="privacy-link" href="privacy.html"><span class="ic-slot s-ic" data-icon="shield"></span><span class="s-label">Privacy policy</span><span class="ic-slot s-chev" data-icon="chevronR"></span></a>
+        <div class="setting"><span class="ic-slot s-ic" data-icon="info"></span><span class="s-label">Version</span><span class="s-value" id="app-version">3.0.0</span></div>
+      </div></div>
       <div class="set-group" id="set-danger"><div class="micro sec-title">Danger zone</div>
-        <button class="btn ghost danger" id="btn-reset">Reset all progress</button>
+        <button class="btn danger" id="btn-reset"><span class="ic-slot" data-icon="trash"></span><span>Reset all progress</span></button>
       </div>
-      <p class="about">Tilebloom: daily focus training. No ads, no tracking, works offline.<br />Every deal is generated to be solvable, and shuffles keep it that way.<br />Tilebloom is for practice and fun. It is not a medical product.<br /><a href="privacy.html" style="color:inherit">Privacy policy</a></p>
+      <p class="about">Tilebloom: daily focus training. No ads, no tracking, works offline.<br />Every deal is generated to be solvable, and shuffles keep it that way.<br />Tilebloom is for practice and fun. It is not a medical product.</p>
     </div>
   </section>
 
   <!-- FOCUS GAME: INTRO -->
   <section id="intro" class="screen hidden">
-    <header class="topbar"><button class="icon-btn" id="intro-back" aria-label="Back">‹</button><div class="title-block"><div class="g-title" id="intro-title">Game</div></div><button class="icon-btn" id="intro-levels" aria-label="Level map"><span class="ic-slot" data-icon="map"></span></button></header>
+    <header class="topbar"><button class="icon-btn" id="intro-back" aria-label="Back"><span class="ic-slot" data-icon="back"></span></button><div class="title-block"><div class="g-title" id="intro-title">Game</div></div><button class="icon-btn" id="intro-levels" aria-label="Level map"><span class="ic-slot" data-icon="map"></span></button></header>
     <div class="scroll"><div class="card2 intro-card">
       <div class="intro-wk small" id="intro-wk" hidden></div>
       <div class="intro-icon" id="intro-icon"></div>
@@ -229,7 +228,7 @@
     <div id="coach" class="coach" hidden></div>
     <div id="p-stage"></div>
     <div id="p-ready" class="p-ready hidden"><div><div class="h1" id="p-ready-name"></div><div class="display">Ready</div></div></div>
-    <div id="pause" class="pause hidden"><div class="card2 pause-card"><div class="h1">Paused</div>
+    <div id="pause" class="pause hidden"><div class="card2 sheet pause-card"><div class="h1">Paused</div>
       <button class="btn primary big" id="pause-resume">Resume</button>
       <button class="btn" id="pause-restart">Restart level</button>
       <button class="btn ghost" id="pause-quit">Quit</button></div></div>
@@ -278,7 +277,7 @@
 
   <!-- PER-GAME LEVEL MAP -->
   <section id="gmap" class="screen hidden">
-    <header class="topbar"><button class="icon-btn" id="gmap-back" aria-label="Back">‹</button><div class="title-block"><div class="g-title" id="gmap-title">Levels</div><div class="g-sub" id="gmap-campaign" hidden></div></div><span class="icon-btn"></span></header>
+    <header class="topbar"><button class="icon-btn" id="gmap-back" aria-label="Back"><span class="ic-slot" data-icon="back"></span></button><div class="title-block"><div class="g-title" id="gmap-title">Levels</div><div class="g-sub" id="gmap-campaign" hidden></div></div><span class="icon-btn"></span></header>
     <div class="list" id="gmap-list"></div>
   </section>
 
@@ -292,7 +291,7 @@
 
   <!-- MODAL -->
   <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
-    <div class="card">
+    <div class="card sheet">
       <div id="m-stars" class="stars"></div>
       <h2 id="m-title"></h2>
       <p id="m-body"></p>

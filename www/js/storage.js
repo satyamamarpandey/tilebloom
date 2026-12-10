@@ -36,6 +36,9 @@ const DEFAULTS = {
   },
 };
 const GAME_IDS = ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'mahjong'];
+const prefersHighContrast = () => {
+  try { return !!(window.matchMedia && window.matchMedia('(prefers-contrast: more)').matches); } catch { return false; }
+};
 const prefersReducedMotion = () => {
   try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch { return false; }
 };
@@ -44,6 +47,9 @@ let data = null;
 export function load() {
   if (data) return data;
   try { data = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { data = {}; }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) data = {};
+  // high contrast follows the system setting until the player chooses (DESIGN-v3 §8.5)
+  const firstHighContrast = !data.settings || data.settings.highContrast === undefined;
   for (const [k, v] of Object.entries(DEFAULTS)) {
     if (data[k] === undefined) data[k] = JSON.parse(JSON.stringify(v));
     else if (v && typeof v === 'object' && !Array.isArray(v)) data[k] = { ...JSON.parse(JSON.stringify(v)), ...data[k] };
@@ -54,6 +60,8 @@ export function load() {
     if (v && typeof v === 'object' && !Array.isArray(v) && cur && typeof cur === 'object' && !Array.isArray(cur)) data.v3[k] = { ...JSON.parse(JSON.stringify(v)), ...cur };
     else if (cur === undefined || (v && typeof v === 'object' && (cur === null || typeof cur !== 'object'))) data.v3[k] = JSON.parse(JSON.stringify(v));
   }
+  if (firstHighContrast) data.settings.highContrast = prefersHighContrast();
+  if (!['s', 'm', 'l', 'xl'].includes(data.settings.textSize)) data.settings.textSize = 'm';
   for (const id of GAME_IDS) data.games[id] = { level: 1, stars: {}, best: {}, plays: 0, top: [], ...(data.games[id] || {}) };
   if (data.schema !== 2) {
     data.schema = 2;

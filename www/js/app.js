@@ -10,6 +10,7 @@ import * as progress from './progress.js';
 import * as shell from './shell.js';
 import * as hub from './hub.js';
 import { GAMES } from './games/index.js';
+import { ICONS, fillIcons } from './icons.js';
 // v3 modules (DESIGN-v3 §11.0). Most are skeleton stubs filled in by WP3–WP5.
 import * as events from './events.js';
 import * as campaigns from './campaigns.js';
@@ -45,12 +46,15 @@ function toast(msg) {
 const TABBED = new Set(['home', 'journey', 'trophies', 'stats']);
 function show(id) {
   const from = current;
+  const tabSwitch = TABBED.has(id) && TABBED.has(from);
   $$('.screen').forEach((s) => {
     const on = s.id === id;
     s.classList.toggle('hidden', !on);
-    if (on && current !== id) { s.classList.remove('enter'); void s.offsetWidth; s.classList.add('enter'); }
+    if (on && current !== id) { s.classList.remove('enter', 'tab-fade'); void s.offsetWidth; s.classList.add('enter'); s.classList.toggle('tab-fade', tabSwitch); }
   });
   current = id;
+  // the visible screen, for CSS that depends on it (toast position); body.className stays theme-<id>
+  document.documentElement.dataset.screen = id;
   $('#tabbar').classList.toggle('hidden', !TABBED.has(id));
   $$('#tabbar [data-tab]').forEach((b) => { if (b.dataset.tab === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (id === 'home') { refreshHome(); hub.render(); }
@@ -67,7 +71,7 @@ function showGmap(gameId) { if (!journey.renderGmap(gameId)) hub.renderGmap(game
 // XP line (and level-up / unlock lines) appended to the Mahjong and Zen Hunt win dialogs
 function xpLines(sum) {
   let h = `<div class="meta-line">+${sum.xp} XP${sum.levelUp ? ` · <b>Level up! ${sum.levelUp}</b>` : ''}</div>`;
-  if (sum.unlocked && sum.unlocked.length) h += `<div class="reward">Unlocked: <b>${sum.unlocked.map((u) => u.label).join(', ')}</b></div>`;
+  if (sum.unlocked && sum.unlocked.length) h += `<div class="reward">${ICONS.sparkle}<span>Unlocked: <b>${sum.unlocked.map((u) => u.label).join(', ')}</b></span></div>`;
   return h;
 }
 let current = 'home';
@@ -75,17 +79,19 @@ let current = 'home';
 function modal({ title, body = '', stars = null, actions }) {
   $('#m-title').textContent = title;
   $('#m-body').innerHTML = body;
-  $('#m-stars').innerHTML = stars == null ? '' : [1, 2, 3].map((i) => `<span class="${i <= stars ? '' : 'off'}">★</span>`).join('');
+  // star SVGs inside the same span / span.off markup the tests read (DESIGN-v3 §3.11)
+  $('#m-stars').innerHTML = stars == null ? '' : [1, 2, 3].map((i) => `<span class="${i <= stars ? '' : 'off'}">${i <= stars ? ICONS.star : ICONS.starOutline}</span>`).join('');
   const box = $('#m-actions');
   box.innerHTML = '';
   actions.forEach(([label, fn, primary]) => {
     const b = document.createElement('button');
-    b.className = 'btn' + (primary ? ' primary' : '');
+    b.className = 'btn' + (primary ? ' primary' : ' tonal');
     b.textContent = label;
     b.onclick = () => { closeModal(); fn && fn(); };
     box.appendChild(b);
   });
   $('#modal').classList.remove('hidden');
+  $('#modal .sheet').scrollTop = 0;
 }
 const closeModal = () => $('#modal').classList.add('hidden');
 const modalOpen = () => !$('#modal').classList.contains('hidden');
@@ -180,11 +186,12 @@ function resumeMahjong() {
     combo: 0, lastMatchAt: 0, rand: mulberry32((Date.now() >>> 0) ^ 0x9e3779b9),
     spec: s.mode === 'level' ? levelInfo(s.level) : null,
   });
-  beginMahjong();
+  beginMahjong(!!s.zoomed);
 }
 
-function beginMahjong() {
-  G.zoomed = false;
+// zoomed: the remembered zoom state of a resumed board (DESIGN-v3 §2.5)
+function beginMahjong(zoomed = false) {
+  G.zoomed = zoomed;
   show('game');
   const tag = G.mode === 'level' && G.spec ? (G.spec.tag || '') : '';
   $('#g-title').innerHTML = G.title + (tag ? ` <span class="badge ${tag.toLowerCase()}">${tag}</span>` : '');
@@ -201,6 +208,7 @@ function persist() {
     mode: G.mode, level: G.level, title: G.title, layoutId: G.game.layout.id,
     tiles: G.game.layout.generated ? G.game.layout.tiles : undefined,
     state: G.game.toState(), elapsed: G.elapsed, hints: G.hints, shuffles: G.shuffles, score: G.score,
+    zoomed: !!G.zoomed,
   };
   save();
 }
@@ -286,7 +294,7 @@ function fitBoard() {
   const small = fit * 60 < COMFY_TILE;
   $('#g-zoom').hidden = !small;
   if (!small) G.zoomed = false;
-  $('#g-zoom').classList.toggle('on', !!G.zoomed);
+  setZoomButton($('#g-zoom'), !!G.zoomed);
   const s = G.zoomed ? COMFY_TILE / 60 : fit;
   const sizer = $('#board-sizer');
   sizer.style.width = G.bw * s + 'px';
@@ -301,7 +309,16 @@ $('#g-zoom').onclick = () => {
   fitBoard();
   wrap.scrollLeft = cx * wrap.scrollWidth - wrap.clientWidth / 2;
   wrap.scrollTop = cy * wrap.scrollHeight - wrap.clientHeight / 2;
+  persist();
 };
+// Zoom tool: pressed state plus the matching magnifier icon (label text stays "Zoom")
+function setZoomButton(btn, on) {
+  btn.classList.toggle('on', on);
+  btn.setAttribute('aria-pressed', String(on));
+  const ico = btn.querySelector('.tool-ico');
+  const want = on ? 'zoomOut' : 'zoomIn';
+  if (ico && ico.dataset.icon !== want) { ico.dataset.icon = want; ico.innerHTML = ICONS[want]; }
+}
 window.addEventListener('resize', fitBoard);
 
 function onTileTap(i) {
@@ -400,12 +417,14 @@ function winMahjong() {
     const done = info.inChapter;
     body += `<div class="chap"><div>${info.chapterName} · ${done}/${LEVELS_PER_CHAPTER}</div><div class="bar"><i style="width:${(100 * done) / LEVELS_PER_CHAPTER}%"></i></div></div>`;
     const unlocked = THEMES.find((t) => t.unlock > before && t.unlock <= data.level);
-    if (unlocked) body += `<div class="reward">🎁 New theme unlocked: <b>${unlocked.name}</b></div>`;
+    if (G.level % 10 === 0) body += `<div class="meta-line">${ICONS.flag}Stage ${done / 10} of ${info.chapterName} complete</div>`;
+    if (G.level % 400 === 0 && G.level <= TOTAL_LEVELS) body += `<div class="reward">${ICONS.crown}<span>Journey ${['I', 'II', 'III', 'IV', 'V'][G.level / 400 - 1]} complete · ${G.level.toLocaleString('en-US')} of ${TOTAL_LEVELS.toLocaleString('en-US')} boards</span></div>`;
+    if (unlocked) body += `<div class="reward">${ICONS.palette}<span>New theme unlocked: <b>${unlocked.name}</b></span></div>`;
     else {
       const nr = nextReward(data.level - 1);
       if (nr) body += `<div class="meta-line">Next reward: ${nr.name} theme at level ${nr.unlock}</div>`;
     }
-    if (done === LEVELS_PER_CHAPTER) body += `<div class="reward">🏆 Chapter complete! Next: ${chapterName(info.chapter + 1)}</div>`;
+    if (done === LEVELS_PER_CHAPTER) body += `<div class="reward">${ICONS.trophy}<span>Chapter complete! Next: ${chapterName(info.chapter + 1)}</span></div>`;
     actions.push([`Next: Level ${G.level + 1}`, () => startMahjong('level', { level: G.level + 1 }), true]);
   } else if (G.mode === 'daily') {
     const day = todayKey();
@@ -451,10 +470,10 @@ $('#g-back').onclick = () => { persist(); clearInterval(G.timer); show('home'); 
 const H = { level: 1, puzzle: null, next: 1, elapsed: 0, timer: null, mistakes: 0, reveals: 0, cells: [] };
 
 function startHunt(level) {
-  Object.assign(H, { level, puzzle: buildHunt(level), next: 1, elapsed: 0, mistakes: 0, reveals: 0 });
+  Object.assign(H, { level, puzzle: buildHunt(level), next: 1, elapsed: 0, mistakes: 0, reveals: 0, zoomed: null });
   show('hunt');
-  $('#hunt-svg').classList.remove('zoomed');
   renderHunt();
+  fitHunt(true);
   clearInterval(H.timer);
   H.timer = setInterval(() => {
     if (current !== 'hunt' || document.hidden || modalOpen()) return;
@@ -542,7 +561,35 @@ $('#h-hint').onclick = () => {
   g.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
   sfx.hint();
 };
-$('#h-zoom').onclick = () => $('#hunt-svg').classList.toggle('zoomed');
+// Zen Hunt sizing (DESIGN-v3 §2.5, fixes T5): the board opens zoomed when a fitted cell would be
+// under 30 px; zoomed cells are 38 px (or 1.6× the fit, whichever is bigger) and the wrap scrolls.
+const HUNT_MIN_CELL = 30, HUNT_ZOOM_CELL = 38;
+function fitHunt(recentre = false) {
+  if (!H.puzzle || current !== 'hunt') return;
+  const wrap = $('#hunt-wrap'), svg = $('#hunt-svg');
+  const vb = svg.viewBox.baseVal;
+  const W = wrap.clientWidth, Hh = wrap.clientHeight;
+  if (!vb || !vb.width || !W || !Hh) return;
+  const cellUnits = Math.sqrt(3) * H.puzzle.R * 0.98; // hexagon width in viewBox units
+  const fit = Math.min(W / vb.width, Hh / vb.height);
+  if (H.zoomed == null) H.zoomed = fit * cellUnits < HUNT_MIN_CELL;
+  const cx = (wrap.scrollLeft + W / 2) / Math.max(1, wrap.scrollWidth);
+  const cy = (wrap.scrollTop + Hh / 2) / Math.max(1, wrap.scrollHeight);
+  if (H.zoomed) {
+    const s = Math.max(HUNT_ZOOM_CELL / cellUnits, fit * 1.6);
+    svg.style.width = Math.ceil(vb.width * s) + 'px';
+    svg.style.height = Math.ceil(vb.height * s) + 'px';
+  } else {
+    svg.style.width = W + 'px';
+    svg.style.height = Hh + 'px';
+  }
+  svg.classList.toggle('zoomed', !!H.zoomed);
+  setZoomButton($('#h-zoom'), !!H.zoomed);
+  wrap.scrollLeft = (recentre ? 0.5 : cx) * wrap.scrollWidth - W / 2;
+  wrap.scrollTop = (recentre ? 0.5 : cy) * wrap.scrollHeight - Hh / 2;
+}
+$('#h-zoom').onclick = () => { H.zoomed = !H.zoomed; fitHunt(); };
+window.addEventListener('resize', () => fitHunt());
 $('#h-back').onclick = () => { clearInterval(H.timer); show('home'); };
 $('#h-restart').onclick = () => startHunt(H.level);
 
@@ -556,7 +603,7 @@ function refreshHome() {
   play.hidden = !!sv && sv.mode === 'level' && sv.level === data.level;
   play.classList.toggle('primary', !sv);
   const done = data.daily[todayKey()];
-  $('#btn-daily').textContent = `Daily ☀${done ? ' ✓' : ''}`;
+  $('#btn-daily').innerHTML = `${ICONS.sun}<span>Daily</span>${done ? `<span class="chip-done" aria-label="done">${ICONS.check}</span>` : ''}`;
 }
 
 function miniLayout(layout) {
@@ -569,7 +616,7 @@ function miniLayout(layout) {
 
 function renderBoardList() {
   $('#board-list').innerHTML = LAYOUTS.map((l) =>
-    `<button class="item" data-layout="${l.id}">${miniLayout(l)}<div class="grow"><div class="name">${l.name}</div><div class="meta">${l.tiles.length} tiles${data.best[l.id] ? ' · best ' + fmt(data.best[l.id]) : ''}</div></div><span>›</span></button>`).join('');
+    `<button class="item" data-layout="${l.id}">${miniLayout(l)}<div class="grow"><div class="name">${l.name}</div><div class="meta">${l.tiles.length} tiles${data.best[l.id] ? ' · best ' + fmt(data.best[l.id]) : ''}</div></div><span class="chev">${ICONS.chevronR}</span></button>`).join('');
 }
 $('#board-list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-layout]');
@@ -592,13 +639,13 @@ function renderLevels() {
     const first = c * LEVELS_PER_CHAPTER + 1;
     const stars = Array.from({ length: LEVELS_PER_CHAPTER }, (_, k) => data.stars[first + k] || 0).reduce((a, b) => a + b, 0);
     const locked = first > unlockedTo;
-    html += `<button class="item chapter${locked ? ' locked' : ''}" data-chapter="${c}"><div class="grow"><div class="name">${locked ? '🔒 ' : ''}${c + 1}. ${chapterName(c)}</div><div class="meta">Levels ${first}–${first + LEVELS_PER_CHAPTER - 1} · ★ ${stars}/${LEVELS_PER_CHAPTER * 3}</div></div><span>${openChapter === c ? '▾' : '›'}</span></button>`;
+    html += `<button class="item chapter${locked ? ' locked' : ''}" data-chapter="${c}"><div class="grow"><div class="name">${c + 1}. ${chapterName(c)}</div><div class="meta">Levels ${first}–${first + LEVELS_PER_CHAPTER - 1} · ★ ${stars}/${LEVELS_PER_CHAPTER * 3}</div></div><span class="chev">${locked ? ICONS.lock : openChapter === c ? ICONS.chevronD : ICONS.chevronR}</span></button>`;
     if (openChapter === c && !locked) {
       html += '<div class="lvl-grid">';
       for (let k = 0; k < LEVELS_PER_CHAPTER; k++) {
         const n = first + k, info = levelInfo(n), st = data.stars[n] || 0;
         const cls = n > unlockedTo ? 'locked' : n === unlockedTo ? 'current' : 'done';
-        html += `<button class="lvl ${cls}${info.boss ? ' boss' : ''}" data-level="${n}" ${n > unlockedTo ? 'disabled' : ''}><b>${n}</b><small>${n < unlockedTo ? '★'.repeat(st) + '☆'.repeat(3 - st) : info.boss ? 'BOSS' : n === unlockedTo ? 'PLAY' : '🔒'}</small></button>`;
+        html += `<button class="lvl ${cls}${info.boss ? ' boss' : ''}" data-level="${n}" ${n > unlockedTo ? 'disabled' : ''}><b>${n}</b><small>${n < unlockedTo ? '★'.repeat(st) + '☆'.repeat(3 - st) : info.boss ? 'BOSS' : n === unlockedTo ? 'PLAY' : ''}</small></button>`;
       }
       html += '</div>';
     }
@@ -629,11 +676,22 @@ function renderStats() {
     `<div class="item"><div class="grow"><div class="name">${l.name}</div><div class="meta">Best time</div></div><b>${fmt(data.best[l.id])}</b></div>`).join('');
 }
 
+// Theme select with short labels (B1), the unlock rule as a hint line, and a swatch row (§3.10).
+const themeOk = (t) => data.level >= t.unlock || progress.playerLevel(data.xp).level >= t.plv;
+const themeRule = (t) => `${t.name} unlocks at Mahjong level ${t.unlock} or player level ${t.plv}.`;
 function renderSettings() {
   const sel = $('select[data-set=theme]');
-  const plv = progress.playerLevel(data.xp).level;
-  const ok = (t) => data.level >= t.unlock || plv >= t.plv;
-  sel.innerHTML = THEMES.map((t) => `<option value="${t.id}" ${ok(t) ? '' : 'disabled'}>${t.name}${ok(t) ? '' : ` (Mahjong ${t.unlock} or level ${t.plv})`}</option>`).join('');
+  sel.innerHTML = THEMES.map((t) => `<option value="${t.id}" ${themeOk(t) ? '' : 'disabled'}>${t.name}${themeOk(t) ? '' : ' · locked'}</option>`).join('');
+  const next = THEMES.find((t) => !themeOk(t));
+  const hint = $('#theme-hint');
+  hint.textContent = next ? `Next: ${themeRule(next)}` : '';
+  hint.hidden = !next;
+  const sw = $('#theme-swatches');
+  sw.innerHTML = THEMES.map((t) => {
+    const ok = themeOk(t), on = data.settings.theme === t.id;
+    return `<button class="swatch${ok ? '' : ' locked'}" data-swatch="${t.id}" aria-pressed="${on}" aria-label="${t.name}${ok ? '' : ', locked'}"${ok ? '' : ' aria-disabled="true"'}>${ok ? '' : ICONS.lock}</button>`;
+  }).join('');
+  sw.hidden = false;
   $$('[data-set]').forEach((el) => {
     const k = el.dataset.set;
     if (el.type === 'checkbox') el.checked = !!data.settings[k];
@@ -645,7 +703,19 @@ $$('[data-set]').forEach((el) => el.addEventListener('change', () => {
   data.settings[k] = el.type === 'checkbox' ? el.checked : el.value;
   save();
   applySettings();
+  if (k === 'theme') $$('#theme-swatches .swatch').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.swatch === el.value)));
 }));
+$('#theme-swatches').addEventListener('click', (e) => {
+  const b = e.target.closest('.swatch');
+  if (!b) return;
+  const t = THEMES.find((x) => x.id === b.dataset.swatch);
+  if (!themeOk(t)) { toast(themeRule(t)); buzz('error'); return; }
+  data.settings.theme = t.id;
+  save();
+  applySettings();
+  sfx.tap(); buzz();
+  renderSettings();
+});
 $('#btn-reset').onclick = () => modal({
   title: 'Reset all progress?', body: 'Levels, stars, stats and best times will be erased.',
   actions: [['Erase everything', () => { const s = reset(); Object.assign(data, s); applySettings(); show('home'); toast('Progress reset'); }, true], ['Cancel']],
@@ -707,6 +777,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Ca
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
+fillIcons(document);
 progress.backfill(data);
 meta.migrate(data);
 save();

@@ -4,5 +4,8 @@
   "webDir": "www",
   "backgroundColor": "#0f3d2e",
   "android": { "allowMixedContent": false },
-  "ios": { "contentInset": "never" }
+  "ios": { "contentInset": "never" },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "css", "style": "DARK", "initialViewportFitValueHint": "cover" }
+  }
 }
