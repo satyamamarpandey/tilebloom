@@ -1,4 +1,5 @@
-// Shared helpers: a tiny static server for www/ and a browser launcher.
+// Shared helpers: a tiny static server for www/, a browser launcher, sample saves, screen drivers
+// and the layout audit used by the v3 viewport matrix (DESIGN-v3 §11 WP6).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,14 +7,14 @@ import { fileURLToPath } from 'node:url';
 import pw from 'playwright';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../www');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 
 export function serve() {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const url = decodeURIComponent(req.url.split('?')[0]);
       let file = path.join(root, url === '/' ? 'index.html' : url);
-      if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+      if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
       fs.createReadStream(file).pipe(res);
     });
@@ -30,23 +31,202 @@ export const DEVICES = {
   'Pixel 7 landscape': pw.devices['Pixel 7 landscape'],
 };
 
+// The ten viewports of the v2 audit (docs/AUDIT-v3.md §1).
+export const VIEWPORTS = [[320, 568], [360, 640], [375, 667], [390, 844], [412, 915], [430, 932], [640, 360], [844, 390], [768, 1024], [1024, 1366]];
+
 export async function launch() {
   return pw[BROWSER].launch();
 }
 
-// Open the app with fresh storage, failing the test on any page error.
-export async function open(browser, url, device = 'Pixel 7', { tutorialDone = true } = {}) {
-  const ctx = await browser.newContext({ ...DEVICES[device], ...(BROWSER === 'chromium' ? {} : { isMobile: undefined }) });
-  const page = await ctx.newPage();
+const watchErrors = (page) => {
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
-  if (tutorialDone) await page.addInitScript(() => {
-    if (!localStorage.getItem('tilebloom.v1')) localStorage.setItem('tilebloom.v1', JSON.stringify({ tutorialDone: true }));
-  });
+};
+const seedScript = (s) => { if (!localStorage.getItem('tilebloom.v1')) localStorage.setItem('tilebloom.v1', JSON.stringify(s)); };
+
+// Open the app, failing the test on any page error.
+//   default: the seed { tutorialDone: true } (v2 behaviour: no onboarding, no what's-new card)
+//   { tutorialDone: false } or { fresh: true }: empty storage (shows the v3 onboarding; §10 item 3)
+//   { seed }: any save object
+export async function open(browser, url, device = 'Pixel 7', { tutorialDone = true, fresh = false, seed = null } = {}) {
+  const ctx = await browser.newContext({ ...DEVICES[device], ...(BROWSER === 'chromium' ? {} : { isMobile: undefined }) });
+  const page = await ctx.newPage();
+  watchErrors(page);
+  const s = fresh ? null : seed || (tutorialDone ? { tutorialDone: true } : null);
+  if (s) await page.addInitScript(seedScript, s);
   await page.goto(url);
   await page.waitForSelector('#home:not(.hidden)');
   return page;
+}
+
+// Open at an exact viewport (deviceScaleFactor 1, touch) with a seed save; a null seed = empty storage.
+export async function openAt(browser, url, [width, height], seed = FRESH, { textSize = null, highContrast = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: true, ...(BROWSER === 'chromium' ? { isMobile: true } : {}) });
+  const page = await ctx.newPage();
+  watchErrors(page);
+  let s = seed;
+  if (textSize || highContrast) s = { ...(seed || {}), settings: { ...((seed && seed.settings) || {}), ...(textSize ? { textSize } : {}), ...(highContrast ? { highContrast: true } : {}) } };
+  if (s) await page.addInitScript(seedScript, s);
+  await page.goto(url);
+  await page.waitForSelector('#home:not(.hidden)');
+  return page;
+}
+
+// ---------------------------------------------------------------- sample saves
+const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const FRESH = { tutorialDone: true };
+// A player a few weeks in: player level 13, 23-day streak, games at levels 15–41, Mahjong 37
+// (the audit's "veteran" save; tools/store-assets.mjs uses it too). v3: false = an update from v2.
+export function veteranSave({ v3 = true } = {}) {
+  const games = {};
+  const lv = { spin: 34, glow: 27, sum: 41, ink: 22, odd: 18, nextup: 15 };
+  for (const [id, L] of Object.entries(lv)) {
+    const stars = {}, best = {};
+    for (let n = 1; n < L; n++) { stars[n] = 1 + ((n * 5) % 3 ? ((n % 4) ? 2 : 1) : 2); best[n] = 400 + n * 37; }
+    games[id] = { level: L, stars, best, plays: L + 4, top: [{ n: L - 1, p: 300 + L * 9 }, { n: L - 2, p: 290 + L * 9 }, { n: L - 4, p: 280 + L * 9 }] };
+  }
+  games.mahjong = { level: 37, stars: {}, best: {}, plays: 40, top: [{ n: 36, p: 610 }, { n: 35, p: 590 }, { n: 30, p: 640 }] };
+  const days = {};
+  const today = new Date();
+  for (let i = 1; i <= 23; i++) { const d = new Date(today); d.setDate(d.getDate() - i); days[dayKey(d)] = i === 9 ? 2 : 1; }
+  const last = new Date(today); last.setDate(last.getDate() - 1);
+  const stars = Object.fromEntries(Array.from({ length: 36 }, (_, i) => [i + 1, 1 + ((i * 7) % 3 === 0 ? 2 : (i % 3))]));
+  const save = {
+    tutorialDone: true, schema: 2, level: 37, stars, xp: 3900, games, best: { turtle: 412, sprout: 95 },
+    stats: { played: 40, won: 36, matches: 2000, streak: 3, lastDaily: null },
+    streak: { count: 23, best: 23, last: dayKey(last), freezes: 1, days }, hunt: { level: 12, best: { 1: 140 } },
+  };
+  if (v3) save.v3 = { onboarded: true, seenVersion: '3.0.0', firstDay: dayKey(new Date(today.getTime() - 30 * 864e5)) };
+  return save;
+}
+
+// ---------------------------------------------------------------- driving the focus games
+export const phase = (page) => page.evaluate(() => window.__tilebloom.shell.state.phase);
+export const dbg = (page, expr, arg) => page.evaluate(([e, a]) => {
+  const d = window.__tilebloom.shell.state.handle && window.__tilebloom.shell.state.handle.debug;
+  return d ? new Function('d', 'a', `return (${e})`)(d, a) : null;
+}, [expr, arg]);
+export async function beginGame(page, id, level) {
+  await page.evaluate(([id, level]) => { const T = window.__tilebloom; T.data.xp = Math.max(T.data.xp, 2000); T.startGame(id, level); T.shell.begin(); }, [id, level]);
+  await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
+}
+// Pass a Spin Hunt level by clicking the targets in order (mouse clicks work in every engine).
+export async function passSpin(page, level = 1) {
+  await beginGame(page, 'spin', level);
+  for (let guard = 0; guard < 80 && (await phase(page)) === 'play'; guard++) {
+    const n = await dbg(page, 'd.next()');
+    if (n == null) break;
+    const p = await dbg(page, 'd.pos(a)', n);
+    await page.mouse.click(p.x, p.y);
+    await page.waitForTimeout(25);
+  }
+  await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
+}
+export async function failSpin(page, level = 3) {
+  await beginGame(page, 'spin', level);
+  await dbg(page, 'd.setTimeLeft(0.1)');
+  await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
+}
+// Jump to the end of a results / workout-complete sequence (a tap on the card does the same).
+export const skipSequence = (page) => page.evaluate(() => {
+  for (const c of document.querySelectorAll('.screen:not(.hidden) .results-card')) c.click();
+  document.getElementById('confetti').innerHTML = '';
+});
+
+// ---------------------------------------------------------------- the screen list (AUDIT-v3 §6 + v3)
+// Each driver brings an opened page (hub showing) to one state. `primary`: the screen's primary
+// button, which must be fully inside the viewport (DESIGN-v3 §11 WP6).
+const T = (fn, arg) => (page) => page.evaluate(fn, arg);
+const scrollEnd = (sel) => (page) => page.evaluate((sel) => { for (const el of document.querySelectorAll(sel)) el.scrollTop = el.scrollHeight; }, sel);
+export const STATES = {
+  home: { run: T(() => window.__tilebloom.show('home')) },
+  'home-bottom': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('home')); await p.waitForTimeout(250); await scrollEnd('#home, #home .hub')(p); } },
+  journey: { run: (p) => p.click('#tab-journey') },
+  trophies: { run: (p) => p.click('#tab-trophies') },
+  'trophy-sheet': { run: async (p) => { await p.click('#tab-trophies'); await p.waitForTimeout(250); await p.locator('.trophy').first().click(); await p.waitForSelector('#modal:not(.hidden)'); } },
+  stats: { run: (p) => p.click('#btn-stats') },
+  'stats-bottom': { run: async (p) => { await p.click('#btn-stats'); await p.waitForTimeout(250); await scrollEnd('#stats, #stats .list')(p); } },
+  settings: { run: T(() => window.__tilebloom.show('settings')) },
+  'settings-bottom': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.waitForTimeout(250); await scrollEnd('#settings, #settings .list')(p); } },
+  'backup-sheet': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.click('#btn-export'); await p.waitForSelector('#backup-code', { state: 'visible' }); } },
+  'modal-reset': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.click('#btn-reset'); await p.waitForSelector('#modal:not(.hidden)'); } },
+  boards: { run: T(() => window.__tilebloom.show('boards')) },
+  levels: { run: T(() => window.__tilebloom.show('levels')) },
+  gmap: { run: async (p) => { await p.evaluate(() => { const T = window.__tilebloom; T.data.xp = Math.max(T.data.xp, 2000); T.startGame('spin', T.data.games.spin.level); }); await p.waitForTimeout(250); await p.click('#intro-levels'); } },
+  intro: { primary: '#intro-start', run: T(() => { const T = window.__tilebloom; T.data.xp = Math.max(T.data.xp, 2000); T.startGame('glow', 41); }) },
+  'intro-spin1': { primary: '#intro-start', run: T(() => window.__tilebloom.startGame('spin', 1)) },
+  'play-spin': { run: (p) => beginGame(p, 'spin', 12) },
+  'play-sum': { run: (p) => beginGame(p, 'sum', 41) },
+  'play-glow': { run: (p) => beginGame(p, 'glow', 60) },
+  pause: { primary: '#pause-resume', run: async (p) => { await beginGame(p, 'sum', 20); await p.evaluate(() => window.__tilebloom.shell.pause()); } },
+  'results-pass': { primary: '#r-next', run: async (p) => { await passSpin(p, 1); await p.waitForTimeout(300); await skipSequence(p); } },
+  'results-fail': { primary: '#r-next', run: async (p) => { await failSpin(p, 3); await p.waitForTimeout(300); await skipSequence(p); } },
+  wdone: { primary: '#wd-home', run: async (p) => { await p.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ streak: 2, milestone: 0, xp: 120, levelUp: 0, unlocked: [] })); await p.waitForTimeout(300); await skipSequence(p); } },
+  mahjong: { run: T(() => { window.__tilebloom.data.saved = null; window.__tilebloom.startMahjong('level', { level: 5 }); }) },
+  'mahjong-1500': { run: T(() => { window.__tilebloom.data.saved = null; window.__tilebloom.startMahjong('level', { level: 1501 }); }) },
+  'mahjong-win': { run: async (p) => {
+    await p.evaluate(() => { window.__tilebloom.data.saved = null; window.__tilebloom.startMahjong('level', { level: 20 }); });
+    await p.evaluate(() => {
+      const { G } = window.__tilebloom;
+      document.getElementById('modal').classList.add('hidden');
+      while (G.game.remaining > 2) { const m = G.game.solveFirstMove(4000, 2000) || G.game.matches()[0]; G.game.match(...m); }
+      const [a, b] = G.game.matches()[0];
+      for (const i of [a, b]) document.querySelector(`.tile[data-i="${i}"]`).click();
+    });
+    await p.waitForSelector('#modal:not(.hidden)');
+  } },
+  hunt: { run: T(() => window.__tilebloom.startHunt(12)) },
+};
+// onboarding cards (empty storage)
+export const ONBOARD_STATES = {
+  'onboard-1': { primary: '#ob-next', run: async () => {} },
+  'onboard-2': { primary: '#ob-next', run: (p) => p.click('#ob-next') },
+  'onboard-3': { primary: '#ob-start', run: async (p) => { await p.click('#ob-next'); await p.click('#ob-next'); } },
+};
+
+// ---------------------------------------------------------------- the layout audit (runs in the page)
+// For the visible screen (plus the tab bar and an open modal; or the onboarding overlay):
+//   doc: horizontal document overflow;
+//   off: visible elements whose visible part leaves the viewport horizontally;
+//   small: visible interactive elements under 44×44 (Mahjong tiles, Zen hexes, Spin tokens excepted);
+//   clipped: single-line text cut by overflow:hidden (scrollWidth > clientWidth + 1) outside .clip-ok;
+//   primary: the primary button's box and whether it is fully inside the viewport.
+export function auditPage(primarySel) {
+  const vw = innerWidth, vh = innerHeight;
+  const overlay = document.querySelector('#onboard:not(.hidden)');
+  const roots = overlay ? [overlay] : [document.querySelector('.screen:not(.hidden)'), document.querySelector('#tabbar:not(.hidden)'), document.querySelector('#modal:not(.hidden)')].filter(Boolean);
+  const off = [], small = [], clipped = [];
+  const visible = (el) => { const cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && el.getClientRects().length > 0; };
+  const name = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 3).join('.') : '');
+  for (const root of roots) {
+    for (const el of [root, ...root.querySelectorAll('*')]) {
+      if (el instanceof SVGElement && !(el instanceof SVGSVGElement)) continue;
+      if (!visible(el)) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      let l = r.left, rt = r.right, t = r.top, b = r.bottom;
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        const cs = getComputedStyle(a);
+        if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') { const ar = a.getBoundingClientRect(); l = Math.max(l, ar.left); rt = Math.min(rt, ar.right); t = Math.max(t, ar.top); b = Math.min(b, ar.bottom); }
+      }
+      const cs = getComputedStyle(el);
+      if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && !el.matches('#board-wrap, #hunt-wrap') && el.scrollWidth > el.clientWidth + 1) off.push(`${name(el)} scrolls sideways ${el.scrollWidth}/${el.clientWidth}`);
+      if (rt - l <= 0 || b - t <= 0) continue; // scrolled out of its container
+      if (l < -1 || rt > vw + 1) off.push(`${name(el)} x[${Math.round(l)},${Math.round(rt)}]`);
+      const interactive = el.matches('button, a[href], input, select, textarea, [role="button"]');
+      if (interactive && !el.closest('#hunt-svg, #board') && !el.matches('.tile, .hex, .tok') && (r.width < 43.5 || r.height < 43.5)) small.push(`${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+      const text = el.childElementCount === 0 && r.width > 2 && r.height > 2 && el.textContent.trim(); // visually-hidden live regions are 1 px
+      if (text && !el.closest('.clip-ok') && (cs.overflowX === 'hidden' || cs.overflowX === 'clip') && el.scrollWidth > el.clientWidth + 1) clipped.push(`${name(el)} "${text.slice(0, 30)}" ${el.scrollWidth}/${el.clientWidth}`);
+    }
+  }
+  let primary = null;
+  if (primarySel) {
+    const el = document.querySelector(primarySel);
+    const r = el && el.getBoundingClientRect();
+    primary = el ? { visible: visible(el), inside: r.left >= -1 && r.top >= -1 && r.right <= vw + 1 && r.bottom <= vh + 1, box: [r.left, r.top, r.right, r.bottom].map(Math.round) } : { visible: false, inside: false, box: null };
+  }
+  return { off, small, clipped, primary, doc: document.documentElement.scrollWidth > vw + 1 };
 }
 
 // Tap the visible centre of a tile, checking the finger really lands on it.

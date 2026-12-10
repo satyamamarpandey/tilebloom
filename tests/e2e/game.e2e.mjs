@@ -12,6 +12,7 @@ const noErrors = (page) => assert.deepEqual(page.errors, [], 'no console/page er
 
 test('first game shows the tutorial, then level 1 can be won by tapping', async () => {
   const page = await open(browser, srv.url, 'Pixel 7', { tutorialDone: false });
+  await page.click('#ob-skip'); // v3 onboarding shows on an empty save (DESIGN-v3 §10)
   await page.click('#btn-play');
   await page.waitForSelector('.tile');
   assert.equal(await modalTitle(page), 'How to play');

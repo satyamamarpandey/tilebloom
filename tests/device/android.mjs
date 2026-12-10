@@ -220,6 +220,12 @@ async function debugSuite() {
   assert.deepEqual(native, { native: true, platform: 'android' });
   step('running as a native Android app');
   console.log('  WebView:', (await page.eval(() => navigator.userAgent)).match(/Chrome\/[\d.]+/)?.[0]);
+  // v3: an empty save opens the welcome cards over the hub; Skip leaves the player on the hub
+  await page.waitFor(() => !document.querySelector('#onboard').classList.contains('hidden'), 'welcome cards');
+  shot('01-onboarding');
+  await page.tap('#ob-skip');
+  await page.waitFor(() => document.querySelector('#onboard').classList.contains('hidden'), 'welcome cards closed');
+  step('welcome cards show on a fresh install and Skip closes them');
   shot('01-home');
 
   await page.tap('#btn-play');
@@ -296,7 +302,13 @@ async function releaseSuite() {
   adb(`shell pm clear ${PKG}`);
   adb('logcat -c');
   await launchApp();
-  const play = await waitFor(/Play Level 1/, 40000);
+  // v3: a fresh install opens the welcome cards (an aria-modal dialog that hides the hub from the
+  // accessibility tree); tap "Skip" first
+  const sk = await waitFor(/^Skip$/, 40000);
+  shot('10-release-onboarding');
+  adb(`shell input tap ${sk.x} ${sk.y}`);
+  step('release build shows the welcome cards; Skip closes them');
+  const play = await waitFor(/Play Level 1/, 20000);
   shot('11-release-home');
   step('release build shows the home screen');
   adb(`shell input tap ${play.x} ${play.y}`);
