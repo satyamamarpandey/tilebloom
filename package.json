@@ -12,7 +12,7 @@
     "android": "npx cap sync android && cd android && ./gradlew assembleDebug",
     "ios": "npx cap sync ios && npx cap open ios",
     "test:e2e": "node --test --test-concurrency=1 tests/e2e/*.e2e.mjs",
-    "postinstall": "node -e \"require('fs').copyFileSync('node_modules/@capacitor/core/dist/capacitor.js','www/vendor/capacitor.js')\""
+    "postinstall": "node -e \"require('fs').copyFileSync('node_modules/@capacitor/core/dist/capacitor.js','www/vendor/capacitor.js')\" && node tools/patch-plugins.mjs"
   },
   "dependencies": {
     "@capacitor-community/in-app-review": "^8.0.0",
