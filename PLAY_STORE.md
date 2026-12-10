@@ -100,9 +100,10 @@ but you'll answer extra questions.
 **Store listing:**
 - App name: `title.txt` · Short description: `short_description.txt` · Full description: `full_description.txt`
 - App icon: `images/icon.png` (512×512) · Feature graphic: `images/featureGraphic.png` (1024×500)
-- Phone screenshots: `images/phoneScreenshots/1–8.png` · Tablet: `images/tenInchScreenshots/1–8.png`
+- Phone screenshots: `images/phoneScreenshots/1–8.png` · Tablet: `images/tenInchScreenshots/1–8.png` (regenerate with `node tools/store-assets.mjs`)
 - Category: **Games → Puzzle** · Tags: brain games, focus, memory, puzzle, mahjong
-- Copy rules: describe it as focus *training* and *practice*. Never claim it raises IQ, makes you smarter or has medical benefits (Play policy on misleading claims). The app says "Tilebloom is for practice and fun. It is not a medical product."
+- Headline numbers: **3,300 levels in 330 stages** (1,200 focus levels in 120 stages, 2,000 Mahjong boards in 100 chapters, 100 Zen Hunts), then endless play. Present play time as information, never as a deadline.
+- Copy rules: describe it as focus *training* and *practice*, with no claims about effects outside the game and no health claims (Play policy on misleading claims). The word list is in `docs/DESIGN-v2.md` §1 and `tests/copy.test.js` checks the store text and the app. The app says "Tilebloom is for practice and fun. It is not a medical product."
 - Contact email: yours (required)
 
 ## 4. Before every release
@@ -110,7 +111,14 @@ but you'll answer extra questions.
 - CI must be green: unit tests, end-to-end tests in Chromium and WebKit, Android emulator
   tests (debug + signed release build), and the iOS simulator launch.
 - Install the signed APK from the release run on a real phone and play a level.
-- Release notes go in `fastlane/metadata/android/en-US/changelogs/default.txt`.
+- Release notes go in `fastlane/metadata/android/en-US/changelogs/default.txt` (at most 500
+  characters). `versionCode` comes from the workflow run number, so add a
+  `changelogs/<versionCode>.txt` only when a specific build needs its own notes.
+- Store limits: title ≤ 30 characters, short description ≤ 80, full description ≤ 4,000
+  (`tests/copy.test.js` checks them).
+- In-app review (v3): the native sheet only, at three moments (3-star free-play results, workout
+  complete, 3-star Mahjong win), after 8 sessions on 3 days, at most 3 times a year. Check on an
+  internal-test build that it appears once the conditions are met.
 
 ## Optional: automated uploads
 
