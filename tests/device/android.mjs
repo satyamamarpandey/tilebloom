@@ -78,10 +78,14 @@ async function launchApp() {
 }
 const stopApp = () => adb(`shell am force-stop ${PKG}`);
 
+// Capacitor's SystemBars plugin pushes safe-area values with evaluateJavascript and can race a page
+// load, when document.documentElement is still null. It catches and logs this itself; it is not an app error.
+const CAPACITOR_INSETS_RACE = /Error injecting safe area CSS/;
+
 function checkLogcat() {
   const log = adb('logcat -d');
   fs.writeFileSync(`${OUT}/logcat-${mode}.txt`, log);
-  const fatal = log.split('\n').filter((l) => /FATAL EXCEPTION|AndroidRuntime: .*Exception|Capacitor\/Console.*(Uncaught|TypeError|ReferenceError|SyntaxError)/.test(l));
+  const fatal = log.split('\n').filter((l) => /FATAL EXCEPTION|AndroidRuntime: .*Exception|Capacitor\/Console.*(Uncaught|TypeError|ReferenceError|SyntaxError)/.test(l) && !CAPACITOR_INSETS_RACE.test(l));
   assert.deepEqual(fatal, [], 'no crashes or JavaScript errors in logcat');
 }
 
@@ -278,7 +282,7 @@ async function debugSuite() {
   await page.waitFor(() => document.querySelectorAll('.hex').length > 0, 'hunt board');
   shot('05-hunt');
   step('number hunt opens');
-  assert.deepEqual(page.errors, [], 'no JavaScript errors');
+  assert.deepEqual(page.errors.filter((e) => !CAPACITOR_INSETS_RACE.test(e)), [], 'no JavaScript errors');
   page.close();
 
   pressBack(); // hunt → home
