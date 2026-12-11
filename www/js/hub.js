@@ -139,7 +139,7 @@ export function render() {
 
   // More
   const zc = campInfo(data, 'zen');
-  $('#zen-meta').textContent = zc.endless ? ` · Endless · Level ${fmtN(zc.cur)}` : ` · Level ${fmtN(zc.cur)}`;
+  $('#zen-meta').textContent = zc.endless ? `Endless, level ${fmtN(zc.cur)}` : `Level ${fmtN(zc.cur)}`;
 }
 
 // Moves the hub cards into two column wrappers. On phones the wrappers are display: contents

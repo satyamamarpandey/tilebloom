@@ -85,7 +85,8 @@
 .mr-ic .ic { width: 24px; height: 24px; }
 #btn-hunt .mr-ic { color: var(--sk-logic); }
 .mr-label { flex: 1; min-width: 0; }
-#zen-meta { font-weight: 600; color: var(--muted); }
+#home .mr-meta { font-weight: 600; color: var(--muted); }
+#home .mr-meta::before { content: "\00B7"; margin: 0 .3em; }
 .mr-end { display: grid; flex: none; color: var(--faint); }
 .mr-end .ic { width: 18px; height: 18px; }
 .more-row.done .mr-end { color: var(--good); }

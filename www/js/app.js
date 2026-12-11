@@ -651,7 +651,7 @@ function refreshHome() {
   const d = $('#btn-daily');
   d.classList.toggle('done', !!done);
   d.setAttribute('aria-label', done ? 'Daily board, done today' : 'Daily board');
-  d.innerHTML = `<span class="ic-wrap mr-ic">${ICONS.sun}</span><span class="mr-label">Daily board${done ? ' · done' : ''}</span><span class="ic-wrap mr-end">${done ? ICONS.check : ICONS.chevronR}</span>`;
+  d.innerHTML = `<span class="ic-wrap mr-ic">${ICONS.sun}</span><span class="mr-label">Daily board${done ? '<span class="mr-meta">done</span>' : ''}</span><span class="ic-wrap mr-end">${done ? ICONS.check : ICONS.chevronR}</span>`;
 }
 
 function miniLayout(layout) {
