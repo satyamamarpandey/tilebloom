@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildLevel, levelInfo, difficulty, TOTAL_LEVELS } from '../www/js/levels.js';
+import { buildLevel, levelInfo, difficulty, levelLayout, levelTiles, TOTAL_LEVELS } from '../www/js/levels.js';
 import { Game } from '../www/js/engine.js';
 import { LAYOUTS, proceduralLayout } from '../www/js/layouts.js';
 import { dealSolvable, pickGroups } from '../www/js/engine.js';
@@ -23,12 +23,31 @@ test('a sample of levels across the whole range can be cleared', () => {
   }
 });
 
-test('difficulty rises over time with a sawtooth', () => {
+test('difficulty rises with every level; bosses are a small bump; level 1 is small', () => {
   const avg = (a, b) => { let s = 0; for (let n = a; n < b; n++) s += difficulty(n); return s / (b - a); };
   assert.ok(avg(1, 21) < avg(41, 61) && avg(41, 61) < avg(201, 221) && avg(201, 221) < avg(801, 821));
-  for (let n = 10; n <= 200; n += 10) assert.ok(levelInfo(n).boss && difficulty(n) > difficulty(n - 1), `boss ${n}`);
-  assert.ok(difficulty(5) < difficulty(4), 'breather after the first spike');
-  assert.ok(difficulty(1) >= 0.2, 'first level is not trivial');
+  for (let n = 10; n <= 200; n += 10) assert.ok(levelInfo(n).boss && difficulty(n) > difficulty(n - 1) && difficulty(n) > difficulty(n + 1), `boss ${n}`);
+  for (let n = 1; n < TOTAL_LEVELS; n++) {
+    const next = n % 10 === 9 ? n + 2 : n + 1; // the level after, skipping a boss
+    if (n % 10 !== 0) assert.ok(difficulty(next) > difficulty(n), `level ${next} harder than ${n}`);
+    assert.notEqual(levelInfo(n).tag, 'Breather');
+  }
+  assert.equal(difficulty(1), 0);
+  const L1 = buildLevel(1);
+  assert.equal(L1.layout.tiles.length, 32, 'level 1 is the 32-tile Sprout');
+  assert.ok(L1.distinct <= 10 && L1.measuredWinRate >= 0.8, 'level 1 is easy');
+});
+
+test('board size follows the plan: never smaller than planned, at most 6 tiles bigger', () => {
+  for (let n = 1; n <= TOTAL_LEVELS; n++) {
+    const t = levelLayout(n).tiles.length, want = levelTiles(n);
+    assert.ok(t >= want && t <= want + 6, `level ${n}: ${t} tiles, planned ${want}`);
+    if (n > 1 && n % 10 !== 0 && (n - 1) % 10 !== 0) assert.ok(want >= levelTiles(n - 1), `planned tiles never drop (${n})`);
+  }
+});
+
+test('every level 1..200 deals solvably', () => {
+  for (let n = 1; n <= 200; n++) assert.ok(buildLevel(n).faces.length === levelLayout(n).tiles.length, `level ${n}`);
 });
 
 test('harder levels measure as harder for random play', () => {

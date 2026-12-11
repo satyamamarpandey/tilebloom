@@ -110,10 +110,14 @@ function turtle() {
 
 // Procedural boards: a random left/right-symmetric footprint, with each upper
 // layer resting on the one below. Seeded, so level N always gets the same board.
-export function proceduralLayout(seed, targetTiles, rand) {
+// With exact = true the board is generated a little larger and then trimmed to exactly targetTiles
+// (an even number) by lifting uncovered tiles from the top, mirrored pairs first, so a level's tile
+// count can follow its difficulty precisely.
+export function proceduralLayout(seed, targetTiles, rand, { exact = false } = {}) {
   for (let attempt = 0; attempt < 40; attempt++) {
-    const w = 6 + Math.floor(rand() * 3) * 1;           // 6..8 columns
-    const h = Math.max(6, Math.min(10, Math.round(targetTiles / (w * 1.9))));
+    // 6..8 columns (8..10 for the big exact-size boards of the late levels)
+    const w = 6 + Math.floor(rand() * 3) + (exact && targetTiles > 96 ? 2 : 0);
+    const h = Math.max(6, Math.min(10, Math.round(targetTiles / (w * (exact ? 1.5 : 1.9)))));
     const half = Math.ceil(w / 2);
     const grid = [];
     for (let r = 0; r < h; r++) {
@@ -145,11 +149,32 @@ export function proceduralLayout(seed, targetTiles, rand) {
       tiles.forEach((t, i) => { if (best < 0 || t.z > tiles[best].z) best = i; });
       tiles.splice(best, 1);
     }
-    if (tiles.length >= targetTiles * 0.7 && tiles.length <= targetTiles * 1.35) {
+    if (exact) {
+      if (tiles.length >= targetTiles && tiles.length <= targetTiles * 1.6) {
+        return { id: `gen-${seed}`, name: 'Mystery', tiles: trimTo(tiles, targetTiles, (w - 1) * 2), generated: true };
+      }
+    } else if (tiles.length >= targetTiles * 0.7 && tiles.length <= targetTiles * 1.35) {
       return { id: `gen-${seed}`, name: 'Mystery', tiles, generated: true };
     }
   }
   return null;
+}
+
+// Remove uncovered tiles, highest layer first and outermost first, keeping left/right mirror pairs
+// together, until `count` remain. Never removes a tile that another tile rests on.
+function trimTo(tiles, count, mirrorX) {
+  const out = tiles.slice();
+  const key = (t) => `${t.x},${t.y},${t.z}`;
+  while (out.length > count) {
+    const at = new Set(out.map(key));
+    const open = out.filter((t) => !at.has(`${t.x},${t.y},${t.z + 1}`));
+    open.sort((a, b) => b.z - a.z || Math.abs(b.x - mirrorX / 2) - Math.abs(a.x - mirrorX / 2) || a.y - b.y || a.x - b.x);
+    const t = open[0];
+    const m = out.find((u) => u !== t && u.x === mirrorX - t.x && u.y === t.y && u.z === t.z);
+    const drop = m && out.length - 2 >= count ? [t, m] : [t];
+    for (const d of drop) out.splice(out.indexOf(d), 1);
+  }
+  return out;
 }
 
 function hashRand(seed, a, b, c) {
