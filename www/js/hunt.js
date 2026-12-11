@@ -21,18 +21,40 @@ const SHAPES = {
 };
 export const SHAPE_NAMES = Object.keys(SHAPES);
 
+// Numbers on the board at a level (3.1.0): 30 at level 1, 75 at 10, 123 at 25, 159 at 50, then a slow
+// climb of one number per 10 levels up to 240. Never drops from one level to the next (it used to
+// depend on the shape, so a star level after a circle level had far fewer numbers, and the board
+// stopped growing at level 9).
+export const HUNT_MAX = 240;
+export const huntTarget = (level) => Math.min(HUNT_MAX, Math.round(30 + 150 * (1 - Math.exp(-(level - 1) / 25)) + 0.1 * (level - 1)));
+
+const R = 1, W = Math.sqrt(3) * R;
+function cellsFor(shape, span) {
+  const cells = [];
+  const lim = Math.ceil(span) + 2;
+  for (let r = -lim; r <= lim; r++) {
+    for (let c = -lim; c <= lim; c++) {
+      const cx = c * W + (Math.abs(r) % 2 ? W / 2 : 0), cy = r * 1.5 * R;
+      const nx = cx / (span * W * 0.98), ny = cy / (span * 1.5 * 0.98);
+      if (SHAPES[shape](nx, ny)) cells.push({ cx, cy });
+    }
+  }
+  return cells;
+}
+
 export function buildHunt(level) {
   const rand = mulberry32(hashString('hunt' + level));
   const shape = SHAPE_NAMES[(level - 1) % SHAPE_NAMES.length];
-  const span = Math.min(4 + Math.floor((level - 1) / 2), 8); // cells across the radius
-  const R = 1, w = Math.sqrt(3) * R;
-  const cells = [];
-  for (let r = -span - 2; r <= span + 2; r++) {
-    for (let c = -span - 2; c <= span + 2; c++) {
-      const cx = c * w + (Math.abs(r) % 2 ? w / 2 : 0), cy = r * 1.5 * R;
-      const nx = cx / (span * w * 0.98), ny = cy / (span * 1.5 * 0.98);
-      if (SHAPES[shape](nx, ny)) cells.push({ cx, cy });
-    }
+  const target = huntTarget(level);
+  // the smallest size of this shape that holds the target, then trim the few extra edge cells
+  let span = 2, cells = cellsFor(shape, span);
+  while (cells.length < target) { span += 0.05; cells = cellsFor(shape, span); }
+  if (cells.length > target) {
+    const nb = (a) => cells.reduce((k, b) => k + (b !== a && Math.hypot(a.cx - b.cx, a.cy - b.cy) < W * 1.05 ? 1 : 0), 0);
+    const ranked = cells.map((c) => ({ c, k: nb(c), r: Math.hypot(c.cx, c.cy) }))
+      .sort((a, b) => a.k - b.k || b.r - a.r || a.c.cy - b.c.cy || a.c.cx - b.c.cx);
+    const drop = new Set(ranked.slice(0, cells.length - target).map((x) => x.c));
+    cells = cells.filter((c) => !drop.has(c));
   }
   const nums = shuffle(cells.map((_, i) => i + 1), rand);
   cells.forEach((cell, i) => { cell.n = nums[i]; });
