@@ -332,8 +332,8 @@ export function planStage(data) {
   trail.slots = chosen.map((g) => ({ game: g.id, level: data.games[g.id].level, done: false, stars: 0, score: 0 }));
   return trail;
 }
-export const stageDone = (trail) => workoutDoneCount(trail);
-export const stageComplete = (trail) => workoutComplete(trail);
+export const stageDone = (trail) => (trail && trail.slots ? workoutDoneCount(trail) : 0);
+export const stageComplete = (trail) => !!(trail && trail.slots) && workoutComplete(trail);
 export const dailyDone = (data, D = today()) => !!(data.streak && data.streak.days && data.streak.days[D] === 1);
 // Marks slot i done (stars and score keep the best). Returns null unless this tick completed the
 // stage and its bonus was not paid yet; then { stage, daily, streak, milestone, xp, levelUp, unlocked }.
