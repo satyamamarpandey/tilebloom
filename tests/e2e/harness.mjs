@@ -97,7 +97,7 @@ export function veteranSave({ v3 = true } = {}) {
     stats: { played: 40, won: 36, matches: 2000, streak: 3, lastDaily: null },
     streak: { count: 23, best: 23, last: dayKey(last), freezes: 1, days }, hunt: { level: 12, best: { 1: 140 } },
   };
-  if (v3) save.v3 = { onboarded: true, seenVersion: '3.0.0', firstDay: dayKey(new Date(today.getTime() - 30 * 864e5)) };
+  if (v3) save.v3 = { onboarded: true, seenVersion: '3.1.0', firstDay: dayKey(new Date(today.getTime() - 30 * 864e5)) };
   return save;
 }
 

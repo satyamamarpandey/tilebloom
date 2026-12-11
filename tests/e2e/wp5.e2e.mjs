@@ -167,7 +167,7 @@ test('onboarding: never shown for { tutorialDone: true } or an existing player; 
 const today = () => new Date().toISOString().slice(0, 10);
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 // sessions/playDays are kept high enough that meta's own session counting cannot change the outcome
-const eligibleV3 = (o = {}) => ({ rev: 1, onboarded: true, firstDay: daysAgo(10), seenVersion: '3.0.0', sessions: 20, playDays: 5, lastPlayDay: daysAgo(1), rate: { asks: [], lastVersion: null }, ...o });
+const eligibleV3 = (o = {}) => ({ rev: 1, onboarded: true, firstDay: daysAgo(10), seenVersion: '3.1.0', sessions: 20, playDays: 5, lastPlayDay: daysAgo(1), rate: { asks: [], lastVersion: null }, ...o });
 async function stubReview(page) {
   await page.evaluate(() => {
     const T = window.__tilebloom;
@@ -191,7 +191,7 @@ test('rate: a 3-star free session asks once after ≤ 3 s; never again within th
   assert.equal(await forbiddenText(page), false);
   const asks = await page.evaluate(() => window.__tilebloom.data.v3.rate);
   assert.deepEqual(asks.asks.length, 1);
-  assert.equal(asks.lastVersion, '3.0.0');
+  assert.equal(asks.lastVersion, '3.1.0');
   // a second 3-star session: no second ask
   await page.click('#r-next');
   await page.waitForSelector('#intro:not(.hidden)');
@@ -420,12 +420,12 @@ test('reminders: hidden on the web when unsupported; denied permission turns the
 test('what’s new: shown to an updated player, gone after "Got it" and reload; never for fresh saves', async () => {
   const page = await openWith({ tutorialDone: true, level: 30, xp: 1200, stars: { 1: 3, 2: 3 }, schema: 2 });
   await page.waitForSelector('#whatsnew:not([hidden])');
-  assert.match(await page.textContent('#whatsnew'), /A new look, built for every screen size/);
+  assert.match(await page.textContent('#whatsnew'), /Spin Hunt fixed: the board turns and every tap counts/);
   assert.equal(await page.locator('#whatsnew li').count(), 4);
   assert.equal(await visible(page, '#onboard'), false);
   await page.click('#whatsnew-ok');
   assert.equal(await visible(page, '#whatsnew'), false);
-  assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.seenVersion), '3.0.0');
+  assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.seenVersion), '3.1.0');
   await page.reload();
   await page.waitForSelector('#home:not(.hidden)');
   await page.waitForTimeout(300);
@@ -434,7 +434,7 @@ test('what’s new: shown to an updated player, gone after "Got it" and reload; 
   await page.click('#btn-settings');
   await page.click('#btn-whatsnew');
   await page.waitForSelector('#modal:not(.hidden)');
-  assert.match(await page.textContent('#m-body'), /Campaigns: 200 levels per focus game/);
+  assert.match(await page.textContent('#m-body'), /Every level is now a little harder than the one before/);
   noErrors(page);
   await page.context().close();
 
@@ -442,7 +442,7 @@ test('what’s new: shown to an updated player, gone after "Got it" and reload; 
     const p = await openWith(seed);
     await p.waitForTimeout(300);
     assert.equal(await visible(p, '#whatsnew'), false, JSON.stringify(seed));
-    assert.equal(await p.evaluate(() => window.__tilebloom.data.v3.seenVersion), '3.0.0', 'set silently');
+    assert.equal(await p.evaluate(() => window.__tilebloom.data.v3.seenVersion), '3.1.0', 'set silently');
     noErrors(p);
     await p.context().close();
   }

@@ -139,6 +139,12 @@ function bind() {
 
 // ---------------------------------------------------------------- what's new (§8.6)
 export const WHATS_NEW = {
+  '3.1.0': [
+    'Spin Hunt fixed: the board turns and every tap counts',
+    'Every level is now a little harder than the one before',
+    'Mahjong starts on a small board and grows level by level',
+    'Zen Hunt boards keep growing, and show when you can drag them',
+  ],
   '3.0.0': [
     'A new look, built for every screen size',
     'Campaigns: 200 levels per focus game, with stage maps',
