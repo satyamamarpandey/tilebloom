@@ -83,3 +83,19 @@ test('summary', () => {
   assert.equal(summary({ level: 2 }), 'Player level 1 · 1 level · 0-day streak');
   assert.match(summary({ xp: 999999, level: 1300 }), /1,299 levels/);
 });
+
+test('3.2: a round trip keeps v3.trail; a 3.1 payload without it still decodes and migrates', async () => {
+  const M = await import('../www/js/meta.js');
+  const d = veteran();
+  d.v3.trail = { stage: 12, slots: [{ game: 'spin', level: 34, done: true, stars: 2, score: 700 }, { game: 'glow', level: 12, done: false, stars: 0, score: 0 }, { game: 'sum', level: 1, done: false, stars: 0, score: 0 }], prev: ['ink', 'odd', 'nextup'], bonus: false };
+  const r = decode(encode(d));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.data.v3.trail, d.v3.trail);
+  assert.equal(r.data.v3.rev, 1);
+  const old = decode(encode(veteran()));
+  assert.equal(old.ok, true);
+  assert.equal(old.data.v3.trail, undefined);
+  old.data.v3.counters = { workouts: 30 };
+  assert.equal(M.migrateTrail(old.data, '2026-12-10'), true);
+  assert.deepEqual(old.data.v3.trail, { stage: 31, slots: null, prev: [], bonus: false });
+});

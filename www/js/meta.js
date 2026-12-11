@@ -27,7 +27,7 @@ const V3_DEFAULTS = () => ({
   rev: 1, onboarded: false, firstDay: null, seenVersion: null, sessions: 0, playDays: 0, lastPlayDay: null,
   ach: {}, achSeen: {}, counters: { workouts: 0, threeStar: 0, questsDone: 0 }, records: { starsDay: 0, focusBest: 0 },
   today: null, week: { key: null, paid: false }, campaignsDone: {}, rate: { asks: [], lastVersion: null },
-  remind: { on: false, hour: 19, minute: 0, asked: 0 }, coached: false,
+  remind: { on: false, hour: 19, minute: 0, asked: 0 }, coached: false, trail: null,
 });
 // Fills missing v3 keys (storage.js does the same on load; this keeps raw test fixtures safe).
 export function ensureV3(data) {
@@ -62,6 +62,21 @@ export function migrate(data, day = P.today()) {
   if (fresh) v.seenVersion = APP_VERSION;
   const plays = Object.values(obj(data.games)).reduce((s, g) => s + ((g && +g.plays) || 0), 0);
   v.sessions = Math.max(v.sessions || 0, plays + ((obj(data.stats).played) || 0));
+  return true;
+}
+
+// Mind Trail (DESIGN-v3.2 §3.4). Runs once, while data.v3.trail is null; returns true when it set it.
+// W = workouts ever finished. Today's workout carries over as the current stage (complete or not);
+// data.workout itself is left untouched so an older build still loads the save.
+export function migrateTrail(data, day = P.today()) {
+  const v = ensureV3(data);
+  if (v.trail != null) return false;
+  const W = Math.max(0, +v.counters.workouts || 0);
+  const w = data.workout;
+  const today = w && w.day === day && Array.isArray(w.slots) && w.slots.length ? w : null;
+  const slots = today ? today.slots.map((s) => ({ game: s.game, level: s.level, done: !!s.done, stars: +s.stars || 0, score: +s.score || 0 })) : null;
+  if (today && P.workoutComplete(today)) v.trail = { stage: Math.max(1, W), slots, prev: [], bonus: true };
+  else v.trail = { stage: W + 1, slots, prev: [], bonus: false };
   return true;
 }
 

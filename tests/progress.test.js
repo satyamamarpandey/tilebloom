@@ -145,3 +145,118 @@ test('backfill credits earlier play', () => {
   assert.equal(d.needsBackfill, undefined);
   assert.equal(P.backfill(d), false);
 });
+
+// ---------------------------------------------------------------- Mind Trail (DESIGN-v3.2 §3)
+const trailData = (xp = 0) => { const d = fresh(); d.xp = xp; d.v3 = {}; d.streak = P.freshStreak(); return d; };
+const finishStage = (d, D) => { const t = P.planStage(d); let out = null; t.slots.forEach((_, i) => { out = P.tickStage(d, i, { stars: 2, score: 10 }, D) || out; }); return out; };
+
+test('planStage: three unlocked games, deterministic per stage number', () => {
+  const d = trailData(0); // player level 1: spin, glow, sum
+  const t = P.planStage(d);
+  assert.equal(t.stage, 1);
+  assert.equal(t.slots.length, 3);
+  assert.deepEqual(t.slots.map((s) => s.game).sort(), ['glow', 'spin', 'sum']);
+  for (const s of t.slots) assert.deepEqual({ ...s, game: 0 }, { game: 0, level: 1, done: false, stars: 0, score: 0 });
+  const e = trailData(0);
+  assert.deepEqual(P.planStage(e).slots, t.slots);
+  assert.equal(P.planStage(d), t, 'a planned stage is kept');
+  // a different stage number can give a different order, but always the same three games
+  const orders = new Set();
+  for (let n = 1; n <= 12; n++) {
+    const x = trailData(0);
+    P.ensureTrail(x).stage = n;
+    const g = P.planStage(x).slots.map((s) => s.game);
+    assert.deepEqual(g.slice().sort(), ['glow', 'spin', 'sum']);
+    orders.add(g.join());
+  }
+  assert.ok(orders.size > 1, 'the seeded order varies with the stage number');
+  // never a locked game
+  const y = trailData(0);
+  for (let n = 1; n <= 10; n++) { finishStage(y, "2026-07-01"); y.xp = 0; P.advanceStage(y); }
+  assert.ok(P.ensureTrail(y).slots.every((s) => P.isUnlocked(s.game, y)));
+});
+
+test('planStage: with all six unlocked the next stage never repeats the previous one', () => {
+  const d = trailData(5000);
+  let prev = null;
+  for (let n = 1; n <= 8; n++) {
+    const t = P.planStage(d);
+    const games = t.slots.map((s) => s.game);
+    assert.equal(new Set(games).size, 3);
+    if (prev) for (const g of games) assert.ok(!prev.includes(g), `stage ${t.stage} repeats ${g}`);
+    prev = games;
+    finishStage(d, '2026-07-01');
+    P.advanceStage(d);
+  }
+  // with four unlocked: one fresh game plus two from the previous stage
+  const f = trailData(P.xpForLevel(2)); // spin, glow, sum, ink
+  const s1 = P.planStage(f).slots.map((s) => s.game);
+  finishStage(f, '2026-07-01');
+  const s2 = P.advanceStage(f).slots.map((s) => s.game);
+  assert.equal(s2.length, 3);
+  assert.equal(s2.filter((g) => !s1.includes(g)).length, 1);
+});
+
+test('planStage: weakest skill first', () => {
+  const d = trailData(0);
+  for (const id of ['spin', 'glow']) P.record(d, { game: id, level: 1, passed: true, q: 1, score: 1 });
+  d.xp = 0; // keep Ink Clash locked
+  assert.equal(P.planStage(d).slots[0].game, 'sum');
+});
+
+test('tickStage: daily bonus and streak once per day, 15 XP after, no double pay', () => {
+  const D = '2026-07-01';
+  const d = trailData(0);
+  P.planStage(d);
+  assert.equal(P.tickStage(d, 0, { stars: 2, score: 5 }, D), null);
+  assert.equal(P.tickStage(d, 0, { stars: 1, score: 9 }, D), null, 'ticking a slot twice is safe');
+  assert.deepEqual([d.v3.trail.slots[0].stars, d.v3.trail.slots[0].score], [2, 9]);
+  assert.equal(P.tickStage(d, 1, { stars: 1 }, D), null);
+  assert.equal(P.stageDone(d.v3.trail), 2);
+  const xp0 = d.xp;
+  const s1 = P.tickStage(d, 2, { stars: 3 }, D);
+  assert.deepEqual({ ...s1, unlocked: null, levelUp: null }, { stage: 1, daily: true, streak: 1, milestone: 0, xp: 55, unlocked: null, levelUp: null });
+  assert.equal(d.xp - xp0, 55);
+  assert.ok(P.dailyDone(d, D));
+  assert.ok(P.stageComplete(d.v3.trail));
+  assert.equal(P.tickStage(d, 2, { stars: 3 }, D), null, 'a completed stage pays once');
+  // stage 2, same day: flat 15 XP, streak unchanged
+  P.advanceStage(d);
+  assert.equal(d.v3.trail.stage, 2);
+  assert.equal(d.v3.trail.bonus, false);
+  const xp1 = d.xp;
+  const s2 = finishStage(d, D);
+  assert.equal(s2.daily, false);
+  assert.equal(s2.xp, 15);
+  assert.equal(s2.streak, 1);
+  assert.equal(s2.stage, 2);
+  assert.equal(d.streak.count, 1);
+  assert.ok(d.xp - xp1 >= 15);
+  // next day: the first stage pays the daily bonus again and extends the streak
+  P.advanceStage(d);
+  const s3 = finishStage(d, '2026-07-02');
+  assert.equal(s3.daily, true);
+  assert.equal(s3.streak, 2);
+  assert.equal(s3.xp, 60);
+});
+
+test('advanceStage only when complete; a stage survives a day change', () => {
+  const d = trailData(0);
+  P.setToday(() => '2026-08-01');
+  try {
+    const t = P.planStage(d);
+    const games = t.slots.map((s) => s.game);
+    P.tickStage(d, 0, { stars: 1 });
+    P.advanceStage(d);
+    assert.equal(d.v3.trail.stage, 1, 'not complete: no advance');
+    P.setToday(() => '2026-08-02');
+    assert.equal(P.planStage(d).slots[0].done, true, 'half-finished stage is still there tomorrow');
+    assert.deepEqual(d.v3.trail.slots.map((s) => s.game), games);
+    P.tickStage(d, 1, {}); P.tickStage(d, 2, {});
+    P.advanceStage(d);
+    assert.equal(d.v3.trail.stage, 2);
+    assert.deepEqual(d.v3.trail.prev, games);
+    assert.equal(P.stageDone(d.v3.trail), 0);
+    assert.equal(d.v3.trail.slots.length, 3);
+  } finally { P.setToday(null); }
+});

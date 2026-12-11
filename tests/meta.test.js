@@ -153,3 +153,70 @@ test('records shape', () => {
   assert.equal(empty.bestStreak, 0);
   assert.equal(empty.fastestMahjong, null);
 });
+
+// ---------------------------------------------------------------- Mind Trail migration (DESIGN-v3.2 §3.4)
+const wslots = (done) => ['spin', 'glow', 'sum'].map((game, i) => ({ game, level: 4, done: i < done, stars: i < done ? 2 : 0, score: i < done ? 300 : 0 }));
+
+test('migrateTrail: no workout, an old workout, today partly done, today complete; idempotent', () => {
+  const none = base(); M.migrate(none);
+  none.v3.counters.workouts = 4;
+  assert.equal(M.migrateTrail(none, D), true);
+  assert.deepEqual(none.v3.trail, { stage: 5, slots: null, prev: [], bonus: false });
+  assert.equal(M.migrateTrail(none, D), false, 'second call is a no-op');
+
+  const old = base(); M.migrate(old);
+  old.v3.counters.workouts = 2;
+  old.workout = { day: '2026-12-09', bonusPaid: false, slots: wslots(1) };
+  M.migrateTrail(old, D);
+  assert.deepEqual(old.v3.trail, { stage: 3, slots: null, prev: [], bonus: false });
+
+  const part = base(); M.migrate(part);
+  part.v3.counters.workouts = 2;
+  part.workout = { day: D, bonusPaid: false, slots: wslots(2) };
+  M.migrateTrail(part, D);
+  assert.equal(part.v3.trail.stage, 3);
+  assert.equal(part.v3.trail.bonus, false);
+  assert.deepEqual(part.v3.trail.slots, wslots(2));
+  assert.notEqual(part.v3.trail.slots, part.workout.slots, 'a copy');
+  assert.equal(P.stageDone(part.v3.trail), 2);
+
+  // the screenshot player: one workout ever, finished today → "Stage 1 complete · Start Stage 2"
+  const shot = base(); M.migrate(shot);
+  shot.v3.counters.workouts = 1;
+  shot.streak = { count: 1, best: 1, last: D, freezes: 0, days: { [D]: 1 } };
+  shot.workout = { day: D, bonusPaid: true, slots: wslots(3) };
+  const before = JSON.stringify({ xp: shot.xp, streak: shot.streak, games: shot.games, workout: shot.workout });
+  M.migrateTrail(shot, D);
+  assert.deepEqual(shot.v3.trail, { stage: 1, slots: wslots(3), prev: [], bonus: true });
+  assert.ok(P.stageComplete(shot.v3.trail));
+  assert.equal(JSON.stringify({ xp: shot.xp, streak: shot.streak, games: shot.games, workout: shot.workout }), before, 'nothing else changes');
+  assert.equal(P.tickStage(shot, 2, { stars: 3 }, D), null, 'no second bonus for the migrated stage');
+  P.advanceStage(shot);
+  assert.equal(shot.v3.trail.stage, 2);
+  assert.deepEqual(shot.v3.trail.prev, ['spin', 'glow', 'sum']);
+
+  // a raw fixture without v3 at all
+  const raw = { streak: P.freshStreak() };
+  M.migrateTrail(raw, D);
+  assert.deepEqual(raw.v3.trail, { stage: 1, slots: null, prev: [], bonus: false });
+});
+
+test('the workout counter rises once per day across several stages', () => {
+  const d = base(); M.migrate(d); M.migrateTrail(d, D);
+  const runStage = (day) => {
+    const t = P.planStage(d);
+    let sum = null;
+    t.slots.forEach((_, i) => { sum = P.tickStage(d, i, { stars: 1 }, day) || sum; });
+    if (sum.daily) M.handleWorkout(d, { streak: sum.streak, milestone: sum.milestone, xp: sum.xp }, day);
+    P.advanceStage(d);
+    return sum;
+  };
+  assert.equal(runStage(D).daily, true);
+  assert.equal(runStage(D).daily, false);
+  assert.equal(runStage(D).daily, false);
+  assert.equal(d.v3.counters.workouts, 1);
+  assert.equal(d.v3.trail.stage, 4);
+  assert.equal(runStage('2026-12-11').daily, true);
+  assert.equal(d.v3.counters.workouts, 2);
+  assert.equal(d.streak.count, 2);
+});

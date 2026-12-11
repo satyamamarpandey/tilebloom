@@ -33,6 +33,7 @@ const DEFAULTS = {
     rate: { asks: [], lastVersion: null },
     remind: { on: false, hour: 19, minute: 0, asked: 0 },
     coached: false,       // true after the guided first workout or a skip
+    trail: null,          // Mind Trail (3.2): { stage, slots, prev, bonus }; null until meta.migrateTrail
   },
 };
 const GAME_IDS = ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'mahjong'];

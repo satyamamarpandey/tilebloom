@@ -174,7 +174,9 @@ export function streakBroken(data, D = today()) {
   return !!(s && s.last && s.count > 0 && shownStreak(data, D) === 0);
 }
 
-// ---------------------------------------------------------------- workout
+// ---------------------------------------------------------------- workout (deprecated)
+// 3.2.0: the UI uses Mind Trail stages (below). planWorkout, tickWorkout, workoutDoneCount and
+// workoutComplete stay exported for one release; data.workout is no longer read or written by the UI.
 export function planWorkout(data, D = today()) {
   if (data.workout && data.workout.day === D) return data.workout;
   ensureGames(data);
@@ -286,6 +288,91 @@ export function tickWorkout(data, slotIndex, summary) {
   const lv = addXp(data, xp);
   logFocus(data, w.day);
   return { streak: st.count, milestone: st.milestone, xp, levelUp: lv.after > lv.before ? lv.after : 0, unlocked: lv.unlocked };
+}
+
+// ---------------------------------------------------------------- Mind Trail (DESIGN-v3.2 §3)
+// A stage is three games, each at that game's current level. Stages are numbered from 1 and never
+// run out; they are not tied to a calendar day. State lives in data.v3.trail.
+export const freshTrail = () => ({ stage: 1, slots: null, prev: [], bonus: false });
+export function ensureTrail(data) {
+  data.v3 = data.v3 && typeof data.v3 === 'object' ? data.v3 : {};
+  const t = data.v3.trail;
+  if (!t || typeof t !== 'object') data.v3.trail = freshTrail();
+  else {
+    const f = freshTrail();
+    for (const k of Object.keys(f)) if (t[k] === undefined) t[k] = f[k];
+    if (!(t.stage >= 1)) t.stage = 1;
+    if (!Array.isArray(t.prev)) t.prev = [];
+    if (t.slots != null && !(Array.isArray(t.slots) && t.slots.length)) t.slots = null;
+  }
+  return data.v3.trail;
+}
+const SKILL_ORDER = ['attention', 'memory', 'speed', 'flex', 'logic'];
+// Fills trail.slots when null (§3.2): unlocked games not in the previous stage, weakest skill first
+// (ties by a shuffle seeded with the stage number), distinct skills preferred, topped up from the
+// previous stage when fewer than three are fresh.
+export function planStage(data) {
+  const trail = ensureTrail(data);
+  if (trail.slots) return trail;
+  ensureGames(data);
+  const eligible = GAME_META.filter((g) => isUnlocked(g.id, data));
+  const sk = skills(data);
+  const rng = mulberry32(hashString('trail-' + trail.stage));
+  const prev = new Set(trail.prev || []);
+  const fresh = shuffle(eligible.filter((g) => !prev.has(g.id)), rng)
+    .map((g, i) => ({ g, i }))
+    .sort((a, b) => sk[a.g.skill] - sk[b.g.skill] || a.i - b.i)
+    .map((x) => x.g);
+  const chosen = [];
+  for (const g of fresh) if (chosen.length < 3 && !chosen.some((c) => c.skill === g.skill)) chosen.push(g);
+  for (const g of fresh) if (chosen.length < 3 && !chosen.includes(g)) chosen.push(g);
+  if (chosen.length < 3) {
+    for (const g of shuffle(eligible.filter((g) => prev.has(g.id)), rng)) if (chosen.length < 3 && !chosen.includes(g)) chosen.push(g);
+  }
+  trail.slots = chosen.map((g) => ({ game: g.id, level: data.games[g.id].level, done: false, stars: 0, score: 0 }));
+  return trail;
+}
+export const stageDone = (trail) => workoutDoneCount(trail);
+export const stageComplete = (trail) => workoutComplete(trail);
+export const dailyDone = (data, D = today()) => !!(data.streak && data.streak.days && data.streak.days[D] === 1);
+// Marks slot i done (stars and score keep the best). Returns null unless this tick completed the
+// stage and its bonus was not paid yet; then { stage, daily, streak, milestone, xp, levelUp, unlocked }.
+// The first stage finished on a day pays the daily bonus and extends the streak; later ones pay 15 XP.
+export function tickStage(data, i, summary = {}, D = today()) {
+  const trail = ensureTrail(data);
+  const s = trail.slots && trail.slots[i];
+  if (!s) return null;
+  s.done = true;
+  s.stars = Math.max(s.stars || 0, summary.stars || 0);
+  s.score = Math.max(s.score || 0, summary.score || 0);
+  if (!stageComplete(trail) || trail.bonus) return null;
+  trail.bonus = true;
+  let daily, streak, milestone, xp;
+  if (!dailyDone(data, D)) {
+    const st = completeWorkoutDay(data, D);
+    daily = true;
+    streak = st.count;
+    milestone = st.milestone;
+    xp = 50 + 5 * Math.min(st.count, 10) + 10 * st.milestone;
+  } else {
+    daily = false;
+    streak = shownStreak(data, D);
+    milestone = 0;
+    xp = 15;
+  }
+  const lv = addXp(data, xp);
+  logFocus(data, D);
+  return { stage: trail.stage, daily, streak, milestone, xp, levelUp: lv.after > lv.before ? lv.after : 0, unlocked: lv.unlocked };
+}
+// Moves on to the next stage (only when the current one is complete) and plans it.
+export function advanceStage(data) {
+  const trail = ensureTrail(data);
+  if (!stageComplete(trail)) return trail;
+  trail.prev = trail.slots.map((s) => s.game);
+  trail.stage += 1;
+  trail.slots = null;
+  trail.bonus = false;
+  return planStage(data);
 }
 
 // One-time credit for play before v2 (DESIGN-v2 §6.1).
