@@ -281,6 +281,19 @@ export function recordsHtml(data) {
 }
 
 // ---------------------------------------------------------------- toasts (#toasts, pointer-events: none)
+// On the results and workout-complete cards (portrait) the toasts stack just above the action
+// buttons, so they never cover the title and stars; elsewhere the stylesheet places them.
+function placeToasts(box) {
+  box.style.top = ''; box.style.bottom = '';
+  const scr = document.documentElement.dataset.screen;
+  if (scr !== 'results' && scr !== 'wdone') return;
+  if (typeof matchMedia === 'function' && matchMedia('(orientation: landscape) and (max-height: 560px)').matches) return;
+  const a = document.querySelector(`#${scr} .actions`);
+  const r = a && a.getBoundingClientRect();
+  if (!r || !r.height) return;
+  box.style.top = 'auto';
+  box.style.bottom = `${Math.round(innerHeight - r.top + 8)}px`;
+}
 export function toast(text, kind = 'quest', iconHtml = '') {
   const box = $('#toasts');
   if (!box) return null;
@@ -288,6 +301,7 @@ export function toast(text, kind = 'quest', iconHtml = '') {
   t.className = `tb-toast toast-${kind}`;
   t.setAttribute('role', 'status');
   t.innerHTML = `${iconHtml}<span>${esc(text)}</span>`;
+  placeToasts(box);
   box.appendChild(t);
   while (box.children.length > 3) box.firstElementChild.remove();
   setTimeout(() => t.classList.add('out'), 3000);
@@ -343,6 +357,8 @@ export function init(e) {
   // #quests and #trophy-grid are rendered here. #wk-week, #wk-goal, #wd-week, #wd-goal, #r-badges
   // and #records are rendered by hub.js / shell.js (WP2) from the helpers in this module.
   env.events.on('screen', ({ id }) => { if (id === 'home') renderQuests(); });
+  // toasts from a session are raised just before the results card shows: re-place them then
+  env.events.on('screen', () => requestAnimationFrame(() => { const box = $('#toasts'); if (box) placeToasts(box); }));
   // the hub is already showing when init runs from app.js
   if (env.current && env.current() === 'home') renderQuests();
   updateDot();
