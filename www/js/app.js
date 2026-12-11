@@ -619,7 +619,7 @@ function panHint(on, force = false) {
   if (!on || (!force && pannedBoards >= 2)) { h.hidden = true; return; }
   const r = wrap.getBoundingClientRect(), sr = $('#hunt').getBoundingClientRect();
   h.style.left = `${r.left - sr.left + r.width / 2}px`;
-  h.style.top = `${r.bottom - sr.top - 64}px`;
+  h.style.top = `${r.bottom - sr.top - 12}px`; h.style.transform = 'translate(-50%, -100%)';
   h.hidden = false;
   panArmedAt = performance.now();
   panTimer = setTimeout(() => { h.hidden = true; }, 6000);
