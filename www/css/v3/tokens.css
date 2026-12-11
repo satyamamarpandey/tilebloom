@@ -1,6 +1,6 @@
 /* Tilebloom v3 · tokens.css · owner: WP1 (docs/DESIGN-v3.md §1, §8.5).
    One visual system for every package: colour, type, space, elevation, motion, and the shared
-   components (.card2, .well, .btn, .chip, .icon-btn, .sheet, .switch, .ring). Themes override only
+   components (.card2, .well, .btn, .chip, .icon-btn, .sheet, .switch, .pring). Themes override only
    --bg1, --bg2, --accent, --accent-ink, --side, --side2, --tile (css/style.css).
    Colour values used by the contrast unit test live in css/v3/theme-colors.json: keep in sync. */
 
@@ -175,11 +175,12 @@ span.icon-btn { background: none; box-shadow: none; }
 }
 html[data-contrast="high"] .switch:checked, html[data-contrast="high"] .setting input[type="checkbox"]:checked { box-shadow: inset 0 0 0 2px #fff; }
 
-/* SVG progress ring: <svg class="ring" viewBox="0 0 44 44"><circle class="ring-bg" …/><circle class="ring-fg" …/></svg> */
-.ring { transform: rotate(-90deg); }
-.ring circle { fill: none; stroke-width: 4; }
-.ring .ring-bg { stroke: rgba(255, 255, 255, .18); }
-.ring .ring-fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset var(--t-fill) var(--ease); }
+/* SVG progress ring: <svg class="pring" viewBox="0 0 44 44"><circle class="ring-bg" …/><circle class="ring-fg" …/></svg>
+   (not ".ring": Spin Hunt's rotating rings use that class, and a CSS transform here would freeze them) */
+.pring { transform: rotate(-90deg); }
+.pring circle { fill: none; stroke-width: 4; }
+.pring .ring-bg { stroke: rgba(255, 255, 255, .18); }
+.pring .ring-fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset var(--t-fill) var(--ease); }
 
 /* bars */
 .bar { height: 8px; border-radius: var(--r-pill); background: rgba(0, 0, 0, .32); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); overflow: hidden; }
