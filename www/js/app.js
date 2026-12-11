@@ -87,13 +87,20 @@ function modal({ title, body = '', stars = null, actions }) {
     const b = document.createElement('button');
     b.className = 'btn' + (primary ? ' primary' : ' tonal');
     b.textContent = label;
-    b.onclick = () => { closeModal(); fn && fn(); };
+    b.onclick = (e) => { if (ghostClick(e)) return; closeModal(); fn && fn(); };
     box.appendChild(b);
   });
+  modalArmed = false;
   $('#modal').classList.remove('hidden');
   $('#modal .sheet').scrollTop = 0;
 }
 const closeModal = () => $('#modal').classList.add('hidden');
+// A pointer click on the dialog only counts when its press also started on the dialog. A tap that
+// opened the dialog (the last match or number) must not also press the button that appears under
+// the finger or the backdrop. Keyboard / programmatic clicks (detail 0) always count.
+let modalArmed = false;
+$('#modal').addEventListener('pointerdown', () => { modalArmed = true; }, true);
+const ghostClick = (e) => !!e && e.detail > 0 && !modalArmed;
 const modalOpen = () => !$('#modal').classList.contains('hidden');
 
 // Confetti (DESIGN-v3 §1.5): at most 60 pieces in the theme accent plus the five skill colours.
@@ -513,7 +520,10 @@ function updateHunt() {
   $('#h-progress').style.width = `${(100 * (H.next - 1)) / total}%`;
 }
 
-$('#hunt-svg').addEventListener('pointerdown', (e) => {
+// Hex taps are handled on click, not pointerdown: a drag that scrolls the zoomed board never
+// produces a click (so it no longer counts as a mistake), and the win dialog opens after the tap
+// has ended, so the same tap cannot also press the dialog's button or its backdrop.
+$('#hunt-svg').addEventListener('click', (e) => {
   const g = e.target.closest('.hex');
   if (!g) return;
   const cell = H.puzzle.cells[+g.dataset.i];
@@ -760,7 +770,7 @@ $('#btn-settings').onclick = () => show('settings');
 $$('.to-settings').forEach((b) => (b.onclick = () => show('settings')));
 $('#app-version').textContent = native.APP_VERSION;
 $$('[data-home]').forEach((b) => (b.onclick = () => show('home')));
-$('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal' && $('#m-actions').children.length <= 2) closeModal(); });
+$('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal' && !ghostClick(e) && $('#m-actions').children.length <= 2) closeModal(); });
 
 // Keep the game saved if the app is backgrounded or closed.
 document.addEventListener('visibilitychange', () => { if (document.hidden && current === 'game') persist(); });

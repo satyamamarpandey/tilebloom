@@ -375,12 +375,10 @@ for (const level of [1, LATE]) {
 }
 
 // ---------------------------------------------------------------- Zen / Number Hunt
-// APP BUG (todo until fixed): Zen Hunt handles taps on pointerdown and opens the win dialog right
-// away, so the click that ends the same tap lands on the dialog: if the last number sits under the
-// "Next level" button the dialog is skipped and the next level starts at once; if it sits outside the
-// card, the backdrop click closes the dialog. Seen at level 120 on a Pixel 7 (last number under the
-// "Next: Level 121" button) and level 2 (backdrop).
-const BUG_HUNT_GHOST = 'APP BUG: the last Zen Hunt tap also clicks the win dialog that opens under the finger (skips or closes it)';
+// Before 3.1.0 Zen Hunt handled taps on pointerdown and opened the win dialog right away, so the
+// click that ended the same tap landed on the dialog: if the last number sat under the "Next level"
+// button the dialog was skipped; if it sat outside the card, the backdrop click closed it. Hexes now
+// react on click and the dialog ignores a click whose press did not start on it.
 
 async function playHunt(page, level) {
   await page.evaluate((l) => window.__tilebloom.startHunt(l), level);
@@ -409,7 +407,7 @@ for (const level of [1, LATE]) {
   test(`Zen Hunt level ${level}: every number tapped at its drawn hex, painted and readable`, async (t) => {
     const page = await openGame();
     const dlg = await playHunt(page, level);
-    await t.test('the win dialog is still up after the last tap', { todo: BUG_HUNT_GHOST }, () => {
+    await t.test('the win dialog is still up after the last tap', () => {
       assert.ok(dlg.open && /All found/.test(dlg.title) && dlg.level === dlg.expected, `after the last tap: ${JSON.stringify(dlg)}`);
     });
     noErrors(page);
