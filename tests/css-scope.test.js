@@ -163,9 +163,8 @@ const ALLOW = {
 // Real collisions found by this test that the app still has. Each one is reported by a todo test
 // below (so the suite stays green) until the app is fixed; then delete the entry.
 const KNOWN_BUGS = {
-  'css/games.css .coach': 'Spin Hunt coach mode marks the next token with class "coach", which also matches the coach bubble rule (position:absolute; transform:translateX(-50%); pointer-events:none; …): the CSS transform replaces the token\'s translate() attribute, so the coached number is drawn away from where taps are tested',
-  'css/games.css .coach[hidden]': 'same as .coach',
-  'css/games.css .coach::before': 'same as .coach',
+  // (none: the Spin coach-token / coach-bubble collision was fixed in 3.1.0 by renaming the token
+  // class to spin-next and scoping the bubble rules to #coach)
 };
 const known = (h) => KNOWN_BUGS[`${h.file} ${h.sel}`];
 

@@ -178,7 +178,7 @@ function mount(stage, spec, api) {
     return raw - tOff;
   };
   function coachMark() {
-    for (const o of toks) o.g.classList.toggle('coach', coach && !o.tk.ghost && !o.found && o.tk.n === next && next <= 3);
+    for (const o of toks) o.g.classList.toggle('spin-next', coach && !o.tk.ghost && !o.found && o.tk.n === next && next <= 3);
   }
   const timeLeft = () => Math.min(limit, Math.max(0, limit - T() + adj));
 

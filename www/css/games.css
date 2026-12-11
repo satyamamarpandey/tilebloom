@@ -111,11 +111,11 @@ button:focus-visible, [role="button"]:focus-visible { outline: 3px solid var(--a
 #p-stage.stage-spin { margin: 4px 10px 10px; } /* keeps token spacing ≥ 40 px (27 units) at 320 px */
 
 /* coach bubble (§7.3): never takes layout space, never takes taps */
-.coach { position: absolute; z-index: 15; left: var(--coach-x, 50%); top: var(--coach-top, 96px); transform: translateX(-50%);
+#coach { position: absolute; z-index: 15; left: var(--coach-x, 50%); top: var(--coach-top, 96px); transform: translateX(-50%);
   max-width: min(320px, calc(100% - 32px)); padding: 10px 16px; border-radius: var(--r-md); background: var(--sheet); box-shadow: var(--e-3), inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
   font-size: calc(15px * var(--fs)); font-weight: 700; text-align: center; pointer-events: none; animation: fade var(--t-base) var(--ease); }
-.coach[hidden] { display: none; }
-.coach::before { content: ""; position: absolute; left: 50%; top: -6px; width: 12px; height: 12px; background: inherit; transform: translateX(-50%) rotate(45deg); box-shadow: -1px -1px 0 color-mix(in srgb, var(--accent) 60%, transparent); }
+#coach[hidden] { display: none; }
+#coach::before { content: ""; position: absolute; left: 50%; top: -6px; width: 12px; height: 12px; background: inherit; transform: translateX(-50%) rotate(45deg); box-shadow: -1px -1px 0 color-mix(in srgb, var(--accent) 60%, transparent); }
 
 /* Ready overlay: icon, name, level, 3-2-1 dots over 1 s */
 .p-ready { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(0, 0, 0, .35); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 20; animation: fade .2s; }
@@ -148,8 +148,8 @@ button:focus-visible, [role="button"]:focus-visible { outline: 3px solid var(--a
   .small-row { flex-wrap: wrap; row-gap: 8px; }
   .p-timer { flex: 0 0 100%; order: 3; }
   #p-stage, #p-stage.stage-spin { grid-row: 1; grid-column: 2; margin: 6px; }
-  .coach { left: 84px; top: auto; bottom: 12px; max-width: 152px; font-size: 13px; padding: 8px 10px; }
-  .coach::before { display: none; }
+  #coach { left: 84px; top: auto; bottom: 12px; max-width: 152px; font-size: 13px; padding: 8px 10px; }
+  #coach::before { display: none; }
 }
 
 /* pause sheet */

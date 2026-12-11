@@ -217,13 +217,11 @@ for (const level of [1, LATE]) {
   });
 }
 
-// Coach mode (the guided first workout of a new install) marks the next token with class "coach".
-// APP BUG (todo until fixed): that class also matches the coach *bubble* rule in css/games.css
-// (`.coach { position:absolute; transform:translateX(-50%); pointer-events:none … }`). On an SVG <g>
-// the CSS transform replaces the transform attribute, so the coached token loses its translate()
-// and is drawn ~70 px away (at x = -100 board units) from where the game tests taps; a tap on the
-// drawn "1" does nothing. tests/css-scope.test.js reports the same collision statically.
-const BUG_COACH = 'APP BUG: Spin coach token drawn ~70 px from its hit position (css/games.css .coach bubble rule matches the token)';
+// Coach mode (the guided first workout of a new install) marks the next token with class
+// "spin-next". Before 3.1.0 that class was "coach", which also matched the coach *bubble* rule in
+// css/games.css (`.coach { position:absolute; transform:translateX(-50%) … }`): on an SVG <g> the CSS
+// transform replaced the translate() attribute, so the coached "1" was drawn ~70 px from where the
+// game tested taps. tests/css-scope.test.js guards the same collision statically.
 test('Spin Hunt coach mode (first workout): the coached token is drawn where taps land', async (t) => {
   const page = await openGame();
   await page.evaluate(() => { const T = window.__tilebloom; T.shell.openIntro('spin', 1, { coach: true }); T.shell.begin(); });
@@ -234,18 +232,17 @@ test('Spin Hunt coach mode (first workout): the coached token is drawn where tap
   const err = Math.hypot(s.x - s.lx, s.y - s.ly);
   const p = await page.evaluate(() => {
     const g = document.querySelector('#spin-svg .spin-tok.spin-solid[data-n="1"]');
-    return { ...window.__vt.probe(g, { hit: '.spin-tok', fill: g.querySelector('.spin-disk'), text: g.querySelector('.spin-num') }), coach: g.classList.contains('coach'), css: getComputedStyle(g).transform };
+    return { ...window.__vt.probe(g, { hit: '.spin-tok', fill: g.querySelector('.spin-disk'), text: g.querySelector('.spin-num') }), coach: g.classList.contains('spin-next'), css: getComputedStyle(g).transform };
   });
   assert.ok(p.coach, 'token 1 is coach-marked');
-  const todo = BUG_COACH;
-  await t.test('coached token 1 drawn at its logical position (<= 2 px)', { todo }, () => {
+  await t.test('coached token 1 drawn at its logical position (<= 2 px)', () => {
     assert.ok(err <= 2, `drawn (${s.x.toFixed(1)}, ${s.y.toFixed(1)}) vs logical (${s.lx.toFixed(1)}, ${s.ly.toFixed(1)}): ${err.toFixed(1)} px`);
   });
-  await t.test('coached token 1 is hit and painted at its drawn centre', { todo }, () => assertDrawn(p, 'coached token 1'));
+  await t.test('coached token 1 is hit and painted at its drawn centre', () => assertDrawn(p, 'coached token 1'));
   await tap(page, p);
   await page.waitForTimeout(80);
   const found = await dbg(page, 'd.found()');
-  await t.test('a tap on the drawn coached token counts', { todo }, () => assert.equal(found, 1, 'found after tapping the drawn token 1'));
+  await t.test('a tap on the drawn coached token counts', () => assert.equal(found, 1, 'found after tapping the drawn token 1'));
   noErrors(page);
   await page.context().close();
 });

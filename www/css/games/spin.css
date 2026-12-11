@@ -37,11 +37,11 @@
 .spin-found { opacity: .25; cursor: default; }
 
 /* coach mode (§7.3): a pulsing ring marks the next target for 1 to 3 */
-.spin-tok.coach .spin-disk { stroke: var(--accent, #f2b544); stroke-width: 2.6; }
-.spin-tok.coach .spin-fx { animation: spin-coach 1.1s ease-in-out infinite; }
+.spin-tok.spin-next .spin-disk { stroke: var(--accent, #f2b544); stroke-width: 2.6; }
+.spin-tok.spin-next .spin-fx { animation: spin-coach 1.1s ease-in-out infinite; }
 @keyframes spin-coach { 50% { transform: scale(1.14); } }
-body.reduce-motion .spin-tok.coach .spin-fx { animation: none; }
-@media (prefers-reduced-motion: reduce) { .spin-tok.coach .spin-fx { animation: none; } }
+body.reduce-motion .spin-tok.spin-next .spin-fx { animation: none; }
+@media (prefers-reduced-motion: reduce) { .spin-tok.spin-next .spin-fx { animation: none; } }
 
 .spin-fx { transform-box: fill-box; transform-origin: center; }
 .spin-shake { animation: spin-shake .3s linear; }
