@@ -293,7 +293,7 @@ function mount(stage, spec, api) {
       if (found === N) end(true);
     } else {
       wrong++; combo = 0;
-      if (!waiting) adj -= 2; // the clock has not started yet in coach mode
+      if (!waiting) { adj -= 2; api.floater('−2 s', 'bad'); } // the clock has not started yet in coach mode
       flash(o, 'spin-shake', 0.3);
       api.feedback('bad');
       score = scoreOf(spec, found, 0, false, wrong);

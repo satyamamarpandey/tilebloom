@@ -60,7 +60,7 @@
 .wk-week { display: flex; gap: 4px; }
 .day.dmini { width: 20px; height: 20px; }
 .day.dmini .ic { width: 12px; height: 12px; }
-.day.dmini i { font-style: normal; font-size: 9px; font-weight: 800; color: var(--faint); line-height: 1; }
+.day.dmini i { font-style: normal; font-size: 11px; font-weight: 800; color: var(--muted); line-height: 1; }
 .day.dmini.today i { color: var(--ink); }
 #wk-goal { display: inline-flex; align-items: center; gap: 4px; font-size: calc(12px * var(--fs)); font-weight: 700; color: var(--muted); white-space: nowrap; }
 #wk-goal .ic { width: 14px; height: 14px; color: var(--good); stroke-width: 3; }
@@ -121,8 +121,8 @@
 .gc-ring circle { fill: none; stroke-width: 3.5; }
 .gc-ring .ring-bg { stroke: var(--glass-3); }
 .gc-ring .ring-fg { stroke: var(--skc); stroke-linecap: round; }
-.gc-ring b { position: relative; font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.gc-ring b small { font-size: 7px; }
+.gc-ring b { position: relative; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gc-ring b small { font-size: 9px; }
 .gc-ring.crown { color: var(--star); }
 .gc-ring.crown .ic { width: 26px; height: 26px; }
 .gc-name { font-weight: 800; font-size: calc(16px * var(--fs)); line-height: 1.2; }

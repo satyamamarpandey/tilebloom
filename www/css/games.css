@@ -90,13 +90,13 @@ button:focus-visible, [role="button"]:focus-visible { outline: 3px solid var(--a
 .p-lives .ic { width: 20px; height: 20px; }
 .p-lives .life { transition: transform .25s, opacity .25s; }
 .p-lives .life.lost { opacity: .22; transform: scale(.8); color: var(--muted); }
-.p-timer { position: relative; flex: 1; min-width: 0; height: 12px; border-radius: var(--r-pill); background: var(--glass-2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.p-timer { position: relative; flex: 1; min-width: 0; height: 16px; border-radius: var(--r-pill); background: var(--glass-2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
 #p-timer-fill { position: relative; height: 100%; width: 100%; border-radius: inherit; background: var(--accent); }
 #p-timer-fill::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 18px; border-radius: inherit; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55)); }
 .p-timer.warn #p-timer-fill { background: var(--warn); }
 .p-timer.low #p-timer-fill { background: var(--bad); animation: pulse 1s ease-in-out infinite; }
 .p-timer.flash { animation: flashBad .3s; }
-.p-timer-secs { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-size: 11px; line-height: 1; font-weight: 900; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); font-variant-numeric: tabular-nums; pointer-events: none; }
+.p-timer-secs { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-size: 14px; line-height: 1; font-weight: 900; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); font-variant-numeric: tabular-nums; pointer-events: none; }
 @keyframes pulse { 50% { opacity: .55; } }
 @keyframes flashBad { 0%, 100% { box-shadow: none; } 40% { box-shadow: 0 0 0 3px var(--bad); } }
 .p-floater { position: absolute; right: 0; top: 14px; font-weight: 900; font-size: 15px; opacity: 0; pointer-events: none; z-index: 5; }

@@ -124,7 +124,7 @@
   transition: transform var(--t-fast, 120ms) var(--ease, ease); }
 .jmap .lvl:active:not(:disabled) { transform: scale(.94); }
 .jmap .lvl b { font-size: calc(17px * var(--fs, 1)); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
-.jmap .lvl small { font-size: 10px; line-height: 1.1; letter-spacing: 0; color: var(--star, #ffd76a); font-weight: 800; margin-top: 2px; }
+.jmap .lvl small { font-size: 11px; line-height: 1.1; letter-spacing: 0; color: var(--star, #ffd76a); font-weight: 800; margin-top: 2px; }
 .jmap .lvl small:empty { display: none; }
 .jmap .lvl.boss { width: min(calc(var(--node) * 1.25), 100% + 2 * var(--colgap)); }
 .jmap .lvl.boss b { font-size: calc(19px * var(--fs, 1)); }
