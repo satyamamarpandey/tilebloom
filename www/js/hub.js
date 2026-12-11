@@ -4,7 +4,7 @@
 import * as P from './progress.js';
 import { GAMES, gameById } from './games/index.js';
 import { ICONS } from './icons.js';
-import { levelInfo, TOTAL_LEVELS, LEVELS_PER_CHAPTER } from './levels.js';
+import { levelInfo, TOTAL_LEVELS } from './levels.js';
 import * as campaigns from './campaigns.js';
 import * as quests from './quests.js';
 import * as meta from './meta.js';
@@ -13,7 +13,6 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmtN = (n) => Math.round(+n || 0).toLocaleString('en-US');
 const icon = (name, fb = 'star') => ICONS[name] || ICONS[fb] || '';
-const skillOf = (k) => P.SKILLS.find((s) => s.key === k) || { name: k, icon: 'eye' };
 let env = null;
 
 export function fillIcons(root = document) {
@@ -71,163 +70,91 @@ export function weekStripHTML(data, { popToday = false } = {}) {
   return weekDays(today).map((k, i) => {
     const v = days[k];
     const cls = v === 1 ? 'done' : v === 2 ? 'rain' : '';
-    const label = `${DOW[i]}${v === 1 ? ', workout done' : v === 2 ? ', rain check' : k === today ? ', today' : ''}`;
+    const label = `${DOW[i]}${v === 1 ? ', daily goal done' : v === 2 ? ', rain check' : k === today ? ', today' : ''}`;
     return `<span class="day dmini ${cls}${k === today ? ' today' : ''}${k > today ? ' future' : ''}${popToday && k === today && v === 1 ? ' pop' : ''}" data-day="${k}" role="img" aria-label="${label}">${v === 1 ? ICONS.check : v === 2 ? ICONS.snow : `<i>${DOW[i]}</i>`}</span>`;
   }).join('');
 }
 
-// ---------------------------------------------------------------- hub
-const RING_C = 2 * Math.PI * 15;
-function ringSVG(frac) {
-  const f = Math.max(0, Math.min(1, frac || 0));
-  return `<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="ring-bg"/><circle cx="18" cy="18" r="15" class="ring-fg" style="stroke-dasharray:${RING_C.toFixed(2)};stroke-dashoffset:${(RING_C * (1 - f)).toFixed(2)}"/></svg>`;
+// ---------------------------------------------------------------- hub (DESIGN-v3.2 §2)
+// #wk-line: the daily goal, independent of the stage row (§2.3)
+export function dailyLine(data, D = P.today()) {
+  const s = P.shownStreak(data, D);
+  if (P.dailyDone(data, D)) return `Daily goal done ✓ · ${s}-day streak`;
+  if (s > 0) return `Finish a stage today to keep your ${s}-day streak`;
+  if (P.streakBroken(data, D)) return 'Welcome back. Finish a stage to start a new streak';
+  return 'Finish a stage today to start a streak';
 }
-
-function gameCard(g, data) {
-  const unlocked = P.isUnlocked(g.id, data);
-  const sk = skillOf(g.skill);
-  const c = campInfo(data, g.id);
-  const attrs = `class="gcard${unlocked ? '' : ' locked'}${c.endless ? ' endless' : ''}" id="card-${g.id}" data-game="${g.id}" style="--skc:var(--sk-${g.skill})"`;
-  const skillTag = `<span class="gc-skill"><span class="ic-wrap">${ICONS[sk.icon] || ''}</span>${esc(sk.name)}</span>`;
-  if (!unlocked) {
-    const need = P.xpForLevel(g.plv);
-    const frac = need ? Math.min(1, (data.xp || 0) / need) : 0;
-    return `<button ${attrs} aria-disabled="true" aria-label="${esc(g.name)}, unlocks at player level ${g.plv}">
-      <span class="gc-top"><span class="gc-icon">${ICONS.lock}</span></span>
-      <span class="gc-name">${esc(g.name)}</span>${skillTag}
-      <span class="gc-level">Unlocks at player level ${g.plv}</span>
-      <span class="gc-bar"><i style="width:${(frac * 100).toFixed(0)}%"></i></span>
-    </button>`;
-  }
-  const pct = Math.round(c.cp.frac * 100);
-  const right = c.endless ? `<span class="gc-ring crown" aria-hidden="true">${icon('crown')}</span>`
-    : `<span class="gc-ring" aria-label="${pct}% of the campaign">${ringSVG(c.cp.frac)}<b>${pct}<small>%</small></b></span>`;
-  const level = c.endless ? `Endless · Level ${fmtN(c.cur)}` : `Level ${c.cur} of ${c.total}`;
-  const stage = c.endless ? 'Campaign complete' : `Stage ${c.si.stage + 1}${c.si.name ? ` · ${esc(c.si.name)}` : ''}`;
-  return `<button ${attrs}>
-    <span class="gc-top"><span class="gc-icon">${g.icon}</span>${right}</span>
-    <span class="gc-name">${esc(g.name)}</span>${skillTag}
-    <span class="gc-level">${level}</span>
-    <span class="gc-stage">${stage}</span>
-    <span class="gc-stars"><span class="ic-wrap">${ICONS.star}</span>${fmtN(c.cp.stars || starsEarned(g.id))} / ${fmtN(c.cp.maxStars || 600)}</span>
-  </button>`;
+const isNewPlayer = (data) => {
+  const v3 = data.v3 || {};
+  return !(v3.sessions > 0) && !(data.streak || {}).last && !(data.stats && data.stats.played > 0)
+    && Object.values(data.games || {}).every((g) => !g.plays);
+};
+// → { trail, stage (number shown), done, complete, next (index or -1) } for the Mind Trail card
+export function trailView(data) {
+  const trail = P.ensureTrail(data);
+  if (!P.stageComplete(trail)) P.planStage(data);
+  const complete = P.stageComplete(trail);
+  const done = P.stageDone(trail);
+  return { trail, complete, done, stage: complete ? trail.stage + 1 : trail.stage, next: complete ? -1 : trail.slots.findIndex((x) => !x.done) };
 }
 
 export function render() {
   const data = env.data;
   P.ensureGames(data);
-  const pl = P.playerLevel(data.xp);
   // header
-  $('#hub-plv').textContent = pl.level;
-  const C = 2 * Math.PI * 19;
-  const ring = $('#hub-ring');
-  ring.style.strokeDasharray = `${C}`;
-  ring.style.strokeDashoffset = `${C * (1 - pl.frac)}`;
-  $('#hub-level').setAttribute('aria-label', `Player level ${pl.level}, ${pl.into} of ${pl.need} XP`);
-  $('#hub-rank').textContent = P.rankTitle(pl.level);
-  const xpEl = $('#hub-xp');
-  xpEl.hidden = false;
-  xpEl.textContent = `${fmtN(pl.into)} / ${fmtN(pl.need)} XP`;
   const streak = P.shownStreak(data);
   $('#hub-streak-n').textContent = streak;
   $('#hub-streak').classList.toggle('on', streak > 0);
   $('#hub-streak').setAttribute('aria-label', `Streak: ${streak} day${streak === 1 ? '' : 's'}`);
 
-  // next unlock (Today card footer)
-  const nu = P.nextUnlock(pl.level);
-  const nuNeed = P.xpForLevel(nu.plv), nuBase = P.xpForLevel(pl.level);
-  const nuFrac = nuNeed > nuBase ? Math.max(0, Math.min(1, (data.xp - nuBase) / (nuNeed - nuBase))) : 0;
-  $('#hub-next').innerHTML = `<span class="hn-ic">${ICONS.lock}</span><span class="hn-text">${esc(nu.text)}</span><span class="hn-bar"><i style="width:${(nuFrac * 100).toFixed(0)}%"></i></span>`;
-
-  // workout card
-  const w = P.planWorkout(data);
+  // Mind Trail card
+  const tv = trailView(data);
   env.save();
-  const done = P.workoutDoneCount(w), complete = P.workoutComplete(w);
-  const nextSlot = w.slots.findIndex((s) => !s.done);
-  w.slots.forEach((s, i) => {
+  const { trail, complete, done } = tv;
+  trail.slots.forEach((s, i) => {
     const g = gameById(s.game);
     const el = $(`#wk-slot-${i}`);
-    el.className = `wk-slot${s.done ? ' done' : ''}${i === nextSlot ? ' next' : ''}`;
+    el.className = `wk-slot${s.done ? ' done' : ''}${i === tv.next ? ' next' : ''}`;
     el.style.setProperty('--skc', `var(--sk-${g.skill})`);
-    el.innerHTML = `<span class="wk-node"><span class="ic-wrap">${g.icon}</span><span class="wk-state ${s.done ? 'done' : ''}">${s.done ? ICONS.check : ''}</span></span>`
-      + `<span class="wk-name">${esc(g.name)}</span>`
-      + (s.done ? `<span class="stars-sm" aria-label="${s.stars} stars">${'★'.repeat(s.stars)}${'☆'.repeat(3 - s.stars)}</span>` : '');
+    el.setAttribute('role', 'img');
+    el.setAttribute('aria-label', `${g.name}, ${s.done ? 'done' : i === tv.next ? 'next' : 'to play'}`);
+    el.innerHTML = `<span class="wk-node"><span class="ic-wrap">${g.icon}</span><span class="wk-state ${s.done ? 'done' : ''}">${s.done ? ICONS.check : ''}</span></span>`;
   });
   const fill = $('#workout-card .wk-path i');
   if (fill) fill.style.width = `${Math.min(1, done / 2) * 100}%`;
-  const card = $('#workout-card'), btn = $('#btn-workout'), line = $('#wk-line');
-  card.classList.toggle('complete', complete);
-  btn.hidden = complete;
-  $('#wk-meta').textContent = complete ? 'All three done today' : done ? `${done} of 3 done · about ${Math.max(1, 4 - done)} min left` : '3 games · about 4 min';
-  // week strip + weekly goal
-  const wkRow = $('#workout-card .wk-week-row');
-  if (wkRow) wkRow.hidden = false;
-  $('#wk-week').innerHTML = weekStripHTML(data);
-  const wg = weekGoal(data);
-  $('#wk-goal').innerHTML = wg.done >= wg.target ? `<span class="ic-wrap">${ICONS.check}</span>Weekly goal ${wg.target} / ${wg.target}` : `Weekly goal ${wg.done} / ${wg.target}`;
-  const v3 = data.v3 || {};
-  const fresh = !(v3.sessions > 0) && !data.streak.last && done === 0 && !(data.stats && data.stats.played > 0)
-    && Object.values(data.games).every((g) => !g.plays);
-  if (complete) {
-    line.innerHTML = `<b>Done for today ✓</b> · Streak: ${streak} day${streak === 1 ? '' : 's'} · New workout in ${env.timeToMidnight()}`
-      + (data.streak.freezes ? ` · ${data.streak.freezes} rain check${data.streak.freezes > 1 ? 's' : ''} saved` : '');
-  } else if (done > 0) {
-    btn.textContent = `Continue · ${done + 1} of 3`;
-    line.textContent = '';
-  } else {
-    btn.textContent = 'Start workout';
-    line.textContent = fresh ? 'New here? Start with these three short games.'
-      : P.streakBroken(data) ? 'Welcome back. A new streak starts today.'
-        : data.streak.freezes ? `${data.streak.freezes} rain check${data.streak.freezes > 1 ? 's' : ''} saved` : '';
-  }
+  $('#workout-card').classList.toggle('complete', complete);
+  $('#wk-stage').textContent = `Stage ${fmtN(tv.stage)}`;
+  $('#wk-meta').textContent = complete ? `Stage ${fmtN(trail.stage)} complete`
+    : done > 0 ? `Next: ${gameById(trail.slots[tv.next].game).name}` : 'Short brain games. Three per stage.';
+  const btn = $('#btn-workout');
+  btn.hidden = false;
+  btn.textContent = `${!complete && done > 0 ? 'Continue' : 'Start'} Stage ${fmtN(tv.stage)}`;
+  $('#wk-line').textContent = isNewPlayer(data) && tv.stage === 1 && done === 0 ? 'About 4 minutes' : dailyLine(data);
 
-  // focus strip
-  const fscore = P.focus(data);
-  $('#hub-focus-n').textContent = fscore;
-  $('#hub-focus').classList.toggle('empty', fscore <= 0);
-  $('#hub-focus-cap').textContent = fscore > 0 ? 'Reflects your play in Tilebloom only.' : 'Play a workout to set your Focus Score.';
-  const sk = P.skills(data);
-  $('#hub-focus-bars').innerHTML = fscore > 0 ? P.SKILLS.map((s) =>
-    `<div class="fs-bar" title="${s.name} ${sk[s.key]}"><span class="ic-wrap" style="color:var(--sk-${s.key})">${ICONS[s.icon]}</span><div class="bar"><i style="width:${sk[s.key] / 10}%;background:var(--sk-${s.key})"></i></div></div>`).join('') : '';
-
-  // mahjong card
+  // Mahjong card (buttons: app.js refreshHome)
   const mjLevel = Math.min(data.level, TOTAL_LEVELS);
   const info = levelInfo(mjLevel);
   $('#mj-meta').textContent = data.level > TOTAL_LEVELS ? `Endless · Level ${fmtN(data.level)}`
     : `${info.chapterName} · ${data.level.toLocaleString('en-US')} of ${TOTAL_LEVELS.toLocaleString('en-US')}`;
-  const mjBar = $('#mj-bar');
-  mjBar.hidden = false;
-  const inCh = data.level > TOTAL_LEVELS ? LEVELS_PER_CHAPTER : (data.level - 1) % LEVELS_PER_CHAPTER;
-  mjBar.firstElementChild.style.width = `${(inCh / LEVELS_PER_CHAPTER) * 100}%`;
-  mjBar.setAttribute('aria-label', `Chapter progress ${inCh} of ${LEVELS_PER_CHAPTER}`);
-  for (const id of ['#btn-play', '#btn-continue']) {
-    $(id).classList.toggle('primary', complete);
-    $(id).classList.toggle('tonal', !complete);
-  }
 
-  // game grid
-  $('#game-grid').innerHTML = GAMES.map((g) => gameCard(g, data)).join('');
+  // More
   const zc = campInfo(data, 'zen');
-  $('#zen-meta').textContent = zc.endless ? ` · Endless · Level ${fmtN(zc.cur)}` : ` · Level ${zc.cur} of ${zc.total}`;
+  $('#zen-meta').textContent = zc.endless ? ` · Endless · Level ${fmtN(zc.cur)}` : ` · Level ${fmtN(zc.cur)}`;
 }
 
 // Moves the hub cards into two column wrappers. On phones the wrappers are display: contents
-// and CSS `order` restores the phone order (§3.1); tablets lay the columns side by side (§2.4).
+// and CSS `order` restores the phone order; tablets lay the columns side by side.
 function structureHub() {
   const hub = $('#home .hub');
   if (!hub || hub.querySelector('.hub-cols')) return;
-  const grid = $('#game-grid'), unwind = $('#unwind');
-  const tGames = grid.previousElementSibling, tUnwind = unwind.previousElementSibling;
-  if (tGames && tGames.classList.contains('sec-title')) tGames.classList.add('sec-games');
-  if (tUnwind && tUnwind.classList.contains('sec-title')) tUnwind.classList.add('sec-unwind');
   const cols = document.createElement('div');
   cols.className = 'hub-cols';
   cols.innerHTML = '<div class="hub-col hub-col-a"></div><div class="hub-col hub-col-b"></div>';
   const [a, b] = cols.children;
   hub.insertBefore(cols, $('#workout-card'));
-  for (const el of [$('#workout-card'), $('#quests'), $('#hub-focus')]) if (el) a.appendChild(el);
-  for (const el of [$('#mahjong-card'), tGames, grid, tUnwind, unwind]) if (el) b.appendChild(el);
-  // workout path line behind the three slot nodes
+  a.appendChild($('#workout-card'));
+  for (const el of [$('#mahjong-card'), $('#more-card')]) if (el) b.appendChild(el);
+  // trail path line behind the three slot nodes
   const slots = $('#workout-card .wk-slots');
   if (slots && !slots.querySelector('.wk-path')) {
     const path = document.createElement('div');
@@ -236,12 +163,6 @@ function structureHub() {
     path.innerHTML = '<i></i>';
     slots.prepend(path);
   }
-  const daily = $('#btn-daily');
-  if (daily && !daily.querySelector('.ic')) daily.innerHTML = `<span class="ic-wrap">${icon('sun', 'star')}</span>Daily`;
-  const lv = $('#btn-levels');
-  if (lv && !lv.querySelector('.ic')) lv.innerHTML = `<span class="ic-wrap">${icon('map')}</span>Levels`;
-  const bd = $('#btn-boards');
-  if (bd && !bd.querySelector('.ic')) bd.innerHTML = `<span class="ic-wrap">${icon('grid')}</span>Boards`;
 }
 
 // ---------------------------------------------------------------- per-game level map (v2 fallback)
@@ -337,14 +258,30 @@ export function renderStats() {
     cal += `<span class="day ${cls}${k === today ? ' today' : ''}${k > today ? ' future' : ''}" data-day="${k}" title="${k}">${v === 1 ? ICONS.check : v === 2 ? ICONS.snow : ''}</span>`;
   }
   const isNew = !data.xp && !Object.values(data.games).some((g) => g.plays) && !((data.stats || {}).played);
+  const nu = P.nextUnlock(pl.level);
+  const wg = weekGoal(data, today);
+  const cap = $('#st-caption'); // static text in index.html, shown under the Focus Score
+  if (cap) cap.remove();
   $('#stats-v2').innerHTML = `
-    ${isNew ? `<div class="card2 st-empty"><span class="ic-wrap">${icon('sparkle', 'star')}</span><div class="t-body">Your progress will grow here. Start with today’s workout.</div><button class="btn primary" id="st-start">Start workout</button></div>` : ''}
-    <div class="card2 st-head"><div><div class="micro">Focus Score</div><div class="display">${P.focus(data)}</div><div class="small">Reflects your play in Tilebloom only.</div></div>
-      <div class="st-lvl"><div class="h2">Level ${pl.level} · ${P.rankTitle(pl.level)}</div><div class="bar"><i style="width:${(pl.frac * 100).toFixed(0)}%"></i></div><div class="small">${pl.into} / ${pl.need} XP</div></div></div>
-    <div class="card2"><div class="h2">Skills</div><div id="skill-bars">${P.SKILLS.map((s) => `<div class="skill-row" data-skill="${s.key}"><span class="ic-wrap" style="color:var(--sk-${s.key})">${ICONS[s.icon]}</span><span class="sk-name">${s.name}</span><div class="bar"><i style="width:${sk[s.key] / 10}%;background:var(--sk-${s.key})"></i></div><b>${sk[s.key]}</b></div>`).join('')}</div></div>
-    <div class="card2"><div class="h2">Workout streak</div><div class="cal-head">${DOW.map((d) => `<span>${d}</span>`).join('')}</div><div id="streak-cal">${cal}</div>
-      <div class="cal-legend"><span><span class="day dmini done">${ICONS.check}</span>Workout</span><span><span class="day dmini rain">${ICONS.snow}</span>Rain check</span><span><span class="day dmini today"></span>Today</span></div>
-      <div class="small">Current ${P.shownStreak(data)} · Best ${data.streak.best || 0} · Rain checks ${data.streak.freezes || 0}</div></div>`;
+    ${isNew ? `<div class="card2 st-empty"><span class="ic-wrap">${icon('sparkle', 'star')}</span><div class="t-body">Your progress will grow here. Start with Mind Trail.</div><button class="btn primary" id="st-start">Start Stage 1</button></div>` : ''}
+    <div class="card2 st-head"><div class="st-fs"><div class="micro">Focus Score</div><div class="display">${P.focus(data)}</div></div>
+      <div class="st-lvl"><div class="h2">Level ${pl.level} · ${P.rankTitle(pl.level)}</div><div class="bar"><i style="width:${(pl.frac * 100).toFixed(0)}%"></i></div><div class="small">${pl.into} / ${pl.need} XP</div>
+      <div class="small hub-next" id="hub-next"><span class="ic-wrap">${ICONS.lock}</span><span>${esc(nu.text)}</span></div></div></div>
+`;
+  // order (DESIGN-v3.2 §2.5): head, quests (#quests, static in index.html), daily streak, skills, records
+  let mid = $('#stats-mid');
+  if (!mid) {
+    mid = document.createElement('div');
+    mid.id = 'stats-mid';
+    $('#quests').after(mid);
+  }
+  mid.innerHTML = `<div class="card2" id="st-streak"><div class="h2">Daily streak</div><div class="cal-head">${DOW.map((d) => `<span>${d}</span>`).join('')}</div><div id="streak-cal">${cal}</div>
+      <div class="cal-legend"><span><span class="day dmini done">${ICONS.check}</span>Stage done</span><span><span class="day dmini rain">${ICONS.snow}</span>Rain check</span><span><span class="day dmini today"></span>Today</span></div>
+      <div class="small">Current ${P.shownStreak(data)} · Best ${data.streak.best || 0} · Rain checks ${data.streak.freezes || 0}</div>
+      <div class="small" id="st-week">This week: ${Math.min(wg.done, wg.target)} of ${wg.target} days${wg.done >= wg.target ? ' · goal reached' : ''}</div></div>
+    <div class="card2"><div class="h2">Skills</div><div id="skill-bars">${P.SKILLS.map((s) => `<div class="skill-row" data-skill="${s.key}"><span class="ic-wrap" style="color:var(--sk-${s.key})">${ICONS[s.icon]}</span><span class="sk-name">${s.name}</span><div class="bar"><i style="width:${sk[s.key] / 10}%;background:var(--sk-${s.key})"></i></div><b>${sk[s.key]}</b></div>`).join('')}</div></div>`;
+  const fs = $('#stats-v2 .st-fs');
+  if (cap && fs) { cap.hidden = false; fs.appendChild(cap); }
   const rec = $('#records');
   rec.hidden = false;
   rec.innerHTML = recordsHTML(data);
@@ -370,20 +307,12 @@ export function init(e) {
   env = e;
   structureHub();
   fillIcons();
-  $('#game-grid').addEventListener('click', (ev) => {
-    const c = ev.target.closest('[data-game]');
-    if (!c) return;
-    const id = c.dataset.game;
-    if (!P.isUnlocked(id, env.data)) return env.toast(`Unlocks at player level ${gameById(id).plv}`);
-    env.openIntro(id, env.data.games[id].level);
-  });
   const toStats = () => env.show('stats');
-  $('#hub-focus').onclick = toStats;
-  $('#hub-level').onclick = toStats;
   const streak = $('#hub-streak');
   streak.setAttribute('role', 'button');
   streak.tabIndex = 0;
   streak.onclick = toStats;
   streak.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toStats(); } };
   $('#btn-workout').onclick = () => env.startWorkout();
+  $('#btn-trail-games').onclick = () => env.show('journey');
 }

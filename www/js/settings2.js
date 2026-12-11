@@ -1,5 +1,5 @@
 // Handlers for the v3 settings rows (reminders, backup, rate, share, what's new, tour) and the
-// share buttons on results / workout complete. DESIGN-v3 §3.10, §8.1–8.4, §8.6. Owner: WP5.
+// share buttons on results / Mind Trail stage complete. DESIGN-v3 §3.10, §8.1–8.4, §8.6. Owner: WP5.
 // (Theme, text size, high contrast and the existing switches are generic [data-set] rows
 // handled by app.js.)
 import { api as native } from './native.js';
@@ -152,11 +152,12 @@ function wireShareButtons() {
       : resultText('session', { game: s.game, level: s.level, stars: s.stars, score: s.score });
     b.onclick = () => doShare(text);
   });
-  ev.on('wdone-shown', () => {
+  ev.on('wdone-shown', (p) => {
     const b = $('#wd-share');
     if (!b) return;
     if (!b.querySelector('svg')) b.innerHTML = shareIcon();
-    b.hidden = false;
+    b.hidden = !!p && p.daily === false; // the streak share only when the daily goal was reached
+    if (b.hidden) return;
     b.onclick = () => doShare(resultText('workout', { streak: env.data.streak.count }));
   });
 }

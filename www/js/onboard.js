@@ -1,7 +1,7 @@
 // First-run onboarding overlay (#onboard), the welcome tour and the what's-new card.
 // DESIGN-v3 §7.1, §7.2, §8.6. Owner: WP5.
 import { ICONS } from './icons.js';
-import { GAME_META, planWorkout } from './progress.js';
+import { GAME_META, planStage } from './progress.js';
 import { APP_VERSION } from './native.js';
 
 let env = null;
@@ -39,7 +39,7 @@ const journey = () => `<div class="ob-journey" aria-hidden="true">
 
 export const CARDS = [
   { title: 'Welcome to Tilebloom', body: 'Short games for attention, memory and quick thinking. Plus 2,000 boards of Mahjong Solitaire.', art: ring },
-  { title: 'Four minutes a day', body: 'Each day brings a Focus Workout: three quick games. Finish it to grow your streak.', art: path },
+  { title: 'Mind Trail', body: 'Three quick brain games make a stage. Finish one a day to grow your streak, or keep going.', art: path },
   { title: 'Yours, offline', body: '3,300 levels. No ads, no account, nothing to buy. Your progress stays on this device.', art: journey },
 ];
 
@@ -90,14 +90,14 @@ function skip() {
   close();
   if (!wasTour) finish(true);
 }
-// #ob-start: today's workout at its first open slot, in coach mode (§7.3)
+// #ob-start: the Mind Trail stage at its first open slot, in coach mode (§7.3)
 function startCoached() {
   const data = env.data;
-  const w = planWorkout(data);
+  const t = planStage(data);
   env.save();
-  const i = w.slots.findIndex((s) => !s.done);
+  const i = t.slots.findIndex((s) => !s.done);
   if (i < 0) return;
-  const slot = w.slots[i];
+  const slot = t.slots[i];
   slot.level = data.games[slot.game].level;
   env.openIntro(slot.game, slot.level, { slot: i, coach: true });
 }

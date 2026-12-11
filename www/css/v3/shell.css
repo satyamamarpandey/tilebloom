@@ -172,8 +172,8 @@ html[data-screen="game"] #toasts, html[data-screen="hunt"] #toasts, html[data-sc
 @media (min-width: 600px) {
   #stats { overflow-y: auto; }
   #stats > .list { flex: none; overflow: visible; display: block; column-count: 2; column-gap: 12px; }
-  #stats #stats-v2 { display: contents; }
-  #stats > .list > *, #stats #stats-v2 > * { break-inside: avoid; margin: 0 0 12px; }
+  #stats #stats-v2, #stats #stats-mid { display: contents; }
+  #stats > .list > *, #stats #stats-v2 > *, #stats #stats-mid > * { break-inside: avoid; margin: 0 0 12px; }
   #stats #stats-list { display: flex; flex-direction: column; gap: 10px; }
 }
 @media (min-width: 960px) and (min-height: 561px) { #stats > .list { column-count: 3; } }

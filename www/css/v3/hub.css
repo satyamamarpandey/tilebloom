@@ -1,190 +1,132 @@
-/* Tilebloom v3 · hub.css · owner: WP2 (docs/DESIGN-v3.md §3.1, §3.8, §2.4).
+/* Tilebloom v3 · hub.css · owner: WP2 (docs/DESIGN-v3.md §3.1, §3.8, §2.4; DESIGN-v3.2.md §2).
    Hub (#home) for every size class, and the Progress screen content. */
 
 #home [hidden], #stats [hidden] { display: none !important; }
 #home { overflow-y: auto; }
 .hub { width: min(520px, 100%); margin: 0 auto; padding: var(--sp-2) var(--gutter) var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-3); }
-/* phone order (§3.1): the column wrappers vanish and `order` restores the reading order */
+/* phone order: the column wrappers vanish and `order` restores the reading order (DESIGN-v3.2 §2.2) */
 .hub-cols, .hub-col { display: contents; }
 #hub-head { order: -2; }
 #whatsnew { order: -1; }
 #workout-card { order: 1; }
 #mahjong-card { order: 2; }
-#quests { order: 3; }
-#hub-focus { order: 4; }
-.hub .sec-games { order: 5; }
-#game-grid { order: 6; }
-.hub .sec-unwind { order: 7; }
-#unwind { order: 8; }
+#more-card { order: 3; }
 
 /* ---------------------------------------------------------------- header */
-#hub-head { display: flex; align-items: center; gap: 10px; min-height: 56px; }
-#hub-head .lvl-ring { position: relative; width: 48px; height: 48px; border: 0; background: none; padding: 0; flex: 0 0 48px; display: grid; place-items: center; }
-.lvl-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
-.lvl-ring circle { fill: none; stroke-width: 4; }
-.lvl-ring .ring-bg { stroke: var(--glass-3); }
-.lvl-ring .ring-fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset var(--t-fill) var(--ease); }
-.lvl-ring b { position: relative; font-size: calc(18px * var(--fs)); font-weight: 800; font-variant-numeric: tabular-nums; }
-.hub-who { flex: 1; min-width: 0; }
-.hub-rank { font-weight: 800; font-size: calc(17px * var(--fs)); line-height: 1.2; }
-#hub-xp { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#hub-head { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.hub-title { flex: 1; min-width: 0; font-size: calc(22px * var(--fs)); letter-spacing: -.01em; }
 .hub-streak { display: flex; align-items: center; gap: 4px; height: 44px; min-width: 44px; padding: 0 12px; border-radius: var(--r-pill); background: var(--glass-1); box-shadow: var(--e-1); color: var(--muted); cursor: pointer; flex: none; }
 .hub-streak.on { color: #ffb347; box-shadow: inset 0 0 0 1px rgba(255, 179, 71, .45); }
 .hub-streak .ic { width: 20px; height: 20px; }
 .hub-streak b { color: var(--ink); font-size: calc(17px * var(--fs)); font-variant-numeric: tabular-nums; }
 #hub-head #btn-settings { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 14px; background: var(--glass-1); box-shadow: var(--e-1); }
+/* small map buttons in a card's top-right corner */
+.corner-btn { background: var(--glass-2); box-shadow: none; color: var(--muted); align-self: flex-start; }
+.corner-btn .ic { width: 20px; height: 20px; }
 
-/* ---------------------------------------------------------------- Today card */
+/* ---------------------------------------------------------------- Mind Trail card */
 #workout-card { position: relative; display: flex; flex-direction: column; gap: var(--sp-3); overflow: hidden; }
 #workout-card > * { position: relative; }
 #workout-card::before { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(90% 70% at 100% 0%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 70%); }
 #workout-card.complete::before { background: radial-gradient(90% 70% at 100% 0%, color-mix(in srgb, var(--good) 18%, transparent), transparent 70%); }
-.wk-top .h2 { font-size: calc(20px * var(--fs)); }
-.wk-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
-.wk-path { position: absolute; left: 16.67%; right: 16.67%; top: 26px; height: 4px; border-radius: 2px; background: var(--stroke-strong); }
+.wk-top { display: flex; align-items: flex-start; gap: 10px; }
+.wk-top .h2 { font-size: calc(22px * var(--fs)); line-height: 1.2; }
+#wk-meta { margin-top: 2px; text-wrap: balance; }
+.wk-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
+#wk-stage { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wk-slots { position: relative; display: flex; align-items: center; gap: 16px; margin-left: auto; }
+.wk-path { position: absolute; left: 20px; right: 20px; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 2px; background: var(--stroke-strong); }
 .wk-path i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width var(--t-fill) var(--ease); }
-.wk-slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; }
-.wk-node { position: relative; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; color: var(--skc);
-  background: var(--sheet); background: color-mix(in srgb, var(--skc) 14%, var(--sheet));
+.wk-slot { position: relative; display: flex; }
+.wk-node { position: relative; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--skc);
+  background: var(--sheet); background: color-mix(in srgb, var(--skc) 16%, var(--sheet));
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--skc) 45%, transparent); }
-.wk-node .ic { width: 26px; height: 26px; }
-.wk-slot.next .wk-node { box-shadow: 0 0 0 3px var(--accent), 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent); }
+.wk-node .ic { width: 22px; height: 22px; }
+.wk-slot.next .wk-node { box-shadow: 0 0 0 3px var(--accent), 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent); }
 .wk-slot.done .wk-node { background: color-mix(in srgb, var(--skc) 30%, var(--sheet)); }
-.wk-state { position: absolute; right: -2px; bottom: -2px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--good); color: #053; box-shadow: 0 0 0 2px var(--sheet); }
+.wk-state { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--good); color: #053; box-shadow: 0 0 0 2px var(--sheet); }
 .wk-state:not(.done) { display: none; }
-.wk-state .ic { width: 14px; height: 14px; stroke-width: 3; }
-.wk-name { font-size: calc(12px * var(--fs)); font-weight: 700; line-height: 1.2; max-width: 100%; overflow-wrap: break-word; text-wrap: balance; }
-.wk-slot .stars-sm { margin-top: -2px; }
-.wk-week-row { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
-.wk-week { display: flex; gap: 4px; }
+.wk-state .ic { width: 12px; height: 12px; stroke-width: 3; }
 .day.dmini { width: 20px; height: 20px; }
 .day.dmini .ic { width: 12px; height: 12px; }
 .day.dmini i { font-style: normal; font-size: 11px; font-weight: 800; color: var(--muted); line-height: 1; }
 .day.dmini.today i { color: var(--ink); }
-#wk-goal { display: inline-flex; align-items: center; gap: 4px; font-size: calc(12px * var(--fs)); font-weight: 700; color: var(--muted); white-space: nowrap; }
-#wk-goal .ic { width: 14px; height: 14px; color: var(--good); stroke-width: 3; }
+.wk-line { margin-top: -4px; text-align: center; text-wrap: balance; }
 .wk-line:empty { display: none; }
 #workout-card #btn-workout { min-height: 52px; padding: 13px; }
-/* footer: lock icon + the next unlock on one line, the XP bar toward it full width under the text */
-#hub-next { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 8px; padding-top: 10px; border-top: 1px solid var(--stroke); font-size: calc(12.5px * var(--fs)); line-height: 1.3; font-weight: 600; color: var(--muted); }
-.hn-ic { display: grid; }
-.hn-ic .ic { width: 14px; height: 14px; }
-.hn-text { min-width: 0; }
-.hn-bar { grid-column: 2; height: 4px; border-radius: 2px; background: var(--glass-2); overflow: hidden; }
-.hn-bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
 
 /* ---------------------------------------------------------------- Mahjong card */
-.mj-card { display: flex; flex-direction: column; gap: 10px; }
+.mj-card { display: flex; flex-direction: column; gap: var(--sp-3); }
 .mj-head { display: flex; align-items: center; gap: 12px; }
+.mj-head .corner-btn { align-self: center; }
 .mj-art { position: relative; width: 70px; height: 50px; flex: 0 0 70px; }
+/* the tile pair only where the card is wide enough for it, the title, its chapter line and the map
+   button side by side (each line kept to one line with wide system fonts too) */
+.mj-art { display: none; }
+@media (min-width: 420px) and (max-width: 599px) and (orientation: portrait), (min-width: 960px) and (min-height: 561px) { .mj-art { display: block; } }
 .mj-art .logo-tile { width: 32px; height: 43px; top: 3px; border-radius: 7px; box-shadow: 2px 4px 0 var(--side), 3px 5px 8px rgba(0, 0, 0, .3); animation: none; }
 .mj-art .logo-tile.t1 { left: 4px; transform: rotate(-8deg); background-image: radial-gradient(circle at 50% 50%, #c62f2b 0 7px, #fff 7.5px 9px, #c62f2b 9.5px 12px, transparent 12.5px), linear-gradient(160deg, var(--tile), var(--tile2)); }
 .mj-art .logo-tile.t2 { left: 34px; transform: rotate(6deg); background-image: radial-gradient(circle at 50% 30%, #17804a 0 4.5px, transparent 5px), radial-gradient(circle at 30% 70%, #e0457b 0 4.5px, transparent 5px), radial-gradient(circle at 70% 70%, #1f5fae 0 4.5px, transparent 5px), linear-gradient(160deg, var(--tile), var(--tile2)); }
-#mj-bar { height: 6px; }
 .mj-actions { display: flex; flex-direction: column; gap: 8px; }
 .mj-actions .btn { min-height: 52px; padding: 13px; }
-.mj-card .chips { flex-wrap: wrap; }
-.mj-card .chip { flex: 1 1 76px; min-width: 0; padding: 8px 10px; }
-.mj-card .chip .ic { width: 18px; height: 18px; }
-/* 320 px phones: a smaller tile pair so "Mahjong Solitaire" and its chapter line keep to one line each
-   with wide system fonts, which keeps Play above the fold (§3.1) */
-@media (max-width: 359px) {
-  .mj-head { gap: 10px; }
-  .mj-art { zoom: .74; }
-}
+.mj-actions .btn.ghost { min-height: 44px; padding: 10px; }
+#btn-play { gap: .3em; } /* "Play" + the level span: one word space, not the button's icon gap */
 
-/* ---------------------------------------------------------------- focus strip */
-.focus-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; row-gap: 4px; width: 100%; padding: 12px 16px; }
-.fs-score .display { font-size: calc(30px * var(--fs)); }
-.fs-bars { flex: 1; display: grid; gap: 3px; min-width: 120px; }
-.fs-bar { display: flex; align-items: center; gap: 6px; }
-.fs-bar .ic { width: 12px; height: 12px; }
-.fs-bar .bar { flex: 1; height: 6px; }
-.fs-bar .bar > i { min-width: 6px; }
-.fs-cap { flex: 0 0 100%; font-size: calc(11px * var(--fs)); line-height: 14px; font-weight: 600; color: var(--muted); }
-.focus-strip.empty .fs-bars { display: none; }
-.focus-strip.empty .fs-cap { flex: 1 1 150px; font-size: calc(13px * var(--fs)); line-height: 1.35; color: var(--ink); }
-
-/* ---------------------------------------------------------------- game cards (§3.1.6) */
-.game-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
-.gcard { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 14px 12px; border: 0; border-radius: var(--r-lg);
-  background: var(--glass-1); box-shadow: inset 0 4px 0 var(--skc), var(--e-1); text-align: left; min-height: 168px; overflow: hidden; color: inherit; min-width: 0; }
-/* soft skill-coloured glow in the top-right corner (a background layer, so nothing overflows the card) */
-.gcard:not(.locked) { background: radial-gradient(55px 55px at calc(100% - 25px) 25px, color-mix(in srgb, var(--skc) 16%, transparent), transparent), var(--glass-1); }
-.gc-top { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 8px; }
-.gc-icon { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--skc);
-  background: var(--glass-2); background: color-mix(in srgb, var(--skc) 18%, var(--glass-2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--skc) 40%, transparent); }
-.gc-icon .ic { width: 24px; height: 24px; }
-.gc-ring { position: relative; width: 36px; height: 36px; display: grid; place-items: center; }
-.gc-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
-.gc-ring circle { fill: none; stroke-width: 3.5; }
-.gc-ring .ring-bg { stroke: var(--glass-3); }
-.gc-ring .ring-fg { stroke: var(--skc); stroke-linecap: round; }
-.gc-ring b { position: relative; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.gc-ring b small { font-size: 9px; }
-.gc-ring.crown { color: var(--star); }
-.gc-ring.crown .ic { width: 26px; height: 26px; }
-.gc-name { font-weight: 800; font-size: calc(16px * var(--fs)); line-height: 1.2; }
-.gc-skill { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font-size: calc(11px * var(--fs)); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink); overflow-wrap: anywhere; }
-.gc-skill .ic-wrap { flex: none; }
-.gc-skill .ic { width: 13px; height: 13px; color: var(--skc); }
-.gc-level { margin-top: 8px; font-size: calc(13px * var(--fs)); font-weight: 700; line-height: 1.3; }
-.gc-stage { font-size: calc(12px * var(--fs)); font-weight: 600; color: var(--muted); line-height: 1.3; }
-.gc-stars { display: inline-flex; align-items: center; gap: 4px; margin-top: auto; padding-top: 6px; font-size: calc(12px * var(--fs)); font-weight: 800; color: var(--star); font-variant-numeric: tabular-nums; }
-.gc-stars .ic { width: 12px; height: 12px; }
-.gc-bar { margin-top: auto; align-self: stretch; height: 4px; border-radius: 2px; background: var(--glass-2); overflow: hidden; }
-.gc-bar i { display: block; height: 100%; background: var(--accent); }
-.gcard.locked { box-shadow: var(--e-1); }
-.gcard.locked .gc-icon { color: var(--faint); background: var(--glass-3); box-shadow: none; }
-.gcard.locked .gc-name { color: var(--muted); }
-.gcard.locked .gc-skill .ic { color: var(--faint); }
-.gcard.locked .gc-level { color: var(--muted); font-weight: 600; }
-html[data-contrast="high"] .gcard.locked { outline: 2px dashed var(--stroke); outline-offset: -2px; }
-
-.unwind-btn { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; }
-.unwind-btn .ic { width: 26px; height: 26px; color: var(--sk-logic); }
+/* ---------------------------------------------------------------- More list */
+.more-block { display: flex; flex-direction: column; gap: 6px; }
+.more-block > .sec-title { margin: 0 4px; }
+.more-list { padding: 4px 0; display: flex; flex-direction: column; }
+.more-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 8px 16px; border: 0; background: none; color: var(--ink);
+  font: inherit; font-size: calc(16px * var(--fs)); font-weight: 700; line-height: 1.25; text-align: left; cursor: pointer; }
+.more-row + .more-row { border-top: 1px solid var(--stroke); }
+.more-row:active { background: var(--glass-2); }
+.mr-ic { display: grid; flex: none; color: var(--accent); }
+.mr-ic .ic { width: 24px; height: 24px; }
+#btn-hunt .mr-ic { color: var(--sk-logic); }
+.mr-label { flex: 1; min-width: 0; }
+#zen-meta { font-weight: 600; color: var(--muted); }
+.mr-end { display: grid; flex: none; color: var(--faint); }
+.mr-end .ic { width: 18px; height: 18px; }
+.more-row.done .mr-end { color: var(--good); }
+.more-row.done .mr-end .ic { stroke-width: 3; }
 
 /* short phones (320×568, 360×640): tighter vertical rhythm */
 @media (max-height: 620px) and (orientation: portrait) {
   .hub { gap: 10px; }
   #workout-card { gap: 10px; padding: 14px; }
-  .wk-node { width: 52px; height: 52px; }
-  .wk-path { top: 24px; }
+  .mj-card { gap: 10px; padding: 14px; }
 }
+/* 320 px phones: "Stage 12" and three icons share one row (§2.6) */
 @media (max-width: 359px) {
-  .day.dmini { width: 18px; height: 18px; }
-  .wk-week { gap: 2px; }
-  .wk-week-row { column-gap: 4px; }
+  #wk-stage { font-size: calc(24px * var(--fs)); }
+  .wk-slots { gap: 12px; }
+  .wk-node { width: 36px; height: 36px; }
+  .wk-node .ic { width: 20px; height: 20px; }
+  .wk-path { left: 18px; right: 18px; }
   .hub-streak { padding: 0 10px; }
+  .mj-head { gap: 10px; }
+  .day.dmini { width: 18px; height: 18px; }
 }
 
-/* tablet: two columns in a 720 container (§2.4) */
+/* tablet: two columns in a 720 container */
 @media (min-width: 600px) and (min-height: 561px) {
   .hub { width: min(720px, 100%); padding: var(--sp-4) var(--sp-5) var(--sp-6); gap: var(--sp-4); }
   .hub-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
   .hub-col { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
-  .hub-col .sec-title { margin: 4px 4px -8px; }
 }
 @media (min-width: 960px) and (min-height: 561px) {
-  .hub { width: min(1040px, 100%); }
-  .hub-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
-  .game-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hub { width: min(960px, 100%); }
 }
-/* phone landscape: Today left; Mahjong and quests right; games 3 across below */
+/* phone landscape: Mind Trail left; Mahjong and More right */
 @media (orientation: landscape) and (max-height: 560px) {
   .hub { width: min(1000px, 100%); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--sp-4); row-gap: var(--sp-3); align-items: start;
-    grid-template-areas: "head head" "new new" "wk mj" "wk qs" "fs fs" "gt gt" "gg gg" "ut ut" "un un"; }
+    grid-template-areas: "head head" "new new" "wk mj" "wk more"; grid-template-rows: auto auto auto 1fr; }
   #hub-head { grid-area: head; }
   #whatsnew { grid-area: new; }
   #workout-card { grid-area: wk; }
   #mahjong-card { grid-area: mj; }
-  #quests { grid-area: qs; }
-  #hub-focus { grid-area: fs; }
-  .hub .sec-games { grid-area: gt; }
-  #game-grid { grid-area: gg; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .hub .sec-unwind { grid-area: ut; }
-  #unwind { grid-area: un; }
+  #more-card { grid-area: more; }
 }
 
 /* ---------------------------------------------------------------- Progress screen (§3.8) */
@@ -203,7 +145,7 @@ html[data-contrast="high"] .gcard.locked { outline: 2px dashed var(--stroke); ou
 .rec-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--stroke); }
 .rec-row:first-child { border-top: 0; }
 .rec-row b { font-variant-numeric: tabular-nums; }
-#stats-more { display: flex; flex-direction: column; gap: 10px; }
+#stats-more, #stats-mid, #stats-v2 { display: flex; flex-direction: column; gap: 10px; }
 #stats-more .card2 { display: flex; flex-direction: column; gap: 10px; }
 .tot-main { font-size: calc(15px * var(--fs)); font-weight: 600; color: var(--muted); }
 .tot-main b { font-size: calc(28px * var(--fs)); color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -212,3 +154,8 @@ html[data-contrast="high"] .gcard.locked { outline: 2px dashed var(--stroke); ou
 .tot-grid b { font-size: calc(18px * var(--fs)); font-variant-numeric: tabular-nums; }
 .tot-grid span { font-size: calc(11px * var(--fs)); font-weight: 700; color: var(--muted); }
 #stats-list .stat-grid { margin-bottom: 10px; } /* B7: gap before the best-time rows */
+
+/* head card: next unlock under the XP line; quests card moved here from Home in 3.2 */
+.st-head .hub-next { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.st-head .hub-next .ic { width: 14px; height: 14px; }
+.st-caption { margin-top: 2px; }

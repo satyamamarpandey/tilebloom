@@ -1,5 +1,5 @@
-// Game shell: intro → play (HUD, clock, pause) → results → workout complete.
-// DESIGN-v3 §3.4–3.7, §7.3 (builds on DESIGN-v2 §5.4–5.7). Owner: WP2.
+// Game shell: intro → play (HUD, clock, pause) → results → Mind Trail stage complete.
+// DESIGN-v3 §3.4–3.7, §7.3 (builds on DESIGN-v2 §5.4–5.7); Mind Trail flow: DESIGN-v3.2 §3.6. Owner: WP2.
 import { GAMES, gameById } from './games/index.js';
 import * as P from './progress.js';
 import { ICONS } from './icons.js';
@@ -24,7 +24,7 @@ export const state = {
   coach: false,
   xpFrom: 0,      // player-level fraction before the last session (results XP bar starts here)
   xpBefore: 0,    // data.xp before the last session
-  xpPreBonus: 0,  // data.xp after the session, before the workout bonus
+  xpPreBonus: 0,  // data.xp after the session, before the stage bonus
   freezesBefore: 0,
 };
 
@@ -302,7 +302,7 @@ export function openIntro(id, level, opts = {}) {
   const sname = (si && si.name) || campaigns.STAGE_NAMES[stage] || '';
   const inStage = ((state.level - 1) % 10) + 1;
   const stEl = $('#intro-stage');
-  stEl.hidden = false;
+  stEl.hidden = state.slot != null; // hidden in a Mind Trail run: one meaning of 'stage' per screen
   stEl.innerHTML = state.level > c.total
     ? `<span>Endless · beyond Level ${c.total}</span>`
     : `<span>Stage ${stage + 1}${sname ? ` · ${esc(sname)}` : ''} · ${inStage} of 10</span>${stageDots(id, state.level, data)}`;
@@ -326,9 +326,10 @@ export function openIntro(id, level, opts = {}) {
   const wk = $('#intro-wk');
   wk.hidden = state.slot == null;
   if (state.slot != null) {
-    const w = data.workout;
-    const dots = [0, 1, 2].map((i) => `<i class="${w && w.slots[i] && w.slots[i].done ? 'done' : i === state.slot ? 'cur' : ''}"></i>`).join('');
-    wk.innerHTML = `<span class="wk-dots" aria-hidden="true">${dots}</span>Workout · ${state.slot + 1} of 3`;
+    const tr = P.ensureTrail(data);
+    const sl = tr.slots || [];
+    const dots = [0, 1, 2].map((i) => `<i class="${sl[i] && sl[i].done ? 'done' : i === state.slot ? 'cur' : ''}"></i>`).join('');
+    wk.innerHTML = `<span class="wk-dots" aria-hidden="true">${dots}</span><span class="iw-t"><span>Mind Trail ·</span> <span>Stage ${fmtN(tr.stage)} · Game ${state.slot + 1} of 3</span></span>`;
   }
   const co = $('#intro-coach');
   if (co) co.hidden = !state.coach;
@@ -448,16 +449,21 @@ function finish(r) {
   summary.score = r.score || 0;
   state.summary = summary;
   state.xpPreBonus = data.xp || 0;
+  // Mind Trail: the stage summary is kept for the whole run, so "Finish stage" still has it after a retry
   let wsum = null;
-  if (state.slot != null) wsum = P.tickWorkout(data, state.slot, summary);
-  state.wsum = wsum;
+  if (state.slot != null) {
+    wsum = P.tickStage(data, state.slot, summary);
+    if (wsum) state.wsum = wsum;
+  } else state.wsum = null;
   env.save();
   events.emit('session', {
     game: result.game, mode: 'level', level: result.level, passed: !!result.passed, stars: summary.stars, score: summary.score,
     firstClear: summary.firstClear, newBest: summary.newBest, levelUp: summary.levelUp, unlocked: summary.unlocked,
     inWorkout: state.slot != null, coach: !!state.coach, summary,
   });
-  if (wsum) events.emit('workout', { streak: wsum.streak, milestone: wsum.milestone, xp: wsum.xp });
+  // `workout` keeps its meaning: the daily goal was reached (at most once a day)
+  if (wsum && wsum.daily) events.emit('workout', { streak: wsum.streak, milestone: wsum.milestone, xp: wsum.xp });
+  if (wsum) events.emit('stage', { stage: wsum.stage, daily: wsum.daily });
   setTimeout(() => { teardown(); renderResults(result, summary, wsum); }, r.passed ? 450 : 650);
 }
 
@@ -500,7 +506,8 @@ function stageHTML(id, level, stageIdx, campaignDone, data) {
     nodes += `<i class="s${s}${n % 10 === 0 ? ' boss' : ''}"></i>`;
   }
   try { const ss = campaigns.stageStars(data, id, stageIdx); if (ss && ss.earned) earned = ss.earned; } catch { /* stub */ }
-  return `<div class="h2">Stage ${stageIdx + 1}${name ? ` · ${esc(name)}` : ''} complete</div><div class="small">★ ${earned} / 30</div><div class="rs-nodes" aria-hidden="true">${nodes}</div>`;
+  const gname = (gameById(id) || {}).name || '';
+  return `<div class="h2">${esc(gname)}${name ? ` · ${esc(name)}` : ''} complete</div><div class="small">★ ${earned} / 30</div><div class="rs-nodes" aria-hidden="true">${nodes}</div>`;
 }
 
 function unlockHTML(list) {
@@ -607,27 +614,33 @@ function renderResults(r, s, wsum) {
   // #r-share / #wd-share are wired by settings2.js (WP5) on results-shown / wdone-shown
   const next = $('#r-next'), retry = $('#r-retry'), home = $('#r-home');
   retry.hidden = false; home.hidden = false;
-  const w = data.workout;
-  if (state.slot != null && w) {
-    const nextSlot = w.slots.findIndex((x) => !x.done);
-    if (nextSlot >= 0) {
-      const ng = gameById(w.slots[nextSlot].game);
-      next.textContent = `Next: ${ng.name} (${nextSlot + 1} of 3)`;
-      next.onclick = () => { seqStop(); startSlot(nextSlot); };
+  const tr = P.ensureTrail(data);
+  const inRun = state.slot != null && !!tr.slots;
+  const again = () => { seqStop(); state.level = r.level; start(); }; // keeps state.slot: the run goes on
+  if (inRun) {
+    // DESIGN-v3.2 §3.6: pass → on to the next game; fail → "Try again" first, moving on second
+    const nextSlot = tr.slots.findIndex((x) => !x.done);
+    const onward = nextSlot >= 0
+      ? { text: `Next: ${gameById(tr.slots[nextSlot].game).name}`, go: () => { seqStop(); startSlot(nextSlot); } }
+      : { text: 'Finish stage', go: () => { seqStop(); showWorkoutDone(state.wsum); } };
+    if (nextSlot < 0) home.hidden = true;
+    if (r.passed) {
+      next.textContent = onward.text; next.onclick = onward.go;
+      retry.textContent = 'Play again'; retry.onclick = again;
     } else {
-      next.textContent = 'Finish workout';
-      next.onclick = () => { seqStop(); showWorkoutDone(wsum); };
-      home.hidden = true;
+      next.textContent = 'Try again'; next.onclick = again;
+      retry.textContent = onward.text; retry.onclick = onward.go;
     }
   } else if (r.passed) {
     next.textContent = 'Next level';
     next.onclick = () => { seqStop(); openIntro(r.game, r.level + 1); };
+    retry.textContent = 'Play again';
+    retry.onclick = () => { seqStop(); state.slot = null; state.coach = false; state.level = r.level; start(); };
   } else {
     next.textContent = 'Try again';
     next.onclick = () => { seqStop(); state.slot = null; state.coach = false; start(); };
     retry.hidden = true;
   }
-  retry.onclick = () => { seqStop(); state.slot = null; state.coach = false; state.level = r.level; start(); };
   home.onclick = () => { seqStop(); state.phase = 'idle'; env.show('home'); };
   unEl.onclick = (e) => {
     const tr = e.target.closest('[data-try]');
@@ -713,86 +726,86 @@ function renderResults(r, s, wsum) {
     }
   } });
   seqStart(card, steps, rm);
-  events.emit('results-shown', { passed: !!r.passed, stars: s.stars, inWorkout: state.slot != null, lastSlot: !!wsum || (state.slot != null && !!w && w.slots.every((x) => x.done)) });
+  events.emit('results-shown', { passed: !!r.passed, stars: s.stars, inWorkout: inRun, lastSlot: inRun && P.stageComplete(tr) });
 }
 
-// ---------------------------------------------------------------- workout
+// ---------------------------------------------------------------- Mind Trail (DESIGN-v3.2 §3.6)
+// Home #btn-workout: a finished stage moves on to the next one; otherwise the first open game of the
+// current stage. It never stops at the stage-complete screen and never does nothing.
 export function startWorkout() {
-  const w = P.planWorkout(env.data);
+  const data = env.data;
+  const tr = P.ensureTrail(data);
+  if (P.stageComplete(tr)) P.advanceStage(data);
+  else P.planStage(data);
   env.save();
   state.coach = false; // coach mode only comes from onboarding (openIntro with opts.coach)
-  const i = w.slots.findIndex((s) => !s.done);
-  if (i < 0) return showWorkoutDone(null);
-  startSlot(i);
+  state.wsum = null;
+  const i = tr.slots.findIndex((s) => !s.done);
+  startSlot(Math.max(0, i));
+}
+// #wd-continue: straight into stage N+1
+export function nextStage() {
+  const data = env.data;
+  P.advanceStage(data);
+  env.save();
+  state.coach = false;
+  state.wsum = null;
+  const tr = P.ensureTrail(data);
+  startSlot(Math.max(0, tr.slots.findIndex((s) => !s.done)));
 }
 function startSlot(i) {
-  const w = env.data.workout;
-  const slot = w.slots[i];
+  const tr = P.ensureTrail(env.data);
+  const slot = tr.slots[i];
   slot.level = env.data.games[slot.game].level;
   openIntro(slot.game, slot.level, { slot: i, coach: state.coach });
 }
-export function timeToMidnight() {
-  const now = new Date(), m = new Date(now); m.setHours(24, 0, 0, 0);
-  const mins = Math.max(1, Math.round((m - now) / 60000));
-  return `${Math.floor(mins / 60)} h ${mins % 60} min`;
-}
 
-// §3.7
+// Stage complete (#wdone). wsum: tickStage's summary { stage, daily, streak, milestone, xp, ... } or null.
 export function showWorkoutDone(wsum) {
   seqStop();
   const data = env.data;
-  const w = data.workout;
-  const count = data.streak.count;
+  const tr = P.ensureTrail(data);
+  const daily = !!(wsum && wsum.daily);
+  const count = P.shownStreak(data);
   const rm = reducedMotion();
   const card = $('#wdone .results-card');
   card.classList.remove('skip');
+  card.classList.toggle('daily', daily);
   card.querySelectorAll('.rv').forEach((e) => e.classList.remove('in'));
   const el = $('#wd-streak');
-  const old = Math.max(0, count - (wsum ? 1 : 0));
+  const old = Math.max(0, count - (daily ? 1 : 0));
   el.classList.remove('bump');
   el.textContent = String(rm ? count : old);
+  $('#wdone .wd-badge').setAttribute('aria-label', daily ? `${count}-day streak` : 'Stage complete');
+  $('#wd-title').textContent = `Stage ${fmtN((wsum && wsum.stage) || tr.stage)} complete`;
   const week = $('#wd-week');
-  week.hidden = false;
-  week.innerHTML = weekStripHTML(data, { popToday: !!wsum && !rm });
-  $('#wd-slots').innerHTML = (w ? w.slots : []).map((s, i) => {
+  week.hidden = !daily;
+  week.innerHTML = daily ? weekStripHTML(data, { popToday: !rm }) : '';
+  $('#wd-slots').innerHTML = (tr.slots || []).map((s, i) => {
     const g = gameById(s.game);
     return `<div class="wd-slot well" style="--i:${i}"><span class="ic-wrap" style="color:var(--sk-${g.skill})">${g.icon}</span><span class="grow">${esc(g.name)}</span><span class="stars-sm" aria-label="${s.stars} stars">${'★'.repeat(s.stars)}${'☆'.repeat(3 - s.stars)}</span></div>`;
   }).join('');
   const pre = wsum ? P.playerLevel(state.xpPreBonus || Math.max(0, data.xp - wsum.xp)) : P.playerLevel(data.xp);
   const now = P.playerLevel(data.xp);
   const lvUp = now.level > pre.level ? now.level : 0;
-  $('#wd-xp').textContent = wsum ? `+${wsum.xp} XP workout bonus${lvUp ? ` · Level up! ${lvUp}` : ''}` : 'Workout done';
+  $('#wd-xp').textContent = wsum ? `+${wsum.xp} XP ${daily ? 'daily' : 'stage'} bonus${lvUp ? ` · Level up! ${lvUp}` : ''}` : `Level ${now.level}`;
   const xbar = $('#wd-xp-bar');
   if (xbar) setBar(xbar, pre.frac);
   const wchip = $('#wd-level');
   if (wchip) { wchip.classList.remove('pop'); wchip.innerHTML = `Level <b>${pre.level}</b>`; }
-  const yest = P.addDays(P.today(), -1);
-  const delta = data.focusLog[yest] != null ? P.focus(data) - data.focusLog[yest] : 0;
-  $('#wd-focus').textContent = `Focus Score ${P.focus(data)}${delta > 0 ? ` ▲ ${delta} today` : ''}`;
+  const dl = $('#wd-daily');
+  dl.hidden = !daily;
+  dl.textContent = daily ? `Daily goal done · ${count}-day streak` : '';
   const ms = $('#wd-milestone');
-  ms.hidden = !(wsum && wsum.milestone);
-  if (wsum && wsum.milestone) ms.innerHTML = `<span class="ic-wrap">${ICONS.flame}</span>${wsum.milestone}-day streak! <b>+${10 * wsum.milestone} XP</b>`;
+  ms.hidden = !(daily && wsum.milestone);
+  if (daily && wsum.milestone) ms.innerHTML = `<span class="ic-wrap">${ICONS.flame}</span>${wsum.milestone}-day streak! <b>+${10 * wsum.milestone} XP</b>`;
   const rain = $('#wd-rain');
-  if (rain) rain.hidden = !(wsum && ((data.streak || {}).freezes || 0) > state.freezesBefore);
+  if (rain) rain.hidden = !(daily && ((data.streak || {}).freezes || 0) > state.freezesBefore);
   const goal = $('#wd-goal');
   const wg = weekGoal(data);
-  goal.hidden = false;
-  goal.innerHTML = `<span class="ic-wrap">${icon('calendar', 'check')}</span>${Math.min(wg.done, wg.target)} of ${wg.target} workouts this week${wg.done >= wg.target ? ' · goal reached' : ''}`;
-  $('#wd-next').textContent = `New workout in ${timeToMidnight()}`;
-  const extra = $('#wd-extra');
-  if (extra) {
-    let qs = [];
-    try { qs = quests.status(data.v3 && data.v3.today) || []; } catch { qs = []; }
-    const q = qs.find((x) => !x.done);
-    extra.innerHTML = `<span class="small">While you’re here:</span><div class="wd-chips"><button class="chip" data-x="mahjong"><span class="ic-wrap">${ICONS.mahjong}</span>Mahjong Level ${fmtN(data.level)}</button>${q ? `<button class="chip" data-x="quest"><span class="ic-wrap">${icon('target', 'check')}</span>${esc(q.text)}</button>` : ''}</div>`;
-    extra.onclick = (e) => {
-      const b = e.target.closest('[data-x]');
-      if (!b) return;
-      seqStop();
-      env.show('home');
-      if (b.dataset.x === 'mahjong') { if (env.playMahjong) env.playMahjong(); else { const p = $('#btn-play'); if (p) p.click(); } }
-    };
-  }
+  goal.hidden = !daily;
+  goal.innerHTML = `<span class="ic-wrap">${icon('calendar', 'check')}</span>${Math.min(wg.done, wg.target)} of ${wg.target} days this week${wg.done >= wg.target ? ' · goal reached' : ''}`;
+  if (!daily) { const rmd = $('#wd-remind'); if (rmd) { rmd.hidden = true; rmd.innerHTML = ''; } }
   state.slot = null;
   state.coach = false;
   state.phase = 'idle';
@@ -809,15 +822,13 @@ export function showWorkoutDone(wsum) {
       el.textContent = String(count);
       if (!i && count !== old) { el.classList.add('bump'); env.sfx.star(3); burst(el); }
     } },
-    { at: 450, fn: (i) => { reveal(week, i); if (!i && wsum) confettiOnce(); } },
-    { at: 650, fn: (i) => reveal($rv('#wd-slots'), i) },
-    { at: 950, fn: (i) => { reveal($rv('.wd-xp-wrap'), i); if (xbar) xpFill(xbar, wchip, pre, now, i || !wsum); } },
-    { at: 1400, fn: (i) => { for (const s of ['#wd-milestone', '#wd-focus', '#wd-rain', '#wd-goal']) reveal($rv(s), i); if (!i && wsum && wsum.milestone) burst(ms); } },
-    { at: 1600, fn: (i) => { reveal($rv('#wd-next'), i); reveal(extra, i); } },
+    { at: 450, fn: (i) => { reveal($rv('#wd-slots'), i); if (!i && daily) confettiOnce(); } },
+    { at: 750, fn: (i) => { reveal($rv('.wd-xp-wrap'), i); if (xbar) xpFill(xbar, wchip, pre, now, i || !wsum); } },
+    { at: 1100, fn: (i) => { for (const s of ['#wd-daily', '#wd-week', '#wd-milestone', '#wd-rain', '#wd-goal']) reveal($rv(s), i); if (!i && daily && wsum.milestone) burst(ms); } },
   ];
   seqStart(card, steps, rm);
-  const first = !!wsum && Object.values(data.streak.days || {}).filter((v) => v === 1).length === 1;
-  events.emit('wdone-shown', { first });
+  const first = daily && Object.values(data.streak.days || {}).filter((v) => v === 1).length === 1;
+  events.emit('wdone-shown', { first, daily, stage: (wsum && wsum.stage) || tr.stage });
 }
 
 // ---------------------------------------------------------------- navigation
@@ -917,11 +928,12 @@ function structure() {
     if (!sb.firstChild) sb.innerHTML = icon('share', 'turn');
     rc.addEventListener('click', (e) => { if (!e.target.closest('button')) seqSkip(); });
   }
-  // workout complete
+  // stage complete
   const wc = $('#wdone .results-card');
   if (wc && !wc.querySelector('.rc-body')) {
     const flame = wc.querySelector('.wd-flame');
     flame.classList.add('wd-badge', 'rv');
+    flame.setAttribute('role', 'img');
     flame.appendChild(mk('div', 'wd-label', 'day streak'));
     wc.querySelector('h2').classList.add('wd-title', 'rv');
     const xpw = $('#wd-xp').parentNode;
@@ -932,8 +944,7 @@ function structure() {
     const rain = mk('div', 'small wd-rain', `<span class="ic-wrap">${ICONS.snow}</span>Rain check earned. It covers one missed day.`, { id: 'wd-rain' });
     rain.hidden = true;
     $('#wd-milestone').after(rain);
-    $('#wd-next').after(mk('div', 'wd-extra', '', { id: 'wd-extra' }));
-    for (const id of ['#wd-week', '#wd-slots', '#wd-milestone', '#wd-focus', '#wd-rain', '#wd-goal', '#wd-next', '#wd-extra']) $(id).classList.add('rv');
+    for (const id of ['#wd-week', '#wd-slots', '#wd-milestone', '#wd-rain', '#wd-goal', '#wd-daily']) $(id).classList.add('rv');
     wrap('rc-body', [...wc.children].filter((c) => !c.classList.contains('actions')));
     const sb = $('#wd-share');
     if (!sb.firstChild) sb.innerHTML = icon('share', 'turn');
@@ -952,6 +963,7 @@ export function init(e) {
   $('#pause-restart').onclick = () => { $('#pause').classList.add('hidden'); start(); };
   $('#pause-quit').onclick = () => { teardown(); state.phase = 'idle'; state.slot = null; state.coach = false; env.show('home'); };
   $('#wd-home').onclick = () => { seqStop(); env.show('home'); };
+  $('#wd-continue').onclick = () => { seqStop(); nextStage(); };
   $('#gmap-back').onclick = () => back();
   document.addEventListener('visibilitychange', () => { if (document.hidden && state.phase === 'play') pause(); });
 }

@@ -638,14 +638,20 @@ $('#h-restart').onclick = () => startHunt(H.level);
 // ---------------------------------------------------------------- menus
 function refreshHome() {
   $('#home-level').textContent = `Level ${data.level}`;
-  // exactly one primary button: Continue when there is a save, otherwise Play
+  // one filled button on the Mahjong card: Continue when there is a save, otherwise Play;
+  // with a saved Daily/free board, Play Level N stays as a ghost button under it
   const c = $('#btn-continue'), play = $('#btn-play'), sv = data.saved;
   c.hidden = !sv;
   if (sv) c.textContent = `Continue ${sv.title}`;
   play.hidden = !!sv && sv.mode === 'level' && sv.level === data.level;
   play.classList.toggle('primary', !sv);
+  play.classList.toggle('ghost', !!sv);
+  c.classList.add('primary');
   const done = data.daily[todayKey()];
-  $('#btn-daily').innerHTML = `${ICONS.sun}<span>Daily</span>${done ? `<span class="chip-done" aria-label="done">${ICONS.check}</span>` : ''}`;
+  const d = $('#btn-daily');
+  d.classList.toggle('done', !!done);
+  d.setAttribute('aria-label', done ? 'Daily board, done today' : 'Daily board');
+  d.innerHTML = `<span class="ic-wrap mr-ic">${ICONS.sun}</span><span class="mr-label">Daily board${done ? ' · done' : ''}</span><span class="ic-wrap mr-end">${done ? ICONS.check : ICONS.chevronR}</span>`;
 }
 
 function miniLayout(layout) {
@@ -831,7 +837,7 @@ meta.migrate(data);
 meta.migrateTrail(data);
 save();
 shell.init({ data, save, show, confetti, toast, sfx, buzz, current: () => current, showGmap, applySettings, playMahjong: () => $('#btn-play').click() });
-hub.init({ data, save, show, toast, openIntro: shell.openIntro, startWorkout: shell.startWorkout, timeToMidnight: shell.timeToMidnight });
+hub.init({ data, save, show, toast, openIntro: shell.openIntro, startWorkout: shell.startWorkout });
 // shared env for the v3 feature modules (they talk to each other through events.js)
 const v3env = {
   data, save, show, toast, modal, confetti, sfx, buzz, events, current: () => current,

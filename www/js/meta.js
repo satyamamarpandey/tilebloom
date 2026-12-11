@@ -249,20 +249,20 @@ export function renderQuests() {
   el.hidden = false;
 }
 
-// Seven day dots, Monday to Sunday (check = workout, snowflake = rain check, ring = today).
+// Seven day dots, Monday to Sunday (check = daily goal done, snowflake = rain check, ring = today).
 export function weekDotsHtml(data, day = P.today()) {
   const L = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
   const NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   return Q.weekDots(data, day).map((d, i) => {
     const icon = d.state === 'done' ? svg(QI.check) : d.state === 'rain' ? svg(QI.snow) : '';
-    const what = d.state === 'done' ? 'workout done' : d.state === 'rain' ? 'rain check' : d.today ? 'today' : d.state === 'future' ? 'coming up' : 'no workout';
+    const what = d.state === 'done' ? 'daily goal done' : d.state === 'rain' ? 'rain check' : d.today ? 'today' : d.state === 'future' ? 'coming up' : 'no stage';
     return `<span class="wk-d"><span class="day ${d.state}${d.today ? ' today' : ''}" role="img" aria-label="${NAMES[i]}: ${what}">${icon}</span><span class="wk-l" aria-hidden="true">${L[i]}</span></span>`;
   }).join('');
 }
 export function weekGoalText(data, day = P.today(), long = false) {
   const wp = Q.weekProgress(data, day);
   const n = Math.min(wp.done, wp.target);
-  if (long) return wp.done >= wp.target ? `Weekly goal reached: ${wp.done} of ${wp.target} workouts this week` : `${wp.done} of ${wp.target} workouts this week`;
+  if (long) return wp.done >= wp.target ? `Weekly goal reached: ${wp.done} of ${wp.target} days this week` : `${wp.done} of ${wp.target} days this week`;
   return wp.done >= wp.target ? `Weekly goal ${n} / ${wp.target} · done` : `Weekly goal ${n} / ${wp.target}`;
 }
 // Chips for #r-badges (shell.renderResults owns the element and calls this).
@@ -369,13 +369,13 @@ export function init(e) {
     outcome.grants = [];
     updateDot();
   });
-  // #quests and #trophy-grid are rendered here. #wk-week, #wk-goal, #wd-week, #wd-goal, #r-badges
-  // and #records are rendered by hub.js / shell.js (WP2) from the helpers in this module.
-  env.events.on('screen', ({ id }) => { if (id === 'home') renderQuests(); });
+  // #quests (on the Progress tab since 3.2) and #trophy-grid are rendered here. #wd-week, #wd-goal,
+  // #r-badges and #records are rendered by hub.js / shell.js (WP2) from the helpers in this module.
+  env.events.on('screen', ({ id }) => { if (id === 'stats') renderQuests(); });
   // toasts from a session are raised just before the results card shows: re-place them then
   env.events.on('screen', () => requestAnimationFrame(() => { const box = $('#toasts'); if (box) placeToasts(box); }));
   // the hub is already showing when init runs from app.js
-  if (env.current && env.current() === 'home') renderQuests();
+  if (env.current && env.current() === 'stats') renderQuests();
   updateDot();
 }
 export const _env = () => env;
