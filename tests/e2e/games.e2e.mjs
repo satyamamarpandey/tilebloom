@@ -138,17 +138,19 @@ test('Spin Hunt: running out of time fails and offers a retry', async () => {
   await page.context().close();
 });
 
-test('Spin Hunt: reduced motion rests the board between snaps', async () => {
+test('Spin Hunt: reduced motion keeps the rings turning (it only drops flips, pops and shakes)', async () => {
   const page = await open(browser, srv.url);
   await page.evaluate(() => { window.__tilebloom.data.settings.reduceMotion = true; });
   await begin(page, 'spin', 5);
   await page.waitForFunction(() => window.__tilebloom.shell.clockNow() > 700);
-  const t0 = await page.evaluate(() => window.__tilebloom.shell.clockNow() % 3000);
-  if (t0 > 1800) await page.waitForFunction(() => window.__tilebloom.shell.clockNow() % 3000 > 700 && window.__tilebloom.shell.clockNow() % 3000 < 1200);
-  const a = await dbg(page, 'd.angles()');
-  await page.waitForTimeout(400);
-  const b = await dbg(page, 'd.angles()');
-  assert.deepEqual(a, b);
+  // sampled every 250 ms over 1.5 s, the rings move every time (no rest window)
+  let prev = await dbg(page, 'd.angles()');
+  for (let k = 0; k < 6; k++) {
+    await page.waitForTimeout(250);
+    const cur = await dbg(page, 'd.angles()');
+    assert.ok(Math.abs(cur[1] - prev[1]) > 1, `ring 1 turned between samples (${prev[1]} -> ${cur[1]})`);
+    prev = cur;
+  }
   noErrors(page);
   await page.context().close();
 });

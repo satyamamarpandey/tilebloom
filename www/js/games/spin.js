@@ -46,7 +46,8 @@ export function build(level) {
   const news = FEATURES.find((x) => firstLevelWith(x.th) === level);
   const N = targetCount(d, boss);
   const G = f.ghosts ? ghostCount(t) : 0;
-  const omega = 8 + 37 * d;
+  // DESIGN-v2 §3.2 (3.1.0): level 1 turns once every 18 s, the late game once every 7.5 s
+  const omega = 18 + 30 * d;
   const dir = level % 2 === 1 ? 1 : -1;
   // signed speed multiplier per ring (centre never moves)
   const mul = f.speeds ? [0, 1.3, -1, 0.7] : f.counter ? [0, 1, -1, 1] : [0, 1, 1, 1];
@@ -75,19 +76,16 @@ export function build(level) {
 }
 
 // ---------------------------------------------------------------- motion model (§3.3)
+// The rings always turn continuously: turning is the game. Reduced motion only swaps the flip for a
+// cross-fade and drops the pop / shake / pulse animations (spin.css).
 const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);
 const mod = (a, b) => ((a % b) + b) % b;
-export function tau(T, rm) {
-  if (!rm) return T;
-  return 3 * (Math.floor(T / 3) + ease(Math.min(1, mod(T, 3) / 0.6)));
-}
 export function sway(T) { return 6 * (1 - Math.abs(mod(T / 6, 2) - 1)); }
 const rmOf = (spec, rm) => (rm != null ? !!rm : !!spec.rm);
 
 // Ring angles in degrees at game time T (s).
-export function ringAngles(spec, T, rm) {
-  const tt = tau(T, rmOf(spec, rm));
-  const g = spec.f.sway ? sway(tt) : tt;
+export function ringAngles(spec, T) {
+  const g = spec.f.sway ? sway(T) : T;
   return spec.mul.map((m, k) => (k === 0 ? 0 : spec.phase[k] + spec.dir * m * spec.omega * g));
 }
 
@@ -110,7 +108,7 @@ export function flipState(spec, T, rm) {
 
 // Token centres in board units at time T, aligned with spec.tokens.
 export function positions(spec, T, rm) {
-  const th = ringAngles(spec, T, rm);
+  const th = ringAngles(spec, T);
   const { fx } = flipState(spec, T, rm);
   return spec.tokens.map((tk) => {
     const r = RING_R[tk.ring];
@@ -168,10 +166,12 @@ function mount(stage, spec, api) {
 
   let started = false, done = false, destroyed = false;
   let next = 1, found = 0, wrong = 0, combo = 0, adj = 0, lastTick = null, score = 0;
-  // Coach mode (DESIGN-v3 §7.3, level 1 of the guided first workout): the clock and the spin wait
-  // for the first correct tap. While waiting, game time stays at 0.
+  // Coach mode (DESIGN-v3 §7.3, level 1 of the guided first workout): the clock waits for the first
+  // correct tap (game time T stays at 0 while waiting). The board keeps turning on its own motion
+  // clock M, so a new player sees what the game is about.
   const coach = !!api.coach && spec.level === 1;
   let waiting = coach, tOff = 0;
+  const M = () => api.clock.now() / 1000;
   const T = () => {
     const raw = api.clock.now() / 1000;
     if (waiting) tOff = raw;
@@ -197,7 +197,7 @@ function mount(stage, spec, api) {
   // ---- drawing
   let lastMirror = null;
   function draw(t) {
-    const th = ringAngles(spec, t, rm);
+    const th = ringAngles(spec, t);
     const fl = flipState(spec, t, rm);
     for (let k = 1; k < 4; k++) rings[k].setAttribute('transform', `rotate(${fmt(th[k])})`);
     board.setAttribute('transform', fl.fx === 1 ? '' : `scale(${fl.fx.toFixed(4)} 1)`);
@@ -240,9 +240,10 @@ function mount(stage, spec, api) {
 
   function frame() {
     if (destroyed) return;
-    const t = T();
-    draw(t);
-    for (const o of toks) if (o.fxUntil && t >= o.fxUntil) { o.fx.classList.remove('spin-shake', 'spin-pop'); o.fxUntil = 0; }
+    T(); // keeps the coach offset current while waiting
+    const m = M();
+    draw(m);
+    for (const o of toks) if (o.fxUntil && m >= o.fxUntil) { o.fx.classList.remove('spin-shake', 'spin-pop'); o.fxUntil = 0; }
     if (done || !started) return;
     const left = timeLeft();
     if (left <= 0) { hud(); end(false); return; }
@@ -258,14 +259,14 @@ function mount(stage, spec, api) {
     o.fx.classList.remove('spin-shake', 'spin-pop');
     o.fx.getBoundingClientRect(); // reflow so the animation restarts
     o.fx.classList.add(cls);
-    o.fxUntil = T() + dur;
+    o.fxUntil = M() + dur;
   }
 
   function tap(u, v) {
     if (!started || done) return;
-    const t = T();
-    if (flipState(spec, t, rm).busy) return;
-    const ps = positions(spec, t, rm);
+    const m = M();
+    if (flipState(spec, m, rm).busy) return;
+    const ps = positions(spec, m, rm);
     let best = -1, bd = HIT_R;
     ps.forEach((p, i) => {
       if (toks[i].found) return;
@@ -319,7 +320,7 @@ function mount(stage, spec, api) {
   const posOf = (n) => {
     const i = spec.tokens.findIndex((tk) => !tk.ghost && tk.n === n);
     if (i < 0) return null;
-    const p = positions(spec, T(), rm)[i];
+    const p = positions(spec, M(), rm)[i];
     const r = svg.getBoundingClientRect();
     return { x: r.left + (p.x + 100) / 200 * r.width, y: r.top + (p.y + 100) / 200 * r.height };
   };
@@ -337,7 +338,7 @@ function mount(stage, spec, api) {
       pos: posOf,
       timeLeft,
       setTimeLeft: (s) => { adj = s - limit + T(); },
-      angles: () => ringAngles(spec, T(), rm),
+      angles: () => ringAngles(spec, M()),
       unitPx: () => svg.getBoundingClientRect().width / 200,
       found: () => found,
     },

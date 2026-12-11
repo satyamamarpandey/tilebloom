@@ -28,7 +28,7 @@ test('parameters follow the §3.2 formulas', () => {
     const s = build(n), d = curve(n), t = trend(n);
     const N0 = Math.round(6 + 19 * d);
     assert.equal(s.N, n % 10 === 0 ? Math.min(25, N0 + 2) : N0, `N at ${n}`);
-    assert.ok(Math.abs(s.omega - (8 + 37 * d)) < 1e-3);
+    assert.ok(Math.abs(s.omega - (18 + 30 * d)) < 1e-3);
     assert.ok(Math.abs(s.limit - (3 + s.N * (2.8 - 1.1 * d)) * timeScale(n)) < 1e-2);
     assert.equal(s.ghosts, t < 0.45 ? 0 : Math.round((t - 0.45) * 20));
     assert.equal(s.dir, n % 2 ? 1 : -1);
@@ -81,7 +81,7 @@ test('no two tokens closer than 27 units, for every feature combination', () => 
   }
 });
 
-test('motion model: centre fixed, sway, reduced-motion snap, flip', () => {
+test('motion model: centre fixed, continuous turn, sway, flip', () => {
   const s = build(1);
   assert.equal(ringAngles(s, 5)[0], 0);
   // ring 1 at T=1 moved by omega degrees clockwise on odd levels
@@ -93,12 +93,15 @@ test('motion model: centre fixed, sway, reduced-motion snap, flip', () => {
   const c = build(featureLevel('counter'));
   const dc = ringAngles(c, 1).map((v, k) => v - ringAngles(c, 0)[k]);
   assert.ok(Math.sign(dc[2]) === -Math.sign(dc[1]) && Math.sign(dc[3]) === Math.sign(dc[1]));
-  // reduced motion: rests inside [0.6, 3) of each 3 s window and reaches the continuous angle
-  for (const T0 of [0.7, 3.65, 10]) {
-    assert.deepEqual(ringAngles(s, T0, true), ringAngles(s, Math.floor(T0 / 3) * 3 + 2.9, true));
+  // the rings never rest: every 0.25 s the angle has moved by omega / 4, reduced motion or not
+  for (let T0 = 0; T0 < 12; T0 += 0.25) {
+    assert.ok(Math.abs(ringAngles(s, T0 + 0.25)[1] - ringAngles(s, T0)[1] - s.omega / 4) < 1e-9, `T ${T0}`);
   }
-  assert.ok(Math.abs(ringAngles(s, 3.0, true)[1] - ringAngles(s, 3.0, false)[1]) < 1e-9);
+  // reduced motion changes no token position outside a flip
+  for (const T0 of [0.7, 3.65, 10]) assert.deepEqual(positions(s, T0, true), positions(s, T0, false));
   assert.equal(positions({ ...s, rm: true }, 1.2)[0].x, positions(s, 1.2, true)[0].x);
+  // level 1 turns at least once every 20 s, the late game at most once every 7 s
+  assert.ok(360 / build(1).omega <= 20 && 360 / build(1000).omega >= 7);
   // sway returns to the start every 12 s
   const w = build(featureLevel('sway'));
   assert.ok(w.f.sway);
