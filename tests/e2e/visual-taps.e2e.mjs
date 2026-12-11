@@ -15,7 +15,7 @@
 // Each game is played through level 1 and a late level (120: every feature on).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, open, beginGame, dbg, phase } from './harness.mjs';
+import { serve, launch, open, beginGame, dbg, phase, BROWSER } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -432,6 +432,7 @@ test('Zen Hunt zoomed board: pan hint shows, a drag pans without a mistake and h
   });
   assert.ok(hint.shown && /Drag/.test(hint.text) && hint.inside, `pan hint over the board: ${JSON.stringify(hint)}`);
   const before = await page.evaluate(() => ({ x: document.getElementById('hunt-wrap').scrollLeft, y: document.getElementById('hunt-wrap').scrollTop }));
+  if (BROWSER !== 'chromium') { await page.context().close(); return; } // the touch drag below needs CDP (Chromium only)
   const cdp = await page.context().newCDPSession(page);
   // a finger drag that starts on a hex which is not the next number (old code: a mistake)
   const start = await page.evaluate(() => {
@@ -501,7 +502,8 @@ async function playMahjong(page, level) {
     assert.equal(await page.evaluate(() => window.__tilebloom.G.sel), m[0], `mahjong level ${level}: tap on drawn tile ${m[0]} selects it`);
     if (!liftChecked) {
       // the selection is visible: the tile lifts on screen
-      await page.waitForTimeout(200);
+      // wait for the lift transition rather than sampling mid-animation on a slow runner
+      await page.waitForFunction(([i, top]) => document.querySelector(`#board .tile[data-i="${i}"]`).getBoundingClientRect().top < top - 1, [m[0], a.top], { timeout: 3000 }).catch(() => {});
       const lifted = await page.evaluate((i) => document.querySelector(`#board .tile[data-i="${i}"]`).getBoundingClientRect().top, m[0]);
       assert.ok(lifted < a.top - 1, `mahjong: selected tile lifts on screen (${a.top.toFixed(1)} -> ${lifted.toFixed(1)})`);
       liftChecked = true;
