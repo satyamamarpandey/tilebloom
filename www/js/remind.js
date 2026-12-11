@@ -3,13 +3,13 @@
 // turns on the switch in Settings). One notification a day at most, no streak-loss wording.
 // plan() is pure; the rest runs in the browser.
 import { api as native } from './native.js';
-import { today as progressToday, workoutComplete } from './progress.js';
+import { today as progressToday } from './progress.js';
 
 export const NOTIF_IDS = [1001, 1002, 1003, 1004, 1005, 1006, 1007];
-export const COPY = { title: 'Your Focus Workout is ready', body: 'Three short games, about four minutes.' };
+export const COPY = { title: 'Your next Mind Trail stage is ready', body: 'Three short games, about four minutes.' };
 export const MAX_OFFERS = 2; // #wd-remind is shown at most twice ever
 
-// → 7 fire times (Date) at hour:minute on consecutive days, skipping today when the workout is
+// → 7 fire times (Date) at hour:minute on consecutive days, skipping today when the daily goal is
 // done or the time has passed. A player who stops opening the app stops getting reminders.
 export function plan(now, { hour = 19, minute = 0 } = {}, workoutDoneToday = false) {
   const n = now instanceof Date ? now : new Date(now);
@@ -38,7 +38,7 @@ const $ = (s) => document.querySelector(s);
 const R = () => env.data.v3.remind;
 function doneToday() {
   const d = env.data, t = progressToday();
-  return (!!d.workout && d.workout.day === t && workoutComplete(d.workout)) || (d.streak && d.streak.days && d.streak.days[t] === 1) || false;
+  return !!(d.streak && d.streak.days && d.streak.days[t] === 1);
 }
 
 // cancel NOTIF_IDS and schedule plan() when data.v3.remind.on. Resolves when done.
@@ -126,7 +126,8 @@ async function offer(first) {
 // Called at start-up; subscribes to wdone-shown for the #wd-remind offer.
 export function init(e) {
   env = e;
-  e.events.on('wdone-shown', (p) => { offer(!!(p && p.first)).catch(() => {}); });
+  // offered on the stage-complete screen only when that stage reached today's daily goal
+  e.events.on('wdone-shown', (p) => { if (!p || p.daily !== false) offer(!!(p && p.first)).catch(() => {}); });
   e.events.on('workout', () => { sync(); }); // done for today: tomorrow's reminder only
   sync();
 }

@@ -22,7 +22,7 @@ function check(list, now, hour, minute) {
 
 test('ids 1001–1007 and calm copy', () => {
   assert.deepEqual(NOTIF_IDS, [1001, 1002, 1003, 1004, 1005, 1006, 1007]);
-  assert.equal(COPY.title, 'Your Focus Workout is ready');
+  assert.equal(COPY.title, 'Your next Mind Trail stage is ready');
   assert.doesNotMatch(COPY.title + COPY.body, /streak|lose|miss|!/i);
 });
 

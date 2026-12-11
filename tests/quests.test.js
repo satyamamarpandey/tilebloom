@@ -16,6 +16,8 @@ test('plan is deterministic, 3 distinct ids, workout first, varies by day', () =
     plans.add(p.join(','));
   }
   assert.ok(plans.size >= 5, `distinct plans ${plans.size}`);
+  assert.equal(Q.questById('workout').text, 'Finish a Mind Trail stage', '3.2 wording; id and metric unchanged');
+  assert.equal(Q.questById('workout').metric, 'workout');
 });
 
 const withPlan = (ids, fn) => { Q.__setPlan(ids); try { fn(); } finally { Q.__setPlan(null); } };

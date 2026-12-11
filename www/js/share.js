@@ -20,7 +20,7 @@ export function resultText(kind, info = {}) {
     line = `Tilebloom · ${gameName(info)} Level ${info.level || 1} · ${starLine(info.stars)} · ${fmtN(info.score)} points`;
   } else if (kind === 'workout') {
     const n = Math.max(1, Math.round(+info.streak || 1));
-    line = `Tilebloom · Focus Workout done · ${n}-day streak`;
+    line = `Tilebloom · Mind Trail stage done · ${n}-day streak`;
   } else if (kind === 'campaign') {
     line = `Tilebloom · ${gameName(info)} campaign complete · ${fmtN(info.levels || 200)} levels`;
   } else {

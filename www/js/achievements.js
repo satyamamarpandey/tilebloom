@@ -83,19 +83,19 @@ const series = (group, ids, names, targets, desc, value) => ids.map((id, i) =>
   A(group, id, names[i], targets[i], i === 0 ? 1 : i === ids.length - 1 ? 3 : 2, desc(targets[i]), value));
 const fmt = (n) => n.toLocaleString('en-US');
 
-export const GROUPS = ['First steps', 'Stars', 'Streak', 'Workouts', 'Stages', 'Bosses', 'Campaigns', 'Mahjong', 'Zen', 'Level', 'Focus', 'Quests'];
+export const GROUPS = ['First steps', 'Stars', 'Streak', 'Daily goal', 'Stages', 'Bosses', 'Campaigns', 'Mahjong', 'Zen', 'Level', 'Focus', 'Quests'];
 
 export const ACHIEVEMENTS = [
   A('First steps', 'first-clear', 'First Bloom', 1, 1, 'Clear your first level in any game.', levelsCleared),
-  A('First steps', 'first-workout', 'Warm-up', 1, 1, 'Finish a Focus Workout.', (d) => counter(d, 'workouts')),
+  A('First steps', 'first-workout', 'Warm-up', 1, 1, 'Finish a Mind Trail stage.', (d) => counter(d, 'workouts')),
   A('First steps', 'first-3star', 'Three for Three', 1, 1, 'Earn 3 stars on a level.', (d) => counter(d, 'threeStar')),
   A('First steps', 'all-six', 'Well Rounded', 6, 1, 'Play all six focus games.', (d) => FOCUS_IDS.filter((id) => num(game(d, id).plays) >= 1).length),
   ...series('Stars', ['stars-50', 'stars-250', 'stars-1000'], ['Star Gatherer I', 'Star Gatherer II', 'Star Gatherer III'],
     [50, 250, 1000], (t) => `Earn ${fmt(t)} stars across all games.`, totalStars),
   ...series('Streak', ['streak-3', 'streak-7', 'streak-30', 'streak-100'], ['Steady', 'One Week', 'One Month', 'Evergreen'],
-    [3, 7, 30, 100], (t) => `Reach a ${t}-day workout streak.`, (d) => num(obj(d.streak).best)),
-  ...series('Workouts', ['workouts-10', 'workouts-50', 'workouts-200'], ['Regular I', 'Regular II', 'Regular III'],
-    [10, 50, 200], (t) => `Finish ${t} Focus Workouts.`, (d) => counter(d, 'workouts')),
+    [3, 7, 30, 100], (t) => `Reach a ${t}-day streak.`, (d) => num(obj(d.streak).best)),
+  ...series('Daily goal', ['workouts-10', 'workouts-50', 'workouts-200'], ['Regular I', 'Regular II', 'Regular III'],
+    [10, 50, 200], (t) => `Reach your daily goal on ${t} days.`, (d) => counter(d, 'workouts')),
   ...series('Stages', ['stage-1', 'stages-10', 'stages-50'], ['Stage Clear I', 'Stage Clear II', 'Stage Clear III'],
     [1, 10, 50], (t) => (t === 1 ? 'Complete a stage by beating its boss level.' : `Complete ${t} stages across all campaigns.`), stagesDone),
   A('Stages', 'perfect-stage', 'Spotless', 1, 1, 'Earn 3 stars on all ten levels of a stage.', perfectStages),

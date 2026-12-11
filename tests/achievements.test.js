@@ -17,6 +17,13 @@ test('37 unique achievements with tiers, groups and targets', () => {
   assert.equal(tier('stars-50'), 1); assert.equal(tier('stars-250'), 2); assert.equal(tier('stars-1000'), 3);
   assert.equal(tier('streak-100'), 3); assert.equal(tier('mj-2000'), 3); assert.equal(tier('campaign-6'), 3);
   assert.equal(tier('campaign-1'), 1); assert.equal(tier('first-clear'), 1); assert.equal(tier('mj-400'), 2);
+  // 3.2: Mind Trail wording; the group "Workouts" is now "Daily goal" (ids unchanged)
+  assert.ok(ACH.GROUPS.includes('Daily goal') && !ACH.GROUPS.includes('Workouts'));
+  assert.equal(ACH.byId('workouts-10').group, 'Daily goal');
+  assert.equal(ACH.byId('workouts-10').desc, 'Reach your daily goal on 10 days.');
+  assert.equal(ACH.byId('first-workout').desc, 'Finish a Mind Trail stage.');
+  assert.equal(ACH.byId('streak-7').desc, 'Reach a 7-day streak.');
+  for (const a of ACH.ACHIEVEMENTS) assert.doesNotMatch(a.desc, /workout/i, a.id);
 });
 
 test('every value is a finite number for a fresh save and for { tutorialDone: true }', () => {

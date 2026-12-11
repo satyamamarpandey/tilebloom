@@ -5,7 +5,7 @@ import { addDays } from './progress.js';
 export const TUNING = { questXp: 25, bonusXp: 50, weekTarget: 5, weekXp: 150 };
 
 export const QUEST_POOL = [
-  { id: 'workout', text: "Finish today's Focus Workout", target: 1, metric: 'workout' },
+  { id: 'workout', text: 'Finish a Mind Trail stage', target: 1, metric: 'workout' },
   { id: 'stars6', text: 'Earn 6 stars', target: 6, metric: 'stars' },
   { id: 'three1', text: 'Get a 3-star clear', target: 1, metric: 'threeStar' },
   { id: 'clears3', text: 'Clear 3 new levels', target: 3, metric: 'clears' },

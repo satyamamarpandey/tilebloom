@@ -9,7 +9,7 @@ test('listing URL', () => { assert.equal(LISTING_URL, URL); });
 
 test('snapshots', () => {
   assert.equal(resultText('session', { game: 'spin', level: 34, stars: 3, score: 1621 }), `Tilebloom · Spin Hunt Level 34 · ★★★ · 1,621 points\n${URL}`);
-  assert.equal(resultText('workout', { streak: 24 }), `Tilebloom · Focus Workout done · 24-day streak\n${URL}`);
+  assert.equal(resultText('workout', { streak: 24 }), `Tilebloom · Mind Trail stage done · 24-day streak\n${URL}`);
   assert.equal(resultText('campaign', { game: 'spin', levels: 200 }), `Tilebloom · Spin Hunt campaign complete · 200 levels\n${URL}`);
   assert.equal(resultText('app'), `Tilebloom: calm daily focus games and Mahjong. Offline, no ads.\n${URL}`);
 });
