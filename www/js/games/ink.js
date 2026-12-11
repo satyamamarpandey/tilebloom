@@ -20,7 +20,9 @@ export const T_FIVE = 0.60;   // 5th colour
 export const T_SHUFFLE = 0.70; // buttons reshuffle every trial
 
 export const colourCount = (t) => (t < T_SWITCH ? 3 : t < T_FIVE ? 4 : 5);
-export const deadlineFor = (spec) => (3000 - 1700 * spec.d) * spec.ts;
+// 3.1.0: softer slope (was 3000 − 1700·d, which hit a 1.3 s wall by level 200 with five colours,
+// rule switches and shuffled buttons all on). Level 1 2.9 s, level 100 1.9 s, level 200 1.7 s.
+export const deadlineFor = (spec) => (3000 - 1300 * spec.d) * spec.ts;
 
 function newsFor(level) {
   if (level === firstLevelWith(T_SWITCH)) return 'The rule card can now switch to WORD, and ink can be WHITE.';

@@ -14,7 +14,23 @@ const CROSS = '<svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="
 const READY_MS = 400, FLICKER_MS = 250, TURN_MS = 500, TURN_RM_MS = 600, GOOD_MS = 350, MISS_MS = 700;
 
 export const gridFor = (t) => (t < 0.20 ? 3 : t < 0.40 ? 4 : t < 0.65 ? 5 : 6);
-export const maxCells = (g) => Math.floor(0.4 * g * g);
+// Typical lit cells per round; a 3 × 3 grid allows 4 (of 9) so levels 1..9 can still grow.
+export const maxCells = (g) => (g === 3 ? 4 : Math.floor(0.4 * g * g));
+// Lit cells per round for a level (3.1.0). The level's total S = round(rounds · (2.6 + 8·d)) grows
+// with d, so the pattern load rises every couple of levels instead of stalling at the grid cap.
+// Rounds keep the familiar shape (one easier opener, one harder closer); the cells S adds beyond
+// that shape go to the later rounds first. No round lights more than maxCells(g) + 1.
+export function roundCounts(d, g, rounds) {
+  const cap = maxCells(g);
+  const S = Math.round(rounds * (2.6 + 8 * d));
+  const k = clamp(Math.floor(S / rounds), 3, cap);
+  const c = Array.from({ length: rounds }, (_, i) => (i === 0 ? k - 1 : i === rounds - 1 ? k + 1 : k)).map((x) => Math.max(2, x));
+  let extra = S - c.reduce((a, b) => a + b, 0);
+  for (let pass = 0; extra > 0 && pass < 4; pass++) {
+    for (let i = rounds - 2; extra > 0 && i >= 0; i--) if (c[i] < cap + 1) { c[i]++; extra--; }
+  }
+  return c.sort((a, b) => a - b);
+}
 
 // Index of cell i after rotating a g×g board 90° (dir 1 = clockwise, -1 = counter-clockwise).
 export function rotateIndex(i, g, dir) {
@@ -35,8 +51,8 @@ export function build(level) {
   const spec = baseSpec(ID, level);
   const d = curve(level), t = trend(level), ts = timeScale(level);
   const g = gridFor(t);
-  const k = clamp(Math.round(3 + 8 * d), 3, maxCells(g));
-  const counts = (spec.boss ? [k - 1, k, k, k, k, k + 1, k + 1] : [k - 1, k, k, k, k + 1]).map((c) => Math.max(2, c));
+  const counts = roundCounts(d, g, spec.boss ? 7 : 5);
+  const k = counts[Math.floor(counts.length / 2)];
   const turn = t >= TURN_T, flicker = t >= FLICKER_T;
   const all = Array.from({ length: g * g }, (_, i) => i);
   const rounds = counts.map((n) => {

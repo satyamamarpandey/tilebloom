@@ -5,20 +5,29 @@ import * as P from '../www/js/progress.js';
 const avg = (f, a, b) => { let s = 0; for (let n = a; n <= b; n++) s += f(n); return s / (b - a + 1); };
 const fresh = () => { const d = { xp: 0, level: 1, stars: {}, hunt: { level: 1 } }; P.ensureGames(d); return d; };
 
-test('difficulty curve rises with a sawtooth, stays in [0,1]', () => {
+test('difficulty curve rises at every level and stays in [0,1]', () => {
   assert.ok(avg(P.curve, 1, 20) < avg(P.curve, 41, 60));
   assert.ok(avg(P.curve, 41, 60) < avg(P.curve, 121, 140));
   assert.ok(avg(P.curve, 121, 140) < avg(P.curve, 401, 420));
-  for (let n = 10; n <= 500; n += 10) assert.ok(P.curve(n) > P.curve(n - 1), `boss ${n}`);
-  assert.ok(P.curve(5) < P.curve(4));
   for (let n = 1; n < 2000; n++) {
     if (n < 1000) assert.ok(P.trend(n + 1) > P.trend(n), `trend ${n}`);
+    // strictly up to 1000 (past that the trend is within float precision of its ceiling)
+    if (n < 1000) assert.ok(P.curve(n + 1) > P.curve(n), `curve ${n} -> ${n + 1}: ${P.curve(n)} -> ${P.curve(n + 1)}`);
+    else assert.ok(P.curve(n + 1) >= P.curve(n), `curve ${n}`);
+    assert.ok(P.curve(n) >= P.trend(n), `curve >= trend at ${n}`);
     assert.ok(P.curve(n) >= 0 && P.curve(n) <= 1);
   }
+  // reference values: gentle start, steady climb, near the top by 200
+  assert.ok(Math.abs(P.curve(1) - 0.05) < 1e-9);
+  assert.ok(P.curve(10) > 0.2 && P.curve(10) < 0.22);
+  assert.ok(P.curve(200) > 0.98 && P.curve(200) < 1);
+  // even where the trend is flat, 10 levels add at least 0.005
+  for (let n = 1; n <= 190; n++) assert.ok(P.curve(n + 10) - P.curve(n) >= 0.005, `step at ${n}`);
   assert.equal(P.timeScale(1000), 0.8);
   assert.equal(P.timeScale(100), 1);
   assert.equal(P.levelTag(10), 'Boss');
-  assert.equal(P.levelTag(15), 'Breather');
+  assert.equal(P.levelTag(15), '');
+  assert.equal(P.levelTag(9), '');
 });
 
 test('firstLevelWith inverts trend', () => {

@@ -5,12 +5,15 @@ import { mulberry32, hashString, shuffle, todayKey } from './rng.js';
 import { difficulty as mahjongDifficulty } from './levels.js';
 
 // ---------------------------------------------------------------- curve
-const SAW = [0, 0.02, 0.04, 0.06, -0.04, 0.03, 0.05, 0.07, -0.02, 0.10];
+// 3.1.0: the curve is strictly increasing. Every level is a little harder than the one before
+// (the old sawtooth made a third of all levels easier than their predecessor). The trend rises fast
+// early; a slow linear ramp of +0.10 over levels 1..200 keeps it climbing where the trend flattens.
 export const trend = (n) => 0.05 + 0.85 * (1 - Math.exp(-(n - 1) / 45));
-export const curve = (n) => Math.max(0, Math.min(1, trend(n) + SAW[(n - 1) % 10]));
+export const ramp = (n) => 0.10 * Math.min(1, (n - 1) / 199);
+export const curve = (n) => Math.max(0, Math.min(1, trend(n) + ramp(n)));
 export const late = (n) => Math.min(1, Math.max(0, n - 150) / 850);
 export const timeScale = (n) => 1 - 0.2 * late(n);
-export const levelTag = (n) => (n % 10 === 0 ? 'Boss' : n % 10 === 5 || n % 10 === 9 ? 'Breather' : '');
+export const levelTag = (n) => (n % 10 === 0 ? 'Boss' : '');
 export function firstLevelWith(th) {
   if (trend(1) >= th) return 1;
   // trend is monotone: invert, then fix rounding

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import glow, { build, gridFor, rotateIndex } from '../www/js/games/glow.js';
+import glow, { build, gridFor, rotateIndex, maxCells } from '../www/js/games/glow.js';
 import { trend } from '../www/js/progress.js';
 
 const LEVELS = [1, 2, 5, 10, 17, 50, 100, 250, 1000];
@@ -27,7 +27,8 @@ test('determinism and JSON round-trip', () => {
 test('rounds: cells unique, in range, within cap; flicker cells disjoint', () => {
   for (const n of [...range(1, 300), 500, 999, 1000]) {
     const s = build(n);
-    const cap = Math.floor(0.4 * s.g * s.g) + 1;
+    const cap = maxCells(s.g) + 1; // 3 × 3 allows 5 (3.1.0), larger grids floor(0.4·g²) + 1
+    assert.equal(maxCells(s.g), s.g === 3 ? 4 : Math.floor(0.4 * s.g * s.g));
     for (const r of s.rounds) {
       assert.equal(new Set(r.cells).size, r.cells.length, `level ${n} unique`);
       assert.ok(r.cells.length >= 2 && r.cells.length <= cap, `level ${n} count ${r.cells.length} cap ${cap}`);

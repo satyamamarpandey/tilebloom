@@ -1,5 +1,5 @@
 // Sum Sprint (DESIGN-v2 §4.3): solve the sum before the bar runs out. Trial runner game.
-import { baseSpec, firstLevelWith } from '../progress.js';
+import { baseSpec, firstLevelWith, trend } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { runTrials, GOAL } from './trials.js';
@@ -17,6 +17,18 @@ const NEWS = {
 
 const ri = (rand, a, b) => a + Math.floor(rand() * (b - a + 1));
 const pick = (rand, arr) => arr[Math.floor(rand() * arr.length)];
+
+// Share of trials drawn from the current tier (the rest come from the tier below), 3.1.0. It climbs
+// from 0.6 to 0.85 across each tier, so a tier gets harder level by level instead of staying flat
+// until the next one; past the last tier (level 80) it climbs to 1.0 by level 200.
+export function topShare(level, tier = tierFor(trend(level))) {
+  const start = tier > 1 ? firstLevelWith(TIER_T[tier - 2]) : 1;
+  if (tier <= TIER_T.length) {
+    const end = firstLevelWith(TIER_T[tier - 1]);
+    return +(0.6 + 0.25 * (level - start) / (end - start)).toFixed(4);
+  }
+  return +(0.6 + 0.4 * Math.min(1, (level - start) / 120)).toFixed(4);
+}
 
 export function tierFor(t) {
   let tier = 1;
@@ -137,12 +149,14 @@ export default {
     const prev = Math.max(1, tier - 1);
     const n = spec.boss ? 25 : 20;
     const trials = [];
-    for (let i = 0; i < n; i++) trials.push(makeTrial(rand, rand() < 0.7 ? tier : prev));
+    const pTop = topShare(level, tier);
+    for (let i = 0; i < n; i++) trials.push(makeTrial(rand, rand() < pTop ? tier : prev));
     const first = tier > 1 ? firstLevelWith(TIER_T[tier - 2]) : 0;
     return {
       ...spec,
       news: level === first ? NEWS[tier] : null,
       tier,
+      pTop,
       deadlineMs: Math.round((6.0 - 2.5 * spec.d) * 1000 * spec.ts),
       trials,
     };

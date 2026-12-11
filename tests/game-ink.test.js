@@ -69,7 +69,7 @@ test('incongruent share grows with d', () => {
 });
 
 test('deadline formula and it falls across windows', () => {
-  for (const n of LEVELS) assert.ok(Math.abs(build(n).deadlineMs - (3000 - 1700 * curve(n)) * timeScale(n)) < 1e-9);
+  for (const n of LEVELS) assert.ok(Math.abs(build(n).deadlineMs - (3000 - 1300 * curve(n)) * timeScale(n)) < 1e-9);
   const D = (a, b) => avg(range(a, b).map((n) => build(n).deadlineMs));
   assert.ok(D(1, 20) > D(41, 60) && D(41, 60) > D(121, 140));
 });
