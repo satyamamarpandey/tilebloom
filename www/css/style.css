@@ -106,6 +106,14 @@ h1 { margin: 0; font-size: 44px; letter-spacing: .5px; font-weight: 800; }
 #hunt-wrap { flex: 1; min-height: 0; min-width: 0; overflow: auto; display: flex; touch-action: pan-x pan-y; scrollbar-width: none; }
 #hunt-wrap::-webkit-scrollbar { display: none; }
 #hunt-svg { display: block; flex: 0 0 auto; margin: auto; width: 100%; height: 100%; }
+/* pan hint over a zoomed Zen Hunt board (3.1.0): app.js places it at the bottom of #hunt-wrap and
+   hides it after the first drag; while the board is zoomed its edges fade to show there is more */
+.pan-hint { position: absolute; z-index: 5; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px;
+  background: rgba(10,16,14,.9); color: #fff; box-shadow: var(--e-2); font-weight: 700; font-size: calc(15px * var(--fs)); line-height: 1.2; white-space: nowrap; pointer-events: none; animation: fade var(--t-base) var(--ease); }
+.pan-hint[hidden] { display: none; }
+.pan-hint .ic { width: 20px; height: 20px; flex: none; }
+#hunt-wrap.zoomed { -webkit-mask-image: linear-gradient(to right, transparent, #000 18px, #000 calc(100% - 18px), transparent), linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent, #000 18px, #000 calc(100% - 18px), transparent), linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 18px), transparent); mask-composite: intersect; }
 .hex polygon { fill: #fff; stroke: #5b3f8f; stroke-width: .08; transition: fill .3s; }
 .hex text { font-weight: 800; fill: #2d2350; pointer-events: none; font-family: system-ui, -apple-system, Roboto, sans-serif; }
 .hex.done text { fill: #fff; }

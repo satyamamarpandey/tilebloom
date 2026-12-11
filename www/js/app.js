@@ -485,6 +485,7 @@ const H = { level: 1, puzzle: null, next: 1, elapsed: 0, timer: null, mistakes: 
 
 function startHunt(level) {
   Object.assign(H, { level, puzzle: buildHunt(level), next: 1, elapsed: 0, mistakes: 0, reveals: 0, zoomed: null });
+  pannedThis = false;
   show('hunt');
   renderHunt();
   fitHunt(true);
@@ -601,13 +602,37 @@ function fitHunt(recentre = false) {
     svg.style.height = Hh + 'px';
   }
   svg.classList.toggle('zoomed', !!H.zoomed);
+  const scrolls = wrap.scrollWidth > W + 1 || wrap.scrollHeight > Hh + 1;
+  wrap.classList.toggle('zoomed', !!H.zoomed && scrolls);
   setZoomButton($('#h-zoom'), !!H.zoomed);
   wrap.scrollLeft = (recentre ? 0.5 : cx) * wrap.scrollWidth - W / 2;
   wrap.scrollTop = (recentre ? 0.5 : cy) * wrap.scrollHeight - Hh / 2;
+  if (!H.zoomed || !scrolls) panHint(false);
+  else if (recentre) panHint(true);
 }
-$('#h-zoom').onclick = () => { H.zoomed = !H.zoomed; fitHunt(); };
+// Pan hint (3.1.0): a zoomed board is bigger than the screen; say so until the player drags it.
+// Shown when a zoomed board opens (until the player has dragged two boards) and on Zoom.
+let panTimer = null, panArmedAt = 0, pannedBoards = 0, pannedThis = false;
+function panHint(on, force = false) {
+  const h = $('#hunt-pan'), wrap = $('#hunt-wrap');
+  clearTimeout(panTimer);
+  if (!on || (!force && pannedBoards >= 2)) { h.hidden = true; return; }
+  const r = wrap.getBoundingClientRect(), sr = $('#hunt').getBoundingClientRect();
+  h.style.left = `${r.left - sr.left + r.width / 2}px`;
+  h.style.top = `${r.bottom - sr.top - 64}px`;
+  h.hidden = false;
+  panArmedAt = performance.now();
+  panTimer = setTimeout(() => { h.hidden = true; }, 6000);
+}
+// the programmatic centring scroll fires a scroll event too; only a later scroll is the player's
+$('#hunt-wrap').addEventListener('scroll', () => {
+  if (performance.now() - panArmedAt < 250) return;
+  if (!pannedThis && $('#hunt-wrap').classList.contains('zoomed')) { pannedThis = true; pannedBoards++; }
+  if (!$('#hunt-pan').hidden) panHint(false);
+}, { passive: true });
+$('#h-zoom').onclick = () => { H.zoomed = !H.zoomed; fitHunt(); if ($('#hunt-wrap').classList.contains('zoomed')) panHint(true, true); };
 window.addEventListener('resize', () => fitHunt());
-$('#h-back').onclick = () => { clearInterval(H.timer); show('home'); };
+$('#h-back').onclick = () => { clearInterval(H.timer); panHint(false); show('home'); };
 $('#h-restart').onclick = () => startHunt(H.level);
 
 // ---------------------------------------------------------------- menus

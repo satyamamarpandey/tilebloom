@@ -415,6 +415,50 @@ for (const level of [1, LATE]) {
   });
 }
 
+// A zoomed board is bigger than the screen: a pan hint says so, and dragging the board scrolls it
+// without counting as a mistake (taps are handled on click, which a drag never produces).
+test('Zen Hunt zoomed board: pan hint shows, a drag pans without a mistake and hides the hint', async () => {
+  const page = await openGame();
+  await page.evaluate(() => window.__tilebloom.startHunt(120));
+  await page.waitForSelector('#hunt:not(.hidden)');
+  await settle(page);
+  await page.waitForTimeout(400);
+  const zoomed = await page.evaluate(() => document.getElementById('hunt-wrap').classList.contains('zoomed'));
+  assert.ok(zoomed, 'level 120 opens zoomed on a Pixel 7');
+  const hint = await page.evaluate(() => {
+    const h = document.getElementById('hunt-pan'), w = document.getElementById('hunt-wrap').getBoundingClientRect();
+    const r = h.getBoundingClientRect();
+    return { shown: !h.hidden && r.width > 0, text: h.textContent.trim(), inside: r.left >= w.left && r.right <= w.right && r.top >= w.top && r.bottom <= w.bottom };
+  });
+  assert.ok(hint.shown && /Drag/.test(hint.text) && hint.inside, `pan hint over the board: ${JSON.stringify(hint)}`);
+  const before = await page.evaluate(() => ({ x: document.getElementById('hunt-wrap').scrollLeft, y: document.getElementById('hunt-wrap').scrollTop }));
+  const cdp = await page.context().newCDPSession(page);
+  // a finger drag that starts on a hex which is not the next number (old code: a mistake)
+  const start = await page.evaluate(() => {
+    const { H } = window.__tilebloom;
+    const w = document.getElementById('hunt-wrap').getBoundingClientRect();
+    const g = [...document.querySelectorAll('#hunt-svg .hex')].find((e) => {
+      const r = e.getBoundingClientRect();
+      return H.puzzle.cells[+e.dataset.i].n !== H.next && r.left > w.left + w.width * 0.55 && r.right < w.right - 10 && r.top > w.top + w.height * 0.55 && r.bottom < w.bottom - 10;
+    });
+    const r = g.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: start.x, y: start.y }] });
+  for (let k = 1; k <= 8; k++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x - 16 * k, y: start.y - 10 * k }] });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(400);
+  const after = await page.evaluate(() => ({ x: document.getElementById('hunt-wrap').scrollLeft, y: document.getElementById('hunt-wrap').scrollTop, mistakes: window.__tilebloom.H.mistakes, hint: !document.getElementById('hunt-pan').hidden }));
+  assert.ok(Math.abs(after.x - before.x) + Math.abs(after.y - before.y) > 40, `the drag scrolled the board (${JSON.stringify(before)} -> ${JSON.stringify(after)})`);
+  assert.equal(after.mistakes, 0, 'a drag is not a mistake');
+  assert.equal(after.hint, false, 'the hint hides after the first drag');
+  noErrors(page);
+  await page.context().close();
+});
+
 // ---------------------------------------------------------------- Mahjong
 const tileProbe = (page, i) => page.evaluate((i) => {
   const el = document.querySelector(`#board .tile[data-i="${i}"]`);
