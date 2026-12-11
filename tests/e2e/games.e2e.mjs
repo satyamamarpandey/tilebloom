@@ -1,4 +1,4 @@
-// End-to-end tests for the v2 focus games, hub, workout, streak and stats (DESIGN-v2 §7.5).
+// End-to-end tests for the v2 focus games, hub, Mind Trail, streak and stats (DESIGN-v2 §7.5, v3.2).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { serve, launch, open, DEVICES } from './harness.mjs';
@@ -75,20 +75,25 @@ const PLAY = { spin: playSpin, glow: playGlow, sum: playTrials, ink: playTrials,
 
 test('hub renders; Mahjong play button is in the first viewport on a small phone', async () => {
   const page = await open(browser, srv.url, 'Galaxy S9+ (small)');
-  for (const id of ['#workout-card', '#hub-focus', '#mahjong-card', '#card-spin']) assert.ok(await page.isVisible(id), id);
-  assert.equal(await page.getAttribute('#card-nextup', 'aria-disabled'), 'true');
+  for (const id of ['#workout-card', '#mahjong-card', '#more-card']) assert.ok(await page.isVisible(id), id);
+  for (const id of ['#hub-focus', '#game-grid', '#card-spin', '#hub-level', '#quests']) assert.equal(await page.isVisible(id), false, id);
   const box = await page.locator('#btn-play').boundingBox();
   assert.ok(box.y + box.height <= 658, `btn-play bottom ${box.y + box.height}`);
   assert.match(await page.textContent('#btn-play'), /Level 1/);
-  await page.click('#card-nextup', { force: true }); // aria-disabled still takes taps (it shows a toast)
-  assert.match(await page.textContent('#toast'), /player level 4/);
+  // locked games are listed in Journey (the map button on the Mind Trail card goes there)
+  await page.click('#btn-trail-games');
+  await page.waitForSelector('#journey:not(.hidden)');
+  assert.match(await page.textContent('#jc-nextup'), /Unlocks at player level 4/);
   noErrors(page);
   await page.context().close();
 });
 
-test('Spin Hunt: start from the hub, a slip costs 2 s, pass unlocks level 2', async () => {
+test('Spin Hunt: start from the Journey map, a slip costs 2 s, pass unlocks level 2', async () => {
   const page = await open(browser, srv.url);
-  await page.click('#card-spin');
+  await page.click('#tab-journey');
+  await page.click('#jc-spin .jc-open');
+  await page.waitForSelector('#gmap:not(.hidden)');
+  await page.click('#gmap-list [data-glevel="1"]');
   await page.waitForSelector('#intro:not(.hidden)');
   assert.match(await page.textContent('#intro-level'), /Level 1/);
   await page.click('#intro-start');
@@ -191,39 +196,50 @@ test('Glow Grid: recalling every pattern gives 3 stars', async () => {
   await page.context().close();
 });
 
-test('daily workout: 3 sessions, streak 1, then a new workout tomorrow', async () => {
+// Mind Trail (DESIGN-v3.2 §3): a stage is three games; "Next stage" goes straight on; the first
+// stage of a day extends the streak, later ones do not.
+async function playStage(page, stage) {
+  for (let s = 0; s < 3; s++) {
+    await page.waitForSelector('#intro:not(.hidden)');
+    assert.match(await page.textContent('#intro-wk'), new RegExp(`Stage ${stage} · Game ${s + 1} of 3`));
+    const id = await page.evaluate(() => window.__tilebloom.shell.state.gameId);
+    await page.evaluate(() => window.__tilebloom.shell.begin());
+    await PLAY[id](page);
+    assert.match(await page.textContent('#r-next'), s < 2 ? /^Next: / : /^Finish stage$/);
+    await page.click('#r-next');
+  }
+  await page.waitForSelector('#wdone:not(.hidden)');
+}
+test('Mind Trail: Start Stage 1, three games, Next stage, the streak counts once a day', async () => {
   const page = await open(browser, srv.url);
   await page.evaluate(() => window.__tilebloom.progress.setToday(() => '2026-03-02'));
   await page.evaluate(() => window.__tilebloom.show('home'));
+  assert.equal((await page.textContent('#btn-workout')).trim(), 'Start Stage 1');
   await page.click('#btn-workout');
-  for (let s = 0; s < 3; s++) {
-    await page.waitForSelector('#intro:not(.hidden)');
-    assert.match(await page.textContent('#intro-wk'), new RegExp(`${s + 1} of 3`));
-    const id = await page.evaluate(() => window.__tilebloom.shell.state.gameId);
-    await page.evaluate(() => window.__tilebloom.shell.begin());
-    await PLAY[id](page);
-    await page.click('#r-next');
-  }
-  await page.waitForSelector('#wdone:not(.hidden)');
+  await playStage(page, 1);
   await page.waitForTimeout(500);
+  assert.match(await page.textContent('#wd-title'), /Stage 1 complete/);
   assert.equal(await page.textContent('#wd-streak'), '1');
   assert.equal(await page.evaluate(() => window.__tilebloom.data.streak.count), 1);
+  // Next stage: straight into stage 2, no waiting
+  await page.click('#wd-continue');
+  await page.waitForSelector('#intro:not(.hidden)');
+  assert.match(await page.textContent('#intro-wk'), /Stage 2 · Game 1 of 3/);
+  await playStage(page, 2);
+  assert.equal(await page.evaluate(() => window.__tilebloom.data.streak.count), 1, 'same day: streak unchanged');
+  assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.trail.stage), 2);
+  assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.counters.workouts), 1);
   await page.click('#wd-home');
-  assert.match(await page.textContent('#wk-line'), /Done for today/);
-  assert.equal(await page.isVisible('#btn-workout'), false);
-  // next day: a fresh workout, and finishing it makes the streak 2
+  await page.waitForSelector('#home:not(.hidden)');
+  assert.ok(await page.isVisible('#btn-workout'));
+  assert.equal((await page.textContent('#btn-workout')).trim(), 'Start Stage 3');
+  assert.match(await page.textContent('#wk-line'), /Daily goal done/);
+  // next day: the first stage makes the streak 2
   await page.evaluate(() => { window.__tilebloom.progress.setToday(() => '2026-03-03'); window.__tilebloom.show('home'); });
-  assert.equal((await page.textContent('#btn-workout')).trim(), 'Start workout');
   assert.equal(await page.textContent('#hub-streak-n'), '1');
+  assert.match(await page.textContent('#wk-line'), /keep your 1-day streak/);
   await page.click('#btn-workout');
-  for (let s = 0; s < 3; s++) {
-    await page.waitForSelector('#intro:not(.hidden)');
-    const id = await page.evaluate(() => window.__tilebloom.shell.state.gameId);
-    await page.evaluate(() => window.__tilebloom.shell.begin());
-    await PLAY[id](page);
-    await page.click('#r-next');
-  }
-  await page.waitForSelector('#wdone:not(.hidden)');
+  await playStage(page, 3);
   assert.equal(await page.evaluate(() => window.__tilebloom.data.streak.count), 2);
   noErrors(page);
   await page.context().close();
@@ -231,9 +247,11 @@ test('daily workout: 3 sessions, streak 1, then a new workout tomorrow', async (
 
 test('unlocks follow player level', async () => {
   const page = await open(browser, srv.url);
-  assert.equal(await page.getAttribute('#card-ink', 'aria-disabled'), 'true');
-  await page.evaluate(() => { window.__tilebloom.data.xp = 100; window.__tilebloom.show('home'); });
-  assert.equal(await page.getAttribute('#card-ink', 'aria-disabled'), null);
+  await page.click('#tab-journey');
+  assert.match(await page.getAttribute('#jc-ink', 'class'), /\blocked\b/);
+  await page.evaluate(() => { window.__tilebloom.data.xp = 100; window.__tilebloom.show('journey'); });
+  assert.doesNotMatch(await page.getAttribute('#jc-ink', 'class'), /\blocked\b/);
+  await page.click('#btn-stats');
   assert.match(await page.textContent('#hub-next'), /Odd Bloom/);
   noErrors(page);
   await page.context().close();
@@ -282,6 +300,8 @@ test('stats shows skills, the streak calendar and the old stats', async () => {
   assert.equal(await page.locator('.skill-row').count(), 5);
   assert.equal(await page.locator('#streak-cal .day').count(), 35);
   assert.ok(await page.isVisible('#stats-list'));
+  assert.ok(await page.isVisible('#quests'), 'quests moved to Progress (3.2)');
+  assert.match(await page.textContent('#stats'), /Daily streak/);
   noErrors(page);
   await page.context().close();
 });

@@ -239,7 +239,7 @@ test('Mahjong and Zen Hunt chrome use SVG icons, no emoji', async () => {
   const page = await open([390, 844]);
   const ascii = /^[\x20-\x7E]*$/;
   await page.evaluate(() => window.__tilebloom.startMahjong('free', { layoutId: 'turtle' }));
-  const texts = await page.$$eval('#game .toolbar button, .topbar button, #home .chips button', (els) => els.map((e) => [e.id || e.className, e.textContent.trim()]));
+  const texts = await page.$$eval('#game .toolbar button, .topbar button, #home .more-row', (els) => els.map((e) => [e.id || e.className, e.textContent.trim()]));
   for (const [id, t] of texts) assert.match(t, ascii, `${id}: "${t}"`);
   assert.ok(await page.locator('#game .toolbar svg.ic').count() >= 3);
   await page.evaluate(() => window.__tilebloom.startHunt(1));

@@ -83,7 +83,7 @@ async function beginFree(page, id, level) {
 }
 
 // ---------------------------------------------------------------- onboarding
-test('onboarding: fresh install shows the cards over the hub; Play my first game starts the coached workout', async () => {
+test('onboarding: fresh install shows the cards over the hub; Play my first game starts the coached first stage', async () => {
   const page = await openWith(null);
   assert.equal(await visible(page, '#onboard'), true);
   assert.equal(await page.evaluate(() => document.querySelector('#home').classList.contains('hidden')), false, '#home not hidden underneath');
@@ -93,7 +93,7 @@ test('onboarding: fresh install shows the cards over the hub; Play my first game
   assert.match(await page.textContent('#ob-cards .ob-card:not([hidden])'), /Welcome to Tilebloom/);
   assert.equal(await visible(page, '#ob-start'), false);
   await page.click('#ob-next');
-  assert.match(await page.textContent('#ob-cards .ob-card:not([hidden])'), /Four minutes a day/);
+  assert.match(await page.textContent('#ob-cards .ob-card:not([hidden])'), /Mind Trail/);
   await page.click('#ob-next');
   assert.match(await page.textContent('#ob-cards .ob-card:not([hidden])'), /Yours, offline/);
   assert.equal(await visible(page, '#ob-next'), false);
@@ -102,7 +102,7 @@ test('onboarding: fresh install shows the cards over the hub; Play my first game
   await page.click('#ob-start');
   await page.waitForSelector('#intro:not(.hidden)');
   assert.equal(await visible(page, '#onboard'), false);
-  assert.match(await page.textContent('#intro-wk'), /1 of 3/);
+  assert.match(await page.textContent('#intro-wk'), /Mind Trail · Stage 1 · Game 1 of 3/);
   assert.equal(await page.evaluate(() => window.__tilebloom.shell.state.coach), true, 'coach mode on');
   assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.onboarded), true);
   await page.reload();
@@ -167,7 +167,7 @@ test('onboarding: never shown for { tutorialDone: true } or an existing player; 
 const today = () => new Date().toISOString().slice(0, 10);
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 // sessions/playDays are kept high enough that meta's own session counting cannot change the outcome
-const eligibleV3 = (o = {}) => ({ rev: 1, onboarded: true, firstDay: daysAgo(10), seenVersion: '3.1.0', sessions: 20, playDays: 5, lastPlayDay: daysAgo(1), rate: { asks: [], lastVersion: null }, ...o });
+const eligibleV3 = (o = {}) => ({ rev: 1, onboarded: true, firstDay: daysAgo(10), seenVersion: '3.2.0', sessions: 20, playDays: 5, lastPlayDay: daysAgo(1), rate: { asks: [], lastVersion: null }, ...o });
 async function stubReview(page) {
   await page.evaluate(() => {
     const T = window.__tilebloom;
@@ -191,7 +191,7 @@ test('rate: a 3-star free session asks once after ≤ 3 s; never again within th
   assert.equal(await forbiddenText(page), false);
   const asks = await page.evaluate(() => window.__tilebloom.data.v3.rate);
   assert.deepEqual(asks.asks.length, 1);
-  assert.equal(asks.lastVersion, '3.1.0');
+  assert.equal(asks.lastVersion, '3.2.0');
   // a second 3-star session: no second ask
   await page.click('#r-next');
   await page.waitForSelector('#intro:not(.hidden)');
@@ -329,14 +329,15 @@ async function finishWorkoutQuick(page) {
     const T = window.__tilebloom;
     T.data.xp = Math.max(T.data.xp, 2000);
     T.show('home');
-    const w = T.progress.planWorkout(T.data);
-    w.slots.slice(0, 2).forEach((s) => { s.done = true; s.stars = 2; s.score = 100; });
+    const t = T.progress.planStage(T.data);
+    t.slots.slice(0, 2).forEach((s) => { s.done = true; s.stars = 2; s.score = 100; });
     T.startWorkout();
   });
   await page.waitForSelector('#intro:not(.hidden)');
   const id = await page.evaluate(() => window.__tilebloom.shell.state.gameId);
   await page.evaluate(() => window.__tilebloom.shell.begin());
   await PLAY[id](page);
+  assert.equal((await page.textContent('#r-next')).trim(), 'Finish stage');
   await page.click('#r-next');
   await page.waitForSelector('#wdone:not(.hidden)');
 }
@@ -354,7 +355,7 @@ async function stubNotifs(page, granted = true) {
   }, granted);
 }
 
-test('reminders: offer after the first workout; permission only on "Remind me"; 7 notifications 1001–1007', async () => {
+test('reminders: offer after the first daily stage; permission only on "Remind me"; 7 notifications 1001–1007', async () => {
   const page = await openWith({ tutorialDone: true });
   await stubNotifs(page);
   await finishWorkoutQuick(page);
@@ -372,10 +373,10 @@ test('reminders: offer after the first workout; permission only on "Remind me"; 
   assert.deepEqual({ on: r.on, hour: r.hour, minute: r.minute, asked: r.asked }, { on: true, hour: 8, minute: 15, asked: 1 });
   const list = await page.evaluate(() => window.__sched.at(-1));
   assert.deepEqual(list.map((n) => n.id), [1001, 1002, 1003, 1004, 1005, 1006, 1007]);
-  assert.equal(list[0].title, 'Your Focus Workout is ready');
+  assert.equal(list[0].title, 'Your next Mind Trail stage is ready');
   const first = new Date(list[0].at);
   assert.equal(first.getHours(), 8); assert.equal(first.getMinutes(), 15);
-  assert.ok(first.toDateString() !== new Date().toDateString(), 'workout done today: first reminder tomorrow');
+  assert.ok(first.toDateString() !== new Date().toDateString(), 'daily goal done today: first reminder tomorrow');
   assert.match(await page.textContent('#wd-remind'), /Reminder set for 08:15/);
   // settings: the switch reflects it; turning it off cancels 1001–1007
   await page.click('#wd-home');
@@ -420,12 +421,12 @@ test('reminders: hidden on the web when unsupported; denied permission turns the
 test('what’s new: shown to an updated player, gone after "Got it" and reload; never for fresh saves', async () => {
   const page = await openWith({ tutorialDone: true, level: 30, xp: 1200, stars: { 1: 3, 2: 3 }, schema: 2 });
   await page.waitForSelector('#whatsnew:not([hidden])');
-  assert.match(await page.textContent('#whatsnew'), /Spin Hunt fixed: the board turns and every tap counts/);
-  assert.equal(await page.locator('#whatsnew li').count(), 4);
+  assert.match(await page.textContent('#whatsnew'), /Mind Trail: finish a stage, then go straight to the next/);
+  assert.equal(await page.locator('#whatsnew li').count(), 3);
   assert.equal(await visible(page, '#onboard'), false);
   await page.click('#whatsnew-ok');
   assert.equal(await visible(page, '#whatsnew'), false);
-  assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.seenVersion), '3.1.0');
+  assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.seenVersion), '3.2.0');
   await page.reload();
   await page.waitForSelector('#home:not(.hidden)');
   await page.waitForTimeout(300);
@@ -434,7 +435,7 @@ test('what’s new: shown to an updated player, gone after "Got it" and reload; 
   await page.click('#btn-settings');
   await page.click('#btn-whatsnew');
   await page.waitForSelector('#modal:not(.hidden)');
-  assert.match(await page.textContent('#m-body'), /Every level is now a little harder than the one before/);
+  assert.match(await page.textContent('#m-body'), /A simpler Home screen/);
   noErrors(page);
   await page.context().close();
 
@@ -442,7 +443,7 @@ test('what’s new: shown to an updated player, gone after "Got it" and reload; 
     const p = await openWith(seed);
     await p.waitForTimeout(300);
     assert.equal(await visible(p, '#whatsnew'), false, JSON.stringify(seed));
-    assert.equal(await p.evaluate(() => window.__tilebloom.data.v3.seenVersion), '3.1.0', 'set silently');
+    assert.equal(await p.evaluate(() => window.__tilebloom.data.v3.seenVersion), '3.2.0', 'set silently');
     noErrors(p);
     await p.context().close();
   }

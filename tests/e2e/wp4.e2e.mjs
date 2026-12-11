@@ -34,14 +34,17 @@ async function passSum(page) {
   await playTrials(page);
 }
 
-test('fresh hub shows three quest rows and the week row', async () => {
+test('fresh Progress tab shows three quest rows and the week line', async () => {
   const page = await open(browser, srv.url);
+  assert.equal(await page.isVisible('#quests'), false, 'quests left Home (3.2)');
+  await page.click('#btn-stats');
+  await page.waitForSelector('#stats:not(.hidden)');
   for (let i = 0; i < 3; i++) assert.ok(await page.isVisible(`#quest-${i}`), `quest-${i}`);
   assert.equal(await page.locator('#quests .quest').count(), 3);
-  assert.match(await page.textContent('#quest-0'), /Focus Workout/);
+  assert.match(await page.textContent('#quest-0'), /Mind Trail/);
   assert.match(await page.textContent('#quests'), /0 \/ 3/);
-  assert.equal(await page.locator('#wk-week .day').count(), 7);
-  assert.match(await page.textContent('#wk-goal'), /Weekly goal 0 \/ 5/);
+  assert.equal(await page.locator('#st-streak #streak-cal .day').count(), 35);
+  assert.match(await page.textContent('#st-week'), /This week: 0 of 5 days/);
   assert.ok(await page.isHidden('#tabbar .tab-dot'));
   noErrors(page);
   await page.context().close();
@@ -49,7 +52,7 @@ test('fresh hub shows three quest rows and the week row', async () => {
 
 test('3-star Sum Sprint pass completes a forced quest, pays 25 XP, shows chips; toasts never block #r-next', async () => {
   const page = await open(browser, srv.url);
-  await page.evaluate(() => { window.__tilebloom.quests.__setPlan(['workout', 'three1', 'zen1']); window.__tilebloom.show('home'); });
+  await page.evaluate(() => { window.__tilebloom.quests.__setPlan(['workout', 'three1', 'zen1']); window.__tilebloom.show('stats'); });
   assert.match(await page.textContent('#quest-1'), /3-star/);
   assert.equal(await page.getAttribute('#quest-1', 'class'), 'quest well');
   const xp0 = await page.evaluate(() => window.__tilebloom.data.xp);
@@ -71,7 +74,7 @@ test('3-star Sum Sprint pass completes a forced quest, pays 25 XP, shows chips; 
   assert.ok(hit, '#r-next is the element under its centre');
   await page.click('#r-next', { timeout: 2000 });
   await page.waitForSelector('#intro:not(.hidden)');
-  await page.evaluate(() => window.__tilebloom.show('home'));
+  await page.evaluate(() => window.__tilebloom.show('stats'));
   assert.match(await page.getAttribute('#quest-1', 'class'), /\bdone\b/);
   assert.match(await page.textContent('#quest-1'), /\+25 XP/);
   assert.match(await page.textContent('#quests'), /1 \/ 3/);

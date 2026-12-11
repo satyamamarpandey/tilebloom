@@ -38,17 +38,18 @@ async function passSum(page, level) {
   await page.waitForSelector('#results:not(.hidden)');
 }
 
-test('fresh hub: Play button above the fold at 320x658; campaign line on game cards', async () => {
+test('fresh hub: Play button above the fold at 320x658; campaign line on the Journey card', async () => {
   const page = await openAt(320, 658);
   const r = await rect(page, '#btn-play');
   assert.ok(r.b <= 598, `#btn-play bottom ${r.b}`);
-  const card = await page.textContent('#card-spin');
+  await page.evaluate(() => window.__tilebloom.show('journey'));
+  const card = await page.textContent('#jc-spin');
   assert.match(card, /of 200|Stage \d+/);
   assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
   noErrors(page); await close(page);
 });
 
-test('intro, results and workout-done primary buttons fit in landscape and small phones', async () => {
+test('intro, results and stage-complete primary buttons fit in landscape and small phones', async () => {
   for (const [w, h] of [[640, 360], [844, 390], [320, 568]]) {
     const page = await openAt(w, h);
     await page.evaluate(() => { window.__tilebloom.data.xp = 4000; window.__tilebloom.startGame('glow', 41); });
@@ -59,8 +60,9 @@ test('intro, results and workout-done primary buttons fit in landscape and small
     if (w !== 320) {
       await passSum(page, 1);
       await inside(page, '#r-next', w, h);
-      await page.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ streak: 2, milestone: 0, xp: 120, levelUp: 0, unlocked: [] }));
+      await page.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ stage: 1, daily: true, streak: 2, milestone: 0, xp: 120, levelUp: 0, unlocked: [] }));
       await page.waitForSelector('#wdone:not(.hidden)');
+      await inside(page, '#wd-continue', w, h);
       await inside(page, '#wd-home', w, h);
     }
     noErrors(page); await close(page);
@@ -136,12 +138,21 @@ test('reduced motion: results are final immediately', async () => {
   noErrors(page); await close(page);
 });
 
-test('workout complete shows week strip and final streak', async () => {
+test('stage complete shows week strip and final streak when the daily goal was reached, not after', async () => {
   const page = await openAt(390, 844);
-  await page.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ streak: 4, milestone: 0, xp: 120, levelUp: 0, unlocked: [] }));
+  await page.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ stage: 1, daily: true, streak: 4, milestone: 0, xp: 120, levelUp: 0, unlocked: [] }));
   await page.waitForTimeout(1500);
   assert.equal(await page.locator('#wd-week .day').count(), 7);
   assert.match(await page.textContent('#wd-streak'), /^\s*\d+\s*$/);
+  assert.ok(await page.isVisible('#wd-streak'));
+  assert.match(await page.textContent('#wd-xp'), /daily bonus/);
+  assert.equal((await page.textContent('#wd-continue')).trim(), 'Next stage');
+  await page.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ stage: 2, daily: false, streak: 4, milestone: 0, xp: 15, levelUp: 0, unlocked: [] }));
+  await page.waitForTimeout(1500);
+  assert.equal(await page.isVisible('#wd-week'), false);
+  assert.equal(await page.isVisible('#wd-streak'), false);
+  assert.match(await page.textContent('#wd-title'), /Stage 2 complete/);
+  assert.match(await page.textContent('#wd-xp'), /\+15 XP stage bonus/);
   noErrors(page); await close(page);
 });
 

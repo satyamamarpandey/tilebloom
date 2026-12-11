@@ -97,7 +97,7 @@ export function veteranSave({ v3 = true } = {}) {
     stats: { played: 40, won: 36, matches: 2000, streak: 3, lastDaily: null },
     streak: { count: 23, best: 23, last: dayKey(last), freezes: 1, days }, hunt: { level: 12, best: { 1: 140 } },
   };
-  if (v3) save.v3 = { onboarded: true, seenVersion: '3.1.0', firstDay: dayKey(new Date(today.getTime() - 30 * 864e5)) };
+  if (v3) save.v3 = { onboarded: true, seenVersion: '3.2.0', firstDay: dayKey(new Date(today.getTime() - 30 * 864e5)) };
   return save;
 }
 
@@ -162,7 +162,7 @@ export const STATES = {
   pause: { primary: '#pause-resume', run: async (p) => { await beginGame(p, 'sum', 20); await p.evaluate(() => window.__tilebloom.shell.pause()); } },
   'results-pass': { primary: '#r-next', run: async (p) => { await passSpin(p, 1); await p.waitForTimeout(300); await skipSequence(p); } },
   'results-fail': { primary: '#r-next', run: async (p) => { await failSpin(p, 3); await p.waitForTimeout(300); await skipSequence(p); } },
-  wdone: { primary: '#wd-home', run: async (p) => { await p.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ streak: 2, milestone: 0, xp: 120, levelUp: 0, unlocked: [] })); await p.waitForTimeout(300); await skipSequence(p); } },
+  wdone: { primary: '#wd-continue', run: async (p) => { await p.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ stage: 1, daily: true, streak: 2, milestone: 0, xp: 120, levelUp: 0, unlocked: [] })); await p.waitForTimeout(300); await skipSequence(p); } },
   mahjong: { run: T(() => { window.__tilebloom.data.saved = null; window.__tilebloom.startMahjong('level', { level: 5 }); }) },
   'mahjong-1500': { run: T(() => { window.__tilebloom.data.saved = null; window.__tilebloom.startMahjong('level', { level: 1501 }); }) },
   'mahjong-win': { run: async (p) => {
