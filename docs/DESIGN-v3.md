@@ -361,7 +361,7 @@ A vertical **path** replaces the accordion (H5). Both maps share one renderer.
 
 Card layout, top to bottom: workout strip `#intro-wk` (as a pill with three dots); a 72 px icon
 badge (`#intro-icon` in a skill-coloured disc with a soft glow); white skill tag `#intro-skill`;
-`#intro-level` "Level 34" with Boss/Breather badge and under it **`#intro-stage`** "Stage 4 · Leaf ·
+`#intro-level` "Level 34" with a Boss badge and under it **`#intro-stage`** "Stage 4 · Leaf ·
 4 of 10" with ten small dots for the stage; `#intro-new` (accent-outlined callout with the
 sparkle icon); `#intro-rules`; a two-cell row: `#intro-best` ("Best 1,240" with stars) and
 `#intro-goal` (target icon + goal); sticky action row with `#intro-start`.

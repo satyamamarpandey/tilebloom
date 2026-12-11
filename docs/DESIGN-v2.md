@@ -61,25 +61,44 @@ A workout slot is ticked when its session *ends*, pass or fail. Completion count
 
 ### 2.1 Difficulty curve
 
-Implemented once in `www/js/progress.js` and used by all six new games. Mahjong keeps its own
-`difficulty(n)` in `levels.js` untouched, so its 2,000 levels stay byte-identical.
+Implemented once in `www/js/progress.js` and used by all six new games. Mahjong has its own
+`difficulty(n)` in `levels.js` (see 2.1.1).
+
+**3.1.0: every level is harder than the one before.** The original curve added a sawtooth
+(`SAW = [0, .02, .04, .06, −.04, .03, .05, .07, −.02, .10]`) with "breather" levels; one level in
+three ended up easier than its predecessor, and the curve went flat past level 100. It is now:
 
 ```js
-const SAW = [0, 0.02, 0.04, 0.06, -0.04, 0.03, 0.05, 0.07, -0.02, 0.10];
 export const trend = (n) => 0.05 + 0.85 * (1 - Math.exp(-(n - 1) / 45));   // 0.05 → 0.90, monotone
-export const curve = (n) => Math.max(0, Math.min(1, trend(n) + SAW[(n - 1) % 10]));
+export const ramp  = (n) => 0.10 * Math.min(1, (n - 1) / 199);              // +0.10 over levels 1..200
+export const curve = (n) => Math.max(0, Math.min(1, trend(n) + ramp(n)));  // strictly increasing
 export const late  = (n) => Math.min(1, Math.max(0, n - 150) / 850);        // 0 until 150, 1 at 1000
 export const timeScale = (n) => 1 - 0.2 * late(n);
-export const levelTag = (n) => n % 10 === 0 ? 'Boss' : (n % 10 === 5 || n % 10 === 9) ? 'Breather' : '';
+export const levelTag = (n) => n % 10 === 0 ? 'Boss' : '';
 ```
 
-- `d = curve(n)` (sawtooth) drives **magnitudes**: counts, speeds, time limits.
+- `d = curve(n)` (strictly increasing) drives **magnitudes**: counts, speeds, time limits.
 - `t = trend(n)` (monotone) drives **features**: a twist that has appeared never disappears.
 - `timeScale(n)` multiplies every time budget in every game, so levels keep tightening after the
   curve flattens (up to 20% less time by level 1000). Levels are endless.
-- Reference values: `t(1)=.05, t(10)=.20, t(20)=.34, t(30)=.45, t(50)=.61, t(100)=.81, t(200)=.89`.
-  Level 5 and 9 of each block are breathers; every 10th is a boss (`d = t + 0.10`).
-- Boss levels: longer (see each game), red "Boss" badge on intro and map, XP × 1.5 on a pass.
+- Reference values: `t(1)=.05, t(10)=.20, t(20)=.34, t(30)=.45, t(50)=.61, t(100)=.81, t(200)=.89`;
+  `d(1)=.05, d(10)=.21, d(25)=.41, d(50)=.64, d(100)=.86, d(150)=.94, d(200)=.99`.
+- Boss levels (every 10th): longer (more rounds / trials / targets, see each game), red "Boss" badge
+  on intro and map, XP × 1.5 on a pass. A boss is a spike: harder than the level before it; the
+  level after it is compared with the level before the boss. No breathers.
+- `tests/difficulty.test.js` checks, per game, a difficulty measure read from `build(n)` (work to
+  do per unit of time) that never drops and rises at least every 2–3 levels over 1..200.
+
+### 2.1.1 Mahjong curve (3.1.0)
+
+`levels.js`: `trend(n) = 0.82·(1 − e^(−(n−1)/130))` (0 at level 1, .26 at 50, .44 at 100, .64 at 200,
+.80 at 500), `difficulty(n) = trend(n) + (boss ? 0.05 : 0)`. Planned board size
+`levelTiles(n) = even(32 + 118·d)`: level 1 is the 32-tile Sprout, level 50 ~64 tiles, level 100
+~84, level 200 ~108. A named board is used when one is 0..6 tiles over the plan, otherwise (and
+every third level from 6) a generated board trimmed to exactly the planned size. Designs
+`round(10 + 26·d)`, wanted random-play win rate `0.95 − 1.05·d`. This replaced the sawtooth
+(`0.22 + …` plus `SAW`), whose level 1 was already a 68-tile board; the 2,000 levels are no longer
+byte-identical to 3.0.
 
 Every game's `build(level)` uses `rand = mulberry32(hashString(id + '-' + level))` and nothing
 else random, and returns a JSON-serialisable spec containing the full content of the level (all
@@ -213,7 +232,7 @@ returns the next rank title, then "Level N+1".
 | Parameter | Formula | d = .05 (L1) | d = .30 | d = .60 | d = 1 |
 |---|---|---|---|---|---|
 | Targets `N` | `round(6 + 19·d)` | 7 | 12 | 17 | 25 |
-| Base speed `ω` (deg/s) | `8 + 37·d` | 10 | 19 | 30 | 45 |
+| Base speed `ω` (deg/s) | `18 + 30·d` (3.1.0; was `8 + 37·d`) | 19.5 (18 s a turn) | 27 | 36 | 48 (7.5 s a turn) |
 | Time limit (s) | `(3 + N·(2.8 − 1.1·d)) · timeScale(n)` | 22 | 33 | 39 | 46 |
 | Ghost decoys | `t < 0.45 ? 0 : round((t − 0.45)·20)` | 0 | 0 | 3 (L50) | 9 (t = .90) |
 
@@ -242,14 +261,16 @@ The centre token never moves.
 
 ```
 g(T)   = sway ? 6·(1 − |((T/6) mod 2) − 1|) : T          // triangle wave: forward 6 s, back 6 s
-θk(T)  = phaseK + signK · mulK · ω · g(τ(T))
-τ(T)   = reducedMotion ? 3·(floor(T/3) + ease(min(1, (T mod 3)/0.6))) : T
+θk(T)  = phaseK + signK · mulK · ω · g(T)
 flip   = floor(T / 9) mod 2          // only when the flip feature is on
 ```
 
-- **Reduced motion** (setting or `prefers-reduced-motion`): the "slow snap". The board rests for
-  2.4 s, then eases over 0.6 s to where continuous rotation would have reached. Same average
-  speed, no continuous motion. The flip becomes a 300 ms cross-fade instead of a squash.
+- The motion uses its own clock (game-clock seconds since "Go", paused with the game). In coach
+  mode the countdown waits for the first correct tap but the board already turns.
+- **Reduced motion** (setting or `prefers-reduced-motion`): the rings still turn continuously (the
+  turning *is* the game; 3.0's "slow snap" left the board frozen most of the time and read as
+  broken). Reduced motion only turns the flip into a 300 ms cross-fade and drops the pop, shake
+  and coach-pulse animations.
 - Token position in board units: `(rk·cos(θk + aSlot), rk·sin(θk + aSlot))`, with `x → −x` when
   `flip = 1`.
 
@@ -294,7 +315,10 @@ flip   = floor(T / 9) mod 2          // only when the flip feature is on
 
 ### 3.6 Classic mode
 
-The existing untimed hexagon mode stays exactly as it is, renamed **Zen Hunt** in the UI. Same
+The existing untimed hexagon mode, renamed **Zen Hunt** in the UI. (3.1.0: the board holds
+`huntTarget(n) = min(240, round(30 + 150·(1 − e^(−(n−1)/25)) + 0.1·(n−1)))` numbers: 30 at level 1,
+76 at 10, 125 at 25, 164 at 50, 187 at 100, then +1 per 10 levels, whatever the shape; before, the
+count depended on the shape and stopped growing at level 9. A zoomed board shows a pan hint.) Same
 `#hunt` screen, same ids, same `hunt.js`, same `data.hunt`. It is opened by `#btn-hunt` in the
 hub's "Unwind" row. Only change: on a win it also grants XP (2.4) and the modal body gains a
 "+N XP" line.
@@ -339,7 +363,7 @@ the best fun-to-code ratio: each of those games is a generator plus a small rend
 | Parameter | Formula |
 |---|---|
 | Grid `g` | `t < 0.20 → 3`, `t < 0.40 → 4`, `t < 0.65 → 5`, else 6 (first levels 1, 10, 25, 57) |
-| Cells `k` | `clamp(round(3 + 8·d), 3, floor(0.4·g²))` (caps: 3, 6, 10, 14) |
+| Cells per round | `roundCounts(d, g, rounds)` (3.1.0): level total `S = round(rounds·(2.6 + 8·d))` spread over the rounds, shape `[k−1, k…k, k+1]` with `k = clamp(floor(S/rounds), 3, maxCells(g))`, the rest added to later rounds; `maxCells = 4` on 3 × 3 (else `floor(0.4·g²)`), at most `maxCells + 1` per round. The old cap held levels 1–9 at the same 15 cells. |
 | Show time (ms) | `500 + cells·(220 − 100·d)` |
 | Recall time (s) | `(2 + 1.2·cells) · timeScale(n)` shown on the HUD timer bar |
 | Turn (`t ≥ 0.55`, level 41) | After the tiles go dark the grid rotates 90° (seeded direction, 500 ms) before recall. Reduced motion: instant swap plus a curved-arrow badge for 600 ms. |
@@ -371,7 +395,7 @@ the best fun-to-code ratio: each of those games is a generator plus a small rend
 |---|---|
 | Colours | `t < 0.30 → 3`, `t < 0.60 → 4`, else 5 |
 | Trials | 20 (boss 25) |
-| Deadline `D` (ms) | `(3000 − 1700·d) · timeScale(n)` |
+| Deadline `D` (ms) | `(3000 − 1300·d) · timeScale(n)` (3.1.0; `1700·d` hit a 1.3 s wall by level 200) |
 | Incongruent share | each trial is incongruent with probability `0.5 + 0.4·d` |
 | Rule | `t < 0.30`: always INK. Otherwise trial 1 is INK and each later trial switches rule with probability `0.15 + 0.35·d` (first level 17) |
 | Button order | fixed per level; reshuffled every trial when `t ≥ 0.70` (first level 67) |
@@ -397,7 +421,7 @@ the best fun-to-code ratio: each of those games is a generator plus a small rend
 | 5 | < 0.75 | 48 | `a + b − c` (a, b in 10..60, c in 2..30, result ≥ 0); `a × b` up to 12 × 12; exact `a ÷ b` (dividend ≤ 144) |
 | 6 | ≥ 0.75 | 80 | `a × b ± c` (a, b in 2..12, c in 1..20); `ab × c` (12..39 × 3..9); missing operand `? × b = c`, `a − ? = c` |
 
-- Each trial: 70% from the current tier, 30% from the previous tier; the form is chosen uniformly.
+- Each trial is from the current tier with probability `topShare(n)`, else from the previous tier; the form is chosen uniformly. `topShare` (3.1.0, was a flat 70%) climbs from 0.6 to 0.85 across each tier and, past the last tier (level 80), from 0.6 to 1.0 by level 200.
 - Trials 20 (boss 25). Deadline `D = (6.0 − 2.5·d) s · timeScale(n)`.
 - Answers are integers 0..999. Distractors: 3 distinct values, never equal to the answer and never
   negative, drawn by `rand` from `{ans ± 1, ans ± 2, ans ± 10, digits of ans swapped, the result of
@@ -450,7 +474,7 @@ the best fun-to-code ratio: each of those games is a generator plus a small rend
 | 6 | ≥ 0.75 | 80 | steps that grow by a constant 2..4; interleaved `+k` and `×2`; "missing middle": the gap is the 3rd or 4th term of a tier 2–5 sequence |
 
 - Terms shown: 4 for one-parameter rules, 5 for two-parameter rules, 6 for interleaved. All
-  values 0..999. Each trial: 70% current tier, 30% previous tier.
+  values 0..999. Each trial: current tier with probability `topShare(n)` (as Sum Sprint), else the previous tier.
 - **Uniqueness guard:** the module exports `fits(shownTerms, gapIndex)` which tries every family
   of every tier against the shown terms and returns the set of possible gap values. The generator
   re-rolls (with the same `rand`) until that set has exactly one value.
@@ -575,7 +599,7 @@ taps "Play Level 1" without scrolling): header ≤ 64 px, workout card ≤ 190 p
 ### 5.4 Game intro (`#intro`)
 
 Top bar: back `#intro-back`, title = game name, `#intro-levels` (map icon → `gmap`). Body card:
-large game icon in its skill colour, skill tag, `#intro-level` "Level 7" with Boss/Breather badge,
+large game icon in its skill colour, skill tag, `#intro-level` "Level 7" with a Boss badge,
 `#intro-rules` (the game's 2–3 rule lines as an icon list), `#intro-new` (the "New at this level"
 line, hidden when none), `#intro-best` ("Best 1,240 · ★★☆" or "Not played yet"), `#intro-goal`
 ("3 stars: no slips, 25% of the time left"). In a workout, a strip `#intro-wk` "Workout · 2 of 3".
@@ -805,9 +829,8 @@ moves to the Unwind row; `#btn-daily, #btn-levels, #btn-boards` move into the Ma
 **Unit (`node --test`, new files `tests/progress.test.js`, `tests/games.test.js`,
 `tests/storage.test.js`):**
 
-- Curve: `avg(curve, 1..20) < avg(41..60) < avg(121..140) < avg(401..420)`; every `n % 10 === 0`
-  has `curve(n) > curve(n − 1)`; `curve(5) < curve(4)`; `trend` strictly increasing; all values in
-  [0, 1]; `timeScale(1000) === 0.8`.
+- Curve: `avg(curve, 1..20) < avg(41..60) < avg(121..140) < avg(401..420)`; `curve` and `trend`
+  strictly increasing; all values in [0, 1]; `timeScale(1000) === 0.8`.
 - Determinism, for every game and `n` in `[1, 2, 5, 10, 17, 50, 100, 250, 1000]`:
   `deepEqual(build(n), build(n))` and the spec survives `JSON.parse(JSON.stringify(spec))`.
 - Monotone on average, per game, comparing level windows 1–20, 41–60, 121–140: Spin `N` and `ω`
@@ -816,7 +839,7 @@ moves to the Unwind row; `#btn-daily, #btn-levels, #btn-boards` move into the Ma
 - Spin validity: slots unique and < 37; real tokens are exactly 1..N once each; ghost numbers are
   in 1..N; `N + ghosts ≤ 37`; pairwise centre distance ≥ 27 at `T = 0, 3.7, 12.1` for every
   feature combination (exported pure `positions(spec, T)`); limit > 0.
-- Glow: every round's cells are unique, in range and at most `floor(0.4·g²) + 1`.
+- Glow: every round's cells are unique, in range and at most `maxCells(g) + 1`.
 - Ink: `answer` is in `buttons`; answer follows the rule; the rule never changes when `t < 0.30`.
 - Sum: an independent evaluator of `text` equals `answer`; exactly one option equals the answer;
   4 distinct options, all ≥ 0.
@@ -839,7 +862,7 @@ moves to the Unwind row; `#btn-daily, #btn-levels, #btn-boards` move into the Ma
 | Spin Hunt pass | `#card-spin` → `#intro-start`; loop: `handle.debug.next()` → `handle.debug.pos(i)` (client x, y) → touchscreen tap | one deliberate wrong tap removes 2 s (`debug.timeLeft()`); after N taps `#results` visible, `#r-stars span:not(.off)` ≥ 1, `#r-next` text "Next level"; `data.games.spin.level === 2`; `data.xp > 0` |
 | Spin Hunt hit-test while rotating | `startGame('spin', 60)`, `shell.begin()`; tap targets at their live positions without freezing | each tap registers as correct (found count rises) |
 | Spin Hunt fail | `debug.setTimeLeft(0.2)` | `#r-title` "Time's up", `#r-next` "Try again", level unchanged |
-| Reduced motion | set `reduceMotion`, start spin | `debug.angles()` identical at two samples inside a rest window |
+| Reduced motion | set `reduceMotion`, start spin | `debug.angles()` changes between every two samples 250 ms apart (the rings never rest) |
 | Sum / Ink / Next Up pass | per trial click `handle.debug.answerEl()` | results visible, level 2 unlocked |
 | Trial fail path | click a wrong `.ans` three times | `#p-lives` reaches 0, `#r-title` "Out of lives" |
 | Odd Bloom pass | tap `.glyph[data-i]` at `debug.trial().answer` | results visible |

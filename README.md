@@ -18,8 +18,7 @@ modes, then endless play. Calm, offline, ad-free. Design specs: [docs/DESIGN-v3.
 | Next Up | Logic | Fill the gap in a number sequence (every puzzle is checked to have one answer). |
 
 - **A 200-level campaign per game** (20 named stages of 10, each ending in a boss), then endless
-  levels on one shared curve: steady climb, breathers on the 5th and 9th level of
-  each block, a **boss every 10th**, new twists switching on at fixed levels, and time limits that keep
+  levels on one shared curve: every level a little harder than the one before, a **boss every 10th**, new twists switching on at fixed levels, and time limits that keep
   tightening after level 150. Every level is seeded, so level N is the same for everyone.
 - **Daily Focus Workout:** 3 games (about 4 minutes); slot 1 is always your weakest skill.
 - **Hooks without nagging:** streaks with rain checks, 1-3 stars per level, XP and player levels with
@@ -43,7 +42,7 @@ The Journey tab shows progress and an honest estimate of the time left (planning
 
 - **2,000 levels in 100 chapters, then endless.** 22 hand-designed boards (32 to 144 tiles)
   plus one-of-a-kind generated boards every third level.
-- **Sawtooth difficulty** with breathers and a boss every 10; each deal is measured by random play so
+- **Difficulty that rises every level** from a small 32-tile first board, with a boss every 10; each deal is measured by random play so
   "hard" really means hard. **Every deal can be cleared**; smart shuffle keeps it solvable.
 - Hints from a real solver, unlimited undo, a daily board, stars, best times.
 - **Zen Hunt:** the untimed "find the numbers in a shape" mode.
