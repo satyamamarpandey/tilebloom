@@ -1,9 +1,10 @@
 # Tilebloom: Focus Games & Mahjong
 
-Daily focus training for **Android, iOS and the web**: six short, original mind games, a daily
-Focus Workout, plus a full mahjong solitaire adventure. **3,300 levels in 330 stages** across 8 game
+Daily focus training for **Android, iOS and the web**: six short, original mind games played as
+**Mind Trail** stages, plus a full mahjong solitaire adventure. **3,300 levels in 330 stages** across 8 game
 modes, then endless play. Calm, offline, ad-free. Design specs: [docs/DESIGN-v3.md](docs/DESIGN-v3.md)
-(look, campaigns, product layer; audit in [docs/AUDIT-v3.md](docs/AUDIT-v3.md)) building on
+(look, campaigns, product layer; audit in [docs/AUDIT-v3.md](docs/AUDIT-v3.md)) and
+[docs/DESIGN-v3.2.md](docs/DESIGN-v3.2.md) (simple Home, Mind Trail), building on
 [docs/DESIGN-v2.md](docs/DESIGN-v2.md) (game rules, curve, stars, XP, Focus Score).
 
 ## Focus games
@@ -20,7 +21,8 @@ modes, then endless play. Calm, offline, ad-free. Design specs: [docs/DESIGN-v3.
 - **A 200-level campaign per game** (20 named stages of 10, each ending in a boss), then endless
   levels on one shared curve: every level a little harder than the one before, a **boss every 10th**, new twists switching on at fixed levels, and time limits that keep
   tightening after level 150. Every level is seeded, so level N is the same for everyone.
-- **Daily Focus Workout:** 3 games (about 4 minutes); slot 1 is always your weakest skill.
+- **Mind Trail:** short brain games, three per stage (about 4 minutes), weakest skill first. Finish a
+  stage and go straight on to the next; the first stage of each day is your daily goal and grows the streak.
 - **Hooks without nagging:** streaks with rain checks, 1-3 stars per level, XP and player levels with
   ranks, unlocks (games and themes) at every early level, a Focus Score across five skills that only
   rises, personal records, three daily quests, a weekly goal and 37 trophies. No ads, no purchases,
@@ -61,9 +63,9 @@ www/                 the game (plain HTML/CSS/JS ES modules, no build step)
   js/levels.js       level plan: difficulty curve, deal selection, chapters, rewards
   js/faces.js        SVG tile artwork
   js/hunt.js         Zen Hunt puzzles
-  js/progress.js     shared curve, stars, XP, Focus Score, streaks, workout (pure logic)
+  js/progress.js     shared curve, stars, XP, Focus Score, streaks, Mind Trail stages (pure logic)
   js/games/*.js      the six focus games (build(level) is pure; mount() draws), trials.js runner
-  js/shell.js        intro / play HUD / pause / results / workout flow
+  js/shell.js        intro / play HUD / pause / results / Mind Trail flow
   js/hub.js          home hub and the Progress screen
   js/campaigns.js    campaign lengths, stages, time estimates (pure logic)
   js/journey.js      Journey screen and the path level maps

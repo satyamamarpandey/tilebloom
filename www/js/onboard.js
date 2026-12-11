@@ -139,6 +139,11 @@ function bind() {
 
 // ---------------------------------------------------------------- what's new (§8.6)
 export const WHATS_NEW = {
+  '3.2.0': [
+    'A simpler Home screen',
+    'Mind Trail: finish a stage, then go straight to the next',
+    'Quests and your level now live in Progress',
+  ],
   '3.1.0': [
     'Spin Hunt fixed: the board turns and every tap counts',
     'Every level is now a little harder than the one before',

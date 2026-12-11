@@ -44,7 +44,7 @@ test('migrate on fresh and tutorialDone saves', () => {
   const f = base();
   M.migrate(f);
   assert.equal(f.v3.onboarded, false);
-  assert.equal(f.v3.seenVersion, '3.1.0');
+  assert.equal(f.v3.seenVersion, '3.2.0');
   assert.deepEqual(f.v3.ach, {});
   const t = { ...base(), tutorialDone: true };
   M.migrate(t);

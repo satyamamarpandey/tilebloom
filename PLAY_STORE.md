@@ -116,8 +116,8 @@ but you'll answer extra questions.
   `changelogs/<versionCode>.txt` only when a specific build needs its own notes.
 - Store limits: title ≤ 30 characters, short description ≤ 80, full description ≤ 4,000
   (`tests/copy.test.js` checks them).
-- In-app review (v3): the native sheet only, at three moments (3-star free-play results, workout
-  complete, 3-star Mahjong win), after 8 sessions on 3 days, at most 3 times a year. Check on an
+- In-app review (v3): the native sheet only, at three moments (3-star free-play results, Mind Trail
+  stage complete, 3-star Mahjong win), after 8 sessions on 3 days, at most 3 times a year. Check on an
   internal-test build that it appears once the conditions are met.
 
 ## 5. Automatic uploads to Google Play (Internal testing)
