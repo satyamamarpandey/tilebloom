@@ -1,8 +1,8 @@
 {
   "name": "tilebloom",
-  "version": "3.3.0",
+  "version": "4.0.0",
   "private": true,
-  "description": "Tilebloom: relaxing, ad-free mahjong solitaire and number hunt puzzles for Android, iOS and the web.",
+  "description": "Thinkbloom: short, ad-free brain games for Android, iOS and the web.",
   "license": "MIT",
   "type": "module",
   "scripts": {
