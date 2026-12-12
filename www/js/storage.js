@@ -25,7 +25,7 @@ const DEFAULTS = {
     playDays: 0, lastPlayDay: null,
     ach: {},              // id -> day earned
     achSeen: {},          // id -> true once viewed in Trophies
-    counters: { workouts: 0, threeStar: 0, questsDone: 0 },
+    counters: { workouts: 0, threeStar: 0, questsDone: 0, vineIn2: 0 },
     records: { starsDay: 0, focusBest: 0 },
     today: null,          // quests.freshToday(day)
     week: { key: null, paid: false },
@@ -34,9 +34,11 @@ const DEFAULTS = {
     remind: { on: false, hour: 19, minute: 0, asked: 0 },
     coached: false,       // true after the guided first workout or a skip
     trail: null,          // Mind Trail (3.2): { stage, slots, prev, bonus }; null until meta.migrateTrail
+    owned: null,          // 3.3: games unlocked (ids); null until meta.migrateUnlocks
+    fails: {},            // 3.3 second wind: game id -> { level, n } fails in a row on that level
   },
 };
-const GAME_IDS = ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'mahjong'];
+const GAME_IDS = ['spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup', 'mahjong'];
 const prefersHighContrast = () => {
   try { return !!(window.matchMedia && window.matchMedia('(prefers-contrast: more)').matches); } catch { return false; }
 };

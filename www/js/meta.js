@@ -25,9 +25,9 @@ function emptyOutcome(ev = null) {
 // ---------------------------------------------------------------- v3 state
 const V3_DEFAULTS = () => ({
   rev: 1, onboarded: false, firstDay: null, seenVersion: null, sessions: 0, playDays: 0, lastPlayDay: null,
-  ach: {}, achSeen: {}, counters: { workouts: 0, threeStar: 0, questsDone: 0 }, records: { starsDay: 0, focusBest: 0 },
+  ach: {}, achSeen: {}, counters: { workouts: 0, threeStar: 0, questsDone: 0, vineIn2: 0 }, records: { starsDay: 0, focusBest: 0 },
   today: null, week: { key: null, paid: false }, campaignsDone: {}, rate: { asks: [], lastVersion: null },
-  remind: { on: false, hour: 19, minute: 0, asked: 0 }, coached: false, trail: null,
+  remind: { on: false, hour: 19, minute: 0, asked: 0 }, coached: false, trail: null, owned: null, fails: {},
 });
 // Fills missing v3 keys (storage.js does the same on load; this keeps raw test fixtures safe).
 export function ensureV3(data) {
@@ -78,6 +78,16 @@ export function migrateTrail(data, day = P.today()) {
   if (today && P.workoutComplete(today)) v.trail = { stage: Math.max(1, W), slots, prev: [], bonus: true };
   else v.trail = { stage: W + 1, slots, prev: [], bonus: false };
   return true;
+}
+
+// Game unlocks by stage (DESIGN-v3.3 §4.2). Fills data.v3.owned once (starters, every game the 3.2
+// player-level rule had unlocked, every game played, every game the finished stages earn) and grants
+// anything a finished stage has earned since. No existing player loses a game. Runs after migrateTrail.
+export function migrateUnlocks(data) {
+  ensureV3(data);
+  const was = Array.isArray(data.v3.owned);
+  P.migrateUnlocks(data);
+  return !was;
 }
 
 // ---------------------------------------------------------------- event handling (pure core)

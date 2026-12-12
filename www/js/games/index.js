@@ -1,11 +1,16 @@
-// Registry of the focus games (DESIGN-v2 §7.1).
+// Registry of the focus games (DESIGN-v2 §7.1; ten since 3.3, in GAME_META order).
 import spin from './spin.js';
 import glow from './glow.js';
+import vine from './vine.js';
 import sum from './sum.js';
 import ink from './ink.js';
+import drift from './drift.js';
+import stones from './stones.js';
 import odd from './odd.js';
+import twin from './twin.js';
 import nextup from './nextup.js';
-import { gameMeta } from '../progress.js';
+import { GAME_META, gameMeta } from '../progress.js';
 
-export const GAMES = [spin, glow, sum, ink, odd, nextup].map((g) => ({ ...gameMeta(g.id), ...g, plv: gameMeta(g.id).plv }));
+const MODULES = { spin, glow, vine, sum, ink, drift, stones, odd, twin, nextup };
+export const GAMES = GAME_META.map((m) => ({ ...gameMeta(m.id), ...MODULES[m.id], stage: m.stage }));
 export const gameById = (id) => GAMES.find((g) => g.id === id);

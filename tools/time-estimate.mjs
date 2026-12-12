@@ -10,11 +10,15 @@ import sum from '../www/js/games/sum.js';
 import ink from '../www/js/games/ink.js';
 import odd from '../www/js/games/odd.js';
 import nextup from '../www/js/games/nextup.js';
+import vine from '../www/js/games/vine.js';
+import drift from '../www/js/games/drift.js';
+import stones from '../www/js/games/stones.js';
+import twin from '../www/js/games/twin.js';
 import { buildLevel } from '../www/js/levels.js';
 import { buildHunt } from '../www/js/hunt.js';
 import { CAMPAIGNS } from '../www/js/campaigns.js';
 
-const FOCUS = [spin, glow, sum, ink, odd, nextup];
+const FOCUS = [spin, glow, vine, sum, ink, drift, stones, odd, twin, nextup];
 const OVER_FIRST = 12; // s per level: intro, the 1 s Ready, results
 const OVER_RETRY = 8; // s per retry (no intro)
 
@@ -22,9 +26,14 @@ const OVER_RETRY = 8; // s per retry (no intro)
 function cleanRun(g, s) {
   if (g.id === 'spin') return (0.5 + 0.2 * s.d) * s.limit; // a typical pass uses half to 70% of the clock
   if (g.id === 'glow') return s.rounds.reduce((a, r) => a + r.showMs / 1000 + 0.6 + (r.turn ? 0.5 : 0) + 0.75 * r.cells.length + 0.7, 0);
-  return s.trials.length * ((0.35 + 0.25 * s.d) * s.deadlineMs / 1000 + 0.4); // trial games
+  if (g.id === 'vine') return (0.45 + 0.2 * s.d) * s.timeMs / 1000; // a few guesses, part of the clock
+  if (g.id === 'stones') {
+    return s.rounds.reduce((a, r) => a + 0.6 + r.path.length * (s.stepMs + 250) / 1000 + (r.drift ? 0.6 : 0) + 0.7 * r.path.length + 0.45, 0);
+  }
+  // trial games (a trial may carry its own deadline: Letter Drift)
+  return s.trials.reduce((a, t) => a + (0.35 + 0.25 * s.d) * (t.deadlineMs || s.deadlineMs) / 1000 + 0.4, 0);
 }
-const fullRun = (g, s) => (g.id === 'spin' ? s.limit : cleanRun(g, s));
+const fullRun = (g, s) => (g.id === 'spin' ? s.limit : g.id === 'vine' ? s.timeMs / 1000 : cleanRun(g, s));
 const passChance = (s) => Math.max(0.5, 0.95 - 0.35 * s.d - (s.boss ? 0.1 : 0));
 
 // seconds for one focus level, with retries and screens

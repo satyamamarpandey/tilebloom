@@ -147,7 +147,7 @@ test('records shape', () => {
   assert.equal(r.fastestMahjong, 312);
   assert.deepEqual(r.bestScores.spin, { score: 1500, level: 10 });
   assert.equal(r.bestScores.glow, null);
-  assert.equal(r.totals.levelsTotal, 3300);
+  assert.equal(r.totals.levelsTotal, 4100);
   assert.equal(r.totals.levels, 44 + 11);
   const empty = M.records({ tutorialDone: true });
   assert.equal(empty.bestStreak, 0);

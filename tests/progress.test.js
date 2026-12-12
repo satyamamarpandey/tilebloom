@@ -76,16 +76,73 @@ test('record: XP rules, first clear, boss, 3-star replay; rating never drops', (
   assert.equal(d.games.spin.top.length, 3);
 });
 
-test('unlocks follow player level', () => {
+test('games unlock by Mind Trail stages (3.3), themes by player level', () => {
   const d = fresh();
-  assert.ok(P.isUnlocked('spin', d) && !P.isUnlocked('ink', d));
-  d.xp = 100;
-  assert.ok(P.isUnlocked('ink', d) && !P.isUnlocked('odd', d));
-  assert.match(P.nextUnlock(1).text, /Ink Clash at level 2/);
-  assert.match(P.nextUnlock(4).text, /Lavender/);
+  d.v3 = {};
+  P.migrateUnlocks(d);
+  for (const id of ['spin', 'glow', 'vine']) assert.ok(P.isUnlocked(id, d), id);
+  for (const id of ['sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup']) assert.ok(!P.isUnlocked(id, d), id);
+  assert.ok(P.isUnlocked('mahjong', d));
+  assert.deepEqual(P.STARTERS, ['spin', 'glow', 'vine']);
+  assert.deepEqual(P.GAME_META.map((g) => g.stage), [0, 0, 0, 1, 2, 3, 5, 7, 9, 12]);
+  assert.ok(P.UNLOCKS.every((u) => u.kind === 'theme'));
+  assert.match(P.nextUnlock(1).text, /Lavender theme at level 5/);
   assert.ok(P.nextUnlock(25).text);
-  const r = P.record(fresh(), { game: 'spin', level: 10, passed: true, q: 1, score: 1 });
-  assert.ok(r.xp < 100 || r.unlocked.length >= 0);
+  assert.deepEqual(P.nextGameUnlock(d), { id: 'sum', name: 'Sum Sprint', stage: 1, left: 1 });
+  // grantUnlocks after stages 1, 2, 3, 5, 7, 9, 12
+  const got = {};
+  for (let n = 1; n <= 13; n++) {
+    d.v3.trail = { stage: n + 1, slots: null, prev: [], bonus: false }; // n stages finished
+    assert.equal(P.stagesDone(d), n);
+    const add = P.grantUnlocks(d).map((u) => u.id);
+    if (add.length) got[n] = add;
+  }
+  assert.deepEqual(got, { 1: ['sum'], 2: ['ink'], 3: ['drift'], 5: ['stones'], 7: ['odd'], 9: ['twin'], 12: ['nextup'] });
+  assert.equal(P.nextGameUnlock(d), null);
+  // left counts the stages still to finish
+  const e = fresh(); e.v3 = { owned: ['spin', 'glow', 'vine', 'sum', 'ink', 'drift'], trail: { stage: 4, slots: null, prev: [], bonus: false } };
+  assert.deepEqual(P.nextGameUnlock(e), { id: 'stones', name: 'Stepping Stones', stage: 5, left: 2 });
+  // XP no longer unlocks games
+  const x = fresh(); x.v3 = { owned: ['spin', 'glow', 'vine'] }; x.xp = 99999;
+  assert.ok(!P.isUnlocked('ink', x));
+});
+
+test('migrateUnlocks keeps every game an existing player has, and is idempotent', () => {
+  const v = fresh(); v.xp = P.xpForLevel(4); // 3.2 player level 4: all six old games
+  v.games.vine.plays = 0;
+  P.migrateUnlocks(v);
+  assert.deepEqual(v.v3.owned.slice().sort(), ['glow', 'ink', 'nextup', 'odd', 'spin', 'sum', 'vine']);
+  const again = v.v3.owned.slice();
+  P.migrateUnlocks(v);
+  assert.deepEqual(v.v3.owned, again);
+  const f = fresh(); P.migrateUnlocks(f);
+  assert.deepEqual(f.v3.owned, ['spin', 'glow', 'vine']);
+  const p = fresh(); p.games.twin.plays = 2; P.migrateUnlocks(p);
+  assert.ok(p.v3.owned.includes('twin'), 'played is owned');
+  const s = fresh(); s.xp = P.xpForLevel(4); s.v3 = { trail: { stage: 13, slots: null, prev: [], bonus: false } };
+  P.migrateUnlocks(s);
+  assert.equal(s.v3.owned.length, 10, 'a veteran with 12 stages gets all four new games');
+});
+
+test('skills and focus: unchanged for a 3.2 save, never lower after a new game', () => {
+  const d = fresh();
+  const tops = { spin: 420, glow: 380, sum: 510, ink: 300, odd: 260, nextup: 350, mahjong: 600 };
+  for (const [id, p] of Object.entries(tops)) d.games[id].top = [{ n: 3, p }, { n: 2, p: p - 30 }, { n: 1, p: p - 60 }];
+  // the 3.2 formulas: skill = mean of all its games; focus = mean of the five skills
+  const r = (id) => P.rating(d.games[id]);
+  const old = { attention: Math.round((r('spin') + r('odd')) / 2), memory: r('glow'), speed: r('sum'), flex: r('ink'), logic: Math.round((r('nextup') + r('mahjong')) / 2) };
+  const sk = P.skills(d);
+  for (const k of Object.keys(old)) assert.equal(sk[k], old[k], k);
+  assert.equal(sk.words, 0);
+  const oldFocus = Math.round(Object.values(old).reduce((a, b) => a + b, 0) / 5);
+  assert.equal(P.focus(d), oldFocus);
+  // playing a new game, even badly, can only raise the numbers
+  const before = { ...sk, focus: P.focus(d) };
+  for (const id of ['vine', 'drift', 'stones', 'twin']) P.record(d, { game: id, level: 1, passed: false, q: 0, progress: 0.2, score: 0 });
+  P.record(d, { game: 'stones', level: 3, passed: true, q: 1, score: 9 });
+  const after = P.skills(d);
+  for (const k of Object.keys(before)) if (k !== 'focus') assert.ok(after[k] >= before[k], k);
+  assert.ok(P.focus(d) >= before.focus);
 });
 
 test('streak transitions with rain checks', () => {
@@ -154,48 +211,81 @@ test('backfill credits earlier play', () => {
 const trailData = (xp = 0) => { const d = fresh(); d.xp = xp; d.v3 = {}; d.streak = P.freshStreak(); return d; };
 const finishStage = (d, D) => { const t = P.planStage(d); let out = null; t.slots.forEach((_, i) => { out = P.tickStage(d, i, { stars: 2, score: 10 }, D) || out; }); return out; };
 
-test('planStage: three unlocked games, deterministic per stage number', () => {
-  const d = trailData(0); // player level 1: spin, glow, sum
+test('planStage: stage 1 is Spin Hunt, Glow Grid, Word Vine; deterministic per stage number', () => {
+  const d = trailData(0);
   const t = P.planStage(d);
   assert.equal(t.stage, 1);
-  assert.equal(t.slots.length, 3);
-  assert.deepEqual(t.slots.map((s) => s.game).sort(), ['glow', 'spin', 'sum']);
+  assert.deepEqual(t.slots.map((s) => s.game), ['spin', 'glow', 'vine']);
   for (const s of t.slots) assert.deepEqual({ ...s, game: 0 }, { game: 0, level: 1, done: false, stars: 0, score: 0 });
-  const e = trailData(0);
-  assert.deepEqual(P.planStage(e).slots, t.slots);
+  assert.deepEqual(P.planStage(trailData(0)).slots, t.slots);
   assert.equal(P.planStage(d), t, 'a planned stage is kept');
-  // a different stage number can give a different order, but always the same three games
+  // stage 2 opens with the newly unlocked Sum Sprint
+  for (const id of ['spin', 'glow', 'vine']) d.games[id].plays = 1;
+  finishStage(d, '2026-07-01');
+  const s2 = P.advanceStage(d).slots.map((s) => s.game);
+  assert.equal(s2[0], 'sum');
+  assert.equal(s2.length, 3);
+  // the same stage number plans the same games
   const orders = new Set();
-  for (let n = 1; n <= 12; n++) {
+  for (let n = 2; n <= 12; n++) {
     const x = trailData(0);
+    x.v3.owned = ['spin', 'glow', 'vine'];
+    for (const id of x.v3.owned) x.games[id].plays = 1;
     P.ensureTrail(x).stage = n;
     const g = P.planStage(x).slots.map((s) => s.game);
-    assert.deepEqual(g.slice().sort(), ['glow', 'spin', 'sum']);
+    assert.deepEqual(g.slice().sort(), ['glow', 'spin', 'vine']);
     orders.add(g.join());
   }
   assert.ok(orders.size > 1, 'the seeded order varies with the stage number');
   // never a locked game
   const y = trailData(0);
-  for (let n = 1; n <= 10; n++) { finishStage(y, "2026-07-01"); y.xp = 0; P.advanceStage(y); }
+  for (let n = 1; n <= 10; n++) { finishStage(y, '2026-07-01'); for (const s of y.v3.trail.slots) y.games[s.game].plays++; P.advanceStage(y); }
   assert.ok(P.ensureTrail(y).slots.every((s) => P.isUnlocked(s.game, y)));
 });
 
-test('planStage: with all six unlocked the next stage never repeats the previous one', () => {
+test('planStage: an unplayed game is slot 1, one per stage', () => {
+  const d = trailData(0);
+  d.v3.owned = P.GAME_META.map((g) => g.id);
+  for (const id of ['spin', 'glow', 'vine', 'sum', 'ink', 'odd', 'nextup']) d.games[id].plays = 3;
+  P.ensureTrail(d).stage = 20;
+  const seen = [];
+  for (let n = 0; n < 3; n++) {
+    const games = P.planStage(d).slots.map((s) => s.game);
+    const unplayed = games.filter((g) => !d.games[g].plays);
+    assert.equal(unplayed.length, 1, `stage ${d.v3.trail.stage}: ${games}`);
+    assert.equal(games[0], unplayed[0]);
+    seen.push(games[0]);
+    finishStage(d, '2026-07-01');
+    for (const g of games) d.games[g].plays++;
+    P.advanceStage(d);
+  }
+  assert.deepEqual(seen, ['drift', 'stones', 'twin']);
+  assert.ok(P.planStage(d).slots.every((s) => d.games[s.game].plays > 0));
+});
+
+test('planStage: with all ten unlocked the next stage never repeats the previous one', () => {
   const d = trailData(5000);
+  d.v3.owned = P.GAME_META.map((g) => g.id);
+  for (const id of d.v3.owned) d.games[id].plays = 1;
   let prev = null;
   for (let n = 1; n <= 8; n++) {
     const t = P.planStage(d);
     const games = t.slots.map((s) => s.game);
     assert.equal(new Set(games).size, 3);
+    assert.equal(new Set(games.map((g) => P.gameMeta(g).skill)).size, 3, 'distinct skills');
     if (prev) for (const g of games) assert.ok(!prev.includes(g), `stage ${t.stage} repeats ${g}`);
     prev = games;
     finishStage(d, '2026-07-01');
     P.advanceStage(d);
   }
   // with four unlocked: one fresh game plus two from the previous stage
-  const f = trailData(P.xpForLevel(2)); // spin, glow, sum, ink
+  const f = trailData(0);
+  f.v3.owned = ['spin', 'glow', 'vine', 'sum'];
+  for (const id of f.v3.owned) f.games[id].plays = 1;
+  P.ensureTrail(f).stage = 3;
   const s1 = P.planStage(f).slots.map((s) => s.game);
   finishStage(f, '2026-07-01');
+  f.v3.owned = ['spin', 'glow', 'vine', 'sum'];
   const s2 = P.advanceStage(f).slots.map((s) => s.game);
   assert.equal(s2.length, 3);
   assert.equal(s2.filter((g) => !s1.includes(g)).length, 1);
@@ -203,8 +293,10 @@ test('planStage: with all six unlocked the next stage never repeats the previous
 
 test('planStage: weakest skill first', () => {
   const d = trailData(0);
-  for (const id of ['spin', 'glow']) P.record(d, { game: id, level: 1, passed: true, q: 1, score: 1 });
-  d.xp = 0; // keep Ink Clash locked
+  d.v3.owned = ['spin', 'glow', 'vine', 'sum'];
+  for (const id of ['spin', 'glow', 'vine']) P.record(d, { game: id, level: 1, passed: true, q: 1, score: 1 });
+  d.games.sum.plays = 1;
+  P.ensureTrail(d).stage = 4;
   assert.equal(P.planStage(d).slots[0].game, 'sum');
 });
 
@@ -219,7 +311,7 @@ test('tickStage: daily bonus and streak once per day, 15 XP after, no double pay
   assert.equal(P.stageDone(d.v3.trail), 2);
   const xp0 = d.xp;
   const s1 = P.tickStage(d, 2, { stars: 3 }, D);
-  assert.deepEqual({ ...s1, unlocked: null, levelUp: null }, { stage: 1, daily: true, streak: 1, milestone: 0, xp: 55, unlocked: null, levelUp: null });
+  assert.deepEqual({ ...s1, unlocked: null, levelUp: null }, { stage: 1, daily: true, streak: 1, milestone: 0, xp: 55, unlocked: null, levelUp: null, games: [{ kind: 'game', id: 'sum', label: 'Sum Sprint' }] });
   assert.equal(d.xp - xp0, 55);
   assert.ok(P.dailyDone(d, D));
   assert.ok(P.stageComplete(d.v3.trail));

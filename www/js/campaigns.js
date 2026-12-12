@@ -3,19 +3,21 @@
 // and never mutates it.
 import { chapterName, LEVELS_PER_CHAPTER } from './levels.js';
 
-export const CAMPAIGNS = { mahjong: 2000, spin: 200, glow: 200, sum: 200, ink: 200, odd: 200, nextup: 200, zen: 100 };
+export const CAMPAIGNS = { mahjong: 2000, spin: 200, glow: 200, vine: 200, sum: 200, ink: 200, drift: 200, stones: 200, odd: 200, twin: 200, nextup: 200, zen: 100 };
 export const STAGE = 10;
 export const STAGE_NAMES = ['Seed', 'Sprout', 'Shoot', 'Leaf', 'Stem', 'Bud', 'Bloom', 'Petal', 'Dew', 'Meadow',
   'Grove', 'Orchard', 'Canopy', 'Brook', 'Ridge', 'Summit', 'Aurora', 'Comet', 'Zenith', "Master's Garden"];
-// Average seconds per level including retries and screens (section 5.2).
-export const AVG_SECONDS = { mahjong: 583, spin: 65, glow: 86, sum: 85, ink: 51, odd: 59, nextup: 88, zen: 450 };
+// Average seconds per level including retries and screens (section 5.2; re-measured for 3.3.0 with
+// tools/time-estimate.mjs).
+export const AVG_SECONDS = { mahjong: 601, spin: 69, glow: 91, vine: 88, sum: 86, ink: 56, drift: 83, stones: 89, odd: 60, twin: 63, nextup: 89, zen: 482 };
 
 // Display order of the Journey screen, and player-facing names.
-export const CAMPAIGN_IDS = ['mahjong', 'spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'zen'];
-export const FOCUS_IDS = ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup'];
+export const CAMPAIGN_IDS = ['mahjong', 'spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup', 'zen'];
+export const FOCUS_IDS = ['spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup'];
 export const NAMES = {
   mahjong: 'Mahjong Solitaire', spin: 'Spin Hunt', glow: 'Glow Grid', sum: 'Sum Sprint', ink: 'Ink Clash',
   odd: 'Odd Bloom', nextup: 'Next Up', zen: 'Zen Hunt',
+  vine: 'Word Vine', drift: 'Letter Drift', stones: 'Stepping Stones', twin: 'Twin Turn',
 };
 export const CHAPTER = LEVELS_PER_CHAPTER; // Mahjong: 20 levels (2 stages) per chapter
 export const JOURNEY_CHAPTERS = 20; // Mahjong: 20 chapters (400 levels) per Journey
@@ -24,7 +26,7 @@ export const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X
 const fmt = (n) => Number(n).toLocaleString('en-US');
 const total = (id) => CAMPAIGNS[id] || 0;
 
-// → { levels: 3300, stages: 330, focusLevels: 1200, focusStages: 120 }
+// → { levels: 4100, stages: 410, focusLevels: 2000, focusStages: 200 }
 export function totals() {
   const levels = CAMPAIGN_IDS.reduce((a, id) => a + total(id), 0);
   const focusLevels = FOCUS_IDS.reduce((a, id) => a + total(id), 0);
@@ -113,7 +115,7 @@ export function campaignProgress(data, id) {
   };
 }
 
-// → { cleared, total: 3300, stagesDone, stages: 330, frac }   (endless levels never count)
+// → { cleared, total: 4100, stagesDone, stages: 410, frac }   (endless levels never count)
 export function overall(data) {
   let cleared = 0, stagesDone = 0;
   for (const id of CAMPAIGN_IDS) {

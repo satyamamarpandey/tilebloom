@@ -12,18 +12,19 @@ function fresh() {
 const fill = (from, to, s) => Object.fromEntries(Array.from({ length: to - from + 1 }, (_, i) => [from + i, s]));
 
 test('constants match the spec', () => {
-  assert.deepEqual(C.CAMPAIGNS, { mahjong: 2000, spin: 200, glow: 200, sum: 200, ink: 200, odd: 200, nextup: 200, zen: 100 });
+  assert.deepEqual(C.CAMPAIGNS, { mahjong: 2000, spin: 200, glow: 200, vine: 200, sum: 200, ink: 200, drift: 200, stones: 200, odd: 200, twin: 200, nextup: 200, zen: 100 });
   assert.equal(C.STAGE, 10);
   assert.equal(C.STAGE_NAMES.length, 20);
   assert.equal(C.STAGE_NAMES[19], "Master's Garden");
-  assert.deepEqual(C.AVG_SECONDS, { mahjong: 583, spin: 65, glow: 86, sum: 85, ink: 51, odd: 59, nextup: 88, zen: 450 });
-  assert.deepEqual(C.CAMPAIGN_IDS, ['mahjong', 'spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'zen']);
+  assert.deepEqual(C.AVG_SECONDS, { mahjong: 601, spin: 69, glow: 91, vine: 88, sum: 86, ink: 56, drift: 83, stones: 89, odd: 60, twin: 63, nextup: 89, zen: 482 });
+  assert.deepEqual(C.CAMPAIGN_IDS, ['mahjong', 'spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup', 'zen']);
+  assert.deepEqual(C.FOCUS_IDS, ['spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup']);
 });
 
-test('totals: 3,300 levels in 330 stages', () => {
-  assert.deepEqual(C.totals(), { levels: 3300, stages: 330, focusLevels: 1200, focusStages: 120 });
-  // the whole journey is about 360 hours (section 5.2)
-  assert.equal(Math.round(C.totalSeconds() / 3600 / 10) * 10, 360);
+test('totals: 4,100 levels in 410 stages', () => {
+  assert.deepEqual(C.totals(), { levels: 4100, stages: 410, focusLevels: 2000, focusStages: 200 });
+  // the whole journey is about 390 hours (section 5.2; 3.3.0 with ten brain games)
+  assert.equal(Math.round(C.totalSeconds() / 3600 / 10) * 10, 390);
 });
 
 test('stage maths for focus games', () => {
@@ -134,9 +135,9 @@ test('stageStars: complete when the boss has a star, perfect at 30 / 30', () => 
   assert.equal(C.stageStars(d, 'zen', 1).complete, false);
 });
 
-test('overall sums the eight campaigns and never exceeds 3,300', () => {
+test('overall sums the twelve campaigns and never exceeds 4,100', () => {
   const d = fresh();
-  assert.deepEqual(C.overall(d), { cleared: 0, total: 3300, stagesDone: 0, stages: 330, frac: 0 });
+  assert.deepEqual(C.overall(d), { cleared: 0, total: 4100, stagesDone: 0, stages: 410, frac: 0 });
   d.level = 101; d.stars = fill(1, 100, 2);
   d.games.spin.level = 34; d.games.spin.stars = fill(1, 33, 1);
   d.hunt.level = 5;
@@ -147,8 +148,8 @@ test('overall sums the eight campaigns and never exceeds 3,300', () => {
   d.level = 5000; d.stars = fill(1, 5000, 3); d.hunt.level = 999;
   for (const id of C.FOCUS_IDS) { d.games[id].level = 900; d.games[id].stars = fill(1, 900, 3); }
   const e = C.overall(d);
-  assert.equal(e.cleared, 3300);
-  assert.equal(e.stagesDone, 330);
+  assert.equal(e.cleared, 4100);
+  assert.equal(e.stagesDone, 410);
   assert.equal(e.frac, 1);
 });
 
@@ -163,11 +164,11 @@ test('time left and formatLeft boundaries', () => {
   assert.equal(C.formatLeft(7200), 'about 2 h left');
   assert.equal(C.formatLeft(12600), 'about 3.5 h left');
   const d = fresh();
-  assert.equal(C.secondsLeft(d, 'spin'), 200 * 65);
+  assert.equal(C.secondsLeft(d, 'spin'), 200 * 69);
   d.games.spin.level = 201;
   assert.equal(C.secondsLeft(d, 'spin'), 0);
   assert.equal(C.formatLeft(C.secondsLeft(d, 'spin')), '');
-  assert.equal(C.formatLeft(C.secondsLeft(fresh(), 'mahjong')), 'about 324 h left');
+  assert.equal(C.formatLeft(C.secondsLeft(fresh(), 'mahjong')), 'about 334 h left');
 });
 
 test('labels', () => {

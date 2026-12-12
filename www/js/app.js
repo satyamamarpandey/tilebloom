@@ -766,7 +766,7 @@ $('#theme-swatches').addEventListener('click', (e) => {
 });
 $('#btn-reset').onclick = () => modal({
   title: 'Reset all progress?', body: 'Levels, stars, stats and best times will be erased.',
-  actions: [['Erase everything', () => { const s = reset(); Object.assign(data, s); progress.backfill(data); meta.migrate(data); meta.migrateTrail(data); save(); applySettings(); show('home'); toast('Progress reset'); }, true], ['Cancel']],
+  actions: [['Erase everything', () => { const s = reset(); Object.assign(data, s); progress.backfill(data); meta.migrate(data); meta.migrateTrail(data); meta.migrateUnlocks(data); save(); applySettings(); show('home'); toast('Progress reset'); }, true], ['Cancel']],
 });
 
 function confirmLeaveSaved(go) {
@@ -835,6 +835,7 @@ fillIcons(document);
 progress.backfill(data);
 meta.migrate(data);
 meta.migrateTrail(data);
+meta.migrateUnlocks(data);
 save();
 shell.init({ data, save, show, confetti, toast, sfx, buzz, current: () => current, showGmap, applySettings, playMahjong: () => $('#btn-play').click() });
 hub.init({ data, save, show, toast, openIntro: shell.openIntro, startWorkout: shell.startWorkout });

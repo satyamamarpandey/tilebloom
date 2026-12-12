@@ -51,20 +51,32 @@ export const SKILLS = [
   { key: 'speed', name: 'Speed', icon: 'bolt' },
   { key: 'flex', name: 'Flexibility', icon: 'swap' },
   { key: 'logic', name: 'Logic', icon: 'nodes' },
+  { key: 'words', name: 'Words', icon: 'text' },
 ];
-// order matters for workout tie-breaks
+// Order matters for workout tie-breaks and for which new game comes first (DESIGN-v3.3 §4.2).
+// `stage`: Mind Trail stages finished before the game unlocks. `plv`: the 3.2 player-level rule,
+// kept only for migrating old saves (new games have none).
 export const GAME_META = [
-  { id: 'spin', name: 'Spin Hunt', skill: 'attention', plv: 1 },
-  { id: 'glow', name: 'Glow Grid', skill: 'memory', plv: 1 },
-  { id: 'sum', name: 'Sum Sprint', skill: 'speed', plv: 1 },
-  { id: 'ink', name: 'Ink Clash', skill: 'flex', plv: 2 },
-  { id: 'odd', name: 'Odd Bloom', skill: 'attention', plv: 3 },
-  { id: 'nextup', name: 'Next Up', skill: 'logic', plv: 4 },
+  { id: 'spin', name: 'Spin Hunt', skill: 'attention', stage: 0, plv: 1 },
+  { id: 'glow', name: 'Glow Grid', skill: 'memory', stage: 0, plv: 1 },
+  { id: 'vine', name: 'Word Vine', skill: 'words', stage: 0 },
+  { id: 'sum', name: 'Sum Sprint', skill: 'speed', stage: 1, plv: 1 },
+  { id: 'ink', name: 'Ink Clash', skill: 'flex', stage: 2, plv: 2 },
+  { id: 'drift', name: 'Letter Drift', skill: 'words', stage: 3 },
+  { id: 'stones', name: 'Stepping Stones', skill: 'memory', stage: 5 },
+  { id: 'odd', name: 'Odd Bloom', skill: 'attention', stage: 7, plv: 3 },
+  { id: 'twin', name: 'Twin Turn', skill: 'logic', stage: 9 },
+  { id: 'nextup', name: 'Next Up', skill: 'logic', stage: 12, plv: 4 },
 ];
+export const STARTERS = GAME_META.filter((g) => g.stage === 0).map((g) => g.id);
 export const ALL_GAME_IDS = [...GAME_META.map((g) => g.id), 'mahjong'];
 const META = Object.fromEntries(GAME_META.map((g) => [g.id, g]));
-META.mahjong = { id: 'mahjong', name: 'Mahjong', skill: 'logic', plv: 1 };
+META.mahjong = { id: 'mahjong', name: 'Mahjong', skill: 'logic', stage: 0, plv: 1 };
 export const gameMeta = (id) => META[id];
+// A skill's rating is the mean of its best K game ratings, K = how many games it had in 3.2, so
+// adding a game to a skill can only raise it (DESIGN-v3.3 §5.1).
+export const SKILL_K = { attention: 2, memory: 1, speed: 1, flex: 1, logic: 2, words: 1 };
+export const FOCUS_BEST = 5; // Focus Score: mean of the best five of the six skills
 
 export function freshGame() { return { level: 1, stars: {}, best: {}, plays: 0, top: [] }; }
 export function ensureGames(data) {
@@ -94,14 +106,60 @@ export function rankTitle(L) {
 // ---------------------------------------------------------------- unlocks
 export const THEME_PLV = { jade: 1, night: 1, lavender: 5, sunset: 7, ocean: 9, sakura: 12, ink: 15, gold: 20 };
 const THEME_NAMES = { lavender: 'Lavender', sunset: 'Sunset', ocean: 'Ocean', sakura: 'Sakura', ink: 'Ink & Paper', gold: 'Imperial Gold' };
-export const UNLOCKS = [
-  ...GAME_META.filter((g) => g.plv > 1).map((g) => ({ plv: g.plv, kind: 'game', id: g.id, label: g.name })),
-  ...Object.entries(THEME_PLV).filter(([, v]) => v > 1).map(([id, plv]) => ({ plv, kind: 'theme', id, label: `${THEME_NAMES[id]} theme` })),
-].sort((a, b) => a.plv - b.plv);
+// Themes unlock by player level; games by Mind Trail stages (DESIGN-v3.3 §4.2).
+export const UNLOCKS = Object.entries(THEME_PLV).filter(([, v]) => v > 1)
+  .map(([id, plv]) => ({ plv, kind: 'theme', id, label: `${THEME_NAMES[id]} theme` }))
+  .sort((a, b) => a.plv - b.plv);
 
+// Stages finished so far (derived from the trail; no counter of its own).
+export function stagesDone(data) {
+  const t = data && data.v3 && data.v3.trail;
+  if (!t || !(t.stage >= 1)) return 0;
+  return t.stage - 1 + (stageComplete(t) ? 1 : 0);
+}
+// The owned list a save would get from the migration rule (starters, the 3.2 player-level rule,
+// anything played, anything stage-earned). Used when data.v3.owned is not set yet.
+export function ownedFor(data) {
+  const L = playerLevel((data && data.xp) || 0).level;
+  const done = stagesDone(data);
+  const games = (data && data.games) || {};
+  // the 3.2 player-level rule only counts for a save that was played before (a new player starts
+  // with the three starters; Sum Sprint is the stage 1 reward)
+  const old = ((data && data.xp) || 0) > 0 || Object.values(games).some((g) => g && g.plays > 0) || done > 0;
+  return GAME_META.filter((g) => g.stage === 0 || (old && g.plv && L >= g.plv) || ((games[g.id] || {}).plays > 0) || g.stage <= done).map((g) => g.id);
+}
+const ownedList = (data) => (data && data.v3 && Array.isArray(data.v3.owned) ? data.v3.owned : ownedFor(data));
 export function isUnlocked(id, data) {
   const m = META[id];
-  return !m || playerLevel(data.xp).level >= m.plv;
+  if (!m || id === 'mahjong') return true;
+  return ownedList(data).includes(id);
+}
+// Runs once per save (owned null): never removes a game an existing player has. Returns owned.
+export function migrateUnlocks(data) {
+  data.v3 = data.v3 && typeof data.v3 === 'object' ? data.v3 : {};
+  if (!Array.isArray(data.v3.owned)) data.v3.owned = ownedFor(data);
+  grantUnlocks(data);
+  return data.v3.owned;
+}
+// Adds every game whose stage is reached. Returns the newly added games [{ id, label, kind: 'game' }].
+export function grantUnlocks(data) {
+  data.v3 = data.v3 && typeof data.v3 === 'object' ? data.v3 : {};
+  if (!Array.isArray(data.v3.owned)) data.v3.owned = ownedFor(data);
+  const owned = data.v3.owned;
+  const done = stagesDone(data);
+  const added = [];
+  for (const g of GAME_META) {
+    if (g.stage <= done && !owned.includes(g.id)) { owned.push(g.id); added.push({ kind: 'game', id: g.id, label: g.name }); }
+  }
+  return added;
+}
+// The next game a stage will unlock: { id, name, stage, left } (left = stages still to finish).
+export function nextGameUnlock(data) {
+  const owned = ownedList(data);
+  const g = GAME_META.find((m) => !owned.includes(m.id));
+  if (!g) return null;
+  const done = stagesDone(data);
+  return { id: g.id, name: g.name, stage: g.stage, left: Math.max(1, g.stage - done) };
 }
 export function unlocksBetween(fromL, toL) { return UNLOCKS.filter((u) => u.plv > fromL && u.plv <= toL); }
 export function nextUnlock(L) {
@@ -135,14 +193,20 @@ export function skills(data) {
   const out = {};
   for (const s of SKILLS) {
     const ids = ALL_GAME_IDS.filter((id) => META[id].skill === s.key);
-    out[s.key] = Math.round(ids.reduce((sum, id) => sum + rating(games[id]), 0) / ids.length);
+    const K = SKILL_K[s.key] || ids.length;
+    const best = ids.map((id) => rating(games[id])).sort((a, b) => b - a).slice(0, K);
+    while (best.length < K) best.push(0);
+    out[s.key] = Math.round(best.reduce((a, b) => a + b, 0) / K);
   }
   return out;
 }
 export function focus(data) {
   const s = skills(data);
-  return Math.round(SKILLS.reduce((sum, k) => sum + s[k.key], 0) / SKILLS.length);
+  const best = SKILLS.map((k) => s[k.key]).sort((a, b) => b - a).slice(0, FOCUS_BEST);
+  return Math.round(best.reduce((a, b) => a + b, 0) / FOCUS_BEST);
 }
+
+const SKILL_ORDER = ['attention', 'memory', 'speed', 'flex', 'logic', 'words'];
 
 // ---------------------------------------------------------------- dates / streak
 let todayFn = () => todayKey();
@@ -198,7 +262,7 @@ export function planWorkout(data, D = today()) {
   ensureGames(data);
   const eligible = GAME_META.filter((g) => isUnlocked(g.id, data));
   const sk = skills(data);
-  const skillOrder = ['attention', 'memory', 'speed', 'flex', 'logic'];
+  const skillOrder = SKILL_ORDER;
   const weakest = eligible.slice().sort((a, b) =>
     sk[a.skill] - sk[b.skill] || skillOrder.indexOf(a.skill) - skillOrder.indexOf(b.skill)
     || GAME_META.indexOf(a) - GAME_META.indexOf(b))[0];
@@ -323,29 +387,41 @@ export function ensureTrail(data) {
   }
   return data.v3.trail;
 }
-const SKILL_ORDER = ['attention', 'memory', 'speed', 'flex', 'logic'];
+
 // Fills trail.slots when null (§3.2): unlocked games not in the previous stage, weakest skill first
 // (ties by a shuffle seeded with the stage number), distinct skills preferred, topped up from the
 // previous stage when fewer than three are fresh.
+// 3.3 (§4.3): stage 1 is always Spin Hunt, Glow Grid, Word Vine; an unlocked game never played yet
+// takes slot 1 (one per stage, earliest in GAME_META order), the other slots skip unplayed games.
+export const FIRST_STAGE = ['spin', 'glow', 'vine'];
 export function planStage(data) {
   const trail = ensureTrail(data);
   if (trail.slots) return trail;
   ensureGames(data);
   const eligible = GAME_META.filter((g) => isUnlocked(g.id, data));
+  const slot = (g) => ({ game: g.id, level: data.games[g.id].level, done: false, stars: 0, score: 0 });
+  if (trail.stage === 1 && FIRST_STAGE.every((id) => isUnlocked(id, data)) && FIRST_STAGE.every((id) => !data.games[id].plays)) {
+    trail.slots = FIRST_STAGE.map((id) => slot(META[id]));
+    return trail;
+  }
   const sk = skills(data);
   const rng = mulberry32(hashString('trail-' + trail.stage));
   const prev = new Set(trail.prev || []);
-  const fresh = shuffle(eligible.filter((g) => !prev.has(g.id)), rng)
+  const unplayed = eligible.filter((g) => !data.games[g.id].plays);
+  const first = unplayed[0] || null;
+  const pool = eligible.filter((g) => !unplayed.includes(g));
+  const fresh = shuffle(pool.filter((g) => !prev.has(g.id)), rng)
     .map((g, i) => ({ g, i }))
     .sort((a, b) => sk[a.g.skill] - sk[b.g.skill] || a.i - b.i)
     .map((x) => x.g);
-  const chosen = [];
+  const chosen = first ? [first] : [];
   for (const g of fresh) if (chosen.length < 3 && !chosen.some((c) => c.skill === g.skill)) chosen.push(g);
   for (const g of fresh) if (chosen.length < 3 && !chosen.includes(g)) chosen.push(g);
   if (chosen.length < 3) {
-    for (const g of shuffle(eligible.filter((g) => prev.has(g.id)), rng)) if (chosen.length < 3 && !chosen.includes(g)) chosen.push(g);
+    for (const g of shuffle(pool.filter((g) => prev.has(g.id)), rng)) if (chosen.length < 3 && !chosen.includes(g)) chosen.push(g);
   }
-  trail.slots = chosen.map((g) => ({ game: g.id, level: data.games[g.id].level, done: false, stars: 0, score: 0 }));
+  if (chosen.length < 3) for (const g of unplayed) if (chosen.length < 3 && !chosen.includes(g)) chosen.push(g);
+  trail.slots = chosen.map(slot);
   return trail;
 }
 export const stageDone = (trail) => (trail && trail.slots ? workoutDoneCount(trail) : 0);
@@ -358,6 +434,7 @@ export function tickStage(data, i, summary = {}, D = today()) {
   const trail = ensureTrail(data);
   const s = trail.slots && trail.slots[i];
   if (!s) return null;
+  if (!Array.isArray(data.v3.owned)) data.v3.owned = ownedFor(data); // before the stage counts as done
   s.done = true;
   s.stars = Math.max(s.stars || 0, summary.stars || 0);
   s.score = Math.max(s.score || 0, summary.score || 0);
@@ -377,8 +454,9 @@ export function tickStage(data, i, summary = {}, D = today()) {
     xp = 15;
   }
   const lv = addXp(data, xp);
+  const games = grantUnlocks(data);
   logFocus(data, D);
-  return { stage: trail.stage, daily, streak, milestone, xp, levelUp: lv.after > lv.before ? lv.after : 0, unlocked: lv.unlocked };
+  return { stage: trail.stage, daily, streak, milestone, xp, levelUp: lv.after > lv.before ? lv.after : 0, unlocked: lv.unlocked, games };
 }
 // Moves on to the next stage (only when the current one is complete) and plans it.
 export function advanceStage(data) {
