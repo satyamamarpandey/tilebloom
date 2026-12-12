@@ -1,4 +1,5 @@
-// WP4 acceptance: daily quests, trophies, badge toasts (DESIGN-v3 §11 WP4).
+// Trophies and badge toasts (DESIGN-v3 §11 WP4; DESIGN-v4 §3.4: a strip on Me, All trophies,
+// retired trophies under Classic; quests are gone).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { serve, launch, open } from './harness.mjs';
@@ -29,41 +30,33 @@ async function playTrials(page) {
   await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
 }
 async function passSum(page) {
-  await page.evaluate(() => { const T = window.__tilebloom; T.startGame('sum', 1); T.shell.begin(); });
+  await page.evaluate(() => { const T = window.__tilebloom; T.data.v3.trail = { stage: 2, slots: null, prev: [], bonus: false }; T.progress.grantUnlocks(T.data); T.startGame('sum', 1); T.howto.close(true); T.shell.begin(); });
   await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
   await playTrials(page);
 }
 
-test('fresh Progress tab shows three quest rows and the week line', async () => {
+test('Me: no quests; streak calendar and week line; trophy strip with the active count', async () => {
   const page = await open(browser, srv.url);
-  assert.equal(await page.isVisible('#quests'), false, 'quests left Home (3.2)');
   await page.click('#btn-stats');
   await page.waitForSelector('#stats:not(.hidden)');
-  for (let i = 0; i < 3; i++) assert.ok(await page.isVisible(`#quest-${i}`), `quest-${i}`);
-  assert.equal(await page.locator('#quests .quest').count(), 3);
-  assert.match(await page.textContent('#quest-0'), /Mind Trail/);
-  assert.match(await page.textContent('#quests'), /0 \/ 3/);
+  assert.equal(await page.locator('#quests, .quest').count(), 0);
   assert.equal(await page.locator('#st-streak #streak-cal .day').count(), 35);
   assert.match(await page.textContent('#st-week'), /This week: 0 of 5 days/);
+  assert.ok(await page.isVisible('#me-trophies'));
+  assert.equal((await page.textContent('#me-trophy-count')).trim(), '0 / 36');
   assert.ok(await page.isHidden('#tabbar .tab-dot'));
   noErrors(page);
   await page.context().close();
 });
 
-test('3-star Sum Sprint pass completes a forced quest, pays 25 XP, shows chips; toasts never block #r-next', async () => {
+test('a 3-star Math Rush pass shows the badge chip; toasts never block #r-next', async () => {
   const page = await open(browser, srv.url);
-  await page.evaluate(() => { window.__tilebloom.quests.__setPlan(['workout', 'three1', 'zen1']); window.__tilebloom.show('stats'); });
-  assert.match(await page.textContent('#quest-1'), /3-star/);
-  assert.equal(await page.getAttribute('#quest-1', 'class'), 'quest well');
-  const xp0 = await page.evaluate(() => window.__tilebloom.data.xp);
   await passSum(page);
-  const r = await page.evaluate(() => ({ xp: window.__tilebloom.data.xp, sum: window.__tilebloom.shell.state.summary }));
-  assert.equal(r.sum.stars, 3, 'played for 3 stars');
-  assert.equal(r.xp - xp0, r.sum.xp + 25);
-  assert.match(await page.textContent('#r-badges'), /Quest/);
+  const r = await page.evaluate(() => window.__tilebloom.shell.state.summary);
+  assert.equal(r.stars, 3, 'played for 3 stars');
   assert.match(await page.textContent('#r-badges'), /First Bloom/);
+  assert.doesNotMatch(await page.textContent('#r-badges'), /Quest/);
   assert.ok(await page.isVisible('#r-badges'));
-  // a badge toast is visible over the results screen and does not intercept the tap
   assert.ok(await page.locator('#toasts .toast-badge').count() >= 1);
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#toasts')).pointerEvents), 'none');
   const hit = await page.evaluate(() => {
@@ -73,32 +66,33 @@ test('3-star Sum Sprint pass completes a forced quest, pays 25 XP, shows chips; 
   });
   assert.ok(hit, '#r-next is the element under its centre');
   await page.click('#r-next', { timeout: 2000 });
-  await page.waitForSelector('#intro:not(.hidden)');
-  await page.evaluate(() => window.__tilebloom.show('stats'));
-  assert.match(await page.getAttribute('#quest-1', 'class'), /\bdone\b/);
-  assert.match(await page.textContent('#quest-1'), /\+25 XP/);
-  assert.match(await page.textContent('#quests'), /1 \/ 3/);
+  await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id));
   const v3 = await page.evaluate(() => window.__tilebloom.data.v3);
   assert.equal(v3.sessions, 1);
   assert.equal(v3.playDays, 1);
-  assert.equal(v3.counters.questsDone, 1);
   noErrors(page);
   await page.context().close();
 });
 
-test('trophies: first pass earns first-clear, 40 tiles, tab dot before the visit and not after', async () => {
+test('trophies: first pass earns first-clear, 36 tiles, Me dot before the visit and not after', async () => {
   const page = await open(browser, srv.url);
   await passSum(page);
   await page.click('#r-home');
   await page.waitForSelector('#home:not(.hidden)');
   assert.ok(await page.isVisible('#tabbar .tab-dot'), 'dot before the visit');
-  await page.click('#tab-trophies');
+  await page.click('#btn-stats');
+  await page.waitForSelector('#stats:not(.hidden)');
+  const earned = +(await page.textContent('#me-trophy-count')).trim().split(' / ')[0];
+  assert.ok(earned >= 1, `${earned} earned`);
+  assert.equal(await page.locator('#me-trophies .mt-medal').count(), Math.min(4, earned), 'the strip shows the latest earned trophies');
+  await page.click('#me-all-trophies');
   await page.waitForSelector('#trophies:not(.hidden)');
-  assert.equal(await page.locator('#trophy-grid .trophy').count(), 40);
+  assert.equal(await page.locator('#trophy-grid .trophy').count(), 36);
+  assert.equal(await page.locator('.t-classic').count(), 0, 'no Classic section without retired trophies');
   assert.match(await page.getAttribute('.trophy[data-ach="first-clear"]', 'class'), /\bearned\b/);
   assert.match(await page.getAttribute('.trophy[data-ach="streak-3"]', 'class'), /\blocked\b/);
   assert.match(await page.textContent('.trophy[data-ach="stars-50"]'), /3 \/ 50/);
-  assert.match(await page.textContent('#trophy-count'), /^\d+ of 40$/);
+  assert.match(await page.textContent('#trophy-count'), /^\d+ of 36$/);
   assert.ok(await page.isHidden('#tabbar .tab-dot'), 'dot cleared after the visit');
   // the tile opens a sheet with the description
   await page.click('.trophy[data-ach="streak-7"]');
@@ -106,6 +100,8 @@ test('trophies: first pass earns first-clear, 40 tiles, tab dot before the visit
   assert.equal(await page.textContent('#m-title'), 'One Week');
   assert.match(await page.textContent('#m-body'), /7-day/);
   await page.locator('#m-actions .btn').first().click();
+  await page.click('#trophies-back');
+  await page.waitForSelector('#stats:not(.hidden)');
   await page.click('#tab-home');
   await page.waitForSelector('#home:not(.hidden)');
   assert.ok(await page.isHidden('#tabbar .tab-dot'));
@@ -117,7 +113,7 @@ test('trophies: first pass earns first-clear, 40 tiles, tab dot before the visit
   await page.context().close();
 });
 
-test('veteran save: silent badges on migration (no toasts), dot shown; records filled on stats', async () => {
+test('veteran save: silent badges on migration (no toasts), Me dot shown; records filled; no Mahjong trophies granted', async () => {
   const ctxPage = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await ctxPage.newPage();
   page.errors = [];
@@ -125,21 +121,22 @@ test('veteran save: silent badges on migration (no toasts), dot shown; records f
   await page.addInitScript(() => {
     if (localStorage.getItem('tilebloom.v1')) return;
     const stars = {}; for (let n = 1; n <= 30; n++) stars[n] = 3;
-    localStorage.setItem('tilebloom.v1', JSON.stringify({ tutorialDone: true, level: 31, stars, xp: 3000, best: { turtle: 312 },
+    const g = { level: 31, stars, best: {}, plays: 33, top: [] };
+    localStorage.setItem('tilebloom.v1', JSON.stringify({ tutorialDone: true, level: 31, stars, xp: 3000, best: { turtle: 312 }, games: { glow: g },
       streak: { count: 3, best: 9, last: null, freezes: 0, days: {} } }));
   });
   await page.goto(srv.url);
   await page.waitForSelector('#home:not(.hidden)');
   const v3 = await page.evaluate(() => window.__tilebloom.data.v3);
   assert.ok(v3.firstDay && v3.onboarded);
-  for (const id of ['mj-20', 'streak-7', 'first-clear', 'perfect-stage']) assert.ok(v3.ach[id], id);
+  for (const id of ['streak-7', 'first-clear', 'perfect-stage']) assert.ok(v3.ach[id], id);
+  assert.equal(v3.ach['mj-20'], undefined, 'retired trophies are never granted');
   assert.equal(await page.locator('#toasts > *').count(), 0, 'no toasts for retroactive badges');
   assert.ok(await page.isVisible('#tabbar .tab-dot'));
   await page.click('#btn-stats');
   await page.waitForSelector('#stats:not(.hidden)');
   const rec = await page.textContent('#records');
   assert.match(rec, /Best streak\s*9 days/);
-  assert.match(rec, /5:12/);
   assert.deepEqual(page.errors, []);
   await ctxPage.close();
 });
