@@ -1,7 +1,7 @@
-// End-to-end tests for the v2 focus games, hub, Mind Trail, streak and stats (DESIGN-v2 §7.5, v3.2).
+// End-to-end tests for the brain games, Home, stages, streak and the Me screen (DESIGN-v4 §8.3).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, open, DEVICES } from './harness.mjs';
+import { serve, launch, open, openAt, DEVICES, FRESH, playLock, unlockAll } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -14,13 +14,14 @@ const dbg = (page, expr, arg) => page.evaluate(([e, a]) => {
   return d ? new Function('d', 'a', `return (${e})`)(d, a) : null;
 }, [expr, arg]);
 
-async function begin(page, id, level, { unlockAll = true } = {}) {
-  await page.evaluate(([id, level, u]) => {
+async function begin(page, id, level, { all = true } = {}) {
+  if (all) await unlockAll(page);
+  await page.evaluate(([id, level]) => {
     const T = window.__tilebloom;
-    if (u) T.data.xp = Math.max(T.data.xp, 2000);
     T.startGame(id, level);
+    T.howto.close(true);
     T.shell.begin();
-  }, [id, level, unlockAll]);
+  }, [id, level]);
   await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
 }
 async function waitResults(page) {
@@ -71,18 +72,7 @@ async function playGlow(page) {
   }
   await waitResults(page);
 }
-async function playVine(page) {
-  const answer = await dbg(page, 'd.answer()');
-  for (let i = 0; i < answer.length; i++) {
-    if ((await page.evaluate((i) => window.__tilebloom.shell.state.handle.debug.slotEl(i).textContent.trim(), i))) continue;
-    const box = await page.locator(`#p-stage .vine-key[data-k="${answer[i]}"]`).boundingBox();
-    await tapAt(page, box.x + box.width / 2, box.y + box.height / 2);
-    await page.waitForTimeout(40);
-  }
-  const box = await page.locator('#p-stage .vine-check').boundingBox();
-  await tapAt(page, box.x + box.width / 2, box.y + box.height / 2);
-  await waitResults(page);
-}
+const playVine = playLock;
 async function playStones(page) {
   for (let guard = 0; guard < 400 && (await phase(page)) === 'play'; guard++) {
     if ((await dbg(page, 'd.phase()')) === 'recall') {
@@ -99,28 +89,46 @@ async function playStones(page) {
 const PLAY = { spin: playSpin, glow: playGlow, sum: playTrials, ink: playTrials, odd: playTrials, nextup: playTrials,
   vine: playVine, drift: playTrials, stones: playStones, twin: playTrials };
 
-test('hub renders; Mahjong play button is in the first viewport on a small phone', async () => {
-  const page = await open(browser, srv.url, 'Galaxy S9+ (small)');
-  for (const id of ['#workout-card', '#mahjong-card', '#more-card']) assert.ok(await page.isVisible(id), id);
-  for (const id of ['#hub-focus', '#game-grid', '#card-spin', '#hub-level', '#quests']) assert.equal(await page.isVisible(id), false, id);
-  const box = await page.locator('#btn-play').boundingBox();
-  assert.ok(box.y + box.height <= 658, `btn-play bottom ${box.y + box.height}`);
-  assert.match(await page.textContent('#btn-play'), /Level 1/);
-  // locked games are listed in Journey (the map button on the Mind Trail card goes there)
-  await page.click('#btn-trail-games');
-  await page.waitForSelector('#journey:not(.hidden)');
-  assert.match(await page.textContent('#jc-nextup'), /Finish Mind Trail stage 12 to unlock/);
+for (const [w, h] of [[320, 568], [360, 800]]) {
+  test(`Home at ${w}×${h}: Play and the first row of game cards in the first viewport`, async () => {
+    const page = await openAt(browser, srv.url, [w, h], FRESH);
+    const b = await page.locator('#btn-workout').boundingBox();
+    assert.ok(b.y + b.height <= h, `Play bottom ${b.y + b.height}`);
+    assert.ok(b.height >= 63.5, `Play height ${b.height}`);
+    assert.equal((await page.textContent('#bw-l1')).trim(), 'Play');
+    const cards = await page.locator('#game-grid .gcard').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; }));
+    assert.equal(cards.length, 10);
+    const row1 = cards.filter((c) => Math.abs(c.top - cards[0].top) < 2);
+    assert.ok(row1.length >= 2 && row1.every((c) => c.bottom <= h - 56 + 1), `first row above the tab bar: ${JSON.stringify(row1)}`);
+    for (const id of ['#hub-streak', '#btn-settings', '#tab-home', '#btn-stats']) assert.ok(await page.isVisible(id), id);
+    assert.equal(await page.locator('#tabbar .tab').count(), 2);
+    noErrors(page);
+    await page.context().close();
+  });
+}
+
+test('Home: owned games first, locked cards show "Stage N" and explain themselves on tap', async () => {
+  const page = await open(browser, srv.url);
+  const ids = await page.locator('#game-grid .gcard').evaluateAll((els) => els.map((e) => e.dataset.game));
+  assert.deepEqual(ids.slice(0, 3), ['spin', 'glow', 'vine']);
+  assert.equal(await page.locator('#game-grid .gcard.locked').count(), 7);
+  assert.match(await page.textContent('.gcard[data-game="sum"]'), /Stage 1/);
+  assert.match(await page.textContent('.gcard[data-game="nextup"]'), /Stage 12/);
+  await page.click('.gcard[data-game="ink"]');
+  await page.waitForFunction(() => /Finish stage 2 to unlock Ink Clash/.test(document.body.innerText));
+  assert.ok(await page.isVisible('#home'), 'stays on Home');
+  // an owned card opens its game
+  await page.click('.gcard[data-game="glow"]');
+  await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id));
   noErrors(page);
   await page.context().close();
 });
 
-test('Spin Hunt: start from the Journey map, a slip costs 2 s, pass unlocks level 2', async () => {
+test('Spin Hunt: start from its Home card, a slip costs 2 s, pass unlocks level 2', async () => {
   const page = await open(browser, srv.url);
-  await page.click('#tab-journey');
-  await page.click('#jc-spin .jc-open');
-  await page.waitForSelector('#gmap:not(.hidden)');
-  await page.click('#gmap-list [data-glevel="1"]');
+  await page.click('.gcard[data-game="spin"]');
   await page.waitForSelector('#intro:not(.hidden)');
+  await page.evaluate(() => window.__tilebloom.howto.close(true));
   assert.match(await page.textContent('#intro-level'), /Level 1/);
   await page.click('#intro-start');
   await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play', null, { timeout: 5000 });
@@ -138,8 +146,7 @@ test('Spin Hunt: start from the Journey map, a slip costs 2 s, pass unlocks leve
   assert.equal(d.games.spin.level, 2);
   assert.ok(d.xp > 0);
   await page.click('#r-next');
-  await page.waitForSelector('#intro:not(.hidden)');
-  assert.match(await page.textContent('#intro-level'), /Level 2/);
+  await page.waitForFunction(() => window.__tilebloom.shell.state.level === 2 && ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id));
   noErrors(page);
   await page.context().close();
 });
@@ -222,35 +229,36 @@ test('Glow Grid: recalling every pattern gives 3 stars', async () => {
   await page.context().close();
 });
 
-// Mind Trail (DESIGN-v3.2 §3): a stage is three games; "Next stage" goes straight on; the first
+// Stages (DESIGN-v4 §3.2, §3.5): a stage is three games; "Next: <game>" goes straight on; the first
 // stage of a day extends the streak, later ones do not.
+const screenId = (page) => page.evaluate(() => document.querySelector('.screen:not(.hidden)').id);
 async function playStage(page, stage) {
   for (let s = 0; s < 3; s++) {
-    await page.waitForSelector('#intro:not(.hidden)');
-    assert.match(await page.textContent('#intro-wk'), new RegExp(`Stage ${stage} · Game ${s + 1} of 3`));
-    const id = await page.evaluate(() => window.__tilebloom.shell.state.gameId);
-    await page.evaluate(() => window.__tilebloom.shell.begin());
+    await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id));
+    if ((await screenId(page)) === 'intro') assert.match(await page.textContent('#intro-wk'), new RegExp(`Stage ${stage} · Game ${s + 1} of 3`));
+    assert.equal(await page.evaluate(() => window.__tilebloom.shell.state.slot), s);
+    const id = await page.evaluate(() => { const T = window.__tilebloom; T.howto.close(true); T.shell.begin(); return T.shell.state.gameId; });
     await PLAY[id](page);
-    assert.match(await page.textContent('#r-next'), s < 2 ? /^Next: / : /^Finish stage$/);
+    assert.match(await page.textContent('#r-next'), s < 2 ? /^Next: / : /^Continue$/);
     await page.click('#r-next');
   }
   await page.waitForSelector('#wdone:not(.hidden)');
 }
-test('Mind Trail: Start Stage 1, three games, Next stage, the streak counts once a day', async () => {
+test('Stages: Play, three games, Play stage 2, the streak counts once a day', async () => {
   const page = await open(browser, srv.url);
   await page.evaluate(() => window.__tilebloom.progress.setToday(() => '2026-03-02'));
   await page.evaluate(() => window.__tilebloom.show('home'));
-  assert.equal((await page.textContent('#btn-workout')).trim(), 'Start Stage 1');
+  assert.equal((await page.textContent('#bw-l1')).trim(), 'Play');
   await page.click('#btn-workout');
   await playStage(page, 1);
   await page.waitForTimeout(500);
   assert.match(await page.textContent('#wd-title'), /Stage 1 complete/);
   assert.equal(await page.textContent('#wd-streak'), '1');
   assert.equal(await page.evaluate(() => window.__tilebloom.data.streak.count), 1);
-  // Next stage: straight into stage 2, no waiting
+  assert.match(await page.textContent('#wd-continue'), /^Play stage 2/);
+  assert.match(await page.textContent('#wd-reward'), /Math Rush/, 'stage 1 unlocks Math Rush');
+  // Play stage 2: straight in, no waiting
   await page.click('#wd-continue');
-  await page.waitForSelector('#intro:not(.hidden)');
-  assert.match(await page.textContent('#intro-wk'), /Stage 2 · Game 1 of 3/);
   await playStage(page, 2);
   assert.equal(await page.evaluate(() => window.__tilebloom.data.streak.count), 1, 'same day: streak unchanged');
   assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.trail.stage), 2);
@@ -258,8 +266,8 @@ test('Mind Trail: Start Stage 1, three games, Next stage, the streak counts once
   await page.click('#wd-home');
   await page.waitForSelector('#home:not(.hidden)');
   assert.ok(await page.isVisible('#btn-workout'));
-  assert.equal((await page.textContent('#btn-workout')).trim(), 'Start Stage 3');
-  assert.match(await page.textContent('#wk-line'), /Daily goal done/);
+  assert.equal((await page.textContent('#bw-l2')).trim(), 'Stage 3 · 3 games');
+  assert.match(await page.textContent('#wk-line'), /Done for today/);
   // next day: the first stage makes the streak 2
   await page.evaluate(() => { window.__tilebloom.progress.setToday(() => '2026-03-03'); window.__tilebloom.show('home'); });
   assert.equal(await page.textContent('#hub-streak-n'), '1');
@@ -271,32 +279,35 @@ test('Mind Trail: Start Stage 1, three games, Next stage, the streak counts once
   await page.context().close();
 });
 
-test('games unlock by finished Mind Trail stages (3.3), not by player level', async () => {
+test('games unlock by finished stages, not by player level (stage 1 → Math Rush, stage 2 → Ink Clash)', async () => {
   const page = await open(browser, srv.url);
-  await page.click('#tab-journey');
-  for (const id of ['spin', 'glow', 'vine']) assert.doesNotMatch(await page.getAttribute(`#jc-${id}`, 'class'), /\blocked\b/, id);
-  assert.match(await page.getAttribute('#jc-ink', 'class'), /\blocked\b/);
-  await page.evaluate(() => { window.__tilebloom.data.xp = 5000; window.__tilebloom.show('journey'); });
-  assert.match(await page.getAttribute('#jc-ink', 'class'), /\blocked\b/, 'XP alone does not unlock a game');
-  await page.evaluate(() => { const T = window.__tilebloom; T.data.v3.trail = { stage: 3, slots: null, prev: [], bonus: false }; T.progress.grantUnlocks(T.data); T.show('journey'); });
-  assert.doesNotMatch(await page.getAttribute('#jc-ink', 'class'), /\blocked\b/, 'two stages finished: Ink Clash');
-  assert.match(await page.getAttribute('#jc-drift', 'class'), /\blocked\b/);
-  await page.click('#btn-stats');
-  assert.match(await page.textContent('#hub-next'), /theme/);
+  const locked = (id) => page.getAttribute(`.gcard[data-game="${id}"]`, 'class').then((c) => /\blocked\b/.test(c));
+  for (const id of ['spin', 'glow', 'vine']) assert.equal(await locked(id), false, id);
+  assert.equal(await locked('sum'), true);
+  await page.evaluate(() => { window.__tilebloom.data.xp = 50000; window.__tilebloom.show('home'); });
+  assert.equal(await locked('sum'), true, 'XP alone does not unlock a game');
+  const finish = (n) => page.evaluate((n) => { const T = window.__tilebloom; T.data.v3.trail = { stage: n + 1, slots: null, prev: [], bonus: false }; T.progress.grantUnlocks(T.data); T.show('home'); }, n);
+  await finish(1);
+  assert.equal(await locked('sum'), false, 'one stage finished: Math Rush');
+  assert.equal(await locked('ink'), true);
+  await finish(2);
+  assert.equal(await locked('ink'), false, 'two stages finished: Ink Clash');
+  assert.equal(await locked('drift'), true);
   noErrors(page);
   await page.context().close();
 });
 
-test('per-game level map shows stars, the current level and a locked stage', async () => {
+test('per-game level map shows stars, the current level and a locked zone', async () => {
   const page = await open(browser, srv.url);
   await begin(page, 'sum', 1);
   await playTrials(page);
-  await page.click('#r-next');
+  await page.evaluate(() => { const T = window.__tilebloom; T.startGame('sum', 2); T.howto.close(true); });
   await page.click('#intro-levels');
   await page.waitForSelector('#gmap:not(.hidden)');
   assert.match(await page.textContent('.lvl[data-glevel="1"]'), /★/);
   assert.ok(await page.locator('.lvl.current[data-glevel="2"]').count());
-  assert.ok(await page.locator('[data-gstage="1"]').count(), 'next stage shown (locked)');
+  assert.ok(await page.locator('[data-gstage="1"]').count(), 'next zone shown (locked)');
+  assert.match(await page.textContent('#gmap'), /Zone/);
   await page.click('.lvl[data-glevel="1"]');
   await page.waitForSelector('#intro:not(.hidden)');
   assert.match(await page.textContent('#intro-level'), /Level 1/);
@@ -324,14 +335,22 @@ test('back pauses play and freezes the clock; back again resumes', async () => {
   await page.context().close();
 });
 
-test('stats shows skills, the streak calendar and the old stats', async () => {
+test('Me shows the level ring, streak calendar, skills, trophies and records', async () => {
   const page = await open(browser, srv.url);
   await page.click('#btn-stats');
-  assert.equal(await page.locator('.skill-row').count(), 6); // 3.3: Words
+  await page.waitForSelector('#stats:not(.hidden)');
+  assert.ok(await page.isVisible('.st-ring'));
+  assert.equal(await page.locator('.skill-row').count(), 6);
   assert.equal(await page.locator('#streak-cal .day').count(), 35);
+  assert.ok(await page.isVisible('#me-trophies'));
   assert.ok(await page.isVisible('#stats-list'));
-  assert.ok(await page.isVisible('#quests'), 'quests moved to Progress (3.2)');
-  assert.match(await page.textContent('#stats'), /Daily streak/);
+  assert.equal(await page.locator('#quests').count(), 0, 'no quests in 4.0');
+  assert.match(await page.textContent('#stats'), /Streak/);
+  await page.click('#me-all-trophies');
+  await page.waitForSelector('#trophies:not(.hidden)');
+  assert.ok(await page.locator('#trophy-grid .trophy').count() > 20);
+  await page.click('#trophies-back');
+  await page.waitForSelector('#stats:not(.hidden)');
   noErrors(page);
   await page.context().close();
 });
@@ -349,11 +368,11 @@ test('a v1 save migrates: level kept, schema 2, XP credited', async () => {
   });
   await page.goto(srv.url);
   await page.waitForSelector('#home:not(.hidden)');
-  assert.equal(await page.textContent('#home-level'), 'Level 12');
   const d = await page.evaluate(() => window.__tilebloom.data);
   assert.equal(d.schema, 2);
+  assert.equal(d.level, 12, 'the old level number is kept in the save');
   assert.ok(d.xp >= 25 * 11);
-  assert.ok(d.games.mahjong.top.length === 3);
+  assert.equal(await page.locator('.gcard[data-game="mahjong"]').count(), 0);
   noErrors(page);
   await ctx.close();
 });
@@ -369,9 +388,12 @@ for (const device of Object.keys(DEVICES)) {
       await page.waitForTimeout(250);
       const r = await page.evaluate(() => {
         const st = document.querySelector('#p-stage').getBoundingClientRect();
-        const targets = [...document.querySelectorAll('#p-stage .ans, #p-stage .cell, #p-stage .glyph:not(g), #p-stage .vine-key, #p-stage .vine-slot, #p-stage .vine-btn, #p-stage .drift-tile, #p-stage .drift-slot, #p-stage .drift-shuffle, #p-stage .stone, #p-stage .tw-opt')].map((e) => e.getBoundingClientRect());
+        const targets = [...document.querySelectorAll('#p-stage .ans, #p-stage .cell, #p-stage .glyph:not(g), #p-stage .lock-enter, #p-stage .lock-del, #p-stage .np-key, #p-stage .drift-tile, #p-stage .drift-slot, #p-stage .drift-shuffle, #p-stage .stone, #p-stage .tw-opt')].map((e) => e.getBoundingClientRect());
+        // the Letter Lock keyboard is the one exception: keys ≥ 26 × 44 (DESIGN-v4 §6.1)
+        const keys = [...document.querySelectorAll('#p-stage .lock-key')].map((e) => e.getBoundingClientRect());
         const se = document.scrollingElement;
-        return { st: { l: st.left, t: st.top, r: st.right, b: st.bottom }, min: Math.min(...targets.map((t) => Math.min(t.width, t.height))), max: Math.max(...targets.map((t) => t.bottom)), n: targets.length, scroll: se.scrollHeight > se.clientHeight + 1 };
+        return { st: { l: st.left, t: st.top, r: st.right, b: st.bottom }, min: Math.min(...targets.map((t) => Math.min(t.width, t.height))), max: Math.max(...targets.map((t) => t.bottom), ...keys.map((t) => t.bottom)), n: targets.length,
+          kw: Math.min(...keys.map((k) => k.width)), kh: Math.min(...keys.map((k) => k.height)), nk: keys.length, scroll: se.scrollHeight > se.clientHeight + 1 };
       });
       assert.ok(r.st.b <= vp.height + 1 && r.st.r <= vp.width + 1 && r.st.l >= -1, `${id} stage inside viewport on ${device}: ${JSON.stringify(r.st)} vs ${vp.width}x${vp.height}`);
       assert.ok(!r.scroll, `${id} no page scroll on ${device}`);
@@ -379,6 +401,8 @@ for (const device of Object.keys(DEVICES)) {
         assert.ok(r.min >= 40, `${id} targets ${r.min.toFixed(1)}px on ${device}`);
         assert.ok(r.max <= vp.height + 1, `${id} targets visible on ${device}`);
       }
+      // landscape phones (under 500 px tall) get 40 px keys so six rows still fit beside them
+      if (r.nk) assert.ok(r.kw >= 25.5 && r.kh >= (vp.height < 500 ? 39.5 : 43.5), `${id} keys ${r.kw.toFixed(1)}×${r.kh.toFixed(1)} on ${device}`);
       if (id === 'spin') { const u = await dbg(page, 'd.unitPx()'); assert.ok(u * 27 >= 40, `spin spacing ${(u * 27).toFixed(1)}px on ${device}`); }
       await page.evaluate(() => { window.__tilebloom.shell.pause(); });
       await page.click('#pause-quit');
@@ -388,25 +412,49 @@ for (const device of Object.keys(DEVICES)) {
   });
 }
 
-// 3.3: the Word Vine tray and buttons fit without scrolling on the smallest phone, at every word length
-test('Word Vine fits at 320×568 for levels 1, 26, 54 and 200', async () => {
-  const { openAt, FRESH } = await import('./harness.mjs');
+// Letter Lock fits the smallest phone at every word length with six rows (DESIGN-v4 §8.3)
+test('Letter Lock fits at 320×568 for lengths 4, 5, 6 and 7 with 6 rows', async () => {
   const page = await openAt(browser, srv.url, [320, 568], FRESH);
-  for (const level of [1, 26, 54, 200]) {
+  // the first level of each length, played with six rows (the tallest board; later levels have fewer)
+  const levels = await page.evaluate(() => {
+    const g = window.__tilebloom.games.find((x) => x.id === 'vine');
+    const out = {};
+    for (let n = 1; n <= 400 && Object.keys(out).length < 4; n++) {
+      const s = g.build(n);
+      if (!out[s.len]) out[s.len] = n;
+    }
+    const build = g.build;
+    g.build = (n, shift) => ({ ...build(n, shift), guesses: 6 });
+    return out;
+  });
+  assert.deepEqual(Object.keys(levels).map(Number).sort(), [4, 5, 6, 7], JSON.stringify(levels));
+  for (const [len, level] of Object.entries(levels)) {
     await begin(page, 'vine', level);
     await page.waitForTimeout(300);
     const r = await page.evaluate(() => {
-      const els = [...document.querySelectorAll('#p-stage .vine-key, #p-stage .vine-slot, #p-stage .vine-btn')].map((e) => e.getBoundingClientRect());
+      const q = (s) => [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect());
+      const els = q('#p-stage .lock-key, #p-stage .lock-enter, #p-stage .lock-del, #p-stage .lock-dial');
       const se = document.scrollingElement;
-      return { n: els.length, min: Math.min(...els.map((b) => Math.min(b.width, b.height))), bottom: Math.max(...els.map((b) => b.bottom)), right: Math.max(...els.map((b) => b.right)), left: Math.min(...els.map((b) => b.left)), scroll: se.scrollHeight > se.clientHeight + 1 || se.scrollWidth > se.clientWidth + 1 };
+      return { rows: document.querySelectorAll('#p-stage .lock-row').length, dials: q('#p-stage .lock-dial').length, keyH: Math.min(...q('#p-stage .lock-key').map((b) => b.height)), keyW: Math.min(...q('#p-stage .lock-key').map((b) => b.width)), bottom: Math.max(...els.map((b) => b.bottom)), right: Math.max(...els.map((b) => b.right)), left: Math.min(...els.map((b) => b.left)), scroll: se.scrollHeight > se.clientHeight + 1 || se.scrollWidth > se.clientWidth + 1 };
     });
-    assert.ok(r.n > 8, `level ${level}: keys drawn`);
-    assert.ok(!r.scroll, `level ${level}: no scrolling`);
-    assert.ok(r.bottom <= 568 && r.right <= 320 && r.left >= 0, `level ${level}: inside the screen ${JSON.stringify(r)}`);
-    assert.ok(r.min >= 40, `level ${level}: targets ${r.min.toFixed(1)} px`);
+    assert.equal(r.rows, 6, `length ${len}: six rows`);
+    assert.equal(r.dials, 6 * len, `length ${len}: dials`);
+    assert.ok(!r.scroll, `length ${len}: no scrolling`);
+    assert.ok(r.bottom <= 568 && r.right <= 320 && r.left >= 0, `length ${len}: inside the screen ${JSON.stringify(r)}`);
+    assert.ok(r.keyH >= 43.5 && r.keyW >= 25.5, `length ${len}: keys ${r.keyW}×${r.keyH}`);
     await page.evaluate(() => { window.__tilebloom.shell.pause(); });
     await page.click('#pause-quit');
   }
+  noErrors(page);
+  await page.context().close();
+});
+
+test('Letter Lock: a level is won by typing on the drawn keyboard', async () => {
+  const page = await open(browser, srv.url);
+  await begin(page, 'vine', 3);
+  await playVine(page);
+  assert.match(await page.textContent('#r-title'), /complete|unlocked/i);
+  assert.equal(await page.evaluate(() => window.__tilebloom.data.games.vine.level), 4);
   noErrors(page);
   await page.context().close();
 });

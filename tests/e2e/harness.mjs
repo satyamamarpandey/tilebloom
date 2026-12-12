@@ -107,8 +107,22 @@ export const dbg = (page, expr, arg) => page.evaluate(([e, a]) => {
   const d = window.__tilebloom.shell.state.handle && window.__tilebloom.shell.state.handle.debug;
   return d ? new Function('d', 'a', `return (${e})`)(d, a) : null;
 }, [expr, arg]);
+// Unlock every game (tests): as if the first twelve stages were done.
+export const unlockAll = (page) => page.evaluate(() => {
+  const T = window.__tilebloom;
+  const tr = T.data.v3.trail || {};
+  if (!(tr.stage > 13)) T.data.v3.trail = { stage: 13, slots: null, prev: [], bonus: false };
+  T.progress.grantUnlocks(T.data);
+});
+// The intro of a game (its first-play how-to closed as seen).
+export async function openIntro(page, id, level) {
+  await unlockAll(page);
+  await page.evaluate(([id, level]) => { const T = window.__tilebloom; T.startGame(id, level || T.data.games[id].level); T.howto.close(true); }, [id, level]);
+  await page.waitForSelector('#intro:not(.hidden)');
+}
 export async function beginGame(page, id, level) {
-  await page.evaluate(([id, level]) => { const T = window.__tilebloom; T.data.xp = Math.max(T.data.xp, 2000); T.startGame(id, level); T.shell.begin(); }, [id, level]);
+  await unlockAll(page);
+  await page.evaluate(([id, level]) => { const T = window.__tilebloom; T.startGame(id, level); T.howto.close(true); T.shell.begin(); }, [id, level]);
   await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
 }
 // Pass a Spin Hunt level by clicking the targets in order (mouse clicks work in every engine).
@@ -140,62 +154,46 @@ export const skipSequence = (page) => page.evaluate(() => {
 const T = (fn, arg) => (page) => page.evaluate(fn, arg);
 const scrollEnd = (sel) => (page) => page.evaluate((sel) => { for (const el of document.querySelectorAll(sel)) el.scrollTop = el.scrollHeight; }, sel);
 export const STATES = {
-  home: { run: T(() => window.__tilebloom.show('home')) },
+  home: { primary: '#btn-workout', run: T(() => window.__tilebloom.show('home')) },
   'home-bottom': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('home')); await p.waitForTimeout(250); await scrollEnd('#home, #home .hub')(p); } },
-  journey: { run: (p) => p.click('#tab-journey') },
-  trophies: { run: (p) => p.click('#tab-trophies') },
-  'trophy-sheet': { run: async (p) => { await p.click('#tab-trophies'); await p.waitForTimeout(250); await p.locator('.trophy').first().click(); await p.waitForSelector('#modal:not(.hidden)'); } },
   stats: { run: (p) => p.click('#btn-stats') },
   'stats-bottom': { run: async (p) => { await p.click('#btn-stats'); await p.waitForTimeout(250); await scrollEnd('#stats, #stats .list')(p); } },
+  trophies: { run: async (p) => { await p.click('#btn-stats'); await p.waitForTimeout(250); await p.click('#me-all-trophies'); await p.waitForSelector('#trophies:not(.hidden)'); } },
+  'trophy-sheet': { run: async (p) => { await STATES.trophies.run(p); await p.waitForTimeout(250); await p.locator('.trophy').first().click(); await p.waitForSelector('#modal:not(.hidden)'); } },
   settings: { run: T(() => window.__tilebloom.show('settings')) },
   'settings-bottom': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.waitForTimeout(250); await scrollEnd('#settings, #settings .list')(p); } },
   'backup-sheet': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.click('#btn-export'); await p.waitForSelector('#backup-code', { state: 'visible' }); } },
   'modal-reset': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.click('#btn-reset'); await p.waitForSelector('#modal:not(.hidden)'); } },
-  boards: { run: T(() => window.__tilebloom.show('boards')) },
-  levels: { run: T(() => window.__tilebloom.show('levels')) },
-  gmap: { run: async (p) => { await p.evaluate(() => { const T = window.__tilebloom; T.data.xp = Math.max(T.data.xp, 2000); T.startGame('spin', T.data.games.spin.level); }); await p.waitForTimeout(250); await p.click('#intro-levels'); } },
-  intro: { primary: '#intro-start', run: T(() => { const T = window.__tilebloom; T.data.xp = Math.max(T.data.xp, 2000); T.startGame('glow', 41); }) },
-  'intro-spin1': { primary: '#intro-start', run: T(() => window.__tilebloom.startGame('spin', 1)) },
+  gmap: { run: async (p) => { await openIntro(p, 'spin'); await p.waitForTimeout(250); await p.click('#intro-levels'); } },
+  intro: { primary: '#intro-start', run: (p) => openIntro(p, 'glow', 41) },
+  'intro-spin1': { primary: '#intro-start', run: (p) => openIntro(p, 'spin', 1) },
+  howto: { primary: '#ht-next', run: async (p) => { await openIntro(p, 'vine', 1); await p.click('#intro-help'); await p.waitForSelector('#howto:not(.hidden)'); } },
   'play-spin': { run: (p) => beginGame(p, 'spin', 12) },
   'play-sum': { run: (p) => beginGame(p, 'sum', 41) },
   'play-glow': { run: (p) => beginGame(p, 'glow', 60) },
+  'play-vine': { run: (p) => beginGame(p, 'vine', 120) },
   pause: { primary: '#pause-resume', run: async (p) => { await beginGame(p, 'sum', 20); await p.evaluate(() => window.__tilebloom.shell.pause()); } },
   'results-pass': { primary: '#r-next', run: async (p) => { await passSpin(p, 1); await p.waitForTimeout(300); await skipSequence(p); } },
   'results-fail': { primary: '#r-next', run: async (p) => { await failSpin(p, 3); await p.waitForTimeout(300); await skipSequence(p); } },
   wdone: { primary: '#wd-continue', run: async (p) => { await p.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ stage: 1, daily: true, streak: 2, milestone: 0, xp: 120, levelUp: 0, unlocked: [] })); await p.waitForTimeout(300); await skipSequence(p); } },
-  mahjong: { run: T(() => { window.__tilebloom.data.saved = null; window.__tilebloom.startMahjong('level', { level: 5 }); }) },
-  'mahjong-1500': { run: T(() => { window.__tilebloom.data.saved = null; window.__tilebloom.startMahjong('level', { level: 1501 }); }) },
-  'mahjong-win': { run: async (p) => {
-    await p.evaluate(() => { window.__tilebloom.data.saved = null; window.__tilebloom.startMahjong('level', { level: 20 }); });
-    await p.evaluate(() => {
-      const { G } = window.__tilebloom;
-      document.getElementById('modal').classList.add('hidden');
-      while (G.game.remaining > 2) { const m = G.game.solveFirstMove(4000, 2000) || G.game.matches()[0]; G.game.match(...m); }
-      const [a, b] = G.game.matches()[0];
-      for (const i of [a, b]) document.querySelector(`.tile[data-i="${i}"]`).click();
-    });
-    await p.waitForSelector('#modal:not(.hidden)');
-  } },
-  hunt: { run: T(() => window.__tilebloom.startHunt(12)) },
 };
-// onboarding cards (empty storage)
+// the welcome sheet (empty storage)
 export const ONBOARD_STATES = {
-  'onboard-1': { primary: '#ob-next', run: async () => {} },
-  'onboard-2': { primary: '#ob-next', run: (p) => p.click('#ob-next') },
-  'onboard-3': { primary: '#ob-start', run: async (p) => { await p.click('#ob-next'); await p.click('#ob-next'); } },
+  'onboard-1': { primary: '#ob-start', run: async () => {} },
 };
 
 // ---------------------------------------------------------------- the layout audit (runs in the page)
 // For the visible screen (plus the tab bar and an open modal; or the onboarding overlay):
 //   doc: horizontal document overflow;
 //   off: visible elements whose visible part leaves the viewport horizontally;
-//   small: visible interactive elements under 44×44 (Mahjong tiles, Zen hexes, Spin tokens excepted);
+//   small: visible interactive elements under 44×44 (Spin tokens excepted; Letter Lock keys need 26×44);
 //   clipped: single-line text cut by overflow:hidden (scrollWidth > clientWidth + 1) outside .clip-ok;
 //   primary: the primary button's box and whether it is fully inside the viewport.
 export function auditPage(primarySel) {
   const vw = innerWidth, vh = innerHeight;
   const overlay = document.querySelector('#onboard:not(.hidden)');
-  const roots = overlay ? [overlay] : [document.querySelector('.screen:not(.hidden)'), document.querySelector('#tabbar:not(.hidden)'), document.querySelector('#modal:not(.hidden)')].filter(Boolean);
+  const sheet = document.querySelector('#howto:not(.hidden)');
+  const roots = overlay ? [overlay] : sheet ? [sheet] : [document.querySelector('.screen:not(.hidden)'), document.querySelector('#tabbar:not(.hidden)'), document.querySelector('#modal:not(.hidden)')].filter(Boolean);
   const off = [], small = [], clipped = [];
   const visible = (el) => { const cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && el.getClientRects().length > 0; };
   const name = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 3).join('.') : '');
@@ -211,11 +209,12 @@ export function auditPage(primarySel) {
         if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') { const ar = a.getBoundingClientRect(); l = Math.max(l, ar.left); rt = Math.min(rt, ar.right); t = Math.max(t, ar.top); b = Math.min(b, ar.bottom); }
       }
       const cs = getComputedStyle(el);
-      if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && !el.matches('#board-wrap, #hunt-wrap') && el.scrollWidth > el.clientWidth + 1) off.push(`${name(el)} scrolls sideways ${el.scrollWidth}/${el.clientWidth}`);
+      if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 1) off.push(`${name(el)} scrolls sideways ${el.scrollWidth}/${el.clientWidth}`);
       if (rt - l <= 0 || b - t <= 0) continue; // scrolled out of its container
       if (l < -1 || rt > vw + 1) off.push(`${name(el)} x[${Math.round(l)},${Math.round(rt)}]`);
       const interactive = el.matches('button, a[href], input, select, textarea, [role="button"]');
-      if (interactive && !el.closest('#hunt-svg, #board') && !el.matches('.tile, .hex, .tok') && (r.width < 43.5 || r.height < 43.5)) small.push(`${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+      const keyOk = el.matches('.lock-key') && r.width >= 25.5 && r.height >= 43.5; // Letter Lock keyboard (DESIGN-v4 §6.1)
+      if (interactive && !keyOk && !el.matches('.tok') && (r.width < 43.5 || r.height < 43.5)) small.push(`${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`);
       const text = el.childElementCount === 0 && r.width > 2 && r.height > 2 && el.textContent.trim(); // visually-hidden live regions are 1 px
       if (text && !el.closest('.clip-ok') && (cs.overflowX === 'hidden' || cs.overflowX === 'clip') && el.scrollWidth > el.clientWidth + 1) clipped.push(`${name(el)} "${text.slice(0, 30)}" ${el.scrollWidth}/${el.clientWidth}`);
     }
@@ -229,33 +228,46 @@ export function auditPage(primarySel) {
   return { off, small, clipped, primary, doc: document.documentElement.scrollWidth > vw + 1 };
 }
 
-// Tap the visible centre of a tile, checking the finger really lands on it.
-export async function tapTile(page, i) {
-  const box = await page.locator(`.tile[data-i="${i}"]`).boundingBox();
+// Tap the drawn centre of an element (touch, or mouse for CDP-attached WebViews), checking the
+// finger really lands on it.
+export async function tapEl(page, sel) {
+  const box = await page.locator(sel).boundingBox();
+  if (!box) throw new Error(`${sel} is not drawn`);
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
-  const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.tile')?.dataset.i, [x, y]);
-  if (hit !== String(i)) throw new Error(`tap on tile ${i} would hit ${hit}`);
-  if (page.useMouse) await page.mouse.click(x, y); // CDP-attached WebViews have no touch emulation
-  else await page.touchscreen.tap(x, y);
+  const ok = await page.evaluate(([sel, x, y]) => { const el = document.querySelector(sel); const h = document.elementFromPoint(x, y); return !!(el && h && (h === el || el.contains(h))); }, [sel, x, y]);
+  if (!ok) throw new Error(`tap on ${sel} would miss it`);
+  if (page.useMouse) await page.mouse.click(x, y); else await page.touchscreen.tap(x, y);
 }
 
-export const state = (page) => page.evaluate(() => {
-  const { G } = window.__tilebloom;
-  return { remaining: G.game.remaining, won: G.game.isWon(), sel: G.sel, elapsed: G.elapsed, title: G.title, layout: G.game.layout.id };
-});
-
-// Play the current board to the end by tapping, using the solver for moves.
-export async function playToWin(page) {
-  for (let guard = 0; guard < 200; guard++) {
-    const m = await page.evaluate(() => { const g = window.__tilebloom.G.game; return g.isWon() ? null : (g.solveFirstMove(4000, 2000) || g.matches()[0]); });
-    if (!m) break;
-    await tapTile(page, m[0]);
-    await tapTile(page, m[1]);
+// Letter Lock: type a word by tapping the drawn keys, then Enter. Letters already on the row
+// (hints) are skipped; returns after Enter.
+export async function typeLock(page, word) {
+  const row = await dbg(page, 'Array.from({ length: d.answer().length }, (_, i) => d.dialEl(d.used(), i).querySelector("b").textContent.toLowerCase())');
+  for (let i = 0; i < word.length; i++) {
+    if (row && row[i]) continue;
+    await page.evaluate((c) => { document.querySelectorAll('[data-e2e-key]').forEach((e) => e.removeAttribute('data-e2e-key')); window.__tilebloom.shell.state.handle.debug.keyEl(c).setAttribute('data-e2e-key', '1'); }, word[i]);
+    await tapEl(page, '[data-e2e-key]');
+    await page.waitForTimeout(30);
   }
-  await page.waitForSelector('#modal:not(.hidden)');
+  await page.evaluate(() => window.__tilebloom.shell.state.handle.debug.enterEl().setAttribute('data-e2e-enter', '1'));
+  await tapEl(page, '[data-e2e-enter]');
+}
+export async function playLock(page) {
+  await typeLock(page, await dbg(page, 'd.answer()'));
+  await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
 }
 
-export const modalTitle = (page) => page.textContent('#m-title');
-export async function modalButton(page, text) {
-  await page.locator('#m-actions .btn', { hasText: text }).first().click();
+// Adaptive pace: set a game's stored pace (shift, fail run, win run).
+export const setPace = (page, id, pace) => page.evaluate(([id, pace]) => {
+  const T = window.__tilebloom;
+  T.data.v3.pace = T.data.v3.pace || {};
+  T.data.v3.pace[id] = { ...T.progress.freshPace(), ...pace };
+}, [id, pace]);
+// Fail the running Spin Hunt or (timed) Letter Lock level at once: run its clock out.
+export async function forceFail(page) {
+  const id = await page.evaluate(() => window.__tilebloom.shell.state.gameId);
+  if (id === 'spin') await dbg(page, 'd.setTimeLeft(0.05)');
+  else if (id === 'vine') await dbg(page, 'd.setTimeLeft(50)');
+  else throw new Error(`forceFail: no clock hook for ${id}`);
+  await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
 }
