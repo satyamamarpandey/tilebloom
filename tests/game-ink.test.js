@@ -53,11 +53,11 @@ test('the rule never changes when t < 0.30, and does switch later', () => {
 });
 
 test('buttons are fixed per level below t 0.70 and reshuffle above', () => {
-  for (const n of [1, 17, 50, 66]) {
+  for (const n of [1, 17, 40, 53]) {
     const s = build(n);
     for (const tr of s.trials) assert.deepEqual(tr.buttons, s.trials[0].buttons);
   }
-  for (const n of [67, 100, 250]) {
+  for (const n of [54, 100, 250]) {
     const s = build(n);
     assert.ok(new Set(s.trials.map((tr) => tr.buttons.join())).size > 1);
   }

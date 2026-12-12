@@ -51,5 +51,5 @@ test('sum: deadline falls and tier rises on average', () => {
 test('sum: news only on the first level of each tier', () => {
   const withNews = [];
   for (let n = 1; n <= 200; n++) if (sum.build(n).news) withNews.push(n);
-  assert.deepEqual(withNews, [7, 17, 30, 48, 80]);
+  assert.deepEqual(withNews, [10, 21, 38, 65]); // level 1 is tier 2 since 3.3.0: no news there
 });

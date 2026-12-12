@@ -33,8 +33,8 @@ test('parameters follow the §3.2 formulas', () => {
     assert.equal(s.ghosts, t < 0.45 ? 0 : Math.round((t - 0.45) * 20));
     assert.equal(s.dir, n % 2 ? 1 : -1);
   }
-  assert.equal(build(1).N, 7);
-  assert.equal(Math.round(build(1).limit), 22);
+  assert.equal(build(1).N, 9); // 3.3.0 curve: was 7 numbers in 22 s
+  assert.equal(Math.round(build(1).limit), 27);
 });
 
 test('spin validity: slots, numbers, ghosts, limit', () => {
@@ -127,7 +127,7 @@ test('difficulty rises on average across level windows', () => {
 });
 
 test('features appear at the table levels and news is set only there', () => {
-  const table = { counter: 14, colors: 17, tumble: 21, ghosts: 30, sway: 35, speeds: 48, flip: 80 };
+  const table = { counter: 7, colors: 10, tumble: 13, ghosts: 21, sway: 26, speeds: 38, flip: 65 };
   for (const f of FEATURES) {
     const L = firstLevelWith(f.th);
     assert.equal(featureLevel(f.key), L);
@@ -139,7 +139,7 @@ test('features appear at the table levels and news is set only there', () => {
   const newsLevels = new Set(Object.values(table));
   for (let n = 1; n <= 200; n++) if (!newsLevels.has(n)) assert.equal(build(n).news, null, `news ${n}`);
   // ghosts begin with the ghost feature
-  assert.equal(build(29).ghosts, 0);
+  assert.equal(build(20).ghosts, 0);
   assert.ok(build(50).ghosts >= 3);
   // rules mention decoys only once ghosts exist
   assert.equal(spin.rules(build(1)).length, 2);

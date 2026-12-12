@@ -20,14 +20,14 @@ const pick = (rand, arr) => arr[Math.floor(rand() * arr.length)];
 
 // Share of trials drawn from the current tier (the rest come from the tier below), 3.1.0. It climbs
 // from 0.6 to 0.85 across each tier, so a tier gets harder level by level instead of staying flat
-// until the next one; past the last tier (level 80) it climbs to 1.0 by level 200.
+// until the next one; past the last tier (level 65 since 3.3.0) it climbs to 1.0 by level 200.
 export function topShare(level, tier = tierFor(trend(level))) {
   const start = tier > 1 ? firstLevelWith(TIER_T[tier - 2]) : 1;
   if (tier <= TIER_T.length) {
     const end = firstLevelWith(TIER_T[tier - 1]);
     return +(0.6 + 0.25 * (level - start) / (end - start)).toFixed(4);
   }
-  return +(0.6 + 0.4 * Math.min(1, (level - start) / 120)).toFixed(4);
+  return +(0.6 + 0.4 * Math.min(1, (level - start) / Math.max(1, 200 - start))).toFixed(4);
 }
 
 export function tierFor(t) {
@@ -154,7 +154,8 @@ export default {
     const first = tier > 1 ? firstLevelWith(TIER_T[tier - 2]) : 0;
     return {
       ...spec,
-      news: level === first ? NEWS[tier] : null,
+      // 3.3.0: level 1 already sits in tier 2 (with 40% tier-1 trials); nothing is new on the first level
+      news: level === first && level > 1 ? NEWS[tier] : null,
       tier,
       pTop,
       deadlineMs: Math.round((6.0 - 2.5 * spec.d) * 1000 * spec.ts),

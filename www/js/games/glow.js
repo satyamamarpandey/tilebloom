@@ -16,13 +16,14 @@ const READY_MS = 400, FLICKER_MS = 250, TURN_MS = 500, TURN_RM_MS = 600, GOOD_MS
 export const gridFor = (t) => (t < 0.20 ? 3 : t < 0.40 ? 4 : t < 0.65 ? 5 : 6);
 // Typical lit cells per round; a 3 × 3 grid allows 4 (of 9) so levels 1..9 can still grow.
 export const maxCells = (g) => (g === 3 ? 4 : Math.floor(0.4 * g * g));
-// Lit cells per round for a level (3.1.0). The level's total S = round(rounds · (2.6 + 8·d)) grows
+// Lit cells per round for a level (3.1.0). The level's total S = round(rounds · (2.4 + 9·d)) grows
 // with d, so the pattern load rises every couple of levels instead of stalling at the grid cap.
+// (3.3.0: slope 9, was 8 with 2.6, so it keeps rising late where the faster curve flattens.)
 // Rounds keep the familiar shape (one easier opener, one harder closer); the cells S adds beyond
 // that shape go to the later rounds first. No round lights more than maxCells(g) + 1.
 export function roundCounts(d, g, rounds) {
   const cap = maxCells(g);
-  const S = Math.round(rounds * (2.6 + 8 * d));
+  const S = Math.round(rounds * (2.4 + 9 * d));
   const k = clamp(Math.floor(S / rounds), 3, cap);
   const c = Array.from({ length: rounds }, (_, i) => (i === 0 ? k - 1 : i === rounds - 1 ? k + 1 : k)).map((x) => Math.max(2, x));
   let extra = S - c.reduce((a, b) => a + b, 0);

@@ -8,7 +8,10 @@ import { difficulty as mahjongDifficulty } from './levels.js';
 // 3.1.0: the curve is strictly increasing. Every level is a little harder than the one before
 // (the old sawtooth made a third of all levels easier than their predecessor). The trend rises fast
 // early; a slow linear ramp of +0.10 over levels 1..200 keeps it climbing where the trend flattens.
-export const trend = (n) => 0.05 + 0.85 * (1 - Math.exp(-(n - 1) / 45));
+// 3.3.0 (DESIGN-v3.3 §4.1): starts higher (0.16, about old level 7) and climbs faster (40 levels, was
+// 45); the ceiling stays 0.90, so the late game is unchanged.
+export const TREND_START = 0.16, TREND_SPAN = 0.74, TREND_TAU = 40;
+export const trend = (n) => TREND_START + TREND_SPAN * (1 - Math.exp(-(n - 1) / TREND_TAU));
 export const ramp = (n) => 0.10 * Math.min(1, (n - 1) / 199);
 export const curve = (n) => Math.max(0, Math.min(1, trend(n) + ramp(n)));
 export const late = (n) => Math.min(1, Math.max(0, n - 150) / 850);
@@ -17,7 +20,7 @@ export const levelTag = (n) => (n % 10 === 0 ? 'Boss' : '');
 export function firstLevelWith(th) {
   if (trend(1) >= th) return 1;
   // trend is monotone: invert, then fix rounding
-  let n = Math.max(1, Math.ceil(1 - 45 * Math.log(1 - (th - 0.05) / 0.85)) - 2);
+  let n = Math.max(1, Math.ceil(1 - TREND_TAU * Math.log(1 - (th - TREND_START) / TREND_SPAN)) - 2);
   while (trend(n) < th) n++;
   return n;
 }

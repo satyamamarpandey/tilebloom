@@ -57,18 +57,19 @@ test('grid size follows the trend thresholds', () => {
     assert.equal(build(n).g, want, `level ${n}`);
     assert.equal(gridFor(t), want);
   }
-  assert.equal(build(9).g, 3);
-  assert.equal(build(10).g, 4);
-  assert.equal(build(24).g, 4);
-  assert.equal(build(25).g, 5);
-  assert.equal(build(56).g, 5);
-  assert.equal(build(57).g, 6);
+  // 3.3.0 curve (DESIGN-v3.3 §4.1)
+  assert.equal(build(3).g, 3);
+  assert.equal(build(4).g, 4);
+  assert.equal(build(16).g, 4);
+  assert.equal(build(17).g, 5);
+  assert.equal(build(44).g, 5);
+  assert.equal(build(45).g, 6);
   assert.equal(build(1000).g, 6);
 });
 
 test('news appears on feature levels only', () => {
-  for (const n of [10, 25, 41, 57, 80]) assert.ok(build(n).news, `level ${n}`);
-  for (const n of [1, 2, 11, 40, 42, 81]) assert.equal(build(n).news, null, `level ${n}`);
+  for (const n of [4, 17, 31, 45, 65]) assert.ok(build(n).news, `level ${n}`);
+  for (const n of [1, 2, 5, 16, 30, 32, 66, 81]) assert.equal(build(n).news, null, `level ${n}`);
 });
 
 test('rotateIndex is a quarter turn', () => {

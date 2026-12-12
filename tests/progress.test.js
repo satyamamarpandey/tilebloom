@@ -18,8 +18,12 @@ test('difficulty curve rises at every level and stays in [0,1]', () => {
     assert.ok(P.curve(n) >= 0 && P.curve(n) <= 1);
   }
   // reference values: gentle start, steady climb, near the top by 200
-  assert.ok(Math.abs(P.curve(1) - 0.05) < 1e-9);
-  assert.ok(P.curve(10) > 0.2 && P.curve(10) < 0.22);
+  // 3.3.0 (DESIGN-v3.3 §4.1): starts at 0.16 (about old level 7) and climbs faster
+  assert.equal(P.trend(1), 0.16);
+  assert.ok(Math.abs(P.curve(1) - 0.16) < 1e-9);
+  assert.ok(P.curve(10) > 0.30 && P.curve(10) < 0.32);
+  assert.ok(Math.abs(P.trend(1000) - 0.9) < 1e-9, 'same ceiling');
+  for (const [th, L] of [[0.25, 7], [0.30, 10], [0.35, 13], [0.45, 21], [0.50, 26], [0.60, 38], [0.75, 65]]) assert.equal(P.firstLevelWith(th), L, `first level with t ${th}`);
   assert.ok(P.curve(200) > 0.98 && P.curve(200) < 1);
   // even where the trend is flat, 10 levels add at least 0.005
   for (let n = 1; n <= 190; n++) assert.ok(P.curve(n + 10) - P.curve(n) >= 0.005, `step at ${n}`);
