@@ -1,14 +1,15 @@
 // Twin Turn (DESIGN-v3.3 §2.4): logic / mental rotation. One of four shapes is the shape on top,
 // only turned. The others are mirror images, or the shape with one cell moved, or (later) with its
 // hollow cells swapped. Trial runner game. build() and the shape helpers are pure.
-import { baseSpec, firstLevelWith, trend, easeSpec } from '../progress.js';
+import { baseSpec, firstLevelWith, trend } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
-import { runTrials, GOAL } from './trials.js';
+import { runTrials, GOAL, practiceOf } from './trials.js';
+import { svg, tap, box, timer, goalArt } from './art.js';
 
 const ID = 'twin';
 export const TIER_T = [0.25, 0.35, 0.50, 0.70, 0.80]; // tier k+2 starts at t >= TIER_T[k]
-const NEWS = {
+export const NEWS = {
   2: 'Mirror images join in: a flipped shape is not a twin.',
   3: 'Bigger shapes on a bigger grid.',
   4: 'Shapes now turn in eighth turns too.',
@@ -24,6 +25,10 @@ export const TIERS = {
   5: { cells: [7, 7], g: 4, hollow: 2, wrong: ['mirror', 'swapped', 'mirrorSwapped'], step: 45, turnTarget: false },
   6: { cells: [8, 8], g: 5, hollow: 2, wrong: ['mirror', 'swapped', 'mirrorSwapped'], step: 45, turnTarget: true },
 };
+
+// feature keys (DESIGN-v4 §5.4): one per tier above the tier level 1 starts in
+export const FEATS = Object.fromEntries(Object.entries(NEWS).map(([k, v]) => [`tier${k}`, v]));
+export const featsFor = (tier) => Object.keys(NEWS).filter((k) => +k > tierFor(trend(1)) && +k <= tier).map((k) => `tier${k}`);
 
 export function tierFor(t) {
   let tier = 1;
@@ -176,19 +181,18 @@ function makeTrial(rand, tier) {
   }
 }
 
-export function build(level) {
+export function build(level, shift = 0) {
   const rand = mulberry32(hashString(ID + '-' + level));
-  const spec = baseSpec(ID, level);
+  const spec = baseSpec(ID, level, shift);
   const tier = tierFor(spec.t);
   const prev = Math.max(1, tier - 1);
-  const pTop = topShare(level, tier);
+  const pTop = topShare(spec.eff, tier);
   const n = spec.boss ? 12 : 10;
   const trials = [];
   for (let i = 0; i < n; i++) trials.push(makeTrial(rand, rand() < pTop ? tier : prev));
-  const first = tier > 1 ? firstLevelWith(TIER_T[tier - 2]) : 0;
   return {
     ...spec,
-    news: level === first && level > 1 ? NEWS[tier] : null,
+    feats: featsFor(tier),
     tier,
     pTop,
     deadlineMs: deadlineFor(spec),
@@ -214,14 +218,35 @@ export function shapeSvg(cells, angle, R) {
   return `<svg class="tw-svg" viewBox="${-R} ${-R} ${2 * R} ${2 * R}" aria-hidden="true"><g transform="rotate(${angle})">${body}</g></svg>`;
 }
 
+// how-to scenes: an L shape on top, four options below
+const L = [[0, 0], [0, 1], [0, 2], [1, 2]];
+function shapeAt(cells, x, y, angle, mirror, color) {
+  const u = 9;
+  const body = cells.map(([cx, cy]) => box((mirror ? -cx : cx) * u - u, cy * u - 1.5 * u, u - 1, u - 1, color, 2)).join('');
+  return `<g transform="translate(${x} ${y}) rotate(${angle})">${body}</g>`;
+}
+function twinArt(f, mirrorStep) {
+  const opts = [[90, false], [0, true], [180, false], [270, true]];
+  const ans = 0;
+  return svg(timer(f ? 0.55 : 0.85) + shapeAt(L, 120, 46, f && !mirrorStep ? 0 : 0, false, '#5fe3ab')
+    + opts.map(([a, m], i) => box(18 + i * 54, 82, 48, 48, 'rgba(255,255,255,.1)', 10) + shapeAt(L, 42 + i * 54, 106, a, m, mirrorStep && m ? '#ff6b6b' : '#fff')).join('')
+    + (f ? tap(42 + ans * 54, 106) : ''));
+}
+
 export default {
   id: ID,
   name: 'Twin Turn',
   skill: 'logic',
   icon: ICONS[ID],
-  rules: ['One shape below is the shape on top, only turned.', 'Mirror images and changed shapes do not count. Tap the twin.', 'Three slips and the level ends.'],
-  goal: GOAL,
-  ease: (spec) => easeSpec(spec),
+  help: {
+    steps: [
+      { text: 'One shape below is the top shape, only turned.', art: (f) => twinArt(f, false) },
+      { text: 'Mirror images do not count. Tap the twin.', art: (f) => twinArt(f, true) },
+      { text: GOAL, art: goalArt('No slips, answer fast') },
+    ],
+  },
+  feats: FEATS,
+  practice: () => practiceOf(build(1)),
   build,
   mount(stage, spec, api) {
     let R = 1;

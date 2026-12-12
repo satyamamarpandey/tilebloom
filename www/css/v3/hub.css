@@ -1,5 +1,6 @@
-/* Tilebloom v3 · hub.css · owner: WP2 (docs/DESIGN-v3.md §3.1, §3.8, §2.4; DESIGN-v3.2.md §2).
-   Hub (#home) for every size class, and the Progress screen content. */
+/* Thinkbloom · hub.css (DESIGN-v3.md §3.1, §3.8, §2.4; DESIGN-v3.2.md §2; DESIGN-v4 §3.2, §3.4).
+   Home (#home: the stage card with one big Play button, the daily word row, the game grid) for every
+   size class, and the Me screen content. */
 
 #home [hidden], #stats [hidden] { display: none !important; }
 #home { overflow-y: auto; }
@@ -9,8 +10,8 @@
 #hub-head { order: -2; }
 #whatsnew { order: -1; }
 #workout-card { order: 1; }
-#mahjong-card { order: 2; }
-#more-card { order: 3; }
+#btn-word { order: 2; }
+.games-block { order: 3; }
 
 /* ---------------------------------------------------------------- header */
 #hub-head { display: flex; align-items: center; gap: 10px; min-height: 48px; }
@@ -59,47 +60,54 @@
 .wk-reward .ic { width: 18px; height: 18px; }
 #workout-card #btn-workout { min-height: 52px; padding: 13px; }
 
-/* ---------------------------------------------------------------- Mahjong card */
-.mj-card { display: flex; flex-direction: column; gap: var(--sp-3); }
-.mj-head { display: flex; align-items: center; gap: 12px; }
-.mj-head .corner-btn { align-self: center; }
-.mj-art { position: relative; width: 70px; height: 50px; flex: 0 0 70px; }
-/* the tile pair only where the card is wide enough for it, the title, its chapter line and the map
-   button side by side (each line kept to one line with wide system fonts too) */
-.mj-art { display: none; }
-@media (min-width: 420px) and (max-width: 599px) and (orientation: portrait), (min-width: 960px) and (min-height: 561px) { .mj-art { display: block; } }
-.mj-art .logo-tile { width: 32px; height: 43px; top: 3px; border-radius: 7px; box-shadow: 2px 4px 0 var(--side), 3px 5px 8px rgba(0, 0, 0, .3); animation: none; }
-.mj-art .logo-tile.t1 { left: 4px; transform: rotate(-8deg); background-image: radial-gradient(circle at 50% 50%, #c62f2b 0 7px, #fff 7.5px 9px, #c62f2b 9.5px 12px, transparent 12.5px), linear-gradient(160deg, var(--tile), var(--tile2)); }
-.mj-art .logo-tile.t2 { left: 34px; transform: rotate(6deg); background-image: radial-gradient(circle at 50% 30%, #17804a 0 4.5px, transparent 5px), radial-gradient(circle at 30% 70%, #e0457b 0 4.5px, transparent 5px), radial-gradient(circle at 70% 70%, #1f5fae 0 4.5px, transparent 5px), linear-gradient(160deg, var(--tile), var(--tile2)); }
-.mj-actions { display: flex; flex-direction: column; gap: 8px; }
-.mj-actions .btn { min-height: 52px; padding: 13px; }
-.mj-actions .btn.ghost { min-height: 44px; padding: 10px; }
-#btn-play { gap: .3em; } /* "Play" + the level span: one word space, not the button's icon gap */
+/* ---------------------------------------------------------------- stage progress and the Play button (§3.2) */
+.wk-prog { display: flex; align-items: center; gap: 10px; }
+.wk-bar { flex: 1; height: 8px; border-radius: 4px; background: var(--stroke-strong); overflow: hidden; }
+.wk-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width var(--t-fill, 400ms) var(--ease); }
+#wk-count { flex: none; font-variant-numeric: tabular-nums; font-weight: 700; }
+#workout-card #btn-workout { min-height: 64px; padding: 10px 16px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+#btn-workout .bw-ic { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--accent-ink, #000) 14%, transparent); }
+#btn-workout .bw-ic .ic { width: 20px; height: 20px; fill: currentColor; }
+#btn-workout .bw-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; text-align: left; }
+#btn-workout .bw-l1 { font-size: calc(20px * var(--fs)); font-weight: 800; line-height: 1.15; }
+#btn-workout .bw-l2 { font-size: calc(13px * var(--fs)); font-weight: 700; opacity: .82; line-height: 1.25; overflow-wrap: anywhere; }
+#btn-workout.pulse { animation: wk-pulse .5s ease-in-out 2; }
+@keyframes wk-pulse { 50% { transform: scale(1.04); } }
+body.reduce-motion #btn-workout.pulse { animation: none; }
 
-/* ---------------------------------------------------------------- More list */
-.more-block { display: flex; flex-direction: column; gap: 6px; }
-.more-block > .sec-title { margin: 0 4px; }
-.more-list { padding: 4px 0; display: flex; flex-direction: column; }
-.more-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 8px 16px; border: 0; background: none; color: var(--ink);
-  font: inherit; font-size: calc(16px * var(--fs)); font-weight: 700; line-height: 1.25; text-align: left; cursor: pointer; }
-.more-row + .more-row { border-top: 1px solid var(--stroke); }
-.more-row:active { background: var(--glass-2); }
-.mr-ic { display: grid; flex: none; color: var(--accent); }
-.mr-ic .ic { width: 24px; height: 24px; }
-#btn-hunt .mr-ic { color: var(--sk-logic); }
-.mr-label { flex: 1; min-width: 0; }
-#home .mr-meta { font-weight: 600; color: var(--muted); }
-#home .mr-meta::before { content: "\00B7"; margin: 0 .3em; }
-.mr-end { display: grid; flex: none; color: var(--faint); }
-.mr-end .ic { width: 18px; height: 18px; }
-.more-row.done .mr-end { color: var(--good); }
-.more-row.done .mr-end .ic { stroke-width: 3; }
+/* ---------------------------------------------------------------- daily word row (§6.1) */
+.word-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 16px; border: 0; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+.word-row .wr-ic { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--sk-words); background: color-mix(in srgb, var(--sk-words) 18%, transparent); }
+.word-row .wr-ic .ic { width: 22px; height: 22px; }
+.word-row .wr-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.word-row .wr-text b { font-size: calc(16px * var(--fs)); }
+.word-row .wr-meta { font-size: calc(13px * var(--fs)); font-weight: 600; color: var(--muted); }
+.word-row .wr-end { color: var(--muted); }
+.word-row .wr-end .ic { width: 20px; height: 20px; }
+.word-row.new .wr-meta { color: var(--accent); }
+
+/* ---------------------------------------------------------------- game grid (§3.2) */
+.games-block { display: flex; flex-direction: column; gap: 6px; }
+.games-block > .sec-title { margin: 0 4px; }
+.game-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.gcard { position: relative; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px 12px; border: 0; border-radius: var(--r-md);
+  background: var(--glass-1); box-shadow: var(--e-1); color: var(--ink); text-align: left; cursor: pointer; font: inherit; overflow: hidden; }
+.gcard:active { background: var(--glass-2); }
+.gcard .gc-ic { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--skc);
+  background: color-mix(in srgb, var(--skc) 18%, transparent); }
+.gcard .gc-ic .ic { width: 20px; height: 20px; }
+.gcard .gc-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.gcard .gc-name { font-size: calc(15px * var(--fs)); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.gcard .gc-meta { font-size: calc(12px * var(--fs)); font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gcard .gc-bar { position: absolute; left: 12px; right: 12px; bottom: 6px; height: 3px; border-radius: 2px; background: var(--stroke); overflow: hidden; }
+.gcard .gc-bar i { display: block; height: 100%; background: var(--skc); }
+.gcard.locked { opacity: .62; }
+.gcard.locked .gc-ic { color: var(--muted); background: var(--glass-3); }
 
 /* short phones (320×568, 360×640): tighter vertical rhythm */
 @media (max-height: 620px) and (orientation: portrait) {
   .hub { gap: 10px; }
   #workout-card { gap: 10px; padding: 14px; }
-  .mj-card { gap: 10px; padding: 14px; }
 }
 /* 320 px phones: "Stage 12" and three icons share one row (§2.6) */
 @media (max-width: 359px) {
@@ -109,7 +117,8 @@
   .wk-node .ic { width: 20px; height: 20px; }
   .wk-path { left: 18px; right: 18px; }
   .hub-streak { padding: 0 10px; }
-  .mj-head { gap: 10px; }
+  .gcard { padding: 10px; gap: 8px; }
+  .gcard .gc-ic { width: 32px; height: 32px; }
   .day.dmini { width: 18px; height: 18px; }
 }
 
@@ -122,15 +131,15 @@
 @media (min-width: 960px) and (min-height: 561px) {
   .hub { width: min(960px, 100%); }
 }
-/* phone landscape: Mind Trail left; Mahjong and More right */
+/* phone landscape: the stage card left; the daily word and the game grid right */
 @media (orientation: landscape) and (max-height: 560px) {
   .hub { width: min(1000px, 100%); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--sp-4); row-gap: var(--sp-3); align-items: start;
-    grid-template-areas: "head head" "new new" "wk mj" "wk more"; grid-template-rows: auto auto auto 1fr; }
+    grid-template-areas: "head head" "new new" "wk word" "wk games"; grid-template-rows: auto auto auto 1fr; }
   #hub-head { grid-area: head; }
   #whatsnew { grid-area: new; }
   #workout-card { grid-area: wk; }
-  #mahjong-card { grid-area: mj; }
-  #more-card { grid-area: more; }
+  #btn-word { grid-area: word; }
+  .games-block { grid-area: games; }
 }
 
 /* ---------------------------------------------------------------- Progress screen (§3.8) */

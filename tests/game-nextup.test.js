@@ -13,7 +13,7 @@ test('nextup: build is deterministic and JSON-serialisable', () => {
     assert.equal(spec.id, 'nextup');
     assert.equal(spec.trials.length, spec.boss ? 12 : 10);
     assert.ok(spec.deadlineMs > 0);
-    assert.ok('news' in spec);
+    assert.ok(Array.isArray(spec.feats));
   }
 });
 

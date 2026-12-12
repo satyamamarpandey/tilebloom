@@ -1,9 +1,10 @@
 // Odd Bloom (DESIGN-v2 §4.4): a grid of identical parametric glyphs, except one. Tap it.
 // Trial runner game with the grid itself as the input. build() and glyphSvg() are pure.
-import { baseSpec, firstLevelWith, easeSpec } from '../progress.js';
+import { baseSpec } from '../progress.js';
 import { mulberry32, hashString } from '../rng.js';
 import { ICONS } from '../icons.js';
-import { runTrials, GOAL } from './trials.js';
+import { runTrials, GOAL, practiceOf } from './trials.js';
+import { svg, tap, timer, goalArt } from './art.js';
 
 export const T_NOISE = 0.50;
 export const T_ROTATE = 0.80;
@@ -55,6 +56,21 @@ function gapBody(angle) {
   return `<path d="M${pt(angle + half)}A${R} ${R} 0 1 1 ${pt(angle - half)}" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"/>`;
 }
 
+// a glyph placed inside a how-to scene
+function artGlyph(g, x, y, size, color = '#c4a5ff') {
+  const body = g.f === 'petal' ? petalBody(g.n, g.dot) : g.f === 'leaf' ? leafBody(g.angle, g.mirrored) : gapBody(g.angle);
+  return `<svg x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}" viewBox="-50 -50 100 100" fill="${color}" color="${color}">${body}</svg>`;
+}
+function artGrid(odd, f, ring = false) {
+  let h = '';
+  for (let i = 0; i < 9; i++) {
+    const x = 84 + (i % 3) * 36, y = 34 + Math.floor(i / 3) * 36;
+    h += artGlyph(ring ? gap(i === odd ? 90 : 0) : petal(i === odd ? 7 : 5, true), x, y, 30, '#ff9cc7');
+  }
+  const x = 84 + (odd % 3) * 36, y = 34 + Math.floor(odd / 3) * 36;
+  return svg(timer(f ? 0.6 : 0.9) + h + (f ? tap(x, y) : ''));
+}
+
 export function glyphSvg(g, opts = {}) {
   const body = g.f === 'petal' ? petalBody(g.n, g.dot) : g.f === 'leaf' ? leafBody(g.angle, g.mirrored) : gapBody(g.angle);
   const s = opts.scale && opts.scale !== 1 ? ` style="transform:scale(${opts.scale})"` : '';
@@ -81,17 +97,19 @@ function makePair(kind, rand) {
   }
 }
 
-function newsFor(level) {
-  if (level === firstLevelWith(TIERS[1].t)) return 'Bigger 4 × 4 grids, and rings with an opening.';
-  if (level === firstLevelWith(TIERS[2].t)) return '5 × 5 grids and leaves: watch which side the notch is on.';
-  if (level === firstLevelWith(T_NOISE)) return 'Blooms now vary a little in size and tint. Ignore that, find the shape.';
-  if (level === firstLevelWith(TIERS[3].t)) return '6 × 6 grids with finer differences.';
-  if (level === firstLevelWith(T_ROTATE)) return 'The whole grid now turns slowly.';
-  return null;
-}
+// feature keys (DESIGN-v4 §5.4)
+export const FEATS = {
+  grid4: 'Bigger 4 × 4 grids, and rings with an opening.',
+  grid5: '5 × 5 grids and leaves: watch which side the notch is on.',
+  noise: 'Blooms vary a little in size and tint. Find the shape.',
+  grid6: '6 × 6 grids with finer differences.',
+  rotate: 'The whole grid turns slowly.',
+};
+export const featsFor = (t) => [t >= TIERS[1].t && 'grid4', t >= TIERS[2].t && 'grid5', t >= T_NOISE && 'noise',
+  t >= TIERS[3].t && 'grid6', t >= T_ROTATE && 'rotate'].filter(Boolean);
 
-export function build(level) {
-  const spec = baseSpec('odd', level);
+export function build(level, shift = 0) {
+  const spec = baseSpec('odd', level, shift);
   const { t } = spec;
   const rand = mulberry32(hashString('odd-' + level));
   const tier = tierFor(t);
@@ -108,7 +126,7 @@ export function build(level) {
     }
     trials.push({ rows, cols, kind, base, odd, oddIndex, noise, answer: oddIndex });
   }
-  return { ...spec, news: newsFor(level), rotate: t >= T_ROTATE, deadlineMs: deadlineFor(spec), trials };
+  return { ...spec, feats: featsFor(t), rotate: t >= T_ROTATE, deadlineMs: deadlineFor(spec), trials };
 }
 
 // ---------------------------------------------------------------- mount
@@ -173,9 +191,15 @@ export default {
   name: 'Odd Bloom',
   skill: 'attention',
   icon: ICONS.odd,
-  rules: ['All the blooms match, except one.', 'Tap the odd one out.', 'Three slips and the level ends.'],
-  goal: GOAL,
-  ease: (spec) => easeSpec(spec),
+  help: {
+    steps: [
+      { text: 'All the blooms match, except one.', art: (f) => artGrid(f ? 5 : 5, 0) },
+      { text: 'Tap the odd one out before the bar runs out.', art: (f) => artGrid(7, f, true) },
+      { text: GOAL, art: goalArt('No slips, answer fast') },
+    ],
+  },
+  feats: FEATS,
+  practice: () => practiceOf(build(1)),
   build,
   mount,
 };

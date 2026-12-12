@@ -31,7 +31,9 @@ export function defaultPad(trial, el, choose) {
 
 // 3 stars needs no slips and a mean answer under this fraction of the deadline (DESIGN-v2 §4).
 export const FAST_FRAC = 0.73;
-export const GOAL = `3 stars: no slips, ${Math.round(100 - FAST_FRAC * 100)}% of the time left`;
+export const GOAL = `3 stars: no slips and ${Math.round(100 - FAST_FRAC * 100)}% of the time left.`;
+// Practice spec helper (DESIGN-v4 §4.4): a few trials, untimed.
+export const practiceOf = (spec, n = 3) => ({ ...spec, level: 1, boss: false, practice: true, untimed: true, trials: spec.trials.slice(0, n), feats: [] });
 
 // Coach mode (DESIGN-v3 §7.3): at level 1 of the guided first workout the first trial has no
 // deadline and a bubble explains what to do. Untimed answers count as instant for q.
@@ -65,9 +67,10 @@ export function runTrials(stage, spec, api, opts) {
   let phase = 'wait'; // wait | answer | feedback | done
   let trialStart = 0, feedbackUntil = 0;
   let destroyed = false;
-  const coach = !!api.coach && spec.level === 1;
+  const coach = !!api.coach && (spec.level === 1 || !!spec.practice);
   let coachTip = coach;
-  const untimed = () => coach && index === 0;
+  // practice rounds (DESIGN-v4 §4.4) have no clock and cost no lives
+  const untimed = () => !!spec.untimed || (coach && index === 0);
 
   const accept = opts.accept || ((tr, value) => String(value) === String(tr.answer));
   const answerEl = () => (opts.answerEl ? opts.answerEl(trials[index], root)
@@ -115,7 +118,7 @@ export function runTrials(stage, spec, api, opts) {
   }
 
   function miss(el) {
-    lives--;
+    if (!spec.practice) lives--;
     combo = 0;
     api.setLives(lives);
     api.feedback('bad');

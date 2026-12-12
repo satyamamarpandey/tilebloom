@@ -7,19 +7,19 @@ import { isAnswer } from '../www/js/words/answers.js';
 import { trend } from '../www/js/progress.js';
 
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
-const SPECS = range(1, 250).map(build);
+const SPECS = range(1, 250).map((n) => build(n));
 
 test('drift: module contract, deterministic and JSON-serialisable', () => {
   assert.equal(drift.id, 'drift');
   assert.equal(drift.name, 'Letter Drift');
   assert.equal(drift.skill, 'words');
-  for (const k of ['build', 'mount', 'ease']) assert.equal(typeof drift[k], 'function');
+  for (const k of ['build', 'mount', 'practice']) assert.equal(typeof drift[k], 'function');
   for (const n of [1, 10, 50, 100, 200, 1000]) {
     const s = build(n);
     assert.deepEqual(s, build(n));
     assert.deepEqual(JSON.parse(JSON.stringify(s)), s);
     assert.equal(s.trials.length, s.boss ? 8 : 6);
-    assert.ok('news' in s);
+    assert.ok(Array.isArray(s.feats));
   }
 });
 
@@ -75,8 +75,10 @@ test('drift: tiers by level as in §2.2, word lengths follow the tier', () => {
     if (s.tier < 4) assert.ok(s.trials.every((t) => !t.decoy));
     if (s.tier === 5) assert.ok(s.trials.every((t) => t.decoy));
   }
-  const withNews = SPECS.filter((s) => s.level <= 200 && s.news).map((s) => s.level);
+  const withNews = SPECS.filter((s, i) => s.level <= 200 && s.feats.length > (i ? SPECS[i - 1].feats.length : 0)).map((s) => s.level);
   assert.deepEqual(withNews, [10, 26, 54, 82]);
+  assert.deepEqual(build(82).feats, ['tier2', 'tier3', 'tier4', 'tier5']);
+  for (const k of build(200).feats) assert.ok(drift.feats[k], k);
 });
 
 test('drift: measured table (§2.2)', () => {
@@ -91,9 +93,12 @@ test('drift: measured table (§2.2)', () => {
   assert.equal(perLetterFor(build(1)), build(1).perLetterMs);
 });
 
-test('drift: eased spec scales each trial deadline', () => {
-  const s = build(30), e = drift.ease(s);
-  assert.ok(e.eased);
-  e.trials.forEach((t, i) => assert.ok(Math.abs(t.deadlineMs - s.trials[i].deadlineMs * 1.25) < 1));
-  assert.deepEqual(e.trials.map((t) => t.answer), s.trials.map((t) => t.answer));
+test('drift: shift moves the tier and the clock, never the level number', () => {
+  const a = build(30, -10), b = build(30), c = build(30, 10);
+  assert.ok(a.tier <= b.tier && b.tier <= c.tier);
+  assert.ok(a.perLetterMs >= b.perLetterMs && b.perLetterMs >= c.perLetterMs);
+  assert.deepEqual([a.level, b.level, c.level], [30, 30, 30]);
+  const p = drift.practice();
+  assert.equal(p.practice, true);
+  assert.ok(p.trials.length >= 1 && p.trials.length <= 3);
 });

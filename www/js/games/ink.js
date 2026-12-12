@@ -1,9 +1,10 @@
 // Ink Clash (DESIGN-v2 §4.2): a colour word in coloured ink; follow the rule card (INK or WORD).
 // Trial runner game. build() is pure and deterministic; mount() is DOM-only.
-import { baseSpec, firstLevelWith, easeSpec } from '../progress.js';
+import { baseSpec } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
-import { runTrials, GOAL } from './trials.js';
+import { runTrials, GOAL, practiceOf } from './trials.js';
+import { svg, txt, box, tap, timer, goalArt } from './art.js';
 
 // Okabe–Ito, colourblind-safe, introduced in this order.
 export const COLOURS = [
@@ -24,15 +25,16 @@ export const colourCount = (t) => (t < T_SWITCH ? 3 : t < T_FIVE ? 4 : 5);
 // rule switches and shuffled buttons all on). Level 1 2.9 s, level 100 1.9 s, level 200 1.7 s.
 export const deadlineFor = (spec) => (3000 - 1300 * spec.d) * spec.ts;
 
-function newsFor(level) {
-  if (level === firstLevelWith(T_SWITCH)) return 'The rule card can now switch to WORD, and ink can be WHITE.';
-  if (level === firstLevelWith(T_FIVE)) return 'A fifth colour joins: GREEN.';
-  if (level === firstLevelWith(T_SHUFFLE)) return 'The colour buttons now reshuffle every trial.';
-  return null;
-}
+// feature keys (DESIGN-v4 §5.4)
+export const FEATS = {
+  switch: 'The rule card can switch to WORD, and ink can be WHITE.',
+  five: 'A fifth colour joins: GREEN.',
+  shuffle: 'The colour buttons reshuffle every trial.',
+};
+export const featsFor = (t) => [t >= T_SWITCH && 'switch', t >= T_FIVE && 'five', t >= T_SHUFFLE && 'shuffle'].filter(Boolean);
 
-export function build(level) {
-  const spec = baseSpec('ink', level);
+export function build(level, shift = 0) {
+  const spec = baseSpec('ink', level, shift);
   const { d, t } = spec;
   const rand = mulberry32(hashString('ink-' + level));
   const names = COLOURS.slice(0, colourCount(t)).map((c) => c.name);
@@ -50,7 +52,7 @@ export function build(level) {
     const buttons = t >= T_SHUFFLE ? shuffle(names.slice(), rand) : fixed.slice();
     trials.push({ word, ink, rule, buttons, answer: rule === 'ink' ? ink : word });
   }
-  return { ...spec, news: newsFor(level), colours: names.length, deadlineMs: deadlineFor(spec), trials };
+  return { ...spec, feats: featsFor(t), colours: names.length, deadlineMs: deadlineFor(spec), trials };
 }
 
 const RULE_HTML = {
@@ -114,13 +116,17 @@ export default {
   name: 'Ink Clash',
   skill: 'flex',
   icon: ICONS.ink,
-  rules: [
-    'A colour word appears in coloured ink.',
-    'Follow the rule card: tap the INK colour, or tap what the WORD says.',
-    'The rule can change. Three slips and the level ends.',
-  ],
-  goal: GOAL,
-  ease: (spec) => easeSpec(spec),
+  help: {
+    steps: [
+      { text: 'Tap the colour of the ink, not the word.', art: (f) => svg(timer(0.8) + box(60, 30, 120, 44, 'rgba(0,0,0,.35)', 10) + txt(120, 52, 'BLUE', 24, '#E69F00', 800)
+        + ['#56B4E9', '#E69F00', '#CC79A7'].map((c, i) => box(30 + i * 64, 90, 52, 36, c, 10)).join('') + (f ? tap(120, 108) : '')) },
+      { text: 'When the card says WORD, tap what it says.', art: (f) => svg(box(84, 22, 72, 24, 'rgba(255,255,255,.16)', 12) + txt(120, 34, f ? 'WORD' : 'INK', 13)
+        + txt(120, 66, 'PINK', 24, '#56B4E9', 800) + ['#56B4E9', '#E69F00', '#CC79A7'].map((c, i) => box(30 + i * 64, 90, 52, 36, c, 10)).join('') + tap(f ? 184 : 56, 108)) },
+      { text: GOAL, art: goalArt('No slips, answer fast') },
+    ],
+  },
+  feats: FEATS,
+  practice: () => practiceOf(build(1)),
   build,
   mount,
 };

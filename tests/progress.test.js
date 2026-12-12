@@ -82,13 +82,13 @@ test('games unlock by Mind Trail stages (3.3), themes by player level', () => {
   P.migrateUnlocks(d);
   for (const id of ['spin', 'glow', 'vine']) assert.ok(P.isUnlocked(id, d), id);
   for (const id of ['sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup']) assert.ok(!P.isUnlocked(id, d), id);
-  assert.ok(P.isUnlocked('mahjong', d));
+  assert.ok(!P.isUnlocked('mahjong', d), 'retired in 4.0');
   assert.deepEqual(P.STARTERS, ['spin', 'glow', 'vine']);
   assert.deepEqual(P.GAME_META.map((g) => g.stage), [0, 0, 0, 1, 2, 3, 5, 7, 9, 12]);
   assert.ok(P.UNLOCKS.every((u) => u.kind === 'theme'));
   assert.match(P.nextUnlock(1).text, /Lavender theme at level 5/);
   assert.ok(P.nextUnlock(25).text);
-  assert.deepEqual(P.nextGameUnlock(d), { id: 'sum', name: 'Sum Sprint', stage: 1, left: 1 });
+  assert.deepEqual(P.nextGameUnlock(d), { id: 'sum', name: 'Math Rush', stage: 1, left: 1 });
   // grantUnlocks after stages 1, 2, 3, 5, 7, 9, 12
   const got = {};
   for (let n = 1; n <= 13; n++) {
@@ -126,6 +126,7 @@ test('migrateUnlocks keeps every game an existing player has, and is idempotent'
 
 test('skills and focus: unchanged for a 3.2 save, never lower after a new game', () => {
   const d = fresh();
+  d.games.mahjong = { level: 40, stars: {}, best: {}, plays: 9, top: [] }; // 3.3 save: the rating stays frozen (LEGACY)
   const tops = { spin: 420, glow: 380, sum: 510, ink: 300, odd: 260, nextup: 350, mahjong: 600 };
   for (const [id, p] of Object.entries(tops)) d.games[id].top = [{ n: 3, p }, { n: 2, p: p - 30 }, { n: 1, p: p - 60 }];
   // the 3.2 formulas: skill = mean of all its games; focus = mean of the five skills
@@ -167,34 +168,6 @@ test('streak transitions with rain checks', () => {
   const c = fresh();
   for (let i = 0; i < 28; i++) P.completeWorkoutDay(c, P.addDays('2026-03-01', i));
   assert.equal(c.streak.freezes, 2);
-});
-
-test('workout plan: deterministic, 3 games, distinct skills, weakest first', () => {
-  const d = fresh();
-  d.xp = 1000; // all unlocked
-  const w = P.planWorkout(d, '2026-05-05');
-  assert.equal(w.slots.length, 3);
-  const e = fresh(); e.xp = 1000;
-  assert.deepEqual(P.planWorkout(e, '2026-05-05').slots, w.slots);
-  const skills = w.slots.map((s) => P.gameMeta(s.game).skill);
-  assert.equal(new Set(skills).size, 3);
-  assert.equal(skills[0], 'attention', 'all skills 0: tie-break attention');
-  const f = fresh(); f.xp = 1000;
-  P.record(f, { game: 'spin', level: 1, passed: true, q: 1, score: 1 });
-  P.record(f, { game: 'odd', level: 1, passed: true, q: 1, score: 1 });
-  assert.equal(P.gameMeta(P.planWorkout(f, '2026-05-06').slots[0].game).skill, 'memory');
-  // completing the workout pays the bonus once and bumps the streak
-  const g = fresh();
-  P.setToday(() => '2026-06-01');
-  P.planWorkout(g);
-  assert.equal(P.tickWorkout(g, 0, { stars: 2, score: 5 }), null);
-  P.tickWorkout(g, 1, { stars: 1 });
-  const done = P.tickWorkout(g, 2, { stars: 3 });
-  assert.equal(done.streak, 1);
-  assert.equal(done.xp, 55);
-  assert.ok(P.workoutComplete(g.workout));
-  assert.equal(P.tickWorkout(g, 2, { stars: 3 }), null);
-  P.setToday(null);
 });
 
 test('backfill credits earlier play', () => {
@@ -311,7 +284,7 @@ test('tickStage: daily bonus and streak once per day, 15 XP after, no double pay
   assert.equal(P.stageDone(d.v3.trail), 2);
   const xp0 = d.xp;
   const s1 = P.tickStage(d, 2, { stars: 3 }, D);
-  assert.deepEqual({ ...s1, unlocked: null, levelUp: null }, { stage: 1, daily: true, streak: 1, milestone: 0, xp: 55, unlocked: null, levelUp: null, games: [{ kind: 'game', id: 'sum', label: 'Sum Sprint' }] });
+  assert.deepEqual({ ...s1, unlocked: null, levelUp: null }, { stage: 1, daily: true, streak: 1, milestone: 0, xp: 55, unlocked: null, levelUp: null, games: [{ kind: 'game', id: 'sum', label: 'Math Rush' }] });
   assert.equal(d.xp - xp0, 55);
   assert.ok(P.dailyDone(d, D));
   assert.ok(P.stageComplete(d.v3.trail));
@@ -357,18 +330,186 @@ test('advanceStage only when complete; a stage survives a day change', () => {
   } finally { P.setToday(null); }
 });
 
-test('second wind: easeSpec scales every clock by 1.25 and leaves build() untouched', async () => {
+test('easeSpec scales every clock by k and leaves build() untouched', async () => {
   const { GAMES } = await import('../www/js/games/index.js');
   for (const g of GAMES) {
-    assert.equal(typeof g.ease, 'function', `${g.id} exports ease`);
+    assert.equal(g.ease, undefined, `${g.id}: per-game ease removed in 4.0`);
     for (const n of [1, 37, 120]) {
-      const s = g.build(n), e = g.ease(s);
+      const s = g.build(n), e = P.easeSpec(s, 1.3);
       assert.deepEqual(g.build(n), s, `${g.id} ${n}: build unchanged`);
       assert.equal(e.eased, true);
       for (const k of ['deadlineMs', 'limit', 'timeMs', 'perLetterMs', 'recallMs']) {
-        if (typeof s[k] === 'number') assert.ok(Math.abs(e[k] - s[k] * P.EASE) < 0.01, `${g.id} ${n} ${k}`);
+        if (typeof s[k] === 'number') assert.ok(Math.abs(e[k] - s[k] * 1.3) < 0.01, `${g.id} ${n} ${k}`);
       }
-      (s.rounds || []).forEach((r, i) => { if (r.recallMs) assert.ok(Math.abs(e.rounds[i].recallMs - r.recallMs * 1.25) < 0.01); });
+      (s.rounds || []).forEach((r, i) => { if (r.recallMs) assert.ok(Math.abs(e.rounds[i].recallMs - r.recallMs * 1.3) < 0.01); });
     }
   }
+});
+
+// ---------------------------------------------------------------- adaptive pace (DESIGN-v4 §5)
+test('baseSpec with shift: eff, k, boss and tag by the real level', () => {
+  const a = P.baseSpec('spin', 20, -5);
+  assert.deepEqual([a.level, a.shift, a.eff, a.boss, a.tag, a.k], [20, -5, 15, true, 'Boss', 1]);
+  assert.equal(a.d, P.curve(15));
+  assert.equal(a.t, P.trend(15));
+  assert.equal(a.ts, P.timeScale(15));
+  const b = P.baseSpec('glow', 3, -8);
+  assert.deepEqual([b.eff, b.k, b.boss], [1, 1.36, false]);
+  assert.deepEqual(P.baseSpec('sum', 7), { ...P.baseSpec('sum', 7, 0) });
+  assert.equal(P.baseSpec('sum', 7).shift, 0);
+});
+
+test('shiftBounds, effLevel, clockScale', () => {
+  assert.deepEqual(P.shiftBounds(1), [-8, 3]);
+  assert.deepEqual(P.shiftBounds(6), [-13, 5]);
+  assert.deepEqual(P.shiftBounds(40), [-30, 16]);
+  assert.deepEqual(P.shiftBounds(51), [-30, 20]);
+  assert.deepEqual(P.shiftBounds(500), [-30, 20]);
+  assert.equal(P.effLevel(6, -12), 1);
+  assert.equal(P.effLevel(6, 3), 9);
+  assert.equal(P.clockScale(6, 0), 1);
+  assert.equal(P.clockScale(6, -5), 1);
+  assert.equal(P.clockScale(6, -6), 1.06);
+  assert.equal(P.clockScale(1, -8), 1.48);
+});
+
+const pass = (stars, q = 0.6) => ({ passed: true, stars, q });
+const fail = (progress = 0.3) => ({ passed: false, stars: 0, q: 0, progress });
+// Applies results like the shell does: the level rises after a pass. → [{ level, shift, eff, k }] after each
+function run(results, level = 6, pace = P.freshPace()) {
+  const out = [];
+  for (const r of results) {
+    pace = P.nextPace(pace, r, level);
+    if (r.passed) level += 1;
+    out.push({ level, shift: pace.shift, eff: P.effLevel(level, pace.shift), k: P.clockScale(level, pace.shift), pace });
+  }
+  return out;
+}
+
+test('nextPace: every row of the table', () => {
+  const f0 = P.freshPace();
+  assert.deepEqual(P.nextPace(f0, fail(), 6), { shift: -2, fr: 1, wr: 0, last: null });
+  assert.deepEqual(P.nextPace({ ...f0, fr: 1, shift: -2 }, fail(), 6), { shift: -6, fr: 2, wr: 0, last: null });
+  assert.deepEqual(P.nextPace({ ...f0, fr: 2, shift: -6 }, fail(), 6), { shift: -12, fr: 3, wr: 0, last: null });
+  assert.equal(P.nextPace({ ...f0, fr: 5, shift: 0 }, fail(), 60).shift, -6, 'every further fail is 6');
+  // near miss: halved, rounded up
+  assert.equal(P.nextPace(f0, fail(0.8), 20).shift, -1);
+  assert.equal(P.nextPace({ ...f0, fr: 1 }, fail(0.75), 20).shift, -2);
+  assert.equal(P.nextPace({ ...f0, fr: 2 }, fail(0.9), 20).shift, -3);
+  // 1 star: shift unchanged, both counters reset
+  assert.deepEqual(P.nextPace({ shift: -4, fr: 2, wr: 3, last: null }, pass(1), 10), { shift: -4, fr: 0, wr: 0, last: null });
+  // 2 stars: +1 only below zero, wr unchanged
+  assert.deepEqual(P.nextPace({ shift: -4, fr: 1, wr: 1, last: null }, pass(2), 10), { shift: -3, fr: 0, wr: 1, last: null });
+  assert.equal(P.nextPace({ shift: 2, fr: 0, wr: 0, last: null }, pass(2), 10).shift, 2);
+  // 3 stars: +1, then +2, +3 with lots of time left
+  assert.deepEqual(P.nextPace(f0, pass(3), 10), { shift: 1, fr: 0, wr: 1, last: null });
+  assert.equal(P.nextPace({ ...f0, wr: 1 }, pass(3, 0.9), 10).shift, 2);
+  assert.equal(P.nextPace({ ...f0, wr: 1 }, pass(3, 0.95), 10).shift, 3);
+  assert.equal(P.nextPace(f0, pass(3, 0.99), 10).shift, 1, 'first 3-star is +1 even when quick');
+  // day is stored
+  assert.equal(P.nextPace(f0, pass(1), 3, '2026-12-10').last, '2026-12-10');
+  assert.deepEqual(f0, P.freshPace(), 'does not mutate');
+});
+
+test('nextPace: clamps', () => {
+  assert.equal(P.nextPace({ ...P.freshPace(), shift: -12, fr: 3 }, fail(), 6).shift, -13, 'lo at level 6');
+  assert.equal(P.nextPace({ ...P.freshPace(), shift: 3, wr: 5 }, pass(3, 1), 1).shift, 3, 'hi after level 1 is 3');
+  assert.equal(P.nextPace({ ...P.freshPace(), shift: 19, wr: 5 }, pass(3, 1), 100).shift, 20);
+  assert.equal(P.nextPace({ ...P.freshPace(), shift: -30, fr: 3 }, fail(), 100).shift, -30);
+});
+
+test('nextPace: the worked examples (level 6, shift 0)', () => {
+  const pick = (r) => r.map((x) => [x.level, x.shift, x.eff, x.k]);
+  const fff = run([fail(), fail(), fail()]);
+  assert.deepEqual(pick(fff), [[6, -2, 4, 1], [6, -6, 1, 1.06], [6, -12, 1, 1.42]]);
+  const then2 = run([fail(), fail(), fail(), pass(2)]);
+  assert.deepEqual(pick(then2).at(-1), [7, -11, 1, 1.3]);
+  const then33 = run([fail(), fail(), fail(), pass(2), pass(3), pass(3)]);
+  assert.deepEqual(pick(then33).slice(-2), [[8, -10, 1, 1.18], [9, -8, 1, 1]]);
+  const up = run([pass(3), pass(3), pass(3)]);
+  assert.deepEqual(pick(up).map((x) => x.slice(0, 3)), [[7, 1, 8], [8, 3, 11], [9, 5, 14]]);
+  const near = P.nextPace({ ...P.freshPace(), shift: 4 }, fail(0.8), 40);
+  assert.equal(near.shift, 3);
+  assert.equal(P.effLevel(40, near.shift), 43);
+});
+
+// mulberry32, local so the test does not depend on the game RNG
+function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function randomResult(r) {
+  if (r() < 0.4) return fail(r());
+  const stars = 1 + Math.floor(r() * 3);
+  return pass(stars, r());
+}
+
+test('nextPace properties 1-5 over 500 seeded sequences', () => {
+  for (let seed = 1; seed <= 500; seed++) {
+    const r = rng(seed);
+    let level = 1 + Math.floor(r() * 150), pace = P.freshPace();
+    for (let i = 0; i < 40; i++) {
+      const res = randomResult(r);
+      const next = P.nextPace(pace, res, level);
+      // 1. deterministic
+      assert.deepEqual(P.nextPace(pace, res, level), next);
+      const nl = res.passed ? level + 1 : level;
+      // 4. within bounds
+      const [lo, hi] = P.shiftBounds(nl);
+      assert.ok(next.shift >= lo && next.shift <= hi, `seed ${seed} step ${i}`);
+      if (res.passed) {
+        // 2. a pass never makes it easier
+        assert.ok(P.effLevel(nl, next.shift) >= P.effLevel(level, pace.shift), `seed ${seed} step ${i} pass eff`);
+        assert.ok(P.clockScale(nl, next.shift) <= P.clockScale(level, pace.shift), `seed ${seed} step ${i} pass clock`);
+      } else {
+        // 3. a fail is strictly easier unless at lo
+        const before = level + pace.shift;
+        assert.ok(level + next.shift < before || next.shift === lo, `seed ${seed} step ${i} fail`);
+      }
+      pace = next; level = nl;
+    }
+  }
+  // 5. two fails from 0 lower the effective level by 6, three by 12
+  for (const L of [20, 60, 150]) {
+    const r = run([fail(), fail(), fail()], L);
+    assert.equal(r[1].shift, -6);
+    assert.equal(r[2].shift, -12);
+  }
+});
+
+test('nextPace property 6: 1-star passes forever leave shift unchanged', () => {
+  for (const start of [-5, 0, 4]) {
+    let pace = { ...P.freshPace(), shift: start }, level = 30;
+    for (let i = 0; i < 200; i++) { pace = P.nextPace(pace, pass(1, 0.1), level); level++; }
+    assert.equal(pace.shift, start);
+  }
+});
+
+test('rested: 14 days away starts 3 easier, once', () => {
+  const p = { ...P.freshPace(), shift: 2, last: '2026-11-01' };
+  assert.equal(P.rested(p, 20, '2026-11-14').shift, 2);
+  const r = P.rested(p, 20, '2026-11-15');
+  assert.equal(r.shift, -1);
+  assert.equal(r.last, '2026-11-15');
+  assert.equal(P.rested(r, 20, '2026-11-15').shift, -1, 'once');
+  assert.equal(P.rested({ ...p, shift: -12 }, 3, '2026-12-30').shift, -10, 'clamped to lo');
+  assert.deepEqual(P.rested(P.freshPace(), 5, '2026-12-30'), P.freshPace());
+  const d = { v3: { pace: { spin: { shift: -3 } } } };
+  assert.deepEqual(P.paceOf(d, 'spin'), { shift: -3, fr: 0, wr: 0, last: null });
+  assert.deepEqual(P.paceOf({}, 'glow'), P.freshPace());
+});
+
+test('record in daily mode: 30 XP for a solve, 5 for a miss, no level change', () => {
+  const d = fresh(); d.v3 = {};
+  const xp0 = d.xp;
+  const r = P.record(d, { game: 'vine', mode: 'daily', day: '2026-12-10', passed: true, guesses: 4, stars: 2, q: 0.5, score: 4 });
+  assert.equal(r.daily, true);
+  assert.equal(d.xp - xp0, 30);
+  assert.equal(d.games.vine.level, 1, 'the campaign is untouched');
+  assert.equal(d.v3.word.n, 1);
+  assert.equal(d.v3.word.best, 4);
+  assert.equal(d.v3.word.done, true);
+  assert.equal(d.v3.word.won, true);
+  const e = fresh(); e.v3 = {};
+  P.record(e, { game: 'vine', mode: 'daily', day: '2026-12-10', passed: false, guesses: 6, stars: 0, q: 0, score: 0 });
+  assert.equal(e.xp, 5);
+  assert.equal(e.v3.word.n, 0);
+  assert.equal(e.v3.word.won, false);
 });

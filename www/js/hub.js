@@ -1,13 +1,14 @@
-// Hub (home) and the Progress screen. DESIGN-v3 §3.1, §3.8 (v2 §5.3, §5.9).
-// Owner: WP2. The path level map lives in journey.js (WP3); renderGmap below is the v2 fallback
-// that app.js uses while journey.renderGmap() returns false.
+// Play (home) and Me screens. DESIGN-v4 §3.2, §3.4 (builds on DESIGN-v3 §3.1, §3.8).
+// The path level map lives in journey.js; renderGmap below is the fallback app.js uses when
+// journey.renderGmap() returns false.
 import * as P from './progress.js';
 import { GAMES, gameById } from './games/index.js';
 import { ICONS } from './icons.js';
-import { levelInfo, TOTAL_LEVELS } from './levels.js';
 import * as campaigns from './campaigns.js';
 import * as quests from './quests.js';
 import * as meta from './meta.js';
+import * as ACH from './achievements.js';
+import { medal } from './trophies.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -28,15 +29,13 @@ function starsEarned(id) { return Object.values(env.data.games[id].stars).reduce
 // returns empty values, so the hub always shows sensible numbers.
 export function campInfo(data, id) {
   const total = campaigns.CAMPAIGNS[id] || 200;
-  const cur = id === 'mahjong' ? data.level || 1 : id === 'zen' ? (data.hunt || {}).level || 1 : ((data.games || {})[id] || {}).level || 1;
+  const cur = ((data.games || {})[id] || {}).level || 1;
   let cp = null;
   try { cp = campaigns.campaignProgress(data, id); } catch { cp = null; }
   if (!cp || !cp.total) {
     const cleared = Math.min(cur - 1, total);
-    const stars = id === 'zen' ? 0 : id === 'mahjong'
-      ? Object.values(data.stars || {}).reduce((a, b) => a + (+b || 0), 0)
-      : Object.entries(((data.games || {})[id] || {}).stars || {}).reduce((a, [n, s]) => a + (+n <= total ? +s || 0 : 0), 0);
-    cp = { cleared, total, frac: cleared / total, stagesDone: Math.floor(cleared / 10), stages: total / 10, complete: cur > total, stars, maxStars: id === 'zen' ? 0 : total * 3 };
+    const stars = Object.entries(((data.games || {})[id] || {}).stars || {}).reduce((a, [n, s]) => a + (+n <= total ? +s || 0 : 0), 0);
+    cp = { cleared, total, frac: cleared / total, stagesDone: Math.floor(cleared / 10), stages: total / 10, complete: cur > total, stars, maxStars: total * 3 };
   }
   let si = null;
   try { si = campaigns.stageInfo(id, cur); } catch { si = null; }
@@ -75,27 +74,66 @@ export function weekStripHTML(data, { popToday = false } = {}) {
   }).join('');
 }
 
-// ---------------------------------------------------------------- hub (DESIGN-v3.2 §2)
-// #wk-line: the daily goal, independent of the stage row (§2.3)
+// ---------------------------------------------------------------- Play screen (DESIGN-v4 §3.2)
+// #wk-line: the daily goal, independent of the stage row. Facts only, no waiting, no countdown.
 export function dailyLine(data, D = P.today()) {
   const s = P.shownStreak(data, D);
-  if (P.dailyDone(data, D)) return `Daily goal done ✓ · ${s}-day streak`;
-  if (s > 0) return `Finish a stage today to keep your ${s}-day streak`;
-  if (P.streakBroken(data, D)) return 'Welcome back. Finish a stage to start a new streak';
-  return 'Finish a stage today to start a streak';
+  if (P.dailyDone(data, D)) return `Done for today ✓ · ${s}-day streak. Keep going if you like.`;
+  if (s > 0) return `Play a stage today to keep your ${s}-day streak`;
+  if (P.streakBroken(data, D)) return 'Welcome back. A stage today starts a new streak';
+  return 'Finish a stage to start a streak';
 }
-const isNewPlayer = (data) => {
+export const isNewPlayer = (data) => {
   const v3 = data.v3 || {};
-  return !(v3.sessions > 0) && !(data.streak || {}).last && !(data.stats && data.stats.played > 0)
-    && Object.values(data.games || {}).every((g) => !g.plays);
+  return !(v3.sessions > 0) && !(data.streak || {}).last && Object.values(data.games || {}).every((g) => !g.plays);
 };
-// → { trail, stage (number shown), done, complete, next (index or -1) } for the Mind Trail card
+// → { trail, stage (number shown), done, complete, next (index or -1) } for the stage card
 export function trailView(data) {
   const trail = P.ensureTrail(data);
   if (!P.stageComplete(trail)) P.planStage(data);
   const complete = P.stageComplete(trail);
   const done = P.stageDone(trail);
-  return { trail, complete, done, stage: complete ? trail.stage + 1 : trail.stage, next: complete ? -1 : trail.slots.findIndex((x) => !x.done) };
+  return { trail, complete, done, stage: trail.stage, next: complete ? -1 : trail.slots.findIndex((x) => !x.done) };
+}
+// The Play button's two lines for the four states of §3.2 (A new player, B not started, C mid-stage, D done).
+export function heroCopy(data) {
+  const tv = trailView(data);
+  const v3 = data.v3 || {};
+  const n = fmtN(tv.stage);
+  if (!v3.warm && isNewPlayer(data) && tv.stage === 1 && tv.done === 0) {
+    return { state: 'A', stage: 'Stage 1', l1: 'Play', l2: '20-second warm-up first', line: '3 quick games per stage', tv };
+  }
+  if (tv.complete) return { state: 'D', stage: `Stage ${n} ✓`, l1: 'Play', l2: `Stage ${fmtN(tv.stage + 1)} · 3 games`, line: dailyLine(data), tv };
+  if (tv.done > 0) return { state: 'C', stage: `Stage ${n}`, l1: 'Continue', l2: `Next: ${gameById(tv.trail.slots[tv.next].game).name}`, line: dailyLine(data), tv };
+  return { state: 'B', stage: `Stage ${n}`, l1: 'Play', l2: `Stage ${n} · 3 games`, line: dailyLine(data), tv };
+}
+
+// Daily word row (§6.1): "New today" → "Guess 3 of 6" → "Solved in 4 ✓" / "Not this time".
+export function wordMeta(data, D = P.today()) {
+  const w = (data.v3 || {}).word || {};
+  if (w.day !== D) return 'New today';
+  if (w.done) return w.won ? `Solved in ${w.guesses.length} ✓` : 'Not this time';
+  if (w.guesses && w.guesses.length) return `Guess ${w.guesses.length + 1} of 6`;
+  return 'New today';
+}
+
+// One card per game, owned first, in GAME_META order.
+function cardHTML(data, g) {
+  const owned = P.isUnlocked(g.id, data);
+  const style = `style="--skc:var(--sk-${g.skill})"`;
+  if (!owned) {
+    const m = P.gameMeta(g.id);
+    return `<button class="gcard locked" data-game="${g.id}" ${style} aria-label="${esc(g.name)}, locked. Finish stage ${m.stage} to unlock">`
+      + `<span class="gc-ic">${ICONS.lock}</span><span class="gc-text"><span class="gc-name">${esc(g.name)}</span><span class="gc-meta">Stage ${m.stage}</span></span></button>`;
+  }
+  const gs = data.games[g.id];
+  const total = campaigns.CAMPAIGNS[g.id] || 200;
+  const endless = gs.level > total;
+  const frac = Math.min(1, (gs.level - 1) / total);
+  const meta = endless ? `Endless · ${fmtN(gs.level)}` : `Level ${fmtN(gs.level)}`;
+  return `<button class="gcard" data-game="${g.id}" ${style} aria-label="${esc(g.name)}, ${meta}">`
+    + `<span class="gc-ic">${g.icon}</span><span class="gc-text"><span class="gc-name">${esc(g.name)}</span><span class="gc-meta">${meta}</span>`
+    + `<span class="gc-bar" aria-hidden="true"><i style="width:${(frac * 100).toFixed(1)}%"></i></span></span></button>`;
 }
 
 export function render() {
@@ -107,11 +145,11 @@ export function render() {
   $('#hub-streak').classList.toggle('on', streak > 0);
   $('#hub-streak').setAttribute('aria-label', `Streak: ${streak} day${streak === 1 ? '' : 's'}`);
 
-  // Mind Trail card
-  const tv = trailView(data);
+  // stage card
+  const hc = heroCopy(data);
+  const tv = hc.tv;
   env.save();
-  const { trail, complete, done } = tv;
-  trail.slots.forEach((s, i) => {
+  tv.trail.slots.forEach((s, i) => {
     const g = gameById(s.game);
     const el = $(`#wk-slot-${i}`);
     el.className = `wk-slot${s.done ? ' done' : ''}${i === tv.next ? ' next' : ''}`;
@@ -120,41 +158,56 @@ export function render() {
     el.setAttribute('aria-label', `${g.name}, ${s.done ? 'done' : i === tv.next ? 'next' : 'to play'}`);
     el.innerHTML = `<span class="wk-node"><span class="ic-wrap">${g.icon}</span><span class="wk-state ${s.done ? 'done' : ''}">${s.done ? ICONS.check : ''}</span></span>`;
   });
-  const fill = $('#workout-card .wk-path i');
-  if (fill) fill.style.width = `${Math.min(1, done / 2) * 100}%`;
-  $('#workout-card').classList.toggle('complete', complete);
-  $('#wk-stage').textContent = `Stage ${fmtN(tv.stage)}`;
-  $('#wk-meta').textContent = complete ? `Stage ${fmtN(trail.stage)} complete`
-    : done > 0 ? `Next: ${gameById(trail.slots[tv.next].game).name}` : 'Short brain games. Three per stage.';
+  $('#workout-card').classList.toggle('complete', tv.complete);
+  $('#wk-stage').textContent = hc.stage;
+  const bar = $('#wk-bar');
+  bar.querySelector('i').style.width = `${(tv.done / 3) * 100}%`;
+  bar.setAttribute('aria-valuenow', String(tv.done));
+  $('#wk-count').textContent = `${tv.done} of 3`;
   const btn = $('#btn-workout');
   btn.hidden = false;
-  btn.textContent = `${!complete && done > 0 ? 'Continue' : 'Start'} Stage ${fmtN(tv.stage)}`;
-  $('#wk-line').textContent = isNewPlayer(data) && tv.stage === 1 && done === 0 ? 'About 4 minutes' : dailyLine(data);
-  // 3.3: the game the next finished stage brings (hidden once all ten are owned)
+  $('#bw-l1').textContent = hc.l1;
+  $('#bw-l2').textContent = hc.l2;
+  btn.setAttribute('aria-label', `${hc.l1}. ${hc.l2}`);
+  btn.dataset.state = hc.state;
+  $('#wk-line').textContent = hc.line;
+  // the game the next finished stage brings (hidden once every game is owned)
   const rw = $('#wk-reward');
   const ng = P.nextGameUnlock(data);
-  if (rw) {
-    rw.hidden = !ng;
-    if (ng) {
-      const left = Math.max(1, ng.stage - P.stagesDone(data));
-      const g = gameById(ng.id);
-      rw.innerHTML = `<span class="ic-wrap" style="color:var(--sk-${g.skill})">${g.icon}</span><span>${left === 1 ? `Unlocks <b>${esc(ng.name)}</b>` : `${left} stages to <b>${esc(ng.name)}</b>`}</span>`;
-    }
+  rw.hidden = !ng;
+  if (ng) {
+    const left = Math.max(1, ng.stage - P.stagesDone(data));
+    const g = gameById(ng.id);
+    rw.innerHTML = `<span class="ic-wrap" style="color:var(--sk-${g.skill})">${g.icon}</span><span>${left === 1 ? `Finish this stage to unlock <b>${esc(ng.name)}</b>` : `${left} stages to <b>${esc(ng.name)}</b>`}</span>`;
   }
 
-  // Mahjong card (buttons: app.js refreshHome)
-  const mjLevel = Math.min(data.level, TOTAL_LEVELS);
-  const info = levelInfo(mjLevel);
-  $('#mj-meta').textContent = data.level > TOTAL_LEVELS ? `Endless · Level ${fmtN(data.level)}`
-    : `${info.chapterName} · ${data.level.toLocaleString('en-US')} of ${TOTAL_LEVELS.toLocaleString('en-US')}`;
+  // daily word row: from the second visit, once Letter Lock has been played
+  const word = $('#btn-word');
+  const wplayed = (data.games.vine || {}).plays > 0 || !!((data.v3 || {}).word || {}).day;
+  word.hidden = !wplayed || typeof env.openDaily !== 'function';
+  if (!word.hidden) {
+    const m = wordMeta(data);
+    $('#word-meta').textContent = m;
+    word.classList.toggle('done', /✓/.test(m));
+    word.setAttribute('aria-label', `Daily word, ${m}`);
+  }
 
-  // More
-  const zc = campInfo(data, 'zen');
-  $('#zen-meta').textContent = zc.endless ? `Endless, level ${fmtN(zc.cur)}` : `Level ${fmtN(zc.cur)}`;
+  // game grid
+  const owned = GAMES.filter((g) => P.isUnlocked(g.id, data));
+  const locked = GAMES.filter((g) => !P.isUnlocked(g.id, data));
+  $('#game-grid').innerHTML = [...owned, ...locked].map((g) => cardHTML(data, g)).join('');
 }
 
-// Moves the hub cards into two column wrappers. On phones the wrappers are display: contents
-// and CSS `order` restores the phone order; tablets lay the columns side by side.
+function pulsePlay() {
+  const b = $('#btn-workout');
+  if (document.body.classList.contains('reduce-motion') || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  b.classList.remove('pulse');
+  void b.offsetWidth;
+  b.classList.add('pulse');
+}
+
+// Moves the Play-screen blocks into two column wrappers for tablets and landscape phones; on phones
+// the wrappers are display: contents.
 function structureHub() {
   const hub = $('#home .hub');
   if (!hub || hub.querySelector('.hub-cols')) return;
@@ -164,16 +217,8 @@ function structureHub() {
   const [a, b] = cols.children;
   hub.insertBefore(cols, $('#workout-card'));
   a.appendChild($('#workout-card'));
-  for (const el of [$('#mahjong-card'), $('#more-card')]) if (el) b.appendChild(el);
-  // trail path line behind the three slot nodes
-  const slots = $('#workout-card .wk-slots');
-  if (slots && !slots.querySelector('.wk-path')) {
-    const path = document.createElement('div');
-    path.className = 'wk-path';
-    path.setAttribute('aria-hidden', 'true');
-    path.innerHTML = '<i></i>';
-    slots.prepend(path);
-  }
+  b.appendChild($('#btn-word'));
+  b.appendChild($('#home .games-block'));
 }
 
 // ---------------------------------------------------------------- per-game level map (v2 fallback)
@@ -192,7 +237,7 @@ export function renderGmap(id) {
     let earned = 0;
     for (let n = a; n <= b; n++) earned += gs.stars[n] || 0;
     const isOpen = st === openStage[id];
-    html += `<button class="item chapter${isOpen ? ' open' : ''}" data-gstage="${st}"><div class="grow"><div class="name">Stage ${st + 1}</div><div class="meta">Levels ${a}–${b} · ★ ${earned}/30</div></div><span>${a > cur ? ICONS.lock : isOpen ? '▾' : '▸'}</span></button>`;
+    html += `<button class="item chapter${isOpen ? ' open' : ''}" data-gstage="${st}"><div class="grow"><div class="name">Zone ${st + 1}</div><div class="meta">Levels ${a}–${b} · ★ ${earned}/30</div></div><span>${a > cur ? ICONS.lock : isOpen ? '▾' : '▸'}</span></button>`;
     if (isOpen) {
       html += '<div class="lvl-grid">';
       for (let n = a; n <= b; n++) {
@@ -213,8 +258,7 @@ export function renderGmap(id) {
   };
 }
 
-// ---------------------------------------------------------------- Progress (stats)
-const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+// ---------------------------------------------------------------- Me (DESIGN-v4 §3.4)
 function recordsHTML(data) {
   let r = null;
   try { r = meta.records(data); } catch { r = null; }
@@ -223,35 +267,34 @@ function recordsHTML(data) {
   const bestStreak = Math.max(r.bestStreak || 0, (data.streak || {}).best || 0);
   const focusBest = Math.max(r.focusBest || 0, v3r.focusBest || 0, P.focus(data));
   const starsDay = Math.max(r.starsDay || 0, v3r.starsDay || 0);
-  const bestTimes = Object.values(data.best || {}).filter((v) => v > 0);
-  const fastest = r.fastestMahjong || (bestTimes.length ? Math.min(...bestTimes) : null);
+  const words = r.words || 0;
   const cell = (ic, label, value) => `<div class="rec well"><span class="ic-wrap">${icon(ic)}</span><span class="rec-l">${label}</span><b>${value}</b></div>`;
-  const scores = GAMES.map((g) => {
+  const scores = GAMES.filter((g) => P.isUnlocked(g.id, data)).map((g) => {
     const bs = (r.bestScores || {})[g.id];
     const best = bs && typeof bs === 'object' ? bs.score || 0 : bs ?? Math.max(0, ...Object.values(data.games[g.id].best || {}));
     return `<div class="rec-row"><span class="ic-wrap" style="color:var(--sk-${g.skill})">${g.icon}</span><span class="grow">${esc(g.name)}</span><b>${fmtN(best)}</b></div>`;
   }).join('');
   return `<div class="h2">Records</div>
-    <div class="rec-grid">${cell('flame', 'Best streak', `${bestStreak} day${bestStreak === 1 ? '' : 's'}`)}${cell('bolt', 'Highest Focus Score', fmtN(focusBest))}
-    ${cell('star', 'Most stars in a day', fmtN(starsDay))}${cell('mahjong', 'Fastest Mahjong board', fastest ? fmtTime(fastest) : '–')}</div>
+    <div class="rec-grid">${cell('flame', 'Best streak', `${bestStreak} day${bestStreak === 1 ? '' : 's'}`)}${cell('bolt', 'Best Focus Score', fmtN(focusBest))}
+    ${cell('star', 'Most stars in a day', fmtN(starsDay))}${cell('vine', 'Daily words solved', fmtN(words))}</div>
     <div class="micro rec-title">Best score per game</div><div class="rec-scores">${scores}</div>`;
 }
 function totalsHTML(data) {
-  let o = null;
-  try { o = campaigns.overall(data); } catch { o = null; }
-  if (!o || !o.total) {
-    const ids = Object.keys(campaigns.CAMPAIGNS);
-    const cleared = ids.reduce((a, id) => a + campInfo(data, id).cp.cleared, 0);
-    o = { cleared, total: 4100, stagesDone: ids.reduce((a, id) => a + campInfo(data, id).cp.stagesDone, 0), stages: 410 };
-  }
-  const stars = GAMES.reduce((a, g) => a + starsEarned(g.id), 0) + Object.values(data.stars || {}).reduce((a, b) => a + (+b || 0), 0);
-  const v3 = data.v3 || {};
-  const sessions = v3.sessions || (GAMES.reduce((a, g) => a + (data.games[g.id].plays || 0), 0) + ((data.stats || {}).played || 0));
-  const days = v3.playDays || Object.values((data.streak || {}).days || {}).filter((v) => v === 1).length;
+  const o = campaigns.overall(data);
   return `<div class="h2">Totals</div>
-    <div class="tot-main"><b>${fmtN(o.cleared)}</b> of ${fmtN(o.total)} levels cleared</div>
-    <div class="bar"><i style="width:${Math.min(100, (o.cleared / o.total) * 100).toFixed(1)}%"></i></div>
-    <div class="tot-grid"><div class="well"><b>${fmtN(stars)}</b><span>Stars earned</span></div><div class="well"><b>${fmtN(sessions)}</b><span>Sessions played</span></div><div class="well"><b>${fmtN(days)}</b><span>Days played</span></div></div>`;
+    <div class="tot-main"><b>${fmtN(o.cleared)}</b> of ${fmtN(o.total)} levels · <b class="tot-z">${fmtN(o.stagesDone)}</b> of ${fmtN(o.stages)} zones</div>
+    <div class="bar"><i style="width:${Math.min(100, (o.cleared / o.total) * 100).toFixed(1)}%"></i></div>`;
+}
+function trophyStripHTML(data) {
+  const shown = ACH.shown(data);
+  const ach = (data.v3 || {}).ach || {};
+  const earned = shown.filter((a) => ach[a.id]);
+  const recent = earned.slice().sort((a, b) => (ach[b.id] > ach[a.id] ? 1 : ach[b.id] < ach[a.id] ? -1 : 0)).slice(0, 4);
+  const retiredEarned = earned.filter((a) => a.retired).length;
+  const total = ACH.ACTIVE.length + retiredEarned;
+  return `<div class="mt-head"><div class="h2">Trophies</div><span class="mt-count" id="me-trophy-count">${earned.length} / ${total}</span></div>`
+    + `<div class="mt-row">${recent.length ? recent.map((a) => `<span class="mt-medal" title="${esc(a.name)}">${medal(a, true, 40)}</span>`).join('') : '<span class="small">Trophies come from playing. None are secret.</span>'}</div>`
+    + `<button class="set-link mt-all" id="me-all-trophies"><span class="grow">All trophies</span><span class="ic-wrap">${ICONS.chevronR}</span></button>`;
 }
 
 export function renderStats() {
@@ -268,48 +311,28 @@ export function renderStats() {
     const cls = v === 1 ? 'done' : v === 2 ? 'rain' : '';
     cal += `<span class="day ${cls}${k === today ? ' today' : ''}${k > today ? ' future' : ''}" data-day="${k}" title="${k}">${v === 1 ? ICONS.check : v === 2 ? ICONS.snow : ''}</span>`;
   }
-  const isNew = !data.xp && !Object.values(data.games).some((g) => g.plays) && !((data.stats || {}).played);
+  const isNew = !data.xp && !Object.values(data.games).some((g) => g.plays);
   const nu = P.nextUnlock(pl.level);
   const wg = weekGoal(data, today);
-  const cap = $('#st-caption'); // static text in index.html, shown under the Focus Score
-  if (cap) cap.remove();
+  const C = 2 * Math.PI * 26;
+  const ring = `<span class="st-ring" aria-hidden="true"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="26" class="sr-bg"/><circle cx="30" cy="30" r="26" class="sr-fg" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - pl.frac)).toFixed(1)}" transform="rotate(-90 30 30)"/></svg><b>${pl.level}</b></span>`;
   $('#stats-v2').innerHTML = `
-    ${isNew ? `<div class="card2 st-empty"><span class="ic-wrap">${icon('sparkle', 'star')}</span><div class="t-body">Your progress will grow here. Start with Mind Trail.</div><button class="btn primary" id="st-start">Start Stage 1</button></div>` : ''}
-    <div class="card2 st-head"><div class="st-fs"><div class="micro">Focus Score</div><div class="display">${P.focus(data)}</div></div>
-      <div class="st-lvl"><div class="h2">Level ${pl.level} · ${P.rankTitle(pl.level)}</div><div class="bar"><i style="width:${(pl.frac * 100).toFixed(0)}%"></i></div><div class="small">${pl.into} / ${pl.need} XP</div>
+    ${isNew ? `<div class="card2 st-empty"><span class="ic-wrap">${icon('sparkle', 'star')}</span><div class="t-body">Your progress will grow here.</div><button class="btn primary" id="st-start">Play</button></div>` : ''}
+    <div class="card2 st-head"><div class="st-lvl-row">${ring}<div class="st-lvl"><div class="h2">Level ${pl.level} · ${P.rankTitle(pl.level)}</div><div class="bar"><i style="width:${(pl.frac * 100).toFixed(0)}%"></i></div><div class="small">${fmtN(pl.into)} / ${fmtN(pl.need)} XP</div>
       <div class="small hub-next" id="hub-next"><span class="ic-wrap">${ICONS.lock}</span><span>${esc(nu.text)}</span></div></div></div>
-`;
-  // order (DESIGN-v3.2 §2.5): head, quests (#quests, static in index.html), daily streak, skills, records
-  let mid = $('#stats-mid');
-  if (!mid) {
-    mid = document.createElement('div');
-    mid.id = 'stats-mid';
-    $('#quests').after(mid);
-  }
-  mid.innerHTML = `<div class="card2" id="st-streak"><div class="h2">Daily streak</div><div class="cal-head">${DOW.map((d) => `<span>${d}</span>`).join('')}</div><div id="streak-cal">${cal}</div>
+      <div class="st-fs"><div class="micro">Focus Score</div><div class="display">${P.focus(data)}</div><div class="small st-cap">Reflects your play in Thinkbloom only.</div></div></div>
+    <div class="card2" id="st-streak"><div class="h2">Streak</div><div class="cal-head">${DOW.map((d) => `<span>${d}</span>`).join('')}</div><div id="streak-cal">${cal}</div>
       <div class="cal-legend"><span><span class="day dmini done">${ICONS.check}</span>Stage done</span><span><span class="day dmini rain">${ICONS.snow}</span>Rain check</span><span><span class="day dmini today"></span>Today</span></div>
       <div class="small">Current ${P.shownStreak(data)} · Best ${data.streak.best || 0} · Rain checks ${data.streak.freezes || 0}</div>
       <div class="small" id="st-week">This week: ${Math.min(wg.done, wg.target)} of ${wg.target} days${wg.done >= wg.target ? ' · goal reached' : ''}</div></div>
     <div class="card2"><div class="h2">Skills</div><div id="skill-bars">${P.SKILLS.map((s) => `<div class="skill-row" data-skill="${s.key}"><span class="ic-wrap" style="color:var(--sk-${s.key})">${ICONS[s.icon]}</span><span class="sk-name">${s.name}</span><div class="bar"><i style="width:${sk[s.key] / 10}%;background:var(--sk-${s.key})"></i></div><b>${sk[s.key]}</b></div>`).join('')}</div></div>`;
-  const fs = $('#stats-v2 .st-fs');
-  if (cap && fs) { cap.hidden = false; fs.appendChild(cap); }
+  const mt = $('#me-trophies');
+  mt.innerHTML = trophyStripHTML(data);
+  $('#me-all-trophies').onclick = () => env.show('trophies');
   const rec = $('#records');
   rec.hidden = false;
   rec.innerHTML = recordsHTML(data);
-  let more = $('#stats-more');
-  if (!more) {
-    more = document.createElement('div');
-    more.id = 'stats-more';
-    rec.after(more);
-  }
-  more.innerHTML = `<div class="card2">${totalsHTML(data)}</div>
-    <div class="card2"><div class="h2">Games</div><div id="stats-games">${GAMES.map((g) => {
-      const gs = data.games[g.id];
-      const best = Math.max(0, ...Object.values(gs.best));
-      const c = campInfo(data, g.id);
-      return `<div class="sg-row"><span class="ic-wrap" style="color:var(--sk-${g.skill})">${g.icon}</span><span class="grow"><b>${esc(g.name)}</b><span class="small"> · ${c.endless ? `Endless · Level ${gs.level}` : `Level ${gs.level} of ${c.total}`} · ★ ${starsEarned(g.id)} · best ${best.toLocaleString('en-US')}</span></span></div>`;
-    }).join('')}</div></div>
-    <div class="micro sec-title">Mahjong &amp; Zen Hunt</div>`;
+  $('#stats-list').innerHTML = `<div class="card2" id="st-totals">${totalsHTML(data)}</div>`;
   const st = $('#st-start');
   if (st) st.onclick = () => env.startWorkout();
 }
@@ -325,5 +348,18 @@ export function init(e) {
   streak.onclick = toStats;
   streak.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toStats(); } };
   $('#btn-workout').onclick = () => env.startWorkout();
-  $('#btn-trail-games').onclick = () => env.show('journey');
+  $('#btn-word').onclick = () => env.openDaily && env.openDaily();
+  $('#game-grid').addEventListener('click', (ev) => {
+    const c = ev.target.closest('.gcard[data-game]');
+    if (!c) return;
+    const id = c.dataset.game;
+    if (!P.isUnlocked(id, env.data)) {
+      const m = P.gameMeta(id);
+      env.toast(`Finish stage ${m.stage} to unlock ${m.name}`);
+      pulsePlay();
+      return;
+    }
+    if (env.playGame) env.playGame(id);
+    else env.openIntro(id, env.data.games[id].level);
+  });
 }

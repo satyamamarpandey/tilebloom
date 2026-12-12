@@ -5,7 +5,7 @@ import twin, { build, canon, mirror, isChiral, connected, normalise, rotate90, T
 import { trend } from '../www/js/progress.js';
 
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
-const SPECS = range(1, 220).map(build);
+const SPECS = range(1, 220).map((n) => build(n));
 const L = [[0, 0, 0], [0, 1, 0], [0, 2, 0], [1, 2, 0]];
 const T = [[0, 0, 0], [1, 0, 0], [2, 0, 0], [1, 1, 0]];
 
@@ -13,7 +13,7 @@ test('twin: module contract, deterministic and JSON-serialisable', () => {
   assert.equal(twin.id, 'twin');
   assert.equal(twin.name, 'Twin Turn');
   assert.equal(twin.skill, 'logic');
-  for (const k of ['build', 'mount', 'ease']) assert.equal(typeof twin[k], 'function');
+  for (const k of ['build', 'mount', 'practice']) assert.equal(typeof twin[k], 'function');
   for (const n of [1, 10, 54, 200, 1000]) {
     const s = build(n);
     assert.deepEqual(s, build(n));
@@ -76,5 +76,5 @@ test('twin: tiers and the measured table (§2.4)', () => {
   assert.deepEqual(row(100), [6, 0.66, 4.9, 12]);
   assert.deepEqual(row(200), [6, 1, 4.5, 12]);
   assert.equal(topShare(200), 1);
-  assert.deepEqual(SPECS.filter((s) => s.level <= 200 && s.news).map((s) => s.level), [7, 13, 26, 54, 82]);
+  assert.deepEqual(SPECS.filter((s, i) => s.level <= 200 && s.feats.length > (i ? SPECS[i - 1].feats.length : 0)).map((s) => s.level), [7, 13, 26, 54, 82]);
 });

@@ -1,16 +1,17 @@
 // Letter Drift (DESIGN-v3.3 §2.2): letters float on the water; tap them in order to make a word.
 // Trial runner game. Any valid word that uses the right tiles counts (STALE, LEAST and STEAL all
 // do). A non-word is a soft miss: the tiles slide back and the deadline runs on. build() is pure.
-import { baseSpec, firstLevelWith, trend, easeSpec } from '../progress.js';
+import { baseSpec, firstLevelWith, trend } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { isWord, validOf } from '../words/valid.js';
 import { answersOf } from '../words/answers.js';
-import { runTrials, GOAL } from './trials.js';
+import { runTrials, GOAL, practiceOf } from './trials.js';
+import { svg, txt, disc, tap, timer, goalArt } from './art.js';
 
 const ID = 'drift';
 export const TIER_T = [0.30, 0.50, 0.70, 0.80]; // tier k+2 starts at t >= TIER_T[k]
-const NEWS = {
+export const NEWS = {
   2: 'Five-letter words join in.',
   3: 'Six-letter words join in.',
   4: 'New: one letter does not belong.',
@@ -26,6 +27,10 @@ const KINDS = {
   5: [K(6, true, 'b'), K(6, true)],
 };
 const DECOYS = 'etaoinsrhldcumfpgwybvk'; // never q, x, z, j
+
+// feature keys (DESIGN-v4 §5.4): one per tier above the tier level 1 starts in
+export const FEATS = Object.fromEntries(Object.entries(NEWS).map(([k, v]) => [`tier${k}`, v.replace(/^New: /, '')]));
+export const featsFor = (tier) => Object.keys(NEWS).filter((k) => +k > tierFor(trend(1)) && +k <= tier).map((k) => `tier${k}`);
 
 export function tierFor(t) {
   let tier = 1;
@@ -134,20 +139,19 @@ function makeTrial(rand, kind, used, perLetterMs) {
   }
 }
 
-export function build(level) {
+export function build(level, shift = 0) {
   const rand = mulberry32(hashString(ID + '-' + level));
-  const spec = baseSpec(ID, level);
+  const spec = baseSpec(ID, level, shift);
   const tier = tierFor(spec.t);
-  const pTop = topShare(level, tier);
+  const pTop = topShare(spec.eff, tier);
   const n = spec.boss ? 8 : 6;
   const perLetterMs = perLetterFor(spec);
   const used = new Set();
   const trials = [];
   for (let i = 0; i < n; i++) trials.push(makeTrial(rand, KINDS[tier][rand() < pTop ? 0 : 1], used, perLetterMs));
-  const first = tier > 1 ? firstLevelWith(TIER_T[tier - 2]) : 0;
   return {
     ...spec,
-    news: level === first && level > 1 ? NEWS[tier] : null,
+    feats: featsFor(tier),
     tier,
     pTop,
     perLetterMs,
@@ -309,14 +313,26 @@ function mount(stage, spec, api) {
   return handle;
 }
 
+const driftArt = (letters, picked, f) => svg(timer(f ? 0.6 : 0.85)
+  + `<path d="M0 118 q30 -8 60 0 t60 0 t60 0 t60 0 V140 H0Z" fill="rgba(111,211,255,.25)"/>`
+  + letters.map((c, i) => { const x = 40 + i * 54, y = 64 + (i % 2 ? 10 : -6) * (f ? -1 : 1); const on = picked.includes(i);
+    return disc(x, y, 22, on ? '#d9e86a' : 'rgba(255,255,255,.16)') + txt(x, y, c, 18, on ? '#1a1a1a' : '#fff'); }).join('')
+  + (f && picked.length < letters.length ? tap(40 + [...letters.keys()].find((i) => !picked.includes(i)) * 54, 64) : ''));
+
 export default {
   id: ID,
   name: 'Letter Drift',
   skill: 'words',
   icon: ICONS[ID],
-  rules: ['Letters float on the water.', 'Tap them in order to make a word. Any real word from those letters counts.', 'Three slips and the level ends.'],
-  goal: GOAL,
-  ease: (spec) => easeSpec(spec),
+  help: {
+    steps: [
+      { text: 'Letters float on the water.', art: (f) => driftArt(['T', 'A', 'C', 'O'], [], f) },
+      { text: 'Tap them in order to make a real word.', art: (f) => driftArt(['C', 'A', 'T', 'S'], f ? [0, 1] : [0], f) },
+      { text: GOAL, art: goalArt('No slips, answer fast') },
+    ],
+  },
+  feats: FEATS,
+  practice: () => practiceOf(build(1)),
   build,
   mount,
 };

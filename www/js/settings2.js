@@ -6,7 +6,7 @@ import { api as native } from './native.js';
 import * as remind from './remind.js';
 import * as backup from './backup.js';
 import * as onboard from './onboard.js';
-import { resultText } from './share.js';
+import { resultText, LISTING_URL } from './share.js';
 import { ICONS } from './icons.js';
 
 let env = null;
@@ -17,7 +17,7 @@ const SHARE_SVG = '<svg class="ic" viewBox="0 0 24 24" width="24" height="24" fi
 const shareIcon = () => ICONS.share || SHARE_SVG;
 
 async function doShare(text) {
-  const r = await native.share({ title: 'Tilebloom', text });
+  const r = await native.share({ title: 'Thinkbloom', text });
   if (r === 'copied') env.toast('Copied');
   else if (r === 'failed') env.toast('Could not share on this device');
   return r;
@@ -78,7 +78,7 @@ function openExport() {
   ta.onfocus = () => ta.select();
   $('#backup-copy').onclick = async () => { env.toast((await native.copyText(code)) ? 'Copied' : 'Select the code and copy it'); };
   $('#backup-share').onclick = async () => {
-    const r = await native.share({ title: 'Tilebloom backup', text: code });
+    const r = await native.share({ title: 'Thinkbloom backup', text: code });
     if (r === 'copied') env.toast('Copied');
   };
   const dl = $('#backup-download');
@@ -160,6 +160,8 @@ function wireShareButtons() {
     if (b.hidden) return;
     b.onclick = () => doShare(resultText('workout', { streak: env.data.streak.count }));
   });
+  // daily word (DESIGN-v4 §6.1): the mark rows, then the link
+  ev.on('share-daily', (p) => { if (p && p.text) doShare(`${p.text}\n${LISTING_URL}`); });
 }
 
 // ---------------------------------------------------------------- init / render

@@ -1,5 +1,6 @@
-// Game shell: intro → play (HUD, clock, pause) → results → Mind Trail stage complete.
-// DESIGN-v3 §3.4–3.7, §7.3 (builds on DESIGN-v2 §5.4–5.7); Mind Trail flow: DESIGN-v3.2 §3.6. Owner: WP2.
+// Game shell: intro → play (HUD, clock, pause) → results → stage complete. DESIGN-v3 §3.4–3.7;
+// stage flow DESIGN-v3.2 §3.6; 4.0 (DESIGN-v4): adaptive pace (§5), how-to sheet and auto-help (§4),
+// practice rounds and the warm-up (§4.4, §4.5), instant next and the results buttons (§3.5), daily word (§6.1).
 import { GAMES, gameById } from './games/index.js';
 import * as P from './progress.js';
 import { ICONS } from './icons.js';
@@ -7,8 +8,7 @@ import * as events from './events.js';
 import * as campaigns from './campaigns.js';
 import * as meta from './meta.js';
 import * as achievements from './achievements.js';
-import * as quests from './quests.js';
-import * as journey from './journey.js';
+import * as howto from './howto.js';
 import { weekStripHTML, weekGoal, campInfo } from './hub.js';
 
 const $ = (s) => document.querySelector(s);
@@ -22,6 +22,10 @@ let env = null; // { data, save, show, confetti, toast, sfx, buzz, current(), sh
 export const state = {
   phase: 'idle', gameId: null, level: 0, spec: null, result: null, summary: null, handle: null, slot: null, wsum: null, from: null,
   coach: false,
+  mode: 'level',  // 'level' | 'daily' (the daily word) | 'practice' (a practice round or the warm-up)
+  practice: null, // { id, warm } while a practice round runs
+  chip: null,     // pace chip for this play: 'slower' | 'up' | null (DESIGN-v4 §5.5)
+  news: [],       // feature keys announced for this play (§5.4)
   xpFrom: 0,      // player-level fraction before the last session (results XP bar starts here)
   xpBefore: 0,    // data.xp before the last session
   xpPreBonus: 0,  // data.xp after the session, before the stage bonus
@@ -168,6 +172,12 @@ function makeApi(spec) {
     coach: !!state.coach, // DESIGN-v3 §7.3: guided first workout (games honour it at level 1)
     coachHint,
     coachDone,
+    // daily word: each accepted guess is saved, so the board resumes after a reload (DESIGN-v4 §6.1)
+    guessMade: state.mode === 'daily' ? (word, all) => {
+      const w = wordOf(env.data);
+      w.day = spec.day; w.guesses = all.slice();
+      env.save();
+    } : null,
     finish: (r) => finish(r),
     spec,
   };
@@ -282,6 +292,7 @@ export function openIntro(id, level, opts = {}) {
   state.level = level || data.games[id].level;
   state.slot = opts.slot != null ? opts.slot : null;
   state.coach = !!opts.coach; // only the onboarding entry point sets this
+  state.mode = 'level';
   state.spec = buildSpec(g, state.level);
   state.phase = 'intro';
   const spec = state.spec;
@@ -303,39 +314,34 @@ export function openIntro(id, level, opts = {}) {
   const sname = (si && si.name) || campaigns.STAGE_NAMES[stage] || '';
   const inStage = ((state.level - 1) % 10) + 1;
   const stEl = $('#intro-stage');
-  stEl.hidden = state.slot != null; // hidden in a Mind Trail run: one meaning of 'stage' per screen
+  stEl.hidden = state.slot != null; // hidden in a stage run: one meaning of 'stage' per screen
   stEl.innerHTML = state.level > c.total
     ? `<span>Endless · beyond Level ${c.total}</span>`
-    : `<span>Stage ${stage + 1}${sname ? ` · ${esc(sname)}` : ''} · ${inStage} of 10</span>${stageDots(id, state.level, data)}`;
-  const rules = typeof g.rules === 'function' ? g.rules(spec) : g.rules;
-  $('#intro-rules').innerHTML = rules.map((r) => `<li>${esc(r)}</li>`).join('');
-  const collapse = (data.games[id].plays || 0) >= 3;
-  const how = $('#intro-howto');
-  if (how) {
-    how.hidden = !collapse;
-    how.setAttribute('aria-expanded', 'false');
-    $('#intro-rules').hidden = collapse;
-  }
+    : `<span>Zone ${stage + 1}${sname ? ` · ${esc(sname)}` : ''} · ${inStage} of 10</span>${stageDots(id, state.level, data)}`;
+  const lines = newsLines(g, spec);
   const nw = $('#intro-new');
-  nw.hidden = !spec.news;
-  nw.innerHTML = spec.news ? `<span class="ic-wrap">${icon('sparkle')}</span><span><b>New at this level:</b> ${esc(spec.news)}</span>` : '';
+  nw.hidden = !lines.length;
+  nw.innerHTML = lines.map((l) => `<span class="ic-wrap">${icon('sparkle')}</span><span><b>New:</b> ${esc(l)}</span>`).join('<br>');
   const best = data.games[id].best[state.level], stars = data.games[id].stars[state.level] || 0;
   $('#intro-best').innerHTML = best != null
     ? `<span class="ic-wrap">${ICONS.star}</span><span><span class="cell-l">Best</span> <b>${fmtN(best)}</b> <span class="stars-sm">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span></span>`
     : `<span class="ic-wrap">${ICONS.star}</span><span><span class="cell-l">Best</span> <b>Not played yet</b></span>`;
-  $('#intro-goal').innerHTML = g.goal ? `<span class="ic-wrap">${icon('target', 'check')}</span><span>${esc(g.goal)}</span>` : '';
+  const goal = goalOf(g);
+  $('#intro-goal').innerHTML = goal ? `<span class="ic-wrap">${icon('target', 'check')}</span><span>${esc(goal)}</span>` : '';
   const wk = $('#intro-wk');
   wk.hidden = state.slot == null;
   if (state.slot != null) {
     const tr = P.ensureTrail(data);
     const sl = tr.slots || [];
     const dots = [0, 1, 2].map((i) => `<i class="${sl[i] && sl[i].done ? 'done' : i === state.slot ? 'cur' : ''}"></i>`).join('');
-    wk.innerHTML = `<span class="wk-dots" aria-hidden="true">${dots}</span><span class="iw-t"><span>Mind Trail ·</span> <span>Stage ${fmtN(tr.stage)} · Game ${state.slot + 1} of 3</span></span>`;
+    wk.innerHTML = `<span class="wk-dots" aria-hidden="true">${dots}</span><span class="iw-t"><span>Stage ${fmtN(tr.stage)} ·</span> <span>Game ${state.slot + 1} of 3</span></span>`;
   }
   const ez = $('#intro-ease');
   if (ez) {
-    ez.hidden = !state.eased;
-    ez.innerHTML = state.eased ? `<span class="ic-wrap">${icon('clock')}</span><span>Extra time on this try</span>` : '';
+    const c = CHIPS[state.chip];
+    ez.hidden = !c;
+    ez.dataset.chip = state.chip || '';
+    ez.innerHTML = c ? `<span class="ic-wrap">${icon(c.icon, 'clock')}</span><span><b>${c.title}</b> <span class="ez-sub">${c.sub}</span></span>` : '';
   }
   const co = $('#intro-coach');
   if (co) co.hidden = !state.coach;
@@ -344,29 +350,86 @@ export function openIntro(id, level, opts = {}) {
   if (reducedMotion()) $('#intro').classList.remove('enter');
   const body = $('#intro .intro-body');
   if (body) body.scrollTop = 0;
+  // first play of a game: the how-to opens over the intro (DESIGN-v4 §4.3)
+  if (state.mode === 'level' && !helpOf(data).seen[id]) howto.open(id, { auto: true });
 }
 
-// ---------------------------------------------------------------- second wind (DESIGN-v3.3 §4.4)
-// After two fails in a row on the same level of a game, the next try is eased.
-function failsOf(data) {
+// ---------------------------------------------------------------- adaptive pace (DESIGN-v4 §5)
+const CHIPS = {
+  slower: { icon: 'clock', title: 'Taking it slower', sub: 'A bit more room on this level. Your level number stays.' },
+  up: { icon: 'bolt', title: 'Stepping it up', sub: 'You’re on a roll, so this one is a notch harder.' },
+};
+function helpOf(data) {
   data.v3 = data.v3 || {};
-  if (!data.v3.fails || typeof data.v3.fails !== 'object') data.v3.fails = {};
-  return data.v3.fails;
+  const h = data.v3.help = data.v3.help || {};
+  h.seen = h.seen || {}; h.auto = h.auto || {}; h.repeat = h.repeat || {};
+  return h;
 }
-export function easedFor(id, level, data = env.data) {
-  const f = failsOf(data)[id];
-  return !!(f && f.level === level && f.n >= 2 && gameById(id) && typeof gameById(id).ease === 'function');
+function featsOf(data, id) {
+  data.v3.feats = data.v3.feats || {};
+  return data.v3.feats[id] || [];
+}
+// Is pace on for this play? Frontier level, setting on, a real level (not the daily word or practice).
+export function paceOn(id, level, data = env.data, mode = state.mode) {
+  const gs = (data.games || {})[id];
+  return !!gs && data.settings.adaptive !== false && level === gs.level && mode === 'level';
+}
+// The chip for a play, compared with the shift this game was last played at (§5.5).
+export function chipFor(pace) {
+  const used = pace.used != null ? pace.used : 0;
+  if (pace.shift < used && pace.shift < 0) return 'slower';
+  if (pace.shift > used && pace.shift > 0) return 'up';
+  return null;
 }
 function buildSpec(g, level) {
-  const spec = g.build(level);
-  state.eased = easedFor(g.id, level);
-  return state.eased ? g.ease(spec) : spec;
+  const data = env.data;
+  state.paceOn = false;
+  state.chip = null;
+  if (state.mode === 'practice') return { ...g.practice(), practice: true };
+  if (state.mode === 'daily') { const w = wordOf(data); return { ...g.buildDaily(w.day), prior: w.guesses.slice() }; }
+  const on = paceOn(g.id, level, data);
+  let p = P.paceOf(data, g.id);
+  if (on) {
+    data.v3.pace = data.v3.pace || {};
+    p = data.v3.pace[g.id] = P.rested(p, level, P.today());
+    state.chip = chipFor(p);
+  }
+  state.paceOn = on;
+  const spec = g.build(level, on ? p.shift : 0);
+  return spec.k > 1 ? P.easeSpec(spec, spec.k) : spec;
 }
-function noteOutcome(data, id, level, passed) {
-  const fails = failsOf(data);
-  if (passed) { delete fails[id]; return; }
-  const f = fails[id];
-  fails[id] = f && f.level === level ? { level, n: f.n + 1 } : { level, n: 1 };
+// "New:" lines for a spec: features not yet announced in this game (at most two), plus the lines
+// of a failed first-seen level, repeated (§4.3, §5.4).
+function newsKeys(g, spec, data = env.data) {
+  if (!g.feats || !Array.isArray(spec.feats)) return [];
+  const seen = featsOf(data, g.id);
+  const rep = (helpOf(data).repeat[g.id] || []).filter((k) => spec.feats.includes(k));
+  const fresh = spec.feats.filter((k) => !seen.includes(k) && g.feats[k] && !rep.includes(k));
+  return [...rep, ...fresh].slice(0, 2);
+}
+function newsLines(g, spec) {
+  if (state.mode !== 'level') return [];
+  return newsKeys(g, spec).map((k) => g.feats[k]).filter(Boolean);
+}
+const goalOf = (g) => (g.help && g.help.steps && g.help.steps.length ? g.help.steps[g.help.steps.length - 1].text : '');
+// Instant next (§3.5): does this play need the intro screen? Pure given `data`.
+export function needsIntro(id, level, data = env.data, opts = {}) {
+  const g = gameById(id);
+  if (!g) return true;
+  if (!helpOf(data).seen[id]) return true;
+  if (opts.fromMap) return true;
+  if (level % 10 === 0) return true;
+  if (paceOn(id, level, data, 'level') && chipFor(P.rested(P.paceOf(data, id), level, P.today()))) return true;
+  const p = P.paceOf(data, id);
+  const on = paceOn(id, level, data, 'level');
+  let spec;
+  try { spec = g.build(level, on ? P.rested(p, level, P.today()).shift : 0); } catch { return true; }
+  return newsKeys(g, spec, data).length > 0;
+}
+// Repeated fails reopen the how-to before the next try, at fr = 2, 5 and 8 (§4.3).
+export function autoHelpDue(id, data = env.data) {
+  const fr = P.paceOf(data, id).fr || 0;
+  return [2, 5, 8].includes(fr) && helpOf(data).auto[id] !== fr ? fr : 0;
 }
 
 // ---------------------------------------------------------------- play
@@ -377,6 +440,8 @@ function teardown() {
   $('#p-stage').innerHTML = '';
   $('#pause').classList.add('hidden');
   $('#p-ready').classList.add('hidden');
+  const pd = $('#pdone');
+  if (pd) pd.classList.add('hidden');
   coachDone();
 }
 
@@ -384,10 +449,12 @@ function mount() {
   teardown();
   const g = gameById(state.gameId);
   const spec = state.spec = buildSpec(g, state.level);
+  if (state.paceOn) env.data.v3.pace[g.id] = { ...env.data.v3.pace[g.id], used: spec.shift || 0 };
+  state.news = newsKeys(g, spec);
   t = 0; paused = false; finished = false;
   state.result = null; state.summary = null;
   lastScore = 0;
-  $('#p-title').textContent = `${g.name} · Level ${state.level}`;
+  $('#p-title').textContent = state.mode === 'practice' ? `${g.name} · Practice` : state.mode === 'daily' ? `${g.name} · Daily word` : `${g.name} · Level ${state.level}`;
   $('#p-lives').hidden = true;
   $('#p-lives').innerHTML = '';
   $('#p-prompt').innerHTML = '';
@@ -399,7 +466,7 @@ function mount() {
   const ps = $('#pause .pause-sub');
   if (ps) {
     const stage = Math.floor((state.level - 1) / 10) + 1;
-    ps.textContent = `${g.name} · Level ${state.level}${state.level <= (campaigns.CAMPAIGNS[g.id] || 200) ? ` · Stage ${stage}` : ''}`;
+    ps.textContent = state.mode !== 'level' ? $('#p-title').textContent : `${g.name} · Level ${state.level}${state.level <= (campaigns.CAMPAIGNS[g.id] || 200) ? ` · Zone ${stage}` : ''}`;
   }
   env.show('play');
   const api = makeApi(spec);
@@ -411,10 +478,26 @@ function mount() {
   return api;
 }
 
-// start with the 1 s "Ready" overlay (player flow)
+// start with the 1 s "Ready" overlay (player flow). After repeated fails the how-to opens first.
 export function start() {
   seqStop();
+  const id = state.gameId;
+  const fr = state.mode === 'level' ? autoHelpDue(id) : 0;
+  if (fr) {
+    helpOf(env.data).auto[id] = fr;
+    env.save();
+    howto.open(id, {
+      auto: true, again: true,
+      onShow: () => startPractice(id, { then: { id, level: state.level, slot: state.slot } }),
+      onClose: () => start(),
+    });
+    if (env.current() !== 'intro' && env.current() !== 'play') { /* sheet sits over results */ }
+    return;
+  }
   mount();
+  ready();
+}
+function ready(resume = false) {
   state.phase = 'ready';
   ensureLoop();
   const g = gameById(state.gameId);
@@ -422,7 +505,13 @@ export function start() {
   const pi = $('#p-ready .pr-icon');
   if (pi) { pi.innerHTML = g.icon; pi.style.color = `var(--sk-${g.skill})`; }
   const pl = $('#p-ready .pr-level');
-  if (pl) pl.textContent = `Level ${state.level}`;
+  if (pl) pl.textContent = state.mode === 'practice' ? 'Practice' : state.mode === 'daily' ? 'Daily word' : `Level ${state.level}`;
+  const pc = $('#p-ready .pr-chip');
+  if (pc) {
+    const c = !resume && env.current() === 'play' ? CHIPS[state.chip] : null;
+    pc.hidden = !c;
+    pc.innerHTML = c ? `<span class="ic-wrap">${icon(c.icon, 'clock')}</span>${c.title}` : '';
+  }
   const rd = $('#p-ready');
   rd.classList.remove('hidden', 'go');
   void rd.offsetWidth;
@@ -430,8 +519,23 @@ export function start() {
   setTimeout(() => {
     if (state.phase !== 'ready') return;
     $('#p-ready').classList.add('hidden');
-    go();
+    if (resume) { paused = false; state.phase = 'play'; ensureLoop(); } else go();
   }, 1000);
+}
+// "i" during play: freeze the clock, open the sheet; closing it shows Ready, then play resumes (§4.1)
+export function helpDuringPlay() {
+  if (state.phase !== 'play' && state.phase !== 'paused' && state.phase !== 'ready') return;
+  const wasReady = state.phase === 'ready';
+  paused = true;
+  state.phase = 'paused';
+  $('#pause').classList.add('hidden');
+  howto.open(state.gameId, {
+    onClose: () => {
+      if (env.current() !== 'play' || finished) return;
+      if (state.handle && typeof state.handle.replay === 'function') { try { state.handle.replay(); } catch (e) { console.error(e); } }
+      if (wasReady) { state.phase = 'idle'; ready(); } else ready(true);
+    },
+  });
 }
 // tests: straight to play, no Ready delay
 export function begin() {
@@ -444,6 +548,12 @@ function go() {
   state.phase = 'play';
   ensureLoop();
   env.sfx.go();
+  if (state.mode === 'level' && state.news.length) {
+    const d = env.data;
+    const seen = featsOf(d, state.gameId);
+    d.v3.feats[state.gameId] = [...new Set([...seen, ...state.news])];
+    env.save();
+  }
   for (const f of starts) f();
 }
 
@@ -469,9 +579,9 @@ function finish(r) {
   state.phase = 'results';
   const data = env.data;
   const spec = state.spec;
-  const result = { game: state.gameId, level: state.level, d: spec.d, boss: spec.boss, ...r };
-  if (state.eased && result.passed) result.q = Math.min(result.q || 0, P.EASED_Q); // an eased try earns at most 2 stars
-  noteOutcome(data, state.gameId, state.level, !!result.passed);
+  if (state.mode === 'practice') { setTimeout(() => practiceDone(r), r.passed ? 450 : 650); return; }
+  const result = { game: state.gameId, level: state.level, d: spec.d, boss: spec.boss, mode: state.mode, ...r };
+  if (state.mode === 'daily') result.day = spec.day;
   state.result = result;
   state.xpBefore = data.xp || 0;
   state.xpFrom = P.playerLevel(state.xpBefore).frac;
@@ -479,8 +589,20 @@ function finish(r) {
   const summary = P.record(data, result);
   summary.score = r.score || 0;
   state.summary = summary;
+  // adaptive pace and help bookkeeping (§4.3, §5.3)
+  const id = state.gameId;
+  const h = helpOf(data);
+  if (state.paceOn) {
+    const day = P.today();
+    const prev = data.v3.pace[id] || P.freshPace();
+    data.v3.pace[id] = { ...P.nextPace(prev, { passed: !!result.passed, stars: summary.stars, q: result.q || 0, progress: result.progress || 0 }, state.level, day), last: day };
+  }
+  if (state.mode === 'level') {
+    if (result.passed) { delete h.auto[id]; delete h.repeat[id]; }
+    else if (state.news.length) h.repeat[id] = state.news.slice();
+  }
   state.xpPreBonus = data.xp || 0;
-  // Mind Trail: the stage summary is kept for the whole run, so "Finish stage" still has it after a retry
+  // stage run: the stage summary is kept for the whole run, so "Finish stage" still has it after a retry
   let wsum = null;
   if (state.slot != null) {
     wsum = P.tickStage(data, state.slot, summary);
@@ -488,7 +610,7 @@ function finish(r) {
   } else state.wsum = null;
   env.save();
   events.emit('session', {
-    game: result.game, mode: 'level', level: result.level, passed: !!result.passed, stars: summary.stars, score: summary.score,
+    game: result.game, mode: state.mode, level: result.level, passed: !!result.passed, stars: summary.stars, score: summary.score,
     firstClear: summary.firstClear, newBest: summary.newBest, levelUp: summary.levelUp, unlocked: summary.unlocked,
     inWorkout: state.slot != null, coach: !!state.coach, summary,
     ...(result.guesses != null ? { guesses: result.guesses } : {}),
@@ -507,20 +629,12 @@ function achName(id) {
   return a ? a.name : String(id).replace(/-/g, ' ');
 }
 function badgesHTML(out) {
-  // chips come from meta.js (WP4) so badges, quests, the all-quests bonus and the weekly goal match
-  try { if (Array.isArray(out.badges) && Array.isArray(out.quests)) return meta.badgeChips(out); } catch { /* fall back */ }
-  const chips = [];
-  for (const q of out.quests || []) {
-    const text = typeof q === 'string' ? ((quests.QUEST_POOL || []).find((x) => x.id === q) || {}).text : q.text;
-    const xp = (q && q.xp) || 25;
-    chips.push(`<span class="r-chip quest" title="${esc(text || '')}"><span class="ic-wrap">${icon('target', 'check')}</span>Quest done · +${xp} XP</span>`);
-  }
-  for (const b of out.badges || []) {
+  try { if (Array.isArray(out.badges)) return meta.badgeChips(out); } catch { /* fall back */ }
+  return (out.badges || []).map((b) => {
     const id = typeof b === 'string' ? b : b.id;
     const name = (b && b.name) || achName(id);
-    chips.push(`<span class="r-chip badge" data-ach="${esc(id)}"><span class="ic-wrap">${icon('trophy')}</span>${esc(name)}</span>`);
-  }
-  return chips.join('');
+    return `<span class="r-chip badge" data-ach="${esc(id)}"><span class="ic-wrap">${icon('trophy')}</span>${esc(name)}</span>`;
+  }).join('');
 }
 function stageHTML(id, level, stageIdx, campaignDone, data) {
   const total = campaigns.CAMPAIGNS[id] || 200;
@@ -567,7 +681,8 @@ function renderResults(r, s, wsum) {
   card.classList.remove('skip');
   card.querySelectorAll('.rv').forEach((e) => e.classList.remove('in'));
   const nearMiss = !r.passed && (r.progress || 0) >= 0.75 && !!r.near;
-  const title = r.passed ? (boss ? 'Boss cleared!' : `Level ${r.level} complete`)
+  const title = state.mode === 'daily' ? (r.passed ? `Solved in ${r.guesses}` : 'Not this time')
+    : r.passed ? (boss ? 'Boss cleared!' : `Level ${r.level} complete`)
     : nearMiss ? 'So close' : (r.title || (g.id === 'spin' ? 'Time’s up' : 'Out of lives'));
   $('#r-title').textContent = title;
 
@@ -651,30 +766,47 @@ function renderResults(r, s, wsum) {
   const live = $('#r-live');
   if (live) live.textContent = r.passed ? `Level ${r.level} complete, ${s.stars} star${s.stars === 1 ? '' : 's'}, score ${fmtN(r.score || 0)}` : `${title}. ${Math.round(pr * 100)}% of the way through.`;
 
-  // actions (texts exactly as v2)
-  // #r-share / #wd-share are wired by settings2.js (WP5) on results-shown / wdone-shown
+  // actions (DESIGN-v4 §3.5 table)
+  // #r-share / #wd-share are wired by settings2.js on results-shown / wdone-shown
   const next = $('#r-next'), retry = $('#r-retry'), home = $('#r-home');
   retry.hidden = false; home.hidden = false;
+  retry.classList.remove('ghost');
+  const rh = $('#r-help');
+  if (rh) { rh.hidden = !!r.passed || state.mode === 'daily'; rh.onclick = () => howto.open(r.game); }
   const tr = P.ensureTrail(data);
   const inRun = state.slot != null && !!tr.slots;
   const again = () => { seqStop(); state.level = r.level; start(); }; // keeps state.slot: the run goes on
-  if (inRun) {
-    // DESIGN-v3.2 §3.6: pass → on to the next game; fail → "Try again" first, moving on second
+  state.autoNext = null;
+  if (state.mode === 'daily') {
+    next.textContent = 'Home';
+    next.onclick = () => { seqStop(); state.phase = 'idle'; state.mode = 'level'; env.show('home'); };
+    retry.hidden = true; home.hidden = true;
+  } else if (inRun) {
     const nextSlot = tr.slots.findIndex((x) => !x.done);
-    const onward = nextSlot >= 0
-      ? { text: `Next: ${gameById(tr.slots[nextSlot].game).name}`, go: () => { seqStop(); startSlot(nextSlot); } }
-      : { text: 'Finish stage', go: () => { seqStop(); showWorkoutDone(state.wsum); } };
-    if (nextSlot < 0) home.hidden = true;
-    if (r.passed) {
-      next.textContent = onward.text; next.onclick = onward.go;
-      retry.textContent = 'Play again'; retry.onclick = again;
+    if (nextSlot < 0) {
+      // last game of the stage: Continue → stage complete (also automatic after the sequence)
+      next.textContent = 'Continue';
+      next.onclick = () => { seqStop(); showWorkoutDone(state.wsum); };
+      retry.hidden = true; home.hidden = true;
+      state.autoNext = () => showWorkoutDone(state.wsum);
     } else {
-      next.textContent = 'Try again'; next.onclick = again;
-      retry.textContent = onward.text; retry.onclick = onward.go;
+      const ng = gameById(tr.slots[nextSlot].game);
+      const onward = () => { seqStop(); startSlot(nextSlot, { instant: true }); };
+      if (r.passed) {
+        next.textContent = `Next: ${ng.name}`; next.onclick = onward;
+        retry.hidden = true;
+      } else {
+        next.textContent = 'Try again'; next.onclick = again;
+        retry.textContent = `Next: ${ng.name}`; retry.onclick = onward; retry.classList.add('ghost');
+      }
     }
   } else if (r.passed) {
     next.textContent = 'Next level';
-    next.onclick = () => { seqStop(); openIntro(r.game, r.level + 1); };
+    next.onclick = () => {
+      seqStop(); state.slot = null; state.coach = false;
+      const lv = r.level + 1;
+      if (needsIntro(r.game, lv)) openIntro(r.game, lv); else playNow(r.game, lv);
+    };
     retry.textContent = 'Play again';
     retry.onclick = () => { seqStop(); state.slot = null; state.coach = false; state.level = r.level; start(); };
   } else {
@@ -766,21 +898,31 @@ function renderResults(r, s, wsum) {
       burst(sEl.querySelector('.rs-crown, .rs-nodes'));
     }
   } });
+  if (state.autoNext) {
+    const go2 = state.autoNext;
+    steps.push({ at: xpAt + 3200, fn: (i) => { if (!i && env.current() === 'results' && state.autoNext === go2) { state.autoNext = null; seqStop(); go2(); } } });
+  }
   seqStart(card, steps, rm);
   events.emit('results-shown', { passed: !!r.passed, stars: s.stars, inWorkout: inRun, lastSlot: inRun && P.stageComplete(tr) });
+  if (state.mode === 'daily') {
+    const sb = $('#r-share');
+    if (sb) { sb.hidden = false; sb.onclick = () => events.emit('share-daily', { text: dailyShareText(data) }); }
+  }
 }
 
-// ---------------------------------------------------------------- Mind Trail (DESIGN-v3.2 §3.6)
+// ---------------------------------------------------------------- stages (DESIGN-v3.2 §3.6, v4 §3.5)
 // Home #btn-workout: a finished stage moves on to the next one; otherwise the first open game of the
 // current stage. It never stops at the stage-complete screen and never does nothing.
+let sittingStages = 0; // stages finished since the app opened (the calm "break" line after 5)
 export function startWorkout() {
   const data = env.data;
   const tr = P.ensureTrail(data);
   if (P.stageComplete(tr)) P.advanceStage(data);
   else P.planStage(data);
   env.save();
-  state.coach = false; // coach mode only comes from onboarding (openIntro with opts.coach)
+  state.coach = false; // coach mode only comes from onboarding
   state.wsum = null;
+  state.mode = 'level';
   const i = tr.slots.findIndex((s) => !s.done);
   startSlot(Math.max(0, i));
 }
@@ -791,14 +933,142 @@ export function nextStage() {
   env.save();
   state.coach = false;
   state.wsum = null;
+  state.mode = 'level';
   const tr = P.ensureTrail(data);
   startSlot(Math.max(0, tr.slots.findIndex((s) => !s.done)));
 }
-function startSlot(i) {
+function startSlot(i, opts = {}) {
   const tr = P.ensureTrail(env.data);
   const slot = tr.slots[i];
   slot.level = env.data.games[slot.game].level;
-  openIntro(slot.game, slot.level, { slot: i, coach: state.coach });
+  state.mode = 'level';
+  if (opts.instant && !needsIntro(slot.game, slot.level)) playNow(slot.game, slot.level, { slot: i });
+  else openIntro(slot.game, slot.level, { slot: i, coach: state.coach });
+}
+// Instant next: straight to the 1-second Ready overlay, no intro (§3.5)
+export function playNow(id, level, opts = {}) {
+  seqStop();
+  teardown();
+  state.gameId = id;
+  state.level = level || env.data.games[id].level;
+  state.slot = opts.slot != null ? opts.slot : null;
+  state.mode = 'level';
+  env.data.seen[id] = true;
+  start();
+}
+// Home grid: an owned game at its frontier level (free play)
+export function playGame(id) {
+  state.slot = null; state.coach = false; state.mode = 'level';
+  openIntro(id, env.data.games[id].level);
+}
+// Daily word (§6.1): Letter Lock's word of the day, no pace, no level change
+export function wordOf(data) {
+  data.v3 = data.v3 || {};
+  const w = data.v3.word = { day: null, guesses: [], done: false, won: false, n: 0, best: 0, ...(data.v3.word || {}) };
+  const day = P.today();
+  if (w.day !== day) { w.day = day; w.guesses = []; w.done = false; w.won = false; }
+  return w;
+}
+export function dailyShareText(data = env.data) {
+  const g = gameById('vine');
+  const w = wordOf(data);
+  const answer = g.buildDaily(w.day).answer;
+  const d = new Date(w.day + 'T12:00:00');
+  const date = `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]}`;
+  const score = w.won ? `${w.guesses.length}/6` : 'X/6';
+  return `Thinkbloom daily word · ${date} · ${score}\n${g.shareRows ? g.shareRows(w.guesses, answer) : ''}`;
+}
+function dailyDone() {
+  const data = env.data;
+  const w = wordOf(data);
+  const box = $('#pdone');
+  $('#pd-title').textContent = w.won ? `Solved in ${w.guesses.length}` : 'Not this time';
+  const g = gameById('vine');
+  const answer = g.buildDaily(w.day).answer;
+  const rows = g.shareRows ? g.shareRows(w.guesses, answer).split('\n') : [];
+  $('#pd-sub').innerHTML = `<div class="pd-word">The word was <b>${esc(answer.toUpperCase())}</b></div><div class="pd-rows" aria-label="Your guesses">${rows.map((r) => `<div>${esc(r)}</div>`).join('')}</div><div class="small">A new word tomorrow.</div>`;
+  const go2 = $('#pd-go');
+  go2.textContent = 'Share';
+  go2.onclick = () => events.emit('share-daily', { text: dailyShareText(data) });
+  env.show('play');
+  $('#p-title').textContent = 'Letter Lock · Daily word';
+  box.classList.remove('hidden');
+}
+export function openDaily() {
+  const g = gameById('vine');
+  if (!g || typeof g.buildDaily !== 'function') return;
+  seqStop();
+  teardown();
+  if (wordOf(env.data).done) { state.phase = 'idle'; dailyDone(); return; }
+  state.gameId = 'vine';
+  state.level = env.data.games.vine.level;
+  state.slot = null; state.coach = false;
+  state.mode = 'daily';
+  if (!helpOf(env.data).seen.vine) {
+    env.show('home');
+    howto.open('vine', { auto: true, onClose: () => { mount(); ready(); } });
+    return;
+  }
+  mount();
+  ready();
+}
+// Practice round (§4.4) and the first-launch warm-up (§4.5): no clock, no XP, no record, no pace.
+export function startPractice(id, opts = {}) {
+  const g = gameById(id);
+  if (!g || typeof g.practice !== 'function') return;
+  seqStop();
+  teardown();
+  state.practice = { id, warm: !!opts.warm, then: opts.then || null };
+  state.gameId = id;
+  state.level = env.data.games[id].level;
+  state.slot = null;
+  state.mode = 'practice';
+  state.coach = true;
+  mount();
+  ready();
+}
+function practiceDone(r) {
+  const pr = state.practice || { id: state.gameId };
+  teardown();
+  state.phase = 'idle';
+  state.mode = 'level';
+  state.coach = false;
+  const data = env.data;
+  const box = $('#pdone');
+  const title = $('#pd-title'), sub = $('#pd-sub'), go2 = $('#pd-go');
+  if (pr.warm) {
+    data.v3.warm = true;
+    data.v3.coached = true;
+    data.v3.onboarded = true;
+    data.xp = (data.xp || 0) + 10;
+    helpOf(data).seen[pr.id] = true;
+    env.save();
+    title.textContent = 'Warm-up done!';
+    sub.innerHTML = `<b>+10 XP</b>`;
+    go2.textContent = 'Start stage 1';
+    go2.onclick = () => { box.classList.add('hidden'); startWorkout(); };
+    if (!reducedMotion()) env.confetti();
+    env.sfx.win();
+  } else {
+    helpOf(data).seen[pr.id] = true;
+    env.save();
+    const g = gameById(pr.id);
+    const th = pr.then;
+    const lv = th ? th.level : data.games[pr.id].level;
+    title.textContent = r && r.passed === false ? 'Nice try!' : 'Got it!';
+    sub.textContent = `${g.name} is ready when you are.`;
+    go2.textContent = `Play level ${lv}`;
+    go2.onclick = () => {
+      box.classList.add('hidden');
+      state.gameId = pr.id; state.level = lv; state.slot = th ? th.slot : null; state.mode = 'level';
+      mount(); ready();
+    };
+  }
+  state.practice = null;
+  env.show('play');
+  box.classList.remove('hidden');
+  setTimeout(() => go2.focus(), 0);
+  events.emit('practice-done', { game: pr.id, warm: !!pr.warm });
 }
 
 // Stage complete (#wdone). wsum: tickStage's summary { stage, daily, streak, milestone, xp, ... } or null.
@@ -840,7 +1110,11 @@ export function showWorkoutDone(wsum) {
   // the next stage opens with the earliest unlocked game never played (progress.planStage)
   const inStage = (tr.slots || []).map((x) => x.game);
   const nextNew = P.GAME_META.find((m) => P.isUnlocked(m.id, data) && !(data.games[m.id] || {}).plays && !inStage.includes(m.id));
-  if (contBtn) contBtn.textContent = nextNew ? `Next stage: ${nextNew.name}` : 'Next stage';
+  const nst = ((wsum && wsum.stage) || tr.stage) + 1;
+  if (contBtn) contBtn.textContent = won.length ? `Play stage ${nst}: ${gameById(won[0].id).name}` : `Play stage ${nst}`;
+  sittingStages++;
+  const brk = $('#wd-break');
+  if (brk) brk.hidden = sittingStages < 5;
   const firstDay = daily && count === 1 && Object.values((data.streak || {}).days || {}).filter((v) => v === 1).length === 1;
   const tm = $('#wd-tomorrow');
   if (tm) tm.hidden = !firstDay;
@@ -887,7 +1161,7 @@ export function showWorkoutDone(wsum) {
       if (!i && won.length) { burst(rw.querySelector('.ut-ic')); env.sfx.badge(); confettiOnce(); }
     } },
     { at: 750, fn: (i) => { reveal($rv('.wd-xp-wrap'), i); if (xbar) xpFill(xbar, wchip, pre, now, i || !wsum); } },
-    { at: 1100, fn: (i) => { for (const s of ['#wd-daily', '#wd-week', '#wd-milestone', '#wd-rain', '#wd-goal', '#wd-tomorrow']) reveal($rv(s), i); if (!i && daily && wsum.milestone) burst(ms); } },
+    { at: 1100, fn: (i) => { for (const s of ['#wd-daily', '#wd-week', '#wd-milestone', '#wd-rain', '#wd-goal', '#wd-tomorrow', '#wd-break']) reveal($rv(s), i); if (!i && daily && wsum.milestone) burst(ms); } },
   ];
   seqStart(card, steps, rm);
   const first = daily && Object.values(data.streak.days || {}).filter((v) => v === 1).length === 1;
@@ -898,13 +1172,14 @@ export function showWorkoutDone(wsum) {
 export function back() {
   const cur = env.current();
   if (cur === 'play') {
+    const pd = $('#pdone');
+    if (pd && !pd.classList.contains('hidden')) { pd.classList.add('hidden'); state.phase = 'idle'; env.show('home'); return true; }
     if (state.phase === 'paused') resume();
     else if (state.phase === 'play' || state.phase === 'ready') { if (state.phase === 'ready') go(); pause(); }
     return true;
   }
-  if (cur === 'gmap' && journey.mapOrigin && journey.mapOrigin() === 'journey') { env.show('journey'); return true; }
   if (cur === 'gmap') { if (state.from === 'intro') openIntro(state.gameId, state.level, { slot: state.slot, coach: state.coach }); else env.show('home'); return true; }
-  if (cur === 'intro' || cur === 'results' || cur === 'wdone') { seqStop(); state.phase = 'idle'; state.slot = null; state.coach = false; env.show('home'); return true; }
+  if (cur === 'intro' || cur === 'results' || cur === 'wdone') { seqStop(); state.phase = 'idle'; state.slot = null; state.coach = false; state.mode = 'level'; env.show('home'); return true; }
   return false;
 }
 
@@ -931,23 +1206,15 @@ function structure() {
   const ic = $('.intro-card');
   if (ic && !ic.querySelector('.intro-body')) {
     const head = wrap('intro-head', ['#intro-wk', '#intro-icon', '#intro-skill', '#intro-level', '#intro-stage'].map($));
-    const how = mk('button', 'intro-howto', `<span class="ic-wrap">${icon('info', 'map')}</span><span class="grow">How to play</span><span class="ic-wrap chev${ICONS.chevronD ? '' : ' fb'}">${icon('chevronD', 'back')}</span>`, { id: 'intro-howto', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'intro-rules' });
-    how.hidden = true;
-    $('#intro-rules').before(how);
     $('#intro-best').classList.add('well');
     $('#intro-goal').classList.add('well');
     const cells = wrap('intro-cells', [$('#intro-best'), $('#intro-goal')]);
-    const body = wrap('intro-body', [$('#intro-new'), $('#intro-ease'), how, $('#intro-rules'), cells]);
+    const body = wrap('intro-body', [$('#intro-new'), $('#intro-ease'), cells]);
     head.after(body);
     const coach = mk('div', 'intro-coach', `<span class="ic-wrap">${icon('sparkle')}</span>No rush. The first round waits for you.`, { id: 'intro-coach' });
     coach.hidden = true;
     $('#intro-start').before(coach);
     wrap('intro-actions', [coach, $('#intro-start')]);
-    how.onclick = () => {
-      const open = how.getAttribute('aria-expanded') !== 'true';
-      how.setAttribute('aria-expanded', String(open));
-      $('#intro-rules').hidden = !open;
-    };
   }
   // HUD: [pause | prompt (+title) | combo, score] / [lives | timer | progress]
   const rows = document.querySelectorAll('#play .hud-row');
@@ -964,6 +1231,7 @@ function structure() {
     sc.appendChild($('#p-combo'));
     sc.appendChild($('#p-score'));
     sc.appendChild(mk('span', 'p-gain', '', { id: 'p-gain', 'aria-hidden': 'true' }));
+    top.appendChild($('#p-help'));
     small.insertBefore($('#p-timer'), $('#p-progress'));
     $('#p-timer').appendChild(mk('span', 'p-timer-secs', '', { id: 'p-timer-secs', 'aria-hidden': 'true' }));
   }
@@ -972,6 +1240,9 @@ function structure() {
   if (rn && !$('#p-ready .pr-icon')) {
     rn.before(mk('div', 'pr-icon'));
     rn.after(mk('div', 'pr-level'));
+    const chip = mk('div', 'pr-chip');
+    chip.hidden = true;
+    rn.before(chip);
     rn.parentNode.appendChild(mk('div', 'pr-dots', '<i></i><i></i><i></i>', { 'aria-hidden': 'true' }));
   }
   const pc = $('#pause .pause-card');
@@ -1007,7 +1278,7 @@ function structure() {
     const rain = mk('div', 'small wd-rain', `<span class="ic-wrap">${ICONS.snow}</span>Rain check earned. It covers one missed day.`, { id: 'wd-rain' });
     rain.hidden = true;
     $('#wd-milestone').after(rain);
-    for (const id of ['#wd-week', '#wd-slots', '#wd-stars', '#wd-reward', '#wd-milestone', '#wd-rain', '#wd-goal', '#wd-daily', '#wd-tomorrow']) $(id).classList.add('rv');
+    for (const id of ['#wd-week', '#wd-slots', '#wd-stars', '#wd-reward', '#wd-milestone', '#wd-rain', '#wd-goal', '#wd-daily', '#wd-tomorrow', '#wd-break']) $(id).classList.add('rv');
     wrap('rc-body', [...wc.children].filter((c) => !c.classList.contains('actions')));
     const sb = $('#wd-share');
     if (!sb.firstChild) sb.innerHTML = icon('share', 'turn');
@@ -1019,12 +1290,16 @@ export function init(e) {
   env = e;
   structure();
   $('#intro-start').onclick = () => start();
+  $('#intro-help').onclick = () => howto.open(state.gameId);
+  $('#p-help').onclick = () => helpDuringPlay();
+  $('#pause-help').onclick = () => helpDuringPlay();
+  $('#pd-home').onclick = () => { $('#pdone').classList.add('hidden'); state.phase = 'idle'; env.show('home'); };
   $('#intro-back').onclick = () => back();
   $('#intro-levels').onclick = () => { state.from = 'intro'; env.showGmap(state.gameId); };
   $('#p-pause').onclick = () => pause();
   $('#pause-resume').onclick = () => resume();
   $('#pause-restart').onclick = () => { $('#pause').classList.add('hidden'); start(); };
-  $('#pause-quit').onclick = () => { teardown(); state.phase = 'idle'; state.slot = null; state.coach = false; env.show('home'); };
+  $('#pause-quit').onclick = () => { teardown(); state.phase = 'idle'; state.slot = null; state.coach = false; state.mode = 'level'; env.show('home'); };
   $('#wd-home').onclick = () => { seqStop(); env.show('home'); };
   $('#wd-continue').onclick = () => { seqStop(); nextStage(); };
   $('#gmap-back').onclick = () => back();

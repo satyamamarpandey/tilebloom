@@ -1,18 +1,29 @@
 // Next Up (DESIGN-v2 §4.5): find the number that fills the gap in a sequence. Trial runner game.
-import { baseSpec, firstLevelWith, trend, easeSpec } from '../progress.js';
+import { baseSpec, firstLevelWith, trend } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
-import { runTrials, GOAL } from './trials.js';
+import { runTrials, GOAL, practiceOf } from './trials.js';
+import { svg, txt, box, tap, timer, goalArt } from './art.js';
 
 const ID = 'nextup';
 const TIER_T = [0.15, 0.30, 0.45, 0.60, 0.75]; // tier k+2 starts at t >= TIER_T[k]
-const NEWS = {
+export const NEWS = {
   2: 'Sequences can count down too.',
   3: 'Doubling, alternating and growing steps.',
   4: 'Tripling, squares and up-down steps.',
   5: 'Fibonacci-style sums and two sequences woven together.',
   6: 'Growing steps, mixed weaves and gaps in the middle.',
 };
+
+// feature keys (DESIGN-v4 §5.4): one per tier above the tier level 1 starts in
+const BASE_TIER = () => tierFor(trend(1));
+export const FEATS = Object.fromEntries(Object.entries(NEWS).map(([k, v]) => [`tier${k}`, v]));
+export const featsFor = (tier) => Object.keys(NEWS).filter((k) => +k > BASE_TIER() && +k <= tier).map((k) => `tier${k}`);
+const seqArt = (terms, opts, ans, f) => svg(timer(f ? 0.5 : 0.85)
+  + terms.map((v, i) => box(22 + i * 50, 30, 44, 36, v == null ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.16)', 10, v == null ? '#ffd166' : 'none', 2)
+    + txt(44 + i * 50, 48, v == null ? (f ? ans : '?') : v, 17, v == null && f ? '#ffd166' : '#fff')).join('')
+  + opts.map((v, i) => box(22 + i * 50, 88, 44, 36, 'rgba(255,255,255,.12)', 10) + txt(44 + i * 50, 106, v, 16)).join('')
+  + (f ? tap(44 + opts.indexOf(ans) * 50, 106) : ''));
 
 const ri = (rand, a, b) => a + Math.floor(rand() * (b - a + 1));
 const pick = (rand, arr) => arr[Math.floor(rand() * arr.length)];
@@ -177,23 +188,28 @@ export default {
   name: 'Next Up',
   skill: 'logic',
   icon: ICONS[ID],
-  rules: ['The numbers follow a rule.', 'Tap the number that fills the gap.', 'Three slips and the level ends.'],
-  goal: GOAL,
-  ease: (spec) => easeSpec(spec),
-  build(level) {
+  help: {
+    steps: [
+      { text: 'The numbers follow a rule.', art: (f) => seqArt([2, 4, 6, 8], [], null, f) },
+      { text: 'Tap the number that fills the gap.', art: (f) => seqArt([3, 6, null, 12], [8, 9, 10, 11], 9, f) },
+      { text: GOAL, art: goalArt('No slips, answer fast') },
+    ],
+  },
+  feats: FEATS,
+  practice() { return practiceOf(this.build(1)); },
+  build(level, shift = 0) {
     const rand = mulberry32(hashString(ID + '-' + level));
-    const spec = baseSpec(ID, level);
+    const spec = baseSpec(ID, level, shift);
     const tier = tierFor(spec.t);
     const prev = Math.max(1, tier - 1);
     const n = spec.boss ? 12 : 10;
     const trials = [];
-    const pTop = topShare(level, tier);
+    const pTop = topShare(spec.eff, tier);
     for (let i = 0; i < n; i++) trials.push(makeTrial(rand, rand() < pTop ? tier : prev));
-    const first = tier > 1 ? firstLevelWith(TIER_T[tier - 2]) : 0;
     return {
       ...spec,
       // 3.3.0: level 1 already sits in tier 2 (with 40% tier-1 trials); nothing is new on the first level
-      news: level === first && level > 1 ? NEWS[tier] : null,
+      feats: featsFor(tier),
       tier,
       pTop,
       deadlineMs: Math.round((14 - 6 * spec.d) * 1000 * spec.ts),

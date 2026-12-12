@@ -2,7 +2,8 @@
 // order. Later: some rounds are walked back in reverse, ripples flicker on other stones during the
 // show, and the stones drift to new places before recall. build() is pure; mount() reads time only
 // from api.clock.
-import { baseSpec, clamp, firstLevelWith, starsFor, easeSpec } from '../progress.js';
+import { baseSpec, clamp, starsFor } from '../progress.js';
+import { svg, disc, txt, tap as tapRing, goalArt } from './art.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 
@@ -27,17 +28,17 @@ export function pathLengths(d, R) {
   return out;
 }
 
-function newsFor(level) {
-  const lines = [];
-  if (level === firstLevelWith(REVERSE_T)) lines.push(`New: walk it back. When you see ${BACK}, tap the path in reverse.`);
-  if (level === firstLevelWith(RIPPLE_T)) lines.push('New: ripples. A dashed ring is not part of the path.');
-  if (level === firstLevelWith(DRIFT_T)) lines.push('New: drifting stones. The pond shifts before you answer.');
-  return lines.length ? lines.join(' ') : null;
-}
+// feature keys (DESIGN-v4 §5.4)
+export const FEATS = {
+  reverse: `Walk it back: when you see ${BACK}, tap the path in reverse.`,
+  ripples: 'Ripples: a dashed ring is not part of the path.',
+  drift: 'Drifting stones: the pond shifts before you answer.',
+};
+export const featsFor = (t) => [t >= REVERSE_T && 'reverse', t >= RIPPLE_T && 'ripples', t >= DRIFT_T && 'drift'].filter(Boolean);
 
-export function build(level) {
+export function build(level, shift = 0) {
   const rand = mulberry32(hashString(ID + '-' + level));
-  const spec = baseSpec(ID, level);
+  const spec = baseSpec(ID, level, shift);
   const { d, t, ts } = spec;
   const N = stonesFor(t);
   const R = spec.boss ? 7 : 5;
@@ -76,7 +77,7 @@ export function build(level) {
   });
   return {
     ...spec,
-    news: newsFor(level),
+    feats: featsFor(t),
     N, stones, rounds,
     stepMs: stepFor(d),
     reverse, ripples, drifting,
@@ -91,15 +92,32 @@ export function placeOf(stone, offset = [0, 0]) {
   return { x: (stone.c + offset[0] + 0.5 + stone.jx) / COLS, y: (stone.r + offset[1] + 0.5 + stone.jy) / ROWS };
 }
 
+// how-to scenes: a 4 × 2 pond, a path of three stones
+const POND = [[40, 50], [93, 46], [147, 52], [200, 48], [40, 102], [93, 98], [147, 104], [200, 100]];
+const PATH = [4, 1, 6];
+const pondArt = (lit, nums, ring) => svg(POND.map(([x, y], i) => disc(x, y, 20, lit === i ? '#c4a5ff' : 'rgba(255,255,255,.16)')
+  + (nums[i] ? txt(x, y, nums[i], 15, '#1a1a1a') : '')).join('') + (ring != null ? tapRing(POND[ring][0], POND[ring][1]) : ''));
+function practice() {
+  const spec = build(1);
+  return { ...spec, level: 1, boss: false, practice: true, untimed: true, feats: [],
+    rounds: spec.rounds.slice(0, 2).map((r) => ({ ...r, path: r.path.slice(0, 3), reverse: false, ripples: [], drift: null })) };
+}
+
 export default {
   id: ID,
   name: 'Stepping Stones',
   skill: 'memory',
   icon: ICONS[ID],
-  rules: ['Stones light up one by one. Watch the path.', 'Then tap the same stones in the same order.', 'Three slips and the level ends.'],
-  goal: '3 stars: a flawless run, no slips',
+  help: {
+    steps: [
+      { text: 'Stones light up one by one. Watch the path.', art: (f) => pondArt(PATH[f ? 1 : 0], {}, null) },
+      { text: 'Then tap the same stones in the same order.', art: (f) => pondArt(null, f ? { 4: 1, 1: 2 } : { 4: 1 }, PATH[f ? 2 : 1]) },
+      { text: '3 stars: a flawless run, no slips.', art: goalArt('Every round right') },
+    ],
+  },
+  feats: FEATS,
+  practice,
   build,
-  ease: (spec) => easeSpec(spec),
   mount,
 };
 
@@ -131,7 +149,7 @@ function mount(stage, spec, api) {
   let want = [], pos = 0;         // recall
   let offset = rounds[0].offset;
   let landscape = false, destroyed = false;
-  const coach = !!api.coach && spec.level === 1;
+  const coach = !!api.coach && (spec.level === 1 || !!spec.practice);
   let coachTip = coach;
   const stepScore = Math.round(10 * (1 + spec.d));
 
@@ -204,7 +222,7 @@ function mount(stage, spec, api) {
   }
 
   function slip(el) {
-    lives--;
+    if (!spec.practice) lives--;
     slips++;
     api.setLives(lives);
     api.feedback('bad');
@@ -279,7 +297,7 @@ function mount(stage, spec, api) {
     if (phase === 'wait') return startRound();
     const el = now - phaseStart;
     if (phase === 'recall') {
-      if (coach && index === 0) { api.setTimer(1, phaseLen / 1000); return; }
+      if ((coach && index === 0) || spec.untimed) { api.setTimer(1, phaseLen / 1000); return; }
       const left = phaseLen - el;
       api.setTimer(Math.max(0, left / phaseLen), Math.max(0, left / 1000));
       if (left <= 0) slip(null);
@@ -324,6 +342,8 @@ function mount(stage, spec, api) {
   return {
     root,
     destroy() { destroyed = true; window.removeEventListener('resize', layout); root.remove(); },
+    // "i" during the show: that round's show starts again on resume, no life lost (DESIGN-v4 §4.1)
+    replay() { if (phase === 'ready' || phase === 'show') startRound(); },
     debug: {
       phase: () => phase,
       want: () => (phase === 'recall' ? want.slice(pos) : []),

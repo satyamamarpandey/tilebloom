@@ -1,4 +1,6 @@
-// "It should become hard with every level" (3.1.0). For every game, a difficulty measure read
+// "It should become hard with every level" (3.1.0). 4.0: plain build(level) (shift 0) keeps this
+// contract; adaptive pace moves the effective level, so every measure must also be non-decreasing in
+// shift (DESIGN-v4 §5.3). For every game, a difficulty measure read
 // from the level's own build() output must never go down from one level to the next, and must
 // strictly go up at least every few levels (no flat stretches, no walls hidden by a sawtooth).
 //
@@ -16,19 +18,18 @@ import { build as vineBuild } from '../www/js/games/vine.js';
 import { build as driftBuild } from '../www/js/games/drift.js';
 import { build as stonesBuild } from '../www/js/games/stones.js';
 import { build as twinBuild } from '../www/js/games/twin.js';
-import { levelParams, levelTiles, levelLayout } from '../www/js/levels.js';
-import { buildHunt, huntTarget, HUNT_MAX } from '../www/js/hunt.js';
 
 // measure(level) -> number; higher = harder. Each one combines how much there is to do with how
 // little time there is to do it.
 const GAMES = {
-  // targets per second of the clock, times how fast the rings turn
+  // targets per second of the clock, times how fast the rings turn (4.0: count-down and times-table
+  // levels need no bonus: they already sit on the rising line)
   spin: { build: spinBuild, m: (s) => (s.N / s.limit) * s.omega, every: 2 },
   // lit cells over the level, per second of an average round's viewing time, times the grid area
   glow: {
     build: glowBuild,
     m: (s) => (s.g * s.g * s.rounds.reduce((a, r) => a + r.cells.length, 0)) / (s.rounds.reduce((a, r) => a + r.showMs, 0) / s.rounds.length),
-    every: 2,
+    every: 3, // 4.0: near level 200 the recall clock reaches its cap; rings and twists add the rest
   },
   // colours in play per second of deadline (rule switching and shuffles ride on the same t)
   ink: { build: inkBuild, m: (s) => (s.colours * 1000) / s.deadlineMs, every: 2 },
@@ -37,8 +38,15 @@ const GAMES = {
   // tier (plus the share of top-tier trials) per second of deadline
   sum: { build: sum.build, m: (s) => ((s.tier + s.pTop) * 1000) / s.deadlineMs, every: 3 },
   nextup: { build: nextup.build, m: (s) => ((s.tier + s.pTop) * 1000) / s.deadlineMs, every: 3 },
-  // 3.3.0. Word Vine: bits to find, per second of the clock, times bits, per guess allowed
-  vine: { build: vineBuild, m: (s) => (s.bits * (s.bits / (s.timeMs / 1000)) * 6) / s.guesses, every: 2 },
+  // 4.0 Letter Lock: difficulty comes in bands (DESIGN-v4 §6.1): fewer guesses, no hint, tier B words,
+  // repeated letters, strict and keep rules, and a clock that shortens inside each band. The word
+  // length changes level to level by design and is not part of the measure. Levels 4..24 have no clock
+  // (only their bosses do), hence the 25-level window.
+  vine: {
+    build: vineBuild,
+    m: (s) => (7 - s.guesses) + (s.hints ? 0 : 0.5) + (s.tierB ? 0.5 : 0) + (s.repeats ? 0.25 : 0) + (s.strict ? 0.25 : 0) + (s.keep ? 0.25 : 0) + (s.timeMs ? 100000 / s.timeMs : 0),
+    every: 25,
+  },
   // Letter Drift: tier (plus top share) per second of time per letter
   drift: { build: driftBuild, m: (s) => ((s.tier + s.pTop) * 1000) / s.perLetterMs, every: 2 },
   // Stepping Stones: stones on the pond times steps to recall, per ms of each step
@@ -71,36 +79,37 @@ for (const [id, g] of Object.entries(GAMES)) {
   });
 }
 
-test('mahjong: board size, tile designs and deal trappiness rise with every level (1..2000)', () => {
-  // the plan behind each deal: tiles, distinct designs, and how rarely random play may win
-  const m = (n) => {
-    const p = levelParams(n);
-    return levelTiles(n) * 1e4 + p.distinct * 100 + (1 - p.wantWinRate) * 10 + p.d;
-  };
-  checkMonotone('mahjong', m, 1, 2000, 2);
-  // the boards dealt follow the plan: never smaller, at most 6 tiles over
-  for (let n = 1; n <= 200; n++) {
-    const t = levelLayout(n).tiles.length;
-    assert.ok(t >= levelTiles(n) && t <= levelTiles(n) + 6, `mahjong level ${n}: ${t} tiles for a plan of ${levelTiles(n)}`);
-  }
-  assert.equal(levelTiles(1), 32, 'level 1 is a small board');
-});
+for (const [id, g] of Object.entries(GAMES)) {
+  test(`${id}: the measure never drops as shift rises (levels 5, 40, 120; shift -10..10)`, () => {
+    for (const L of [5, 40, 120]) {
+      let prev = -Infinity;
+      for (let sh = -10; sh <= 10; sh++) {
+        const spec = g.build(L, sh);
+        assert.equal(spec.level, L, `${id} ${L}/${sh}: level number unchanged`);
+        assert.equal(spec.eff, Math.max(1, L + sh));
+        const v = g.m(spec);
+        assert.ok(v >= prev - 1e-12, `${id} level ${L}: shift ${sh} (${v}) is easier than ${sh - 1} (${prev})`);
+        prev = v;
+      }
+      assert.deepEqual(g.build(L, 0), g.build(L), `${id} ${L}: shift 0 is the plain build`);
+    }
+  });
+}
 
-test('zen hunt: more numbers with every level until the cap, never fewer (1..1000)', () => {
-  const m = (n) => huntTarget(n);
-  checkMonotone('zen hunt', m, 1, 600, 10, () => false);
-  for (let n = 600; n <= 1000; n++) assert.ok(huntTarget(n) <= HUNT_MAX && huntTarget(n) >= huntTarget(n - 1));
-  // the boards really hold that many numbers, whatever their shape
-  for (let n = 1; n <= 60; n++) assert.equal(buildHunt(n).total, huntTarget(n), `hunt level ${n}`);
-  for (const n of [100, 150, 200, 400]) assert.equal(buildHunt(n).total, huntTarget(n), `hunt level ${n}`);
-  assert.equal(huntTarget(1), 30);
+test('Spin Hunt level 1 plays like the old level 15 (pinned)', () => {
+  const s = spinBuild(1);
+  assert.equal(s.N, 13);
+  assert.ok(Math.abs(s.limit - 33.886) < 1e-3, `limit ${s.limit}`);
+  assert.ok(Math.abs(s.omega - 29.567) < 1e-3, `omega ${s.omega}`);
 });
 
 // The content itself (not only the clock) must keep growing where the old curve stalled.
 test('glow: the lit pattern grows every few levels from level 1 (was flat over 1..9)', () => {
   const cells = (n) => glowBuild(n).rounds.reduce((a, r) => a + r.cells.length, 0);
   checkMonotone('glow cells', cells, 1, 200, 30);
-  checkMonotone('glow cells 1..60', cells, 1, 60, 5);
+  // 4.0: level 1 already lights 29 cells (old level 15); the pattern then grows every 10 levels or
+  // sooner while decoys, rings, turns and mirrors add the rest
+  checkMonotone('glow cells 1..60', cells, 1, 60, 10);
   assert.ok(cells(9) > cells(1) + 3, `level 9 lights more than level 1 (${cells(1)} -> ${cells(9)})`);
 });
 

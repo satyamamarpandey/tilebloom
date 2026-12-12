@@ -5,19 +5,19 @@ import stones, { build, pathLengths, placeOf, expected, stonesFor, COLS, ROWS } 
 import { trend, curve, firstLevelWith } from '../www/js/progress.js';
 
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
-const SPECS = range(1, 250).map(build);
+const SPECS = range(1, 250).map((n) => build(n));
 
 test('stones: module contract, deterministic and JSON-serialisable', () => {
   assert.equal(stones.id, 'stones');
   assert.equal(stones.name, 'Stepping Stones');
   assert.equal(stones.skill, 'memory');
-  for (const k of ['build', 'mount', 'ease']) assert.equal(typeof stones[k], 'function');
+  for (const k of ['build', 'mount', 'practice']) assert.equal(typeof stones[k], 'function');
   for (const n of [1, 10, 65, 200, 1000]) {
     const s = build(n);
     assert.deepEqual(s, build(n));
     assert.deepEqual(JSON.parse(JSON.stringify(s)), s);
     assert.equal(s.rounds.length, s.boss ? 7 : 5);
-    assert.ok('news' in s);
+    assert.ok(Array.isArray(s.feats));
   }
 });
 
@@ -69,8 +69,9 @@ test('stones: features start where §2.3 says', () => {
     else assert.ok(s.rounds.every((r) => r.ripples.length >= 1 && r.ripples.length <= 2));
     assert.ok(s.rounds.every((r) => !!r.drift === s.drifting));
   }
-  const news = SPECS.filter((s) => s.news).map((s) => s.level);
+  const news = SPECS.filter((s, i) => s.feats.length > (i ? SPECS[i - 1].feats.length : 0)).map((s) => s.level);
   assert.deepEqual(news, [21, 38, 65]);
+  for (const k of build(200).feats) assert.ok(stones.feats[k], k);
   const reversed = SPECS.filter((s) => s.reverse).flatMap((s) => s.rounds).filter((r) => r.reverse).length;
   assert.ok(reversed > 100, `reverse rounds ${reversed}`);
   const r = { path: [3, 1, 4], reverse: true };
@@ -91,11 +92,11 @@ test('stones: measured table (§2.3)', () => {
   for (let n = 2; n <= 200; n++) assert.ok(build(n).stepMs < build(n - 1).stepMs || curve(n) === curve(n - 1));
 });
 
-test('stones: eased spec gives more recall time, same paths', () => {
-  const s = build(40), e = stones.ease(s);
-  assert.ok(e.eased);
-  e.rounds.forEach((r, i) => {
-    assert.ok(Math.abs(r.recallMs - s.rounds[i].recallMs * 1.25) < 1);
-    assert.deepEqual(r.path, s.rounds[i].path);
-  });
+test('stones: practice is untimed with short paths; shift changes difficulty, not the level', () => {
+  const p = stones.practice();
+  assert.equal(p.practice, true);
+  assert.ok(p.rounds.every((r) => r.path.length === 3));
+  const a = build(40, -10), c = build(40, 10);
+  assert.ok(a.stepMs >= build(40).stepMs && build(40).stepMs >= c.stepMs);
+  assert.equal(a.level, 40);
 });

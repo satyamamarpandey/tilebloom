@@ -2,7 +2,8 @@
 // level, Focus Score, streaks, the daily workout and unlocks.
 // Pure module (no DOM) so node --test can import it. See docs/DESIGN-v2.md §2.
 import { mulberry32, hashString, shuffle, todayKey } from './rng.js';
-import { difficulty as mahjongDifficulty } from './levels.js';
+// Mahjong's difficulty number (the retired levels.js), kept only for backfill() of 1.x saves (DESIGN-v4 §2.3).
+const legacyMahjongD = (n) => Math.min(1, 0.82 * (1 - Math.exp(-(n - 1) / 130)) + (n % 10 === 0 ? 0.05 : 0));
 
 // ---------------------------------------------------------------- curve
 // 3.1.0: the curve is strictly increasing. Every level is a little harder than the one before
@@ -24,17 +25,19 @@ export function firstLevelWith(th) {
   while (trend(n) < th) n++;
   return n;
 }
-// common fields every game spec starts with
-export function baseSpec(id, level) {
-  const t = trend(level);
-  return { id, level, d: curve(level), t, boss: level % 10 === 0, tag: levelTag(level), ts: timeScale(level) };
+// Common fields every game spec starts with (DESIGN-v4 §5.3). Difficulty knobs read eff / d / t / ts
+// (the effective level = level + shift); content stays seeded by the real level; boss and tag follow
+// the real level; k is the clock scale for shifts below effective level 1 (the shell applies it).
+export function baseSpec(id, level, shift = 0) {
+  const eff = Math.max(1, level + (shift || 0));
+  return { id, level, shift: shift || 0, eff, d: curve(eff), t: trend(eff), ts: timeScale(eff),
+    boss: level % 10 === 0, tag: levelTag(level), k: clockScale(level, shift || 0) };
 }
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-// Second wind (DESIGN-v3.3 §4.4): after two fails in a row on the same level the next try is eased.
-// Every clock in the spec is scaled by EASE (top-level deadlineMs, limit, timeMs, perLetterMs,
-// recallMs, and recallMs inside rounds). build() stays pure; the shell applies the game's ease().
+// Every clock in the spec is scaled by k (top-level deadlineMs, limit, timeMs, perLetterMs, recallMs,
+// and recallMs / deadlineMs inside rounds and trials). build() stays pure; the shell applies this
+// when spec.k > 1 (adaptive pace below effective level 1, DESIGN-v4 §5.2).
 export const EASE = 1.25;
-export const EASED_Q = 0.79; // an eased try earns at most 2 stars
 export function easeSpec(spec, k = EASE) {
   const s = JSON.parse(JSON.stringify(spec));
   const scale = (o, key) => { if (typeof o[key] === 'number') o[key] = +(o[key] * k).toFixed(3); };
@@ -59,8 +62,8 @@ export const SKILLS = [
 export const GAME_META = [
   { id: 'spin', name: 'Spin Hunt', skill: 'attention', stage: 0, plv: 1 },
   { id: 'glow', name: 'Glow Grid', skill: 'memory', stage: 0, plv: 1 },
-  { id: 'vine', name: 'Word Vine', skill: 'words', stage: 0 },
-  { id: 'sum', name: 'Sum Sprint', skill: 'speed', stage: 1, plv: 1 },
+  { id: 'vine', name: 'Letter Lock', skill: 'words', stage: 0, long: true },
+  { id: 'sum', name: 'Math Rush', skill: 'speed', stage: 1, plv: 1 },
   { id: 'ink', name: 'Ink Clash', skill: 'flex', stage: 2, plv: 2 },
   { id: 'drift', name: 'Letter Drift', skill: 'words', stage: 3 },
   { id: 'stones', name: 'Stepping Stones', skill: 'memory', stage: 5 },
@@ -69,10 +72,12 @@ export const GAME_META = [
   { id: 'nextup', name: 'Next Up', skill: 'logic', stage: 12, plv: 4 },
 ];
 export const STARTERS = GAME_META.filter((g) => g.stage === 0).map((g) => g.id);
-export const ALL_GAME_IDS = [...GAME_META.map((g) => g.id), 'mahjong'];
+export const ALL_GAME_IDS = GAME_META.map((g) => g.id);
 const META = Object.fromEntries(GAME_META.map((g) => [g.id, g]));
-META.mahjong = { id: 'mahjong', name: 'Mahjong', skill: 'logic', stage: 0, plv: 1 };
 export const gameMeta = (id) => META[id];
+// Retired games whose saved rating still counts in a skill's best-K, frozen (DESIGN-v4 §2.3): the Focus
+// Score never drops on the update. games.mahjong is read when it exists and never written again.
+export const LEGACY = { mahjong: 'logic' };
 // A skill's rating is the mean of its best K game ratings, K = how many games it had in 3.2, so
 // adding a game to a skill can only raise it (DESIGN-v3.3 §5.1).
 export const SKILL_K = { attention: 2, memory: 1, speed: 1, flex: 1, logic: 2, words: 1 };
@@ -131,7 +136,7 @@ export function ownedFor(data) {
 const ownedList = (data) => (data && data.v3 && Array.isArray(data.v3.owned) ? data.v3.owned : ownedFor(data));
 export function isUnlocked(id, data) {
   const m = META[id];
-  if (!m || id === 'mahjong') return true;
+  if (!m) return false; // retired or unknown games (4.0)
   return ownedList(data).includes(id);
 }
 // Runs once per save (owned null): never removes a game an existing player has. Returns owned.
@@ -192,7 +197,7 @@ export function skills(data) {
   const games = data.games || {};
   const out = {};
   for (const s of SKILLS) {
-    const ids = ALL_GAME_IDS.filter((id) => META[id].skill === s.key);
+    const ids = [...ALL_GAME_IDS.filter((id) => META[id].skill === s.key), ...Object.keys(LEGACY).filter((id) => LEGACY[id] === s.key && games[id])];
     const K = SKILL_K[s.key] || ids.length;
     const best = ids.map((id) => rating(games[id])).sort((a, b) => b - a).slice(0, K);
     while (best.length < K) best.push(0);
@@ -206,7 +211,6 @@ export function focus(data) {
   return Math.round(best.reduce((a, b) => a + b, 0) / FOCUS_BEST);
 }
 
-const SKILL_ORDER = ['attention', 'memory', 'speed', 'flex', 'logic', 'words'];
 
 // ---------------------------------------------------------------- dates / streak
 let todayFn = () => todayKey();
@@ -254,28 +258,7 @@ export function streakBroken(data, D = today()) {
   return !!(s && s.last && s.count > 0 && shownStreak(data, D) === 0);
 }
 
-// ---------------------------------------------------------------- workout (deprecated)
-// 3.2.0: the UI uses Mind Trail stages (below). planWorkout, tickWorkout, workoutDoneCount and
-// workoutComplete stay exported for one release; data.workout is no longer read or written by the UI.
-export function planWorkout(data, D = today()) {
-  if (data.workout && data.workout.day === D) return data.workout;
-  ensureGames(data);
-  const eligible = GAME_META.filter((g) => isUnlocked(g.id, data));
-  const sk = skills(data);
-  const skillOrder = SKILL_ORDER;
-  const weakest = eligible.slice().sort((a, b) =>
-    sk[a.skill] - sk[b.skill] || skillOrder.indexOf(a.skill) - skillOrder.indexOf(b.skill)
-    || GAME_META.indexOf(a) - GAME_META.indexOf(b))[0];
-  const chosen = [weakest];
-  const rest = shuffle(eligible.filter((g) => g !== weakest), mulberry32(hashString('workout-' + D)));
-  for (const g of rest) if (chosen.length < 3 && !chosen.some((c) => c.skill === g.skill)) chosen.push(g);
-  for (const g of rest) if (chosen.length < 3 && !chosen.includes(g)) chosen.push(g);
-  data.workout = {
-    day: D, bonusPaid: false,
-    slots: chosen.map((g) => ({ game: g.id, level: data.games[g.id].level, done: false, stars: 0, score: 0 })),
-  };
-  return data.workout;
-}
+// ---------------------------------------------------------------- stage slots
 export const workoutDoneCount = (w) => (w ? w.slots.filter((s) => s.done).length : 0);
 export const workoutComplete = (w) => !!w && w.slots.length > 0 && w.slots.every((s) => s.done);
 
@@ -305,26 +288,22 @@ export function record(data, r) {
   const D = today();
   const focusBefore = focus(data);
   let xp = 0, stars = 0, newBest = false, firstClear = false;
-  if (r.game === 'zen') {
-    stars = r.stars || 1;
-    xp = 15 + 5 * stars;
-  } else if (r.game === 'mahjong') {
-    stars = r.stars || 1;
-    const g = data.games.mahjong;
-    g.plays++;
-    if (r.mode === 'level') {
-      const n = r.level, d = mahjongDifficulty(n);
-      const prev = (data.stars || {})[n] || 0; // app updates data.stars itself; caller passes prevStars when known
-      const had = r.prevStars != null ? r.prevStars : prev;
-      firstClear = !had;
-      xp = 30 + 10 * stars + Math.round(40 * d);
-      if (n % 10 === 0) xp *= 1.5;
-      if (firstClear) xp += 15;
-      if (had === 3) xp *= 0.25;
-      pushTop(g, n, perf(d, qForStars(stars), true));
-      g.level = Math.max(g.level, data.level || 1);
-    } else xp = 30;
-  } else {
+  if (r.mode === 'daily') {
+    // the daily word (DESIGN-v4 §6.1): +30 XP for a solve, +5 for a miss; no level, stars or streak
+    data.v3 = data.v3 || {};
+    const w = data.v3.word = { day: null, guesses: [], done: false, won: false, n: 0, best: 0, ...(data.v3.word || {}) };
+    const used = r.guesses || (w.guesses || []).length;
+    xp = r.passed ? 30 : 5;
+    stars = r.passed ? starsFor(true, r.q || 0) : 0;
+    w.day = r.day || D;
+    w.done = true;
+    w.won = !!r.passed;
+    if (r.passed) { w.n = (w.n || 0) + 1; w.best = w.best ? Math.min(w.best, used) : used; }
+    const lv = addXp(data, xp);
+    return { xp, stars, newBest: false, firstClear: false, levelUp: lv.after > lv.before ? lv.after : 0, unlocked: lv.unlocked,
+      focusBefore, focusAfter: focusBefore, player: playerLevel(data.xp), daily: true };
+  }
+  {
     const g = data.games[r.game];
     const n = r.level, d = r.d != null ? r.d : curve(n);
     const prev = g.stars[n] || 0;
@@ -351,25 +330,6 @@ export function record(data, r) {
     focusBefore, focusAfter: focus(data), player: playerLevel(data.xp) };
 }
 
-// Ticks a workout slot. Returns null, or (when the last slot completes) the
-// workout summary { streak, milestone, xp, levelUp, unlocked }.
-export function tickWorkout(data, slotIndex, summary) {
-  const w = data.workout;
-  if (!w || !w.slots[slotIndex] || w.day !== today()) return null;
-  const s = w.slots[slotIndex];
-  s.done = true;
-  s.stars = Math.max(s.stars, summary.stars || 0);
-  s.score = Math.max(s.score, summary.score || 0);
-  if (!workoutComplete(w) || w.bonusPaid) return null;
-  w.bonusPaid = true;
-  const st = completeWorkoutDay(data, w.day);
-  let xp = 50 + 5 * Math.min(st.count, 10);
-  if (st.milestone) xp += 10 * st.milestone;
-  const lv = addXp(data, xp);
-  logFocus(data, w.day);
-  return { streak: st.count, milestone: st.milestone, xp, levelUp: lv.after > lv.before ? lv.after : 0, unlocked: lv.unlocked };
-}
-
 // ---------------------------------------------------------------- Mind Trail (DESIGN-v3.2 §3)
 // A stage is three games, each at that game's current level. Stages are numbered from 1 and never
 // run out; they are not tied to a calendar day. State lives in data.v3.trail.
@@ -391,7 +351,7 @@ export function ensureTrail(data) {
 // Fills trail.slots when null (§3.2): unlocked games not in the previous stage, weakest skill first
 // (ties by a shuffle seeded with the stage number), distinct skills preferred, topped up from the
 // previous stage when fewer than three are fresh.
-// 3.3 (§4.3): stage 1 is always Spin Hunt, Glow Grid, Word Vine; an unlocked game never played yet
+// 3.3 (§4.3): stage 1 is always Spin Hunt, Glow Grid, Letter Lock; an unlocked game never played yet
 // takes slot 1 (one per stage, earliest in GAME_META order), the other slots skip unplayed games.
 export const FIRST_STAGE = ['spin', 'glow', 'vine'];
 export function planStage(data) {
@@ -477,9 +437,62 @@ export function backfill(data) {
   const fresh = 25 * ((data.level || 1) - 1) + 5 * starSum + 10 * (((data.hunt || {}).level || 1) - 1);
   data.xp = Math.max(data.xp || 0, fresh);
   const lv = Object.keys(data.stars || {}).map(Number).sort((a, b) => b - a).slice(0, 3);
-  const g = data.games.mahjong;
-  for (const n of lv) pushTop(g, n, perf(mahjongDifficulty(n), qForStars(data.stars[n]), true));
-  g.level = data.level || 1;
+  if (lv.length || (data.level || 1) > 1) {
+    const g = (data.games.mahjong = { ...freshGame(), ...(data.games.mahjong || {}) });
+    for (const n of lv) pushTop(g, n, perf(legacyMahjongD(n), qForStars(data.stars[n]), true));
+    g.level = data.level || 1;
+  }
   delete data.needsBackfill;
   return true;
+}
+
+// ---------------------------------------------------------------- adaptive pace (DESIGN-v4 §5)
+// Every game keeps one number per player, `shift` (in levels). A level is built for the effective level
+// level + shift; everything the player sees uses the level number. Fails lower shift, clean 3-star
+// passes raise it. Pure and deterministic: no clock, no random numbers.
+export const PACE = { min: -30, max: 20, failSteps: [2, 4, 6], belowOne: 7, easePerLevel: 0.06, rustDays: 14, rust: 3 };
+export const freshPace = () => ({ shift: 0, fr: 0, wr: 0, last: null });
+// → [lo, hi]: the effective level stays at most 7 below 1; a new player is pushed at most 3 ahead
+export function shiftBounds(level) {
+  const L = Math.max(1, level | 0);
+  return [Math.max(PACE.min, -PACE.belowOne - L), Math.min(PACE.max, 3 + Math.floor(L / 3))];
+}
+export const effLevel = (level, shift = 0) => Math.max(1, level + shift);
+// below effective level 1 the game cannot get simpler: every step adds 6% to every clock (× 1 … 1.48)
+export const clockScale = (level, shift = 0) => +(1 + PACE.easePerLevel * Math.max(0, 1 - (level + shift))).toFixed(4);
+const clampShift = (shift, level) => { const [lo, hi] = shiftBounds(level); return Math.max(lo, Math.min(hi, shift)); };
+// result: { passed, stars, q, progress }; level: the level just played. Returns a new pace object.
+export function nextPace(pace, result, level, day = null) {
+  const p = { ...freshPace(), ...(pace || {}) };
+  const r = result || {};
+  let { shift, fr, wr } = p;
+  if (!r.passed) {
+    fr += 1;
+    wr = 0;
+    let step = PACE.failSteps[Math.min(fr, 3) - 1];
+    if ((r.progress || 0) >= 0.75) step = Math.ceil(step / 2);
+    shift -= step;
+    shift = clampShift(shift, level);
+  } else {
+    const stars = r.stars != null ? r.stars : starsFor(true, r.q || 0);
+    fr = 0;
+    if (stars >= 3) {
+      wr += 1;
+      shift += wr >= 2 ? ((r.q || 0) >= 0.95 ? 3 : 2) : 1;
+    } else if (stars === 2) {
+      if (shift < 0) shift += 1;
+    } else wr = 0;
+    shift = clampShift(shift, level + 1);
+  }
+  return { ...p, shift, fr, wr, last: day != null ? day : p.last };
+}
+// Coming back after 14+ days starts a little slower (once: the caller then sets last = day).
+export function rested(pace, level, day) {
+  const p = { ...freshPace(), ...(pace || {}) };
+  if (p.last && day && daysBetween(p.last, day) >= PACE.rustDays) return { ...p, shift: clampShift(p.shift - PACE.rust, level), last: day };
+  return p;
+}
+export function paceOf(data, id) {
+  const v = (data && data.v3) || {};
+  return { ...freshPace(), ...((v.pace || {})[id] || {}) };
 }

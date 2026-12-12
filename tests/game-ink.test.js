@@ -20,7 +20,7 @@ test('deterministic and JSON round-trips', () => {
     assert.deepEqual(s, build(n), `level ${n}`);
     assert.deepEqual(JSON.parse(JSON.stringify(s)), s, `level ${n} json`);
     assert.equal(s.trials.length, n % 10 === 0 ? 25 : 20);
-    assert.ok('news' in s);
+    assert.ok(Array.isArray(s.feats));
   }
 });
 

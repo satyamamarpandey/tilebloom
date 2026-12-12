@@ -1,0 +1,55 @@
+/* Thinkbloom 4.0 · howto.css (DESIGN-v4 §4.2): the how-to bottom sheet. Every rule is scoped to #howto. */
+#howto {
+  position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(0, 0, 0, .55);
+  padding: var(--safe-top, 0px) var(--safe-r, 0px) 0 var(--safe-l, 0px);
+}
+#howto.hidden { display: none; }
+#howto .ht-sheet {
+  width: 100%; max-width: 480px; max-height: 100%; overflow-y: auto;
+  display: flex; flex-direction: column; gap: var(--sp-3, 12px);
+  padding: var(--sp-4, 16px) var(--sp-4, 16px) calc(var(--sp-4, 16px) + var(--safe-bottom, 0px));
+  border-radius: var(--r-lg, 24px) var(--r-lg, 24px) 0 0;
+  animation: ht-up var(--t-base, 200ms) var(--ease, ease) both;
+}
+#howto .ht-head { display: flex; align-items: flex-start; gap: var(--sp-2, 8px); }
+#howto .ht-titles { flex: 1; min-width: 0; }
+#howto .ht-titles .h2 { margin: 0; overflow-wrap: break-word; }
+#howto .ht-again { color: var(--accent, #3ddc97); font-weight: 700; margin-bottom: 2px; }
+#howto .ht-art {
+  position: relative; width: 100%; aspect-ratio: 240 / 140; max-height: 32vh; border-radius: var(--r-md, 16px);
+  background: var(--glass-2, rgba(6,14,11,.44)); box-shadow: inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14)); overflow: hidden;
+  touch-action: pan-y;
+}
+#howto .ht-frame { position: absolute; inset: 0; display: grid; place-items: center; }
+#howto .ht-frame svg { width: 100%; height: 100%; display: block; }
+#howto .ht-frame.f0 { animation: ht-a 1.8s steps(1, end) infinite; }
+#howto .ht-frame.f1 { animation: ht-b 1.8s steps(1, end) infinite; }
+#howto .ht-art.still .ht-frame { animation: none; opacity: 1; }
+#howto .ht-tap { fill: none; stroke: var(--ink, #fff); stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: ht-ring 1.2s ease-out infinite; }
+#howto .ht-art.still .ht-tap { animation: none; }
+#howto .ht-step { margin: 0; display: flex; gap: var(--sp-2, 8px); align-items: baseline; font-size: calc(17px * var(--fs, 1)); line-height: 1.35; font-weight: 600; color: var(--ink, #fff); min-height: 2.7em; }
+#howto .ht-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--accent, #3ddc97); color: var(--accent-ink, #06331f); font-size: 14px; }
+#howto .ht-feats { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 2px; color: var(--muted, rgba(255,255,255,.78)); }
+#howto .ht-nav { display: flex; align-items: center; justify-content: space-between; }
+#howto .ht-nav .icon-btn[disabled] { opacity: .35; }
+#howto .ht-dots { display: flex; gap: 8px; }
+#howto .ht-dots i { width: 8px; height: 8px; border-radius: 99px; background: var(--stroke-strong, rgba(255,255,255,.28)); }
+#howto .ht-dots i.on { width: 22px; background: var(--accent, #3ddc97); }
+#howto .ht-actions { display: flex; gap: var(--sp-2, 8px); }
+#howto .ht-actions .btn { flex: 1; min-height: 52px; }
+@keyframes ht-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ht-a { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes ht-b { 0% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes ht-ring { 0% { transform: scale(.7); opacity: 1; } 100% { transform: scale(1.35); opacity: 0; } }
+@media (orientation: landscape) and (max-height: 560px) {
+  #howto { align-items: center; }
+  #howto .ht-sheet { max-width: 720px; border-radius: var(--r-lg, 24px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--sp-4, 16px); row-gap: var(--sp-2, 8px); padding: var(--sp-3, 12px) var(--sp-4, 16px); }
+  #howto .ht-head { grid-column: 1 / 3; }
+  #howto .ht-art { grid-column: 1; grid-row: 2 / 6; max-height: none; align-self: start; }
+  #howto .ht-step, #howto .ht-feats, #howto .ht-nav, #howto .ht-actions { grid-column: 2; }
+}
+body.reduce-motion #howto .ht-sheet { animation: none; }
+@media (prefers-reduced-motion: reduce) { #howto .ht-sheet, #howto .ht-frame.f0, #howto .ht-frame.f1, #howto .ht-tap { animation: none; } #howto .ht-frame.f0 { opacity: 0; } }
+body.reduce-motion #howto .ht-frame.f0 { animation: none; opacity: 0; }
+body.reduce-motion #howto .ht-frame.f1, body.reduce-motion #howto .ht-tap { animation: none; opacity: 1; }
