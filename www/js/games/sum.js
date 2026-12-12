@@ -246,7 +246,7 @@ function mount(stage, spec, api) {
       const a = root.querySelector(`[data-v="${CSS.escape(String(trial.answer))}"]`);
       if (a) a.classList.add('is-answer');
     },
-    prompt: (trial) => (trial.sign ? 'Which sign?' : trial.typed ? 'Type the answer' : 'Solve it'),
+    prompt: (trial) => (trial.sign ? 'Which sign?' : trial.typed ? 'Type it' : 'Solve it'),
   });
   // tests: type a number on the pad
   handle.debug.type = (n) => { typed = String(n); showTyped(); };
