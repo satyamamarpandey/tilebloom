@@ -11,8 +11,8 @@
 //       contrasts with its own fill (>= 3:1),
 //   (d) motion is visible in drawn coordinates: Spin Hunt's rings turn on screen and the drawn
 //       token centre equals debug.pos (<= 2 px); Odd Bloom's grid sways; Glow Grid's board turns;
-//       a selected Mahjong tile lifts.
-// Each game is played through level 1 and a late level (120: every feature on).
+//       Letter Lock's dials show their marks.
+// Each game is played through level 1 and a late level (120: most features on).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { serve, launch, open, beginGame, dbg, phase, BROWSER } from './harness.mjs';
@@ -61,7 +61,8 @@ function installProbe() {
       if (cs.backgroundImage && cs.backgroundImage !== 'none' && gradientColors(cs.backgroundImage).length) {
         // background images paint over the background colour, the first listed on top
         const bg = parse(cs.backgroundColor);
-        let cands = [bg && bg[3] >= 1 ? bg : [255, 255, 255, 1]];
+        // a translucent background colour shows what is below it (white at the root)
+        let cands = bg && bg[3] >= 1 ? [bg] : (e.parentElement ? backdrops(e.parentElement) : [[255, 255, 255, 1]]).map((u) => (bg && bg[3] > 0 ? over(bg, u) : u));
         for (const img of splitImages(cs.backgroundImage).reverse()) {
           const cols = gradientColors(img);
           if (cols.length) cands = cands.flatMap((u) => cols.map((c) => over(c, u)));
@@ -152,7 +153,7 @@ const spinSample = (page, n) => page.evaluate((n) => {
   const g = document.querySelector(`#spin-svg .spin-tok.spin-solid[data-n="${n}"]`);
   const c = window.__vt.centre(g.querySelector('.spin-disk'));
   const p = d.pos(n);
-  return { x: c.x, y: c.y, lx: p.x, ly: p.y, t: window.__tilebloom.shell.clockNow(), ring: +g.parentNode.getAttribute('class').match(/spin-ring(\d)/)[1] };
+  return { x: c.x, y: c.y, lx: p.x, ly: p.y, t: window.__tilebloom.shell.clockNow(), ring: +((g.parentNode.getAttribute('class') || '').match(/spin-ring(\d)/) || [0, -1])[1] };
 }, n);
 
 async function checkSpinMotion(page) {
@@ -183,16 +184,22 @@ const flipSoon = (page) => page.evaluate(() => {
 
 async function playSpin(page, level, { coach = false } = {}) {
   if (coach) {
-    await page.evaluate(() => { const T = window.__tilebloom; T.shell.openIntro('spin', 1, { coach: true }); T.shell.begin(); });
+    await page.evaluate(() => { const T = window.__tilebloom; T.shell.openIntro('spin', 1, { coach: true }); T.howto.close(true); T.shell.begin(); });
     await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
   } else await beginGame(page, 'spin', level);
   await settle(page);
   await page.waitForTimeout(300);
   if (!coach) await checkSpinMotion(page);
-  const N = await page.evaluate(() => window.__tilebloom.shell.state.spec.N);
+  const { N, down, swap } = await page.evaluate(() => { const s = window.__tilebloom.shell.state.spec; return { N: s.N, down: !!s.f.down, swap: !!s.f.swap }; });
+  let sawSwap = false;
   for (let guard = 0; guard < 3 * N && (await phase(page)) === 'play'; guard++) {
     while (await flipSoon(page)) await page.waitForTimeout(50);
+    // swaps (e ≥ 110): tap a token right after a swap ends, at its new drawn place
+    let swapped = false;
+    while ((await dbg(page, 'd.moving().length')) > 0) { swapped = true; await page.waitForTimeout(20); }
+    if (swapped) sawSwap = true;
     const n = await dbg(page, 'd.next()');
+    if (guard === 0 && down) assert.equal(n, N, `spin level ${level}: a count-down level takes ${N} first`);
     const before = await dbg(page, 'd.found()');
     const p = await page.evaluate((n) => {
       const g = document.querySelector(`#spin-svg .spin-tok.spin-solid[data-n="${n}"]`);
@@ -206,12 +213,14 @@ async function playSpin(page, level, { coach = false } = {}) {
     if (n % 8 === 0 && n < N - 2) await checkSpinMotion(page); // still turning, still aligned, mid-level
   }
   await assertPassed(page, `spin level ${level}`);
+  return { down, swap, sawSwap };
 }
 
-for (const level of [1, LATE]) {
+for (const level of [1, 33, 60, LATE]) {
   test(`Spin Hunt level ${level}: rings turn on screen, numbers drawn where taps land, every tap on a drawn token counts`, async () => {
     const page = await openGame();
-    await playSpin(page, level);
+    const r = await playSpin(page, level);
+    if (level === 33) assert.ok(r.down, 'level 33 counts down');
     noErrors(page);
     await page.context().close();
   });
@@ -224,7 +233,7 @@ for (const level of [1, LATE]) {
 // game tested taps. tests/css-scope.test.js guards the same collision statically.
 test('Spin Hunt coach mode (first workout): the coached token is drawn where taps land', async (t) => {
   const page = await openGame();
-  await page.evaluate(() => { const T = window.__tilebloom; T.shell.openIntro('spin', 1, { coach: true }); T.shell.begin(); });
+  await page.evaluate(() => { const T = window.__tilebloom; T.shell.openIntro('spin', 1, { coach: true }); T.howto.close(true); T.shell.begin(); });
   await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
   await settle(page);
   await page.waitForTimeout(300);
@@ -266,14 +275,14 @@ async function playTrials(page, id, level) {
   await beginGame(page, id, level);
   await settle(page);
   const total = await page.evaluate(() => window.__tilebloom.shell.state.spec.trials.length);
-  let swayChecked = false;
+  let swayChecked = false, sawTyped = false;
   for (let guard = 0; guard < 400 && (await phase(page)) === 'play'; guard++) {
     const p = await page.evaluate(([id]) => {
       const d = window.__tilebloom.shell.state.handle.debug;
       const el = d.answerEl();
       if (!el) return null;
       const text = id === 'odd' ? el.querySelector('svg') : id === 'ink' ? (el.querySelector('span') || el) : el;
-      const r = window.__vt.probe(el, { hit: id === 'odd' ? '.glyph' : id === 'twin' ? '.tw-opt' : '.ans', fill: el, text: id === 'odd' || id === 'twin' ? null : text });
+      const r = window.__vt.probe(el, { hit: id === 'odd' ? '.glyph' : id === 'twin' ? '.tw-opt' : el.matches('.np-key') ? '.np-key' : '.ans', fill: el, text: id === 'odd' || id === 'twin' ? null : text });
       if (id === 'odd') {
         // the bloom's own colour against the tile it sits on
         const c = window.__vt.parse(getComputedStyle(el).color);
@@ -291,6 +300,19 @@ async function playTrials(page, id, level) {
     }
     assertDrawn(p, `${id} level ${level} trial ${p.index + 1} answer`, { minFill: 0.1 });
     if (id === 'twin') assert.ok(p.w >= 136 - 8 && p.h >= 96, `twin option card ${p.w.toFixed(0)}×${p.h.toFixed(0)} px`);
+    // Math Rush typed answers (tier 8+): the digits through the number pad at its drawn keys, then OK
+    const typed = id === 'sum' && await page.evaluate((i) => !!window.__tilebloom.shell.state.spec.trials[i].typed, p.index);
+    if (typed) {
+      sawTyped = true;
+      const ans = String(await dbg(page, 'd.trial().answer'));
+      for (const dg of ans) {
+        const k = await page.evaluate((dg) => { const el = document.querySelector(`#p-stage .np-key[data-k="${dg}"]`); return window.__vt.probe(el, { hit: '.np-key', fill: el, text: el }); }, dg);
+        assertDrawn(k, `sum level ${level} pad key ${dg}`, { minFill: 0.1 });
+        assert.ok(k.w >= 44 && k.h >= 44, `pad key ${k.w.toFixed(0)}×${k.h.toFixed(0)}`);
+        await tap(page, k);
+        await page.waitForTimeout(30);
+      }
+    }
     await tap(page, p);
     await page.waitForFunction((i) => { const d = window.__tilebloom.shell.state.handle?.debug; return !d || d.phase() !== 'answer' || d.trial().index !== i; }, p.index, { timeout: 2000 });
     const tr = await dbg(page, 'd.trial()');
@@ -299,6 +321,7 @@ async function playTrials(page, id, level) {
     assert.ok(good, `${id} level ${level} trial ${p.index + 1}: answer counted as correct`);
   }
   if (id === 'odd' && level >= 98) assert.ok(swayChecked, 'odd sway checked');
+  if (id === 'sum' && level >= 100) assert.ok(sawTyped, 'sum: typed answers at a late level');
   await assertPassed(page, `${id} level ${level} (${total} trials)`);
 }
 
@@ -318,7 +341,8 @@ async function playGlow(page, level) {
   await beginGame(page, 'glow', level);
   await settle(page);
   const turns = await page.evaluate(() => window.__tilebloom.shell.state.spec.rounds.filter((r) => r.turn).length);
-  let sawLit = false, sawTurn = false;
+  let sawLit = false, sawTurn = false, sawMove = false, ringTried = false;
+  const litSeen = {}, checkedRound = new Set();
   for (let guard = 0; guard < 2000 && (await phase(page)) === 'play'; guard++) {
     const ph = await dbg(page, 'd.phase()');
     if (ph === 'show' && !sawLit) {
@@ -345,7 +369,36 @@ async function playGlow(page, level) {
       }
       continue;
     }
+    if (ph === 'show') {
+      // read the lit set from the screen (split rounds show it in two halves)
+      const r = await page.evaluate(() => ({ round: window.__tilebloom.shell.state.handle.debug.round(), lit: [...document.querySelectorAll('#p-stage .glow-cell.glow-lit')].map((c) => +c.dataset.i) }));
+      litSeen[r.round] = [...new Set([...(litSeen[r.round] || []), ...r.lit])];
+    }
     if (ph !== 'recall') { await page.waitForTimeout(30); continue; }
+    const round = await dbg(page, 'd.round()');
+    if (!checkedRound.has(round)) {
+      // after a turn and/or mirror the tiles to tap are the ones seen lit, moved the same way
+      checkedRound.add(round);
+      const want = await page.evaluate(async ([seen, round]) => {
+        const { moveIndex } = await import('./js/games/glow.js');
+        const s = window.__tilebloom.shell.state.spec;
+        return seen.map((i) => moveIndex(i, s.g, s.rounds[round])).sort((a, b) => a - b);
+      }, [litSeen[round] || [], round]);
+      const pat = (await dbg(page, 'd.pattern()')).slice().sort((a, b) => a - b);
+      assert.deepEqual(pat, want, `glow level ${level} round ${round + 1}: the tiles to tap are the lit ones seen on screen, moved`);
+      const rd = await page.evaluate((round) => window.__tilebloom.shell.state.spec.rounds[round], round);
+      if (rd.turn || rd.mirror) sawMove = true;
+      // a ring tile (the second kind of light) is not to be tapped: it costs a life
+      const rings = await dbg(page, 'd.rings()');
+      if (rings.length && !ringTried) {
+        ringTried = true;
+        const lives0 = await dbg(page, 'd.lives()');
+        const rp = await page.evaluate((i) => window.__vt.probe(document.querySelector(`#p-stage .glow-cell[data-i="${i}"]`), { hit: '.glow-cell' }), rings[0]);
+        await tap(page, rp);
+        await page.waitForTimeout(60);
+        assert.equal(await dbg(page, 'd.lives()'), lives0 - 1, `glow level ${level}: a tap on a ring tile is rejected`);
+      }
+    }
     const cells = await dbg(page, 'd.pattern()');
     if (!cells.length) { await page.waitForTimeout(30); continue; }
     const i = cells[0];
@@ -362,7 +415,8 @@ async function playGlow(page, level) {
     assert.ok(after.good && after.lives === lives, `glow level ${level}: tap on drawn tile ${i} accepted (${JSON.stringify(after)})`);
   }
   assert.ok(sawLit, 'glow: saw the lit pattern');
-  if (turns && level >= 41) assert.ok(sawTurn, 'glow: saw a board turn');
+  if (turns && level >= 41) assert.ok(sawTurn && sawMove, 'glow: saw a board turn');
+  if (level >= 60) assert.ok(ringTried, 'glow: a ring tile was tried');
   await assertPassed(page, `glow level ${level}`);
 }
 
@@ -375,227 +429,111 @@ for (const level of [1, LATE]) {
   });
 }
 
-// ---------------------------------------------------------------- Zen / Number Hunt
-// Before 3.1.0 Zen Hunt handled taps on pointerdown and opened the win dialog right away, so the
-// click that ended the same tap landed on the dialog: if the last number sat under the "Next level"
-// button the dialog was skipped; if it sat outside the card, the backdrop click closed it. Hexes now
-// react on click and the dialog ignores a click whose press did not start on it.
-
-async function playHunt(page, level) {
-  await page.evaluate((l) => window.__tilebloom.startHunt(l), level);
-  await page.waitForSelector('#hunt:not(.hidden)');
-  await settle(page);
-  await page.waitForTimeout(300);
-  const total = await page.evaluate(() => window.__tilebloom.H.puzzle.total);
-  for (let n = 1; n <= total; n++) {
-    const p = await page.evaluate((n) => {
-      const { H } = window.__tilebloom;
-      const i = H.puzzle.cells.findIndex((c) => c.n === n);
-      const g = document.querySelector(`#hunt-svg .hex[data-i="${i}"]`);
-      return window.__vt.probe(g, { hit: '.hex', fill: g.querySelector('polygon'), text: g.querySelector('text'), scroll: true });
-    }, n);
-    assertDrawn(p, `hunt level ${level} number ${n}`);
+// ---------------------------------------------------------------- Letter Lock (DESIGN-v4 §6.1)
+// The keyboard is drawn by the game (no system keyboard): every letter is typed by tapping the
+// key's drawn centre. A non-word shakes the row and uses no guess; a real word paints the dials.
+async function keyProbe(page, c) {
+  return page.evaluate((c) => {
+    const d = window.__tilebloom.shell.state.handle.debug;
+    const el = c === 'enter' ? d.enterEl() : c === 'del' ? d.delEl() : d.keyEl(c);
+    return window.__vt.probe(el, { hit: '.lock-key', fill: el.querySelector('span') || el, text: c.length === 1 ? (el.querySelector('span') || el) : null });
+  }, c);
+}
+async function lockType(page, word, what) {
+  for (let i = 0; i < word.length; i++) {
+    const shown = await dbg(page, '(d.dialEl(d.used(), a).querySelector("b").textContent || "").toLowerCase()', i);
+    if (shown) continue; // a hint letter
+    const p = await keyProbe(page, word[i]);
+    assertDrawn(p, `${what}: key ${word[i]}`, { minFill: 0.1 });
     await tap(page, p);
-    if (n < total) assert.equal(await page.evaluate(() => window.__tilebloom.H.next), n + 1, `hunt level ${level}: tap on the drawn ${n} accepted`);
+    await page.waitForFunction(([i, c]) => (window.__tilebloom.shell.state.handle.debug.dialEl(window.__tilebloom.shell.state.handle.debug.used(), i).querySelector('b').textContent || '').toLowerCase() === c, [i, word[i]], { timeout: 2000 });
   }
+}
+async function lockEnter(page, what) {
+  const p = await keyProbe(page, 'enter');
+  assertDrawn(p, `${what}: Enter`, { minFill: 0.1, contrast: 0 });
+  await tap(page, p);
+}
+async function lockClear(page, len) {
+  for (let k = 0; k < len; k++) {
+    await tap(page, await keyProbe(page, 'del'));
+    await page.waitForTimeout(30);
+  }
+}
+
+async function playLetterLock(page, level, what) {
+  await beginGame(page, 'vine', level);
+  await settle(page);
+  await page.waitForTimeout(200);
+  // the keyboard: big enough, no overlaps, every key hit at its own centre
+  const kb = await page.evaluate(() => {
+    const keys = [...document.querySelectorAll('#p-stage .lock-key')];
+    const rs = keys.map((k) => k.getBoundingClientRect());
+    let overlap = null;
+    for (let i = 0; i < rs.length && !overlap; i++) for (let j = i + 1; j < rs.length; j++) {
+      const a = rs[i], b = rs[j];
+      if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) { overlap = [keys[i].dataset.k, keys[j].dataset.k]; break; }
+    }
+    const miss = keys.filter((k, i) => { const r = rs[i]; const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !at || at.closest('.lock-key') !== k; }).map((k) => k.dataset.k);
+    return { n: keys.length, minW: Math.min(...rs.map((r) => r.width)), minH: Math.min(...rs.map((r) => r.height)), overlap, miss, inputs: document.querySelectorAll('#p-stage input, #p-stage textarea, #p-stage [contenteditable]').length };
+  });
+  assert.equal(kb.n, 28, `${what}: 26 letters + Enter + Delete`);
+  assert.ok(kb.minH >= 48 && kb.minW >= 26, `${what}: keys at least 26×48 (${kb.minW.toFixed(1)}×${kb.minH.toFixed(1)})`);
+  assert.equal(kb.overlap, null, `${what}: keys overlap ${kb.overlap}`);
+  assert.deepEqual(kb.miss, [], `${what}: keys hit at their drawn centres`);
+  assert.equal(kb.inputs, 0, `${what}: no text input (the system keyboard never opens)`);
+  const answer = await dbg(page, 'd.answer()');
+  // a non-word is rejected and uses no guess
+  const junk = await page.evaluate(async (answer) => {
+    const { isGuess } = await import('./js/words/guess.js');
+    for (const c of 'qxzjvkw') { const w = answer[0] + c.repeat(answer.length - 1); if (!isGuess(w)) return w; }
+    return null;
+  }, answer);
+  await lockType(page, junk, `${what} non-word`);
+  await lockEnter(page, `${what} non-word`);
   await page.waitForTimeout(300);
-  // the win was recorded whatever happened to the dialog afterwards
-  assert.ok(await page.evaluate((l) => window.__tilebloom.data.hunt.best[l] > 0 && window.__tilebloom.data.hunt.level > l, level), `hunt level ${level} won`);
-  return page.evaluate((l) => ({ open: !document.getElementById('modal').classList.contains('hidden'), title: document.getElementById('m-title').textContent, level: window.__tilebloom.H.level, expected: l }), level);
+  assert.equal(await dbg(page, 'd.used()'), 0, `${what}: a non-word used no guess`);
+  await lockClear(page, answer.length);
+  // a real word that is not the answer: accepted, and its dials are painted with their marks
+  const other = await page.evaluate(async (answer) => {
+    const { answersOf } = await import('./js/words/answers.js');
+    return answersOf(answer.length).find((w) => w !== answer && w[0] === answer[0]) || null;
+  }, answer);
+  assert.ok(other, `${what}: a second word`);
+  await lockType(page, other, `${what} guess 1`);
+  await lockEnter(page, `${what} guess 1`);
+  await page.waitForFunction(() => window.__tilebloom.shell.state.handle.debug.used() === 1, null, { timeout: 2000 });
+  await page.waitForTimeout(answer.length * 120 + 500); // the dial turn
+  const dials = await page.evaluate((len) => {
+    const d = window.__tilebloom.shell.state.handle.debug;
+    return Array.from({ length: len }, (_, i) => { const el = d.dialEl(0, i); return { cls: el.className, ...window.__vt.probe(el, { fill: el, text: el.querySelector('b') }) }; });
+  }, answer.length);
+  for (const [i, dl] of dials.entries()) {
+    assert.match(dl.cls, /mk-(lock|close|out)/, `${what}: dial ${i} marked`);
+    assert.ok(dl.contrast >= 3, `${what}: dial ${i} letter ${dl.text} on ${dl.fill}: ${dl.contrast}`);
+  }
+  assert.ok(!(await page.evaluate(() => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA)$/.test(a.tagName); })), 'no focused input');
+  await lockType(page, answer, `${what} answer`);
+  await lockEnter(page, `${what} answer`);
+  await assertPassed(page, what);
 }
 
 for (const level of [1, LATE]) {
-  test(`Zen Hunt level ${level}: every number tapped at its drawn hex, painted and readable`, async (t) => {
+  test(`Letter Lock level ${level}: keys tapped at their drawn centres, non-words rejected, dials painted`, async () => {
     const page = await openGame();
-    const dlg = await playHunt(page, level);
-    await t.test('the win dialog is still up after the last tap', () => {
-      assert.ok(dlg.open && /All found/.test(dlg.title) && dlg.level === dlg.expected, `after the last tap: ${JSON.stringify(dlg)}`);
-    });
+    await playLetterLock(page, level, `lock level ${level}`);
     noErrors(page);
     await page.context().close();
   });
 }
-
-// A zoomed board is bigger than the screen: a pan hint says so, and dragging the board scrolls it
-// without counting as a mistake (taps are handled on click, which a drag never produces).
-test('Zen Hunt zoomed board: pan hint shows, a drag pans without a mistake and hides the hint', async () => {
-  const page = await openGame();
-  await page.evaluate(() => window.__tilebloom.startHunt(120));
-  await page.waitForSelector('#hunt:not(.hidden)');
-  await settle(page);
-  await page.waitForTimeout(400);
-  const zoomed = await page.evaluate(() => document.getElementById('hunt-wrap').classList.contains('zoomed'));
-  assert.ok(zoomed, 'level 120 opens zoomed on a Pixel 7');
-  const hint = await page.evaluate(() => {
-    const h = document.getElementById('hunt-pan'), w = document.getElementById('hunt-wrap').getBoundingClientRect();
-    const r = h.getBoundingClientRect();
-    return { shown: !h.hidden && r.width > 0, text: h.textContent.trim(), inside: r.left >= w.left && r.right <= w.right && r.top >= w.top && r.bottom <= w.bottom };
-  });
-  assert.ok(hint.shown && /Drag/.test(hint.text) && hint.inside, `pan hint over the board: ${JSON.stringify(hint)}`);
-  const before = await page.evaluate(() => ({ x: document.getElementById('hunt-wrap').scrollLeft, y: document.getElementById('hunt-wrap').scrollTop }));
-  if (BROWSER !== 'chromium') { await page.context().close(); return; } // the touch drag below needs CDP (Chromium only)
-  const cdp = await page.context().newCDPSession(page);
-  // a finger drag that starts on a hex which is not the next number (old code: a mistake)
-  const start = await page.evaluate(() => {
-    const { H } = window.__tilebloom;
-    const w = document.getElementById('hunt-wrap').getBoundingClientRect();
-    const g = [...document.querySelectorAll('#hunt-svg .hex')].find((e) => {
-      const r = e.getBoundingClientRect();
-      return H.puzzle.cells[+e.dataset.i].n !== H.next && r.left > w.left + w.width * 0.55 && r.right < w.right - 10 && r.top > w.top + w.height * 0.55 && r.bottom < w.bottom - 10;
-    });
-    const r = g.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-  });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: start.x, y: start.y }] });
-  for (let k = 1; k <= 8; k++) {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x - 16 * k, y: start.y - 10 * k }] });
-    await page.waitForTimeout(16);
-  }
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await page.waitForTimeout(400);
-  const after = await page.evaluate(() => ({ x: document.getElementById('hunt-wrap').scrollLeft, y: document.getElementById('hunt-wrap').scrollTop, mistakes: window.__tilebloom.H.mistakes, hint: !document.getElementById('hunt-pan').hidden }));
-  assert.ok(Math.abs(after.x - before.x) + Math.abs(after.y - before.y) > 40, `the drag scrolled the board (${JSON.stringify(before)} -> ${JSON.stringify(after)})`);
-  assert.equal(after.mistakes, 0, 'a drag is not a mistake');
-  assert.equal(after.hint, false, 'the hint hides after the first drag');
+test('Letter Lock at 320×568: the same, on the smallest phone', async () => {
+  const { openAt } = await import('./harness.mjs');
+  const page = await openAt(browser, srv.url, [320, 568], { tutorialDone: true, settings: { sound: false, haptics: false } });
+  await page.evaluate(installProbe);
+  for (const level of [1, LATE]) await playLetterLock(page, level, `lock level ${level} at 320×568`);
   noErrors(page);
   await page.context().close();
 });
-
-// ---------------------------------------------------------------- Mahjong
-const tileProbe = (page, i) => page.evaluate((i) => {
-  const el = document.querySelector(`#board .tile[data-i="${i}"]`);
-  const wrap = document.getElementById('board-wrap').getBoundingClientRect();
-  let r = el.getBoundingClientRect();
-  if (r.left < wrap.left || r.right > wrap.right || r.top < wrap.top || r.bottom > wrap.bottom) el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-  const p = window.__vt.probe(el, { hit: '.tile' });
-  // the face drawing must stand out from the tile: its darkest stroke/fill vs the tile's colours
-  const svg = el.querySelector('svg');
-  const sr = svg ? svg.getBoundingClientRect() : { width: 0, height: 0 };
-  r = el.getBoundingClientRect();
-  const inks = svg ? [...svg.querySelectorAll('*')].flatMap((s) => [s.getAttribute('fill'), s.getAttribute('stroke')]).filter((c) => c && c !== 'none').map(window.__vt.parse).filter(Boolean) : [];
-  const bgs = window.__vt.backdrops(el);
-  p.face = { area: (sr.width * sr.height) / (r.width * r.height), opacity: svg ? +getComputedStyle(svg).opacity : 0, display: svg ? getComputedStyle(svg).display : 'none' };
-  p.contrast = inks.length ? +Math.max(...inks.map((c) => Math.min(...bgs.map((b) => window.__vt.ratio(c, b))))).toFixed(2) : 0;
-  p.text = 'face ink';
-  p.top = r.top;
-  return p;
-}, i);
-
-async function playMahjong(page, level) {
-  await page.evaluate((l) => { window.__tilebloom.data.saved = null; window.__tilebloom.startMahjong('level', { level: l }); }, level);
-  await page.waitForSelector('#game:not(.hidden)');
-  await settle(page);
-  await page.waitForTimeout(300);
-  if (await page.isVisible('#modal')) { // boss / new-feature intro: tap its button like a player
-    const box = await page.locator('#m-actions .btn.primary').boundingBox();
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    await page.waitForSelector('#modal', { state: 'hidden' });
-  }
-  let liftChecked = false;
-  for (let guard = 0; guard < 200; guard++) {
-    const m = await page.evaluate(() => { const g = window.__tilebloom.G.game; return g.isWon() ? null : (g.solveFirstMove(4000, 2000) || g.matches()[0]); });
-    if (!m) break;
-    const rem = await page.evaluate(() => window.__tilebloom.G.game.remaining);
-    const a = await tileProbe(page, m[0]);
-    assertDrawn(a, `mahjong level ${level} tile ${m[0]}`);
-    assert.ok(a.face.display !== 'none' && a.face.opacity > 0.5 && a.face.area > 0.5, `mahjong tile ${m[0]} face drawn: ${JSON.stringify(a.face)}`);
-    await tap(page, a);
-    assert.equal(await page.evaluate(() => window.__tilebloom.G.sel), m[0], `mahjong level ${level}: tap on drawn tile ${m[0]} selects it`);
-    if (!liftChecked) {
-      // the selection is visible: the tile lifts on screen
-      // wait for the lift transition rather than sampling mid-animation on a slow runner
-      await page.waitForFunction(([i, top]) => document.querySelector(`#board .tile[data-i="${i}"]`).getBoundingClientRect().top < top - 1, [m[0], a.top], { timeout: 3000 }).catch(() => {});
-      const lifted = await page.evaluate((i) => document.querySelector(`#board .tile[data-i="${i}"]`).getBoundingClientRect().top, m[0]);
-      assert.ok(lifted < a.top - 1, `mahjong: selected tile lifts on screen (${a.top.toFixed(1)} -> ${lifted.toFixed(1)})`);
-      liftChecked = true;
-    }
-    const b = await tileProbe(page, m[1]);
-    assertDrawn(b, `mahjong level ${level} tile ${m[1]}`);
-    await tap(page, b);
-    assert.equal(await page.evaluate(() => window.__tilebloom.G.game.remaining), rem - 2, `mahjong level ${level}: pair ${m} matched`);
-  }
-  await page.waitForSelector('#modal:not(.hidden)');
-  assert.equal(await page.evaluate(() => window.__tilebloom.G.game.isWon()), true);
-}
-
-for (const level of [1, LATE]) {
-  test(`Mahjong level ${level}: every tile tapped at its drawn centre, painted, face readable; the board is won`, async () => {
-    const page = await openGame();
-    await playMahjong(page, level);
-    noErrors(page);
-    await page.context().close();
-  });
-}
-
-// ---------------------------------------------------------------- 3.3: Word Vine
-// Type the answer by tapping tray keys at their drawn centres; Check at its drawn centre.
-async function vineType(page, word, what) {
-  for (let i = 0; i < word.length; i++) {
-    const filled = await page.evaluate((i) => (window.__tilebloom.shell.state.handle.debug.slotEl(i).textContent || '').trim(), i);
-    if (filled) continue; // a starting hint or a root carried up
-    const before = await dbg(page, 'd.row()');
-    const p = await page.evaluate((c) => {
-      const el = window.__tilebloom.shell.state.handle.debug.keyEl(c);
-      return window.__vt.probe(el, { hit: '.vine-key', fill: el, text: el });
-    }, word[i]);
-    assertDrawn(p, `${what}: key ${word[i]}`);
-    assert.ok(p.w >= 40 && p.h >= 40, `${what}: key ${word[i]} is ${p.w.toFixed(0)}×${p.h.toFixed(0)} px`);
-    await tap(page, p);
-    await page.waitForFunction((b) => window.__tilebloom.shell.state.handle.debug.row() !== b, before, { timeout: 2000 });
-  }
-  assert.equal((await dbg(page, 'd.row()')).toLowerCase(), word, `${what}: the slots spell ${word}`);
-}
-async function vineCheck(page, what) {
-  const p = await page.evaluate(() => { const el = window.__tilebloom.shell.state.handle.debug.checkEl(); return window.__vt.probe(el, { hit: '.vine-check', fill: el, text: el }); });
-  assertDrawn(p, `${what}: Check`, { minFill: 0.1 });
-  await tap(page, p);
-}
-
-for (const level of [1, LATE]) {
-  test(`Word Vine level ${level}: tray keys and Check tapped where drawn; rooted letters readable`, async () => {
-    const page = await openGame();
-    await beginGame(page, 'vine', level);
-    await settle(page);
-    const answer = await dbg(page, 'd.answer()');
-    if (level === LATE) {
-      // a non-word costs no guess (real words only from level 10)
-      const junk = await page.evaluate(async (answer) => {
-        const { isWord } = await import('./js/words/valid.js');
-        const tray = window.__tilebloom.shell.state.handle.debug.tray();
-        for (let k = 0; k < 500; k++) {
-          let w = '';
-          for (let i = 0; i < answer.length; i++) w += tray[(k * 7 + i * 3 + i * i) % tray.length];
-          if (!isWord(w)) return w;
-        }
-        return null;
-      }, answer);
-      assert.ok(junk, 'a non-word from the tray');
-      // clear any prefilled letters first so the junk word fits
-      await vineType(page, junk, `vine ${level} non-word`);
-      const used0 = await dbg(page, 'd.used()');
-      await vineCheck(page, `vine ${level} non-word`);
-      await page.waitForTimeout(400);
-      assert.equal(await dbg(page, 'd.used()'), used0, 'a non-word used no guess');
-      for (let k = 0; k < answer.length; k++) {
-        const del = await page.evaluate(() => window.__vt.probe(window.__tilebloom.shell.state.handle.debug.delEl(), { hit: '.vine-del' }));
-        if (!(await dbg(page, 'd.row()'))) break;
-        await tap(page, del);
-        await page.waitForTimeout(40);
-      }
-    }
-    await vineType(page, answer, `vine ${level}`);
-    await vineCheck(page, `vine ${level}`);
-    const roots = await page.evaluate(() => [...document.querySelectorAll('#p-stage .vine-slot.mk-root, #p-stage .vine-leaf.mk-root')].map((el) => window.__vt.probe(el, { fill: el, text: el })));
-    assert.ok(roots.length >= answer.length, `rooted slots after the win (${roots.length})`);
-    for (const r of roots.slice(-answer.length)) {
-      assert.ok(r.fillAlpha >= 0.9, `rooted fill ${r.fill}`);
-      assert.ok(r.contrast >= 4.5, `rooted letter ${r.text} on ${r.fill}: ${r.contrast}`);
-    }
-    await assertPassed(page, `vine level ${level}`);
-    noErrors(page);
-    await page.context().close();
-  });
-}
 
 // ---------------------------------------------------------------- 3.3: Letter Drift
 for (const level of [1, LATE]) {
@@ -688,14 +626,14 @@ for (const level of [1, LATE]) {
 }
 
 // ---------------------------------------------------------------- 3.3: a fail in each new game
-test('new games fail cleanly: Word Vine time out, Letter Drift three timeouts, Stepping Stones three slips, Twin Turn three wrong taps', async () => {
+test('new games fail cleanly: Letter Lock time out, Letter Drift three timeouts, Stepping Stones three slips, Twin Turn three wrong taps', async () => {
   const page = await openGame();
   const failed = async (what) => {
     await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
     assert.equal((await page.textContent('#r-next')).trim(), 'Try again', `${what} failed`);
     assert.ok((await page.textContent('#r-tip')).trim().length > 0, `${what}: the results tip line`);
   };
-  await beginGame(page, 'vine', 5);
+  await beginGame(page, 'vine', 26);
   await dbg(page, 'd.setTimeLeft(50)');
   await failed('vine');
   await beginGame(page, 'drift', 5);
