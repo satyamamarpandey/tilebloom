@@ -838,7 +838,8 @@ export function showWorkoutDone(wsum) {
   }).join('');
   const contBtn = $('#wd-continue');
   // the next stage opens with the earliest unlocked game never played (progress.planStage)
-  const nextNew = P.GAME_META.find((m) => P.isUnlocked(m.id, data) && !(data.games[m.id] || {}).plays);
+  const inStage = (tr.slots || []).map((x) => x.game);
+  const nextNew = P.GAME_META.find((m) => P.isUnlocked(m.id, data) && !(data.games[m.id] || {}).plays && !inStage.includes(m.id));
   if (contBtn) contBtn.textContent = nextNew ? `Next stage: ${nextNew.name}` : 'Next stage';
   const firstDay = daily && count === 1 && Object.values((data.streak || {}).days || {}).filter((v) => v === 1).length === 1;
   const tm = $('#wd-tomorrow');

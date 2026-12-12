@@ -179,6 +179,7 @@ export function runTrials(stage, spec, api, opts) {
       trial: () => ({ index, answer: trials[index] && trials[index].answer, phase }),
       answerEl: () => (phase === 'answer' ? answerEl() : null),
       phase: () => phase,
+      expire: () => { if (phase === 'answer') trialStart = -1e12; }, // tests: this trial's deadline has passed
     },
   };
 }
