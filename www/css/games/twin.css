@@ -1,0 +1,31 @@
+/* Twin Turn (DESIGN-v3.3 §2.4). One colour for every shape with a 2 px outline; hollow cells differ
+   by fill, not hue. Option cards are at least 136 × 104 at 320 px, 8 px apart. */
+.tw-target {
+  width: 120px; height: 120px; box-sizing: border-box; padding: 8px;
+  border-radius: var(--r-lg, 24px); background: var(--paper, var(--tile, #fffaf0)); color: #3d4a7a;
+  box-shadow: var(--shadow-1, 0 4px 0 rgba(0, 0, 0, .25)), var(--shadow-2, 0 12px 30px rgba(0, 0, 0, .3));
+}
+.tw-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.tw-svg .tw-cell { fill: currentColor; stroke: #1d2540; stroke-width: .07; }
+.tw-svg .tw-hollow { fill: #fffaf0; stroke: currentColor; stroke-width: .14; }
+.trials .pad.tw-pad { gap: 8px; }
+.tw-opt {
+  min-width: 0; min-height: 104px; height: 104px; padding: 8px; box-sizing: border-box; border: 0;
+  border-radius: var(--r-md, 16px); background: #fffaf0; color: #3d4a7a; cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12), var(--shadow-1, 0 4px 0 rgba(0, 0, 0, .25));
+  display: flex; align-items: center; justify-content: center;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform .08s;
+}
+.tw-opt .tw-svg { width: auto; height: 100%; aspect-ratio: 1; }
+.tw-opt:active { transform: translateY(2px); }
+.tw-opt:focus-visible { outline: 3px solid var(--accent, #f2b544); outline-offset: 2px; }
+.trials .tw-opt.is-good { box-shadow: 0 0 0 4px var(--good, #3ddc97); }
+.trials .tw-opt.is-bad { box-shadow: 0 0 0 4px var(--bad, #ff6b6b); }
+@media (min-height: 700px) {
+  .tw-target { width: 140px; height: 140px; }
+  .tw-opt { min-height: 120px; height: 120px; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .tw-target { width: 112px; height: 112px; }
+  .tw-opt { min-height: 96px; height: 96px; }
+}
