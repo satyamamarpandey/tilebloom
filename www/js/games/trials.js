@@ -4,6 +4,7 @@
 //
 // opts:
 //   deadlineMs                       per-trial deadline (already scaled by timeScale)
+//   deadlineFor(trial)               optional: this trial's own deadline (default deadlineMs)
 //   renderStimulus(trial, el, info)  fill the stimulus area (info: { index, total, choose })
 //   renderPad(trial, el, choose)     fill the pad; call choose(value) on input. Answer elements must
 //                                    carry data-v="<value>". Default: 4 .ans buttons from trial.options.
@@ -14,6 +15,7 @@
 //   accept(trial, value)             optional: is this answer right? (default: value === trial.answer)
 //   softMiss(trial, value, el)       optional: return true when a wrong value is only a soft miss
 //                                    (the game shows why; no life is lost and the deadline runs on)
+//   onMiss(trial, root)              optional: show the answer after a slip (default: mark answerEl)
 //   coachText                        optional coach bubble text (default COACH_TEXT[spec.id])
 //
 // finish() also reports `near` on a fail ("1 more answer"), used by the results near-miss line.
@@ -47,7 +49,10 @@ export const nearTrials = (left) => plural(left, 'more answer', 'more answers');
 export function runTrials(stage, spec, api, opts) {
   const trials = spec.trials;
   const total = trials.length;
-  const D = opts.deadlineMs;
+  const D0 = opts.deadlineMs;
+  const deadlineOf = (tr) => (opts.deadlineFor ? opts.deadlineFor(tr) : D0);
+  let D = D0;
+  const fracs = []; // answer time / that trial's deadline
   const root = document.createElement('div');
   root.className = `trials g-${spec.id}${opts.noPad ? ' no-pad' : ''}`;
   root.innerHTML = `<div class="stim-wrap"><div class="stim"></div></div>${opts.noPad ? '' : '<div class="pad"></div>'}`;
@@ -80,6 +85,7 @@ export function runTrials(stage, spec, api, opts) {
     api.setProgress(index + 1, total);
     if (opts.prompt) api.setPrompt(opts.prompt(tr));
     if (opts.onTrialStart) opts.onTrialStart(tr, root);
+    D = deadlineOf(tr);
     trialStart = api.clock.now();
     phase = 'answer';
     root.classList.remove('fb-good', 'fb-bad');
@@ -92,6 +98,7 @@ export function runTrials(stage, spec, api, opts) {
     if (accept(tr, value)) {
       if (coachTip) { coachTip = false; if (api.coachDone) api.coachDone(); }
       rts.push(rt);
+      fracs.push(rt / D);
       correct++;
       score += Math.round((10 + 10 * (1 - rt / D)) * (1 + 0.1 * Math.min(combo, 10)) * (1 + spec.d));
       combo++;
@@ -113,8 +120,11 @@ export function runTrials(stage, spec, api, opts) {
     api.setLives(lives);
     api.feedback('bad');
     if (el) el.classList.add('is-bad');
-    const a = answerEl();
-    if (a) a.classList.add('is-answer');
+    if (opts.onMiss) opts.onMiss(trials[index], root);
+    else {
+      const a = answerEl();
+      if (a) a.classList.add('is-answer');
+    }
     root.classList.add('fb-bad');
     phase = 'feedback';
     feedbackUntil = api.clock.now() + 700;
@@ -124,12 +134,14 @@ export function runTrials(stage, spec, api, opts) {
     phase = 'done';
     const passed = lives > 0;
     const meanRT = rts.length ? rts.reduce((a, b) => a + b, 0) / rts.length : D;
-    const speedPart = Math.max(0, Math.min(1, (1 - meanRT / D) / 0.45));
+    const meanFrac = fracs.length ? fracs.reduce((a, b) => a + b, 0) / fracs.length : 1;
+    const meanD = meanFrac > 0 && rts.length ? meanRT / meanFrac : D;
+    const speedPart = Math.max(0, Math.min(1, (1 - meanFrac) / 0.45));
     const q = 0.5 * Math.max(0, lives) / 3 + 0.5 * speedPart;
     let tip = null;
     if (passed && q < 0.8) {
       tip = lives < 3 ? '3 stars needs a clean run.'
-        : `3 stars needs answers about ${Math.max(0.1, (meanRT - FAST_FRAC * D * 0.999) / 1000).toFixed(1)} s faster.`;
+        : `3 stars needs answers about ${Math.max(0.1, (meanRT - FAST_FRAC * meanD * 0.999) / 1000).toFixed(1)} s faster.`;
     }
     api.finish({
       passed, q, score, progress: passed ? 1 : index / total,
@@ -141,7 +153,7 @@ export function runTrials(stage, spec, api, opts) {
 
   api.setLives(lives);
   api.setScore(0);
-  api.setTimer(1, D / 1000);
+  api.setTimer(1, deadlineOf(trials[0]) / 1000);
   if (coach && api.coachHint) api.coachHint(opts.coachText || COACH_TEXT[spec.id] || 'Tap the answer');
   api.onFrame(() => {
     if (destroyed || phase === 'done') return;
