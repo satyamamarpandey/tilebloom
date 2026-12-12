@@ -1,6 +1,6 @@
 // Ink Clash (DESIGN-v2 §4.2): a colour word in coloured ink; follow the rule card (INK or WORD).
 // Trial runner game. build() is pure and deterministic; mount() is DOM-only.
-import { baseSpec, firstLevelWith } from '../progress.js';
+import { baseSpec, firstLevelWith, easeSpec } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { runTrials, GOAL } from './trials.js';
@@ -120,6 +120,7 @@ export default {
     'The rule can change. Three slips and the level ends.',
   ],
   goal: GOAL,
+  ease: (spec) => easeSpec(spec),
   build,
   mount,
 };

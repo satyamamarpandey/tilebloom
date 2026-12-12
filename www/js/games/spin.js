@@ -1,6 +1,6 @@
 // Spin Hunt (DESIGN-v2 §3): tap 1..N in order on a rotating ringed board.
 // Pure parts (build, positions, ringAngles, flipState) touch no DOM so node --test can import them.
-import { baseSpec, clamp, firstLevelWith } from '../progress.js';
+import { baseSpec, clamp, firstLevelWith, easeSpec } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 
@@ -233,6 +233,7 @@ function mount(stage, spec, api) {
     const need = (0.25 * limit).toFixed(1);
     api.finish({
       passed, q: +q.toFixed(4), score, progress: found / N,
+      near: passed ? null : `${N - found} ${N - found === 1 ? 'number' : 'numbers'} left`,
       stats: [['Time left', `${left.toFixed(1)} s`], ['Slips', String(wrong)]],
       tip: stars < 3 ? `3 stars needs about ${need} s left with no slips. You had ${left.toFixed(1)} s.` : null,
     });
@@ -357,5 +358,6 @@ export default {
   ],
   goal: '3 stars: no slips, 25% of the time left',
   build,
+  ease: (spec) => easeSpec(spec),
   mount,
 };

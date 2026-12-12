@@ -1,5 +1,5 @@
 // Next Up (DESIGN-v2 §4.5): find the number that fills the gap in a sequence. Trial runner game.
-import { baseSpec, firstLevelWith, trend } from '../progress.js';
+import { baseSpec, firstLevelWith, trend, easeSpec } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { runTrials, GOAL } from './trials.js';
@@ -179,6 +179,7 @@ export default {
   icon: ICONS[ID],
   rules: ['The numbers follow a rule.', 'Tap the number that fills the gap.', 'Three slips and the level ends.'],
   goal: GOAL,
+  ease: (spec) => easeSpec(spec),
   build(level) {
     const rand = mulberry32(hashString(ID + '-' + level));
     const spec = baseSpec(ID, level);

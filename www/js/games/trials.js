@@ -11,6 +11,12 @@
 //   onTrialStart(trial, root)        optional hook (e.g. rule-change animation)
 //   noPad                            true when the stimulus itself is the input (Odd Bloom)
 //   prompt(trial)                    optional HUD prompt html
+//   accept(trial, value)             optional: is this answer right? (default: value === trial.answer)
+//   softMiss(trial, value, el)       optional: return true when a wrong value is only a soft miss
+//                                    (the game shows why; no life is lost and the deadline runs on)
+//   coachText                        optional coach bubble text (default COACH_TEXT[spec.id])
+//
+// finish() also reports `near` on a fail ("1 more answer"), used by the results near-miss line.
 
 export function defaultPad(trial, el, choose) {
   el.classList.add('pad-grid');
@@ -32,7 +38,11 @@ export const COACH_TEXT = {
   ink: 'Tap the colour of the ink',
   odd: 'Tap the one that looks different',
   nextup: 'Which number comes next?',
+  drift: 'Tap the letters in order to make a word',
+  twin: 'Which one is the same shape, just turned?',
 };
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+export const nearTrials = (left) => plural(left, 'more answer', 'more answers');
 
 export function runTrials(stage, spec, api, opts) {
   const trials = spec.trials;
@@ -54,6 +64,7 @@ export function runTrials(stage, spec, api, opts) {
   let coachTip = coach;
   const untimed = () => coach && index === 0;
 
+  const accept = opts.accept || ((tr, value) => String(value) === String(tr.answer));
   const answerEl = () => (opts.answerEl ? opts.answerEl(trials[index], root)
     : root.querySelector(`[data-v="${CSS.escape(String(trials[index].answer))}"]`));
 
@@ -78,7 +89,7 @@ export function runTrials(stage, spec, api, opts) {
     if (phase !== 'answer') return;
     const tr = trials[index];
     const rt = untimed() ? 0 : api.clock.now() - trialStart;
-    if (String(value) === String(tr.answer)) {
+    if (accept(tr, value)) {
       if (coachTip) { coachTip = false; if (api.coachDone) api.coachDone(); }
       rts.push(rt);
       correct++;
@@ -91,6 +102,8 @@ export function runTrials(stage, spec, api, opts) {
       root.classList.add('fb-good');
       phase = 'feedback';
       feedbackUntil = api.clock.now() + 350;
+    } else if (opts.softMiss && opts.softMiss(tr, value, el)) {
+      api.feedback('soft');
     } else miss(el);
   }
 
@@ -122,6 +135,7 @@ export function runTrials(stage, spec, api, opts) {
       passed, q, score, progress: passed ? 1 : index / total,
       stats: [['Correct', `${correct}/${total}`], ['Average answer', `${(meanRT / 1000).toFixed(1)} s`]],
       tip,
+      near: passed ? null : nearTrials(total - index),
     });
   }
 

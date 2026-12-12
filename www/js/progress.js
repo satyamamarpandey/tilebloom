@@ -30,6 +30,19 @@ export function baseSpec(id, level) {
   return { id, level, d: curve(level), t, boss: level % 10 === 0, tag: levelTag(level), ts: timeScale(level) };
 }
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// Second wind (DESIGN-v3.3 §4.4): after two fails in a row on the same level the next try is eased.
+// Every clock in the spec is scaled by EASE (top-level deadlineMs, limit, timeMs, perLetterMs,
+// recallMs, and recallMs inside rounds). build() stays pure; the shell applies the game's ease().
+export const EASE = 1.25;
+export const EASED_Q = 0.79; // an eased try earns at most 2 stars
+export function easeSpec(spec, k = EASE) {
+  const s = JSON.parse(JSON.stringify(spec));
+  const scale = (o, key) => { if (typeof o[key] === 'number') o[key] = +(o[key] * k).toFixed(3); };
+  for (const key of ['deadlineMs', 'limit', 'timeMs', 'perLetterMs', 'recallMs']) scale(s, key);
+  for (const list of [s.rounds, s.trials]) if (Array.isArray(list)) for (const r of list) for (const key of ['recallMs', 'deadlineMs']) scale(r, key);
+  s.eased = true;
+  return s;
+}
 
 // ---------------------------------------------------------------- games and skills
 export const SKILLS = [

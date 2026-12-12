@@ -264,3 +264,19 @@ test('advanceStage only when complete; a stage survives a day change', () => {
     assert.equal(d.v3.trail.slots.length, 3);
   } finally { P.setToday(null); }
 });
+
+test('second wind: easeSpec scales every clock by 1.25 and leaves build() untouched', async () => {
+  const { GAMES } = await import('../www/js/games/index.js');
+  for (const g of GAMES) {
+    assert.equal(typeof g.ease, 'function', `${g.id} exports ease`);
+    for (const n of [1, 37, 120]) {
+      const s = g.build(n), e = g.ease(s);
+      assert.deepEqual(g.build(n), s, `${g.id} ${n}: build unchanged`);
+      assert.equal(e.eased, true);
+      for (const k of ['deadlineMs', 'limit', 'timeMs', 'perLetterMs', 'recallMs']) {
+        if (typeof s[k] === 'number') assert.ok(Math.abs(e[k] - s[k] * P.EASE) < 0.01, `${g.id} ${n} ${k}`);
+      }
+      (s.rounds || []).forEach((r, i) => { if (r.recallMs) assert.ok(Math.abs(e.rounds[i].recallMs - r.recallMs * 1.25) < 0.01); });
+    }
+  }
+});

@@ -157,6 +157,7 @@ function makeApi(spec) {
     ...hud,
     feedback(kind, combo = 0) {
       if (kind === 'good') { env.sfx.good(combo); env.buzz('light'); setCombo(++streakRun); }
+      else if (kind === 'soft') { env.sfx.bad(); env.buzz('light'); } // not counted: no slip, the run goes on
       else {
         env.sfx.bad(); env.buzz('error'); streakRun = 0; setCombo(0);
         const b = $('#p-timer'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash');

@@ -1,7 +1,7 @@
 // Glow Grid (DESIGN-v2 §4.1): memory. Some tiles light up; when they go dark, tap every tile that
 // was lit. Optional twists: the grid turns 90° before recall (t ≥ 0.55) and two decoy tiles
 // flicker as hollow outlines (t ≥ 0.75). build() is pure; mount() reads time only from api.clock.
-import { baseSpec, clamp, curve, trend, timeScale, firstLevelWith, starsFor } from '../progress.js';
+import { baseSpec, clamp, curve, trend, timeScale, firstLevelWith, starsFor, easeSpec } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 
@@ -80,6 +80,7 @@ export default {
   rules: ['Some tiles light up. Remember them.', 'When they go dark, tap every tile that was lit.', 'Three slips and the level ends.'],
   goal: '3 stars: a flawless run, no slips',
   build,
+  ease: (spec) => easeSpec(spec),
   mount,
 };
 
@@ -246,6 +247,7 @@ function mount(stage, spec, api) {
     }
     api.finish({
       passed, q, score, progress: passed ? 1 : index / total,
+      near: passed ? null : `${total - index} ${total - index === 1 ? 'round' : 'rounds'} to go`,
       stats: [['Perfect rounds', `${perfect}/${total}`], ['Slips', String(slips)]],
       tip,
     });

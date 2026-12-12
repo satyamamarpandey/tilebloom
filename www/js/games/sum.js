@@ -1,5 +1,5 @@
 // Sum Sprint (DESIGN-v2 §4.3): solve the sum before the bar runs out. Trial runner game.
-import { baseSpec, firstLevelWith, trend } from '../progress.js';
+import { baseSpec, firstLevelWith, trend, easeSpec } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { runTrials, GOAL } from './trials.js';
@@ -142,6 +142,7 @@ export default {
   icon: ICONS[ID],
   rules: ['Solve the sum.', 'Tap the right answer before the bar runs out.', 'Three slips and the level ends.'],
   goal: GOAL,
+  ease: (spec) => easeSpec(spec),
   build(level) {
     const rand = mulberry32(hashString(ID + '-' + level));
     const spec = baseSpec(ID, level);

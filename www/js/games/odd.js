@@ -1,6 +1,6 @@
 // Odd Bloom (DESIGN-v2 §4.4): a grid of identical parametric glyphs, except one. Tap it.
 // Trial runner game with the grid itself as the input. build() and glyphSvg() are pure.
-import { baseSpec, firstLevelWith } from '../progress.js';
+import { baseSpec, firstLevelWith, easeSpec } from '../progress.js';
 import { mulberry32, hashString } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { runTrials, GOAL } from './trials.js';
@@ -175,6 +175,7 @@ export default {
   icon: ICONS.odd,
   rules: ['All the blooms match, except one.', 'Tap the odd one out.', 'Three slips and the level ends.'],
   goal: GOAL,
+  ease: (spec) => easeSpec(spec),
   build,
   mount,
 };
