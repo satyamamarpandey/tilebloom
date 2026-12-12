@@ -98,7 +98,7 @@ test('trophies: first pass earns first-clear, 37 tiles, tab dot before the visit
   assert.match(await page.getAttribute('.trophy[data-ach="first-clear"]', 'class'), /\bearned\b/);
   assert.match(await page.getAttribute('.trophy[data-ach="streak-3"]', 'class'), /\blocked\b/);
   assert.match(await page.textContent('.trophy[data-ach="stars-50"]'), /3 \/ 50/);
-  assert.match(await page.textContent('#trophy-count'), /^\d+ of 37$/);
+  assert.match(await page.textContent('#trophy-count'), /^\d+ of 40$/);
   assert.ok(await page.isHidden('#tabbar .tab-dot'), 'dot cleared after the visit');
   // the tile opens a sheet with the description
   await page.click('.trophy[data-ach="streak-7"]');

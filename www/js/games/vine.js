@@ -401,7 +401,7 @@ function mount(stage, spec, api) {
     let tip = null;
     if (passed && stars < 3) tip = used >= G ? '3 stars needs guesses to spare: try words that test new letters.' : '3 stars needs a quicker solve with a guess or two to spare.';
     api.finish({
-      passed, q: +q.toFixed(4), score, progress: passed ? 1 : bestRoots / len,
+      passed, q: +q.toFixed(4), score, progress: passed ? 1 : bestRoots / len, guesses: used,
       near: passed ? null : `${bestRoots} of ${len} letters in the right place`,
       stats: [['Guesses', `${used}/${G}`], ['Time', `${Math.round(Math.min(timeMs, elapsed()) / 1000)} s`], ...(passed ? [] : [['The word', answer.toUpperCase()]])],
       tip,

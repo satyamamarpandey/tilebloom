@@ -156,6 +156,7 @@ export function handleSession(data, ev, day = P.today()) {
   v.sessions = (v.sessions || 0) + 1;
   if (v.lastPlayDay !== day) { v.playDays = (v.playDays || 0) + 1; v.lastPlayDay = day; }
   if (ev.passed && +ev.stars === 3) v.counters.threeStar = (v.counters.threeStar || 0) + 1;
+  if (ev.game === 'vine' && ev.passed && ev.guesses != null && +ev.guesses <= 2) v.counters.vineIn2 = (v.counters.vineIn2 || 0) + 1;
   Q.track(today, { ...ev, kind: 'session' });
   updateRecords(data);
   payQuests(data, out);

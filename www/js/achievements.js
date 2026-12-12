@@ -1,11 +1,11 @@
-// Achievements (37 badges). DESIGN-v3 §6.2. Owner: WP4. Pure module (no DOM).
+// Achievements (40 badges since 3.3). DESIGN-v3 §6.2. Owner: WP4. Pure module (no DOM).
 // Entries: { id, name, desc, tier: 1|2|3, group, target, value: (data) => number }
 // `value(data)` reads only saved data, so badges are granted retroactively and the module works
 // on partial saves (e.g. `{ tutorialDone: true }` before storage defaults are merged).
 import { playerLevel, focus, GAME_META, today as todayKey } from './progress.js';
 import { CAMPAIGNS, STAGE } from './campaigns.js';
 
-export const FOCUS_IDS = GAME_META.map((g) => g.id); // spin, glow, sum, ink, odd, nextup
+export const FOCUS_IDS = GAME_META.map((g) => g.id); // the ten brain games (3.3)
 const num = (v) => (Number.isFinite(+v) ? +v : 0);
 const obj = (v) => (v && typeof v === 'object' ? v : {});
 const game = (data, id) => obj(obj(data.games)[id]);
@@ -73,7 +73,7 @@ export function focusScore(data) {
   return Math.max(num(f), num(obj(v3(data).records).focusBest));
 }
 
-// ---------------------------------------------------------------- the 37 badges
+// ---------------------------------------------------------------- the badges (37 in 3.0; 40 since 3.3)
 // Note: the §6.2 table lists 39 ids but the spec fixes the total at 37 (acceptance: "37 unique ids").
 // `stages-150` (Stage Clear IV) and `mj-1000` (Halfway There) are left out: both sit deep inside
 // series that already have a gold end (stages-50, mj-2000).
@@ -89,7 +89,10 @@ export const ACHIEVEMENTS = [
   A('First steps', 'first-clear', 'First Bloom', 1, 1, 'Clear your first level in any game.', levelsCleared),
   A('First steps', 'first-workout', 'Warm-up', 1, 1, 'Finish a Mind Trail stage.', (d) => counter(d, 'workouts')),
   A('First steps', 'first-3star', 'Three for Three', 1, 1, 'Earn 3 stars on a level.', (d) => counter(d, 'threeStar')),
-  A('First steps', 'all-six', 'Well Rounded', 6, 1, 'Play all six focus games.', (d) => FOCUS_IDS.filter((id) => num(game(d, id).plays) >= 1).length),
+  A('First steps', 'all-six', 'Well Rounded', 6, 1, 'Play six different brain games.', (d) => FOCUS_IDS.filter((id) => num(game(d, id).plays) >= 1).length),
+  A('First steps', 'all-ten', 'Full Bouquet', 10, 2, 'Play all ten brain games.', (d) => FOCUS_IDS.filter((id) => num(game(d, id).plays) >= 1).length),
+  A('First steps', 'vine-10', 'Word Gardener', 10, 1, 'Solve 10 Word Vine words.', (d) => cleared(d, 'vine')),
+  A('First steps', 'vine-2', 'Green Thumb', 1, 1, 'Solve a Word Vine word in two guesses or fewer.', (d) => counter(d, 'vineIn2')),
   ...series('Stars', ['stars-50', 'stars-250', 'stars-1000'], ['Star Gatherer I', 'Star Gatherer II', 'Star Gatherer III'],
     [50, 250, 1000], (t) => `Earn ${fmt(t)} stars across all games.`, totalStars),
   ...series('Streak', ['streak-3', 'streak-7', 'streak-30', 'streak-100'], ['Steady', 'One Week', 'One Month', 'Evergreen'],
@@ -102,8 +105,8 @@ export const ACHIEVEMENTS = [
   A('Stages', 'perfect-10', 'Immaculate', 10, 1, 'Make 10 stages perfect: 3 stars on every level.', perfectStages),
   ...series('Bosses', ['boss-10', 'boss-50'], ['Boss Tamer I', 'Boss Tamer II'],
     [10, 50], (t) => `Beat ${t} boss levels.`, bossesCleared),
-  A('Campaigns', 'campaign-1', 'Full Bloom', 1, 1, 'Finish a 200-level focus campaign.', focusCampaignsDone),
-  A('Campaigns', 'campaign-6', 'Master Gardener', 6, 3, 'Finish all six focus campaigns.', focusCampaignsDone),
+  A('Campaigns', 'campaign-1', 'Full Bloom', 1, 1, 'Finish a 200-level brain game campaign.', focusCampaignsDone),
+  A('Campaigns', 'campaign-6', 'Master Gardener', 6, 3, 'Finish six 200-level brain game campaigns.', focusCampaignsDone),
   ...series('Mahjong', ['mj-20', 'mj-100', 'mj-400', 'mj-2000'], ['First Chapter', 'Tile Hand', 'Journey I', 'Grand Master of Tiles'],
     [20, 100, 400, 2000], (t) => `Clear ${fmt(t)} Mahjong levels.`, (d) => nextLevel(d, 'mahjong') - 1),
   ...series('Zen', ['zen-10', 'zen-100'], ['Still Water', 'Deep Calm'],

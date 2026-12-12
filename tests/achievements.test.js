@@ -5,9 +5,9 @@ import * as P from '../www/js/progress.js';
 
 const fresh = () => { const d = { xp: 0, level: 1, stars: {}, hunt: { level: 1, best: {} }, streak: P.freshStreak(), v3: { ach: {}, counters: {} } }; P.ensureGames(d); return d; };
 
-test('37 unique achievements with tiers, groups and targets', () => {
-  assert.equal(ACH.ACHIEVEMENTS.length, 37);
-  assert.equal(new Set(ACH.ACHIEVEMENTS.map((a) => a.id)).size, 37);
+test('40 unique achievements with tiers, groups and targets (37 + three in 3.3)', () => {
+  assert.equal(ACH.ACHIEVEMENTS.length, 40);
+  assert.equal(new Set(ACH.ACHIEVEMENTS.map((a) => a.id)).size, 40);
   for (const a of ACH.ACHIEVEMENTS) {
     assert.ok([1, 2, 3].includes(a.tier), a.id);
     assert.ok(ACH.GROUPS.includes(a.group), a.id);
@@ -87,4 +87,21 @@ test('counters, player level, focus best and quests', () => {
   assert.equal(ACH.progressOf(d, 'all-six').value, 5);
   d.games.nextup.plays = 2;
   assert.ok(ACH.evaluate(d).includes('all-six'));
+});
+
+test('3.3 trophies: all-six still earned by a 3.2 save; all-ten, Word Gardener, Green Thumb', () => {
+  const games = {};
+  for (const id of ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup']) games[id] = { level: 3, plays: 2, stars: { 1: 2, 2: 2 } };
+  const old = { xp: 500, games, v3: { counters: {} } };
+  const e = ACH.evaluate(old);
+  assert.ok(e.includes('all-six'));
+  assert.ok(!e.includes('all-ten') && !e.includes('vine-10') && !e.includes('vine-2'));
+  assert.equal(ACH.byId('all-six').desc, 'Play six different brain games.');
+  assert.equal(ACH.byId('all-ten').name, 'Full Bouquet');
+  for (const id of ['vine', 'drift', 'stones', 'twin']) games[id] = { level: 2, plays: 1, stars: { 1: 1 } };
+  games.vine.level = 11;
+  old.v3.counters.vineIn2 = 1;
+  const f = ACH.evaluate(old);
+  for (const id of ['all-ten', 'vine-10', 'vine-2']) assert.ok(f.includes(id), id);
+  assert.equal(ACH.FOCUS_IDS.length, 10);
 });

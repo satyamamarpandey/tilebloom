@@ -461,6 +461,7 @@ function finish(r) {
     game: result.game, mode: 'level', level: result.level, passed: !!result.passed, stars: summary.stars, score: summary.score,
     firstClear: summary.firstClear, newBest: summary.newBest, levelUp: summary.levelUp, unlocked: summary.unlocked,
     inWorkout: state.slot != null, coach: !!state.coach, summary,
+    ...(result.guesses != null ? { guesses: result.guesses } : {}),
   });
   // `workout` keeps its meaning: the daily goal was reached (at most once a day)
   if (wsum && wsum.daily) events.emit('workout', { streak: wsum.streak, milestone: wsum.milestone, xp: wsum.xp });
