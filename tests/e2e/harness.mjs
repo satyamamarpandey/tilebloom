@@ -214,7 +214,7 @@ export function auditPage(primarySel) {
       if (rt - l <= 0 || b - t <= 0) continue; // scrolled out of its container
       if (l < -1 || rt > vw + 1) off.push(`${name(el)} x[${Math.round(l)},${Math.round(rt)}]`);
       const interactive = el.matches('button, a[href], input, select, textarea, [role="button"]');
-      const keyOk = el.matches('.lock-key') && r.width >= 25.5 && r.height >= 43.5; // Letter Lock keyboard (DESIGN-v4 §6.1)
+      const keyOk = el.matches('.lock-key') && r.width >= 25.5 && r.height >= (vh < 500 ? 39.5 : 43.5); // Letter Lock keyboard (DESIGN-v4 §6.1); 40 px on landscape phones
       if (interactive && !keyOk && !el.matches('.tok') && (r.width < 43.5 || r.height < 43.5)) small.push(`${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`);
       const text = el.childElementCount === 0 && r.width > 2 && r.height > 2 && el.textContent.trim(); // visually-hidden live regions are 1 px
       if (text && !el.closest('.clip-ok') && (cs.overflowX === 'hidden' || cs.overflowX === 'clip') && el.scrollWidth > el.clientWidth + 1) clipped.push(`${name(el)} "${text.slice(0, 30)}" ${el.scrollWidth}/${el.clientWidth}`);

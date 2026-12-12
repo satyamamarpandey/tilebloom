@@ -8,10 +8,10 @@
 /* phone order: the column wrappers vanish and `order` restores the reading order (DESIGN-v3.2 §2.2) */
 .hub-cols, .hub-col { display: contents; }
 #hub-head { order: -2; }
-#whatsnew { order: -1; }
 #workout-card { order: 1; }
-#btn-word { order: 2; }
-.games-block { order: 3; }
+#whatsnew { order: 2; } /* under the stage card: Play stays in the first viewport on small phones */
+#btn-word { order: 3; }
+.games-block { order: 4; }
 
 /* ---------------------------------------------------------------- header */
 #hub-head { display: flex; align-items: center; gap: 10px; min-height: 48px; }
@@ -134,7 +134,7 @@ body.reduce-motion #btn-workout.pulse { animation: none; }
 /* phone landscape: the stage card left; the daily word and the game grid right */
 @media (orientation: landscape) and (max-height: 560px) {
   .hub { width: min(1000px, 100%); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--sp-4); row-gap: var(--sp-3); align-items: start;
-    grid-template-areas: "head head" "new new" "wk word" "wk games"; grid-template-rows: auto auto auto 1fr; }
+    grid-template-areas: "head head" "wk new" "wk word" "wk games"; grid-template-rows: auto auto auto 1fr; }
   #hub-head { grid-area: head; }
   #whatsnew { grid-area: new; }
   #workout-card { grid-area: wk; }

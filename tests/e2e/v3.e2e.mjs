@@ -1,20 +1,21 @@
-// WP6 viewport matrix (DESIGN-v3 §11 WP6): the audit's screen list (AUDIT-v3 §6) plus Journey,
-// Trophies, the onboarding cards and the backup sheet, at the ten audit viewports. For every state:
+// Viewport matrix (DESIGN-v3 §11 WP6, DESIGN-v4 §8.3): Home, Me, All trophies, settings, intro,
+// how-to, play (incl. Letter Lock), pause, results, stage complete, the welcome sheet and the backup
+// sheet, at the ten audit viewports. For every state:
 // no horizontal document overflow, no visible element outside the viewport horizontally, no visible
-// interactive element under 44×44 (Mahjong tiles, Zen hexes and Spin tokens have their own rules),
+// interactive element under 44×44 (Spin tokens and Letter Lock keys have their own rules),
 // no clipped single-line text outside .clip-ok, the primary button fully inside the viewport on
 // intro, results, workout complete, pause and onboarding, and no page errors.
 // The same matrix runs with Extra large text at 320×568 and 390×844, and with high contrast on.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, openAt, VIEWPORTS, STATES, ONBOARD_STATES, auditPage, veteranSave, FRESH } from './harness.mjs';
+import { serve, launch, openAt, VIEWPORTS, STATES, ONBOARD_STATES, auditPage, veteranSave, FRESH, passSpin } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
 after(async () => { await browser.close(); srv.server.close(); });
 
 // states shown with the fresh save too (empty states, first results, onboarding)
-const FRESH_STATES = ['home', 'home-bottom', 'journey', 'trophies', 'stats', 'intro-spin1', 'results-pass', 'wdone'];
+const FRESH_STATES = ['home', 'home-bottom', 'trophies', 'stats', 'intro-spin1', 'howto', 'results-pass', 'wdone'];
 
 async function runMatrix(vp, opts = {}) {
   const problems = [];
@@ -65,16 +66,28 @@ for (const vp of [[320, 568], [844, 390]]) {
   });
 }
 
-test('XL text: hub, intro and results have no clipped text at 320×568 (§1.2)', async () => {
+test('XL text: Home, intro, results, how-to and Letter Lock have no clipped text at 320×568 (§1.2)', async () => {
   const page = await openAt(browser, srv.url, [320, 568], veteranSave(), { textSize: 'xl' });
   assert.equal(await page.evaluate(() => document.documentElement.dataset.text), 'xl');
   assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
-  const clipped = () => page.evaluate(() => [...document.querySelectorAll('.screen:not(.hidden) *')]
-    .filter((el) => el.getClientRects().length && el.getBoundingClientRect().width > 2 && !el.closest('.clip-ok, svg, #board, #hunt-svg') && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible' && !['auto', 'scroll'].includes(getComputedStyle(el).overflowX))
-    .map((el) => `${el.tagName}#${el.id}.${el.className}`));
-  assert.deepEqual(await clipped(), [], 'hub');
+  const clipped = (root = '.screen:not(.hidden)') => page.evaluate((root) => [...document.querySelectorAll(`${root} *`)]
+    .filter((el) => el.getClientRects().length && el.getBoundingClientRect().width > 2 && !el.closest('.clip-ok, svg') && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible' && !['auto', 'scroll'].includes(getComputedStyle(el).overflowX))
+    .map((el) => `${el.tagName}#${el.id}.${el.className}`), root);
+  assert.deepEqual(await clipped(), [], 'home');
   await STATES.intro.run(page); await page.waitForTimeout(300);
   assert.deepEqual(await clipped(), [], 'intro');
+  await STATES.howto.run(page); await page.waitForTimeout(300);
+  assert.deepEqual(await clipped('#howto'), [], 'how-to');
+  await page.evaluate(() => window.__tilebloom.howto.close());
+  for (const level of [1, 120]) {
+    await STATES['play-vine'].run(page);
+    await page.evaluate((level) => { const T = window.__tilebloom; T.shell.pause(); document.querySelector('#pause-quit').click(); T.startGame('vine', level); T.howto.close(true); T.shell.begin(); }, level);
+    await page.waitForTimeout(300);
+    assert.deepEqual(await clipped(), [], `Letter Lock level ${level}`);
+    const a = await page.evaluate(auditPage, null);
+    assert.deepEqual([a.off, a.small, a.doc], [[], [], false], `Letter Lock level ${level} audit`);
+  }
+  await page.evaluate(() => { const T = window.__tilebloom; T.shell.pause(); document.querySelector('#pause-quit').click(); });
   await STATES['results-pass'].run(page); await page.waitForTimeout(300);
   assert.deepEqual(await clipped(), [], 'results');
   assert.deepEqual(page.errors, []);
@@ -84,11 +97,9 @@ test('XL text: hub, intro and results have no clipped text at 320×568 (§1.2)',
 test('reduced motion: no confetti, and no running animation over 150 ms on results (§1.5)', async () => {
   const page = await openAt(browser, srv.url, [390, 844], { ...FRESH, settings: { reduceMotion: true } });
   assert.equal(await page.evaluate(() => document.body.className), 'theme-jade reduce-motion');
-  await page.evaluate(() => { const T = window.__tilebloom; T.data.saved = null; T.startMahjong('level', { level: 3 }); });
-  await page.evaluate(() => { const { G } = window.__tilebloom; while (G.game.remaining > 2) G.game.match(...(G.game.solveFirstMove(4000, 2000) || G.game.matches()[0])); const [a, b] = G.game.matches()[0]; for (const i of [a, b]) document.querySelector(`.tile[data-i="${i}"]`).click(); });
-  await page.waitForSelector('#modal:not(.hidden)');
+  await passSpin(page, 1);
+  await page.waitForTimeout(1500);
   assert.equal(await page.evaluate(() => document.querySelectorAll('#confetti i:not(.spark)').length), 0, 'no confetti under reduced motion');
-  await page.evaluate(() => document.querySelector('#m-actions .btn:last-child').click());
   await STATES['results-pass'].run(page);
   await page.waitForTimeout(100);
   const long = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && (a.effect?.getComputedTiming().duration || 0) > 150).map((a) => a.animationName || a.constructor.name));
@@ -99,9 +110,8 @@ test('reduced motion: no confetti, and no running animation over 150 ms on resul
 
 test('confetti is capped at 60 pieces', async () => {
   const page = await openAt(browser, srv.url, [390, 844], FRESH);
-  await page.evaluate(() => { const T = window.__tilebloom; T.data.saved = null; T.startMahjong('level', { level: 3 }); });
-  await page.evaluate(() => { const { G } = window.__tilebloom; while (G.game.remaining > 2) G.game.match(...(G.game.solveFirstMove(4000, 2000) || G.game.matches()[0])); const [a, b] = G.game.matches()[0]; for (const i of [a, b]) document.querySelector(`.tile[data-i="${i}"]`).click(); });
-  await page.waitForSelector('#modal:not(.hidden)');
+  await passSpin(page, 1);
+  await page.waitForFunction(() => document.querySelectorAll('#confetti i:not(.spark)').length > 0, null, { timeout: 5000 });
   const n = await page.evaluate(() => document.querySelectorAll('#confetti i:not(.spark)').length);
   assert.ok(n > 0 && n <= 60, `confetti pieces ${n}`);
   await page.context().close();

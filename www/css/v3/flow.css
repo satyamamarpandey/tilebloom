@@ -257,3 +257,9 @@ body.reduce-motion #r-stars span.pop { animation-name: fadeK; }
 .wd-stars .stars-sm { color: var(--accent); }
 .wd-reward { align-self: stretch; display: flex; flex-direction: column; gap: 8px; }
 .wd-tomorrow { color: var(--ink); }
+
+/* results: "How to play" link under a fail (DESIGN-v4 §4.1) */
+#r-help { display: inline-flex; align-items: center; justify-content: center; gap: 6px; align-self: center; min-height: 44px; padding: 0 14px;
+  border: 0; border-radius: var(--r-pill); background: none; color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
+#r-help[hidden] { display: none; }
+#r-help .ic { width: 18px; height: 18px; }
