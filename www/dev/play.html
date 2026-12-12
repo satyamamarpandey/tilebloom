@@ -7,10 +7,10 @@
 <body class="theme-jade"><div id="hud"></div><div id="bar"></div><div id="stage"></div>
 <script type="module">
 const q = new URLSearchParams(location.search);
-const id = q.get('game') || 'spin', level = +(q.get('level') || 1);
+const id = q.get('game') || 'spin', level = +(q.get('level') || 1), shift = +(q.get('shift') || 0);
 const mod = (await import(`../js/games/${id}.js`)).default;
-for (const g of [id, 'trials']) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `../css/games/${g}.css`; document.head.appendChild(l); }
-const spec = mod.build(level);
+for (const g of [id, 'trials', 'numpad']) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `../css/games/${g}.css`; document.head.appendChild(l); }
+const spec = mod.build(level, shift); // ?shift=-4 plays the level at an adaptive-pace shift (DESIGN-v4 §5)
 const hud = { timer: 1, secs: 0, lives: '-', progress: '', prompt: '', score: 0, result: null };
 const draw = () => { document.getElementById('hud').textContent = JSON.stringify({ id, level, d: +spec.d.toFixed(2), ...hud, timer: +hud.timer.toFixed(2), secs: +(+hud.secs).toFixed(1) }); document.getElementById('bar').style.width = hud.timer * 100 + '%'; };
 let t = 0, last = 0, playing = false, paused = false; const frames = [], starts = [];

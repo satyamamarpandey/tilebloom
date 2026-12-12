@@ -21,20 +21,13 @@ async function gamePage(width, height, theme = 'jade', setup = {}) {
   const page = await ctx.newPage();
   await page.addInitScript(([theme, setup]) => {
     // v3 onboarded and what's new seen, so no welcome cards or what's-new card in the shots
-    localStorage.setItem('tilebloom.v1', JSON.stringify({ tutorialDone: true, ...setup, settings: { sound: false, haptics: false, freeHighlight: true, cornerIndex: true, theme } }));
+    localStorage.setItem('tilebloom.v1', JSON.stringify({ tutorialDone: true, ...setup, settings: { sound: false, haptics: false, theme } }));
   }, [theme, setup]);
   await page.goto(srv.url);
   await page.waitForSelector('#home:not(.hidden)');
   return page;
 }
-const clean = (p) => p.evaluate(() => { document.getElementById('confetti').innerHTML = ''; document.getElementById('toasts').innerHTML = ''; document.getElementById('combo').classList.remove('show'); });
-const playMoves = async (p, n) => p.evaluate((n) => {
-  const { G } = window.__tilebloom;
-  for (let k = 0; k < n; k++) { const m = G.game.solveFirstMove(); if (m) G.game.match(...m); }
-  document.getElementById('g-hint'); // re-render
-  return true;
-}, n);
-const rerender = (p) => p.evaluate(() => { window.dispatchEvent(new Event('resize')); document.querySelector('#g-undo'); });
+const clean = (p) => p.evaluate(() => { document.getElementById('confetti').innerHTML = ''; document.getElementById('toasts').innerHTML = ''; });
 
 // A player a few weeks in (the audit's veteran save; v3 onboarded, what's new seen)
 const veteran = veteranSave();
@@ -49,7 +42,7 @@ async function captureRaw(w, h, prefix) {
   await p.waitForTimeout(1300);
   await p.screenshot({ path: `${raw}/${prefix}1.png` });
   await p.context().close();
-  // 2: hub with today's workout
+  // 2: Home with the Play button, the daily word and the games
   p = await gamePage(w, h, 'jade', veteran);
   await p.waitForTimeout(400);
   await p.screenshot({ path: `${raw}/${prefix}2.png` });
@@ -82,22 +75,24 @@ async function captureRaw(w, h, prefix) {
   await p.waitForTimeout(500); await clean(p);
   await p.screenshot({ path: `${raw}/${prefix}5.png` });
   await p.context().close();
-  // 6: Journey
+  // 6: Letter Lock with two guesses made
   p = await gamePage(w, h, 'jade', veteran);
-  await p.click('#tab-journey'); await p.waitForTimeout(600);
+  await into(p, 'vine', 12);
+  await p.waitForTimeout(400);
+  await p.evaluate(() => {
+    const d = window.__tilebloom.shell.state.handle.debug, ans = d.answer();
+    for (const w of ['crane', 'pilot']) { if (w === ans) continue; for (const c of w) d.keyEl(c).click(); d.enterEl().click(); }
+  });
+  await p.waitForTimeout(900);
   await p.screenshot({ path: `${raw}/${prefix}6.png` });
   await p.context().close();
-  // 7: mahjong boss level mid-game
-  p = await gamePage(w, h, 'jade', veteran);
-  await p.evaluate(() => window.__tilebloom.startMahjong('level', { level: 30 }));
-  await p.click('#m-actions .btn').catch(() => {});
-  await p.evaluate(() => { const { G } = window.__tilebloom; for (let k = 0; k < 8; k++) { const m = G.game.solveFirstMove(); if (m) G.game.match(...m); } const g = G.game; const hh = g.undo(); g.match(hh.a, hh.b); });
-  await p.click('#g-hint');
-  await p.evaluate(() => { const { G } = window.__tilebloom; document.querySelectorAll('.tile').forEach((el, i) => { el.classList.toggle('gone', !G.game.present[i]); el.classList.toggle('blocked', G.game.present[i] && !G.game.isFree(i)); }); document.getElementById('g-left').textContent = G.game.remaining; document.getElementById('g-progress').style.width = (100 * (1 - G.game.remaining / G.game.pos.length)) + '%'; document.getElementById('g-time').textContent = '1:14'; });
+  // 7: Math Rush with × and ÷
+  p = await gamePage(w, h, 'ocean', veteran);
+  await into(p, 'sum', 60);
   await p.waitForTimeout(700);
   await p.screenshot({ path: `${raw}/${prefix}7.png` });
   await p.context().close();
-  // 8: Progress (Focus Score, skills, streak)
+  // 8: Me (Focus Score, skills, streak)
   p = await gamePage(w, h, 'sakura', veteran);
   await p.click('#btn-stats'); await p.waitForTimeout(600);
   await p.screenshot({ path: `${raw}/${prefix}8.png` });
@@ -105,14 +100,14 @@ async function captureRaw(w, h, prefix) {
 }
 
 const CAPTIONS = [
-  ['Spin Hunt', 'Find every number before time runs out'],
-  ['A daily workout', '3 quick games. About 4 minutes.'],
-  ['Train your memory', 'Remember the tiles, then tap them all'],
+  ['Spin Hunt', 'Find every number while the board turns'],
+  ['One tap to play', '3 quick brain games per stage'],
+  ['Memory games', 'Remember the tiles, then tap them all'],
   ['Stay flexible', 'Follow the rule, even when it switches'],
-  ['3,300 levels', 'Then endless, with a boss every 10 levels'],
-  ['Follow your journey', '330 stages across 8 game modes'],
-  ['2,000 mahjong levels', 'Every board can be cleared'],
-  ['Track your focus', 'Five skills, streaks and personal records'],
+  ['2,000 levels', 'Then endless, with a boss every 10 levels'],
+  ['Letter Lock', 'Guess the hidden word, plus a daily word'],
+  ['Math Rush', '+ − × ÷ against the clock'],
+  ['Track your progress', 'Six skills, streaks and personal records'],
 ];
 const BG = ['#0c1222,#24345e', '#0f3d2e,#1d6b4c', '#4b2e83,#8a63d2', '#08314f,#1a7fa8', '#0f3d2e,#2a8a62', '#173a5e,#2c79c9', '#4a1414,#b8432f', '#6b2848,#e889a8'];
 
@@ -139,12 +134,11 @@ await frame('tab', path.join(OUT, 'tenInchScreenshots'), 1600, 2560, 0.82);
 // feature graphic 1024x500
 const icon = fs.readFileSync(path.join(root, 'www/icons/icon.svg'), 'utf8');
 const fg = await browser.newPage({ viewport: { width: 1024, height: 500 } });
-const tileSvg = (ch, color, rot, x) => `<div style="position:absolute;left:${x}px;top:120px;width:120px;height:160px;border-radius:18px;background:linear-gradient(160deg,#fffaf0 55%,#f1e6cc);box-shadow:9px 12px 0 #c9a86a,12px 18px 30px rgba(0,0,0,.35);transform:rotate(${rot}deg);display:grid;place-items:center;font:700 86px 'Noto Serif CJK SC',serif;color:${color}">${ch}</div>`;
 await fg.setContent(`<body style="margin:0;width:1024px;height:500px;overflow:hidden;background:radial-gradient(120% 120% at 70% 0%,#2a8a62,#0f3d2e);font-family:system-ui,-apple-system,Roboto,sans-serif;color:#fff;position:relative">
   <div style="position:absolute;left:70px;top:120px;width:260px;height:260px">${icon.replace('<svg ', '<svg width="260" height="260" ')}</div>
-  <div style="position:absolute;left:380px;top:135px;font-weight:900;font-size:96px;letter-spacing:-2px;text-shadow:0 5px 0 rgba(0,0,0,.2)">Tilebloom</div>
-  <div style="position:absolute;left:386px;top:262px;font-size:34px;opacity:.92;white-space:nowrap">Daily focus games + Mahjong</div>
-  <div style="position:absolute;left:386px;top:314px;font-size:26px;color:#f2b544;font-weight:800;white-space:nowrap">3,300 levels in 330 stages · No ads</div>
+  <div style="position:absolute;left:380px;top:135px;font-weight:900;font-size:96px;letter-spacing:-2px;text-shadow:0 5px 0 rgba(0,0,0,.2)">Thinkbloom</div>
+  <div style="position:absolute;left:386px;top:262px;font-size:34px;opacity:.92;white-space:nowrap">Brain games: words, math, memory, logic</div>
+  <div style="position:absolute;left:386px;top:314px;font-size:26px;color:#f2b544;font-weight:800;white-space:nowrap">2,000 levels · Offline · No ads</div>
 </body>`);
 await fg.screenshot({ path: path.join(OUT, 'featureGraphic.png') });
 fs.copyFileSync(path.join(root, 'www/icons/icon-512.png'), path.join(OUT, 'icon.png'));

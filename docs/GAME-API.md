@@ -8,18 +8,21 @@ import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 export default {
   id, name, skill, icon: ICONS[id],
-  rules: [...],          // 2–3 intro lines (spec §3/§4), may be a function (spec) => [...]
-  goal: '3 stars: …',     // one line
-  build(level) -> spec,  // pure + deterministic: rand = mulberry32(hashString(id + '-' + level)); JSON-serialisable
-  ease(spec) -> spec,    // 3.3 second wind: a copy with every clock × 1.25 (usually `(s) => easeSpec(s)`)
-  mount(stage, spec, api) -> { destroy(), debug },
+  help: { steps: [{ text, art(frame) }] },  // 1–3 how-to steps (DESIGN-v4 §4): text ≤ 60 chars, art(0|1) → 240×140 SVG
+  feats: { key: 'line', … },               // every feature key build() can report → one "New:" line (§5.4)
+  build(level, shift = 0) -> spec,         // pure + deterministic: rand = mulberry32(hashString(id + '-' + level)); JSON-serialisable
+  practice() -> spec,                      // an untimed round for the how-to and the warm-up: { practice: true, untimed: true, feats: [] }
+  mount(stage, spec, api) -> { destroy(), debug, replay? },  // replay(): restart a memory game's show after help
 };
 ```
 Also export any pure helpers the unit tests need (e.g. `positions` in spin, `fits` in nextup) as named exports.
 No `window`/`document` access at module top level (node --test imports these files).
 
-`spec` must start from `baseSpec(id, level)` = `{ id, level, d, t, boss, tag, ts }` and add `news` (string|null: the
-"New at this level" line, set only on the first level where a feature switches on, computed with `firstLevelWith`).
+`spec` must start from `baseSpec(id, level, shift)` = `{ id, level, shift, eff, d, t, ts, boss, tag, k }` and add
+`feats` (the feature keys active at this level). Content is seeded by the real `level`; every difficulty knob reads
+`eff`, `d`, `t`, `ts` (the effective level = level + shift, DESIGN-v4 §5.3). `boss` and `tag` follow the real level.
+With no shift, `build(level)` is the plain curve the difficulty test checks; its measure must also be
+non-decreasing in `shift`.
 
 ## api (given by the shell)
 | member | meaning |
@@ -47,12 +50,12 @@ Since 3.3: `opts.accept(trial, value)` decides what counts as right (Letter Drif
 gives a trial its own deadline and `opts.onMiss(trial, root)` shows the answer after a slip. The runner reports
 `near` on a fail.
 
-## Second wind (3.3)
-After two fails in a row on the same level (`data.v3.fails[id] = { level, n }`) the shell mounts `ease(build(level))`
-instead of `build(level)`, shows "Extra time on this try" on the intro and caps `q` at 0.79 (2 stars). A pass
-clears the entry. `build()` itself never changes.
+## Adaptive pace (4.0)
+The shell keeps `data.v3.pace[id] = { shift, fr, wr, last }` (progress.js `nextPace`, `rested`) and builds
+`build(level, shift)`. Below effective level 1 (`spec.k > 1`) it scales every clock with `easeSpec(spec, k)`;
+games never do that themselves. Second wind and per-game `ease` were removed in 4.0.
 
 ## Dev harness
-`www/dev/play.html?game=<id>&level=<n>` mounts a game with a stub api (serve `www/` with any static server,
+`www/dev/play.html?game=<id>&level=<n>[&shift=<s>]` mounts a game with a stub api (serve `www/` with any static server,
 e.g. `npx http-server www -p 8080` or `python3 -m http.server -d www`). It shows HUD values as text and the
 finish() result. Debug surface: `window.handle.debug`.
