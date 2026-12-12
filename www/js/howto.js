@@ -114,7 +114,7 @@ export function init(e) {
   const box = $('#howto');
   box.addEventListener('click', (ev) => { if (ev.target === box) close(false); });
   box.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') { ev.preventDefault(); close(false); return; }
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(false); return; } // app.js would go back too
     if (ev.key === 'ArrowRight') { go(S.step + 1); return; }
     if (ev.key === 'ArrowLeft') { go(S.step - 1); return; }
     if (ev.key === 'Tab') { // focus trap
