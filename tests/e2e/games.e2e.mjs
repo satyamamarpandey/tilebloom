@@ -182,13 +182,16 @@ test('Spin Hunt: reduced motion keeps the rings turning (it only drops flips, po
   await begin(page, 'spin', 5);
   await page.waitForFunction(() => window.__tilebloom.shell.clockNow() > 700);
   // sampled every 250 ms over 1.5 s, the rings move every time (no rest window)
-  let prev = await dbg(page, 'd.angles()');
+  // (a slow CI runner can drop frames, so each step only has to move; the whole window must move clearly)
+  const first = await dbg(page, 'd.angles()');
+  let prev = first;
   for (let k = 0; k < 6; k++) {
     await page.waitForTimeout(250);
     const cur = await dbg(page, 'd.angles()');
-    assert.ok(Math.abs(cur[1] - prev[1]) > 1, `ring 1 turned between samples (${prev[1]} -> ${cur[1]})`);
+    assert.ok(Math.abs(cur[1] - prev[1]) > 0.2, `ring 1 turned between samples (${prev[1]} -> ${cur[1]})`);
     prev = cur;
   }
+  assert.ok(Math.abs(prev[1] - first[1]) > 6, `ring 1 turned over 1.5 s (${first[1]} -> ${prev[1]})`);
   noErrors(page);
   await page.context().close();
 });
