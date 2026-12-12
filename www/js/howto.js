@@ -4,7 +4,7 @@
 import { gameById } from './games/index.js';
 
 let env = null;
-const S = { id: null, step: 0, steps: [], onClose: null, onShow: null, prevFocus: null, open: false };
+const S = { id: null, step: 0, steps: [], onClose: null, onShow: null, prevFocus: null, open: false, auto: false };
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -54,6 +54,7 @@ export function open(id, opts = {}) {
   S.steps = g.help.steps;
   S.onClose = opts.onClose || null;
   S.onShow = opts.onShow || null;
+  S.auto = !!opts.auto;
   S.open = true;
   S.prevFocus = document.activeElement;
   $('#ht-title').textContent = g.name;
@@ -74,7 +75,8 @@ export function close(gotIt = false) {
   if (!S.open) return;
   S.open = false;
   const id = S.id;
-  if (gotIt && env && id) {
+  // an automatic first-play sheet counts as seen however it is closed (it opens by itself once)
+  if ((gotIt || S.auto) && env && id) {
     const v3 = env.data.v3;
     v3.help = v3.help || { seen: {}, auto: {} };
     v3.help.seen = v3.help.seen || {};

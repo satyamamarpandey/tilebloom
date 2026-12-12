@@ -184,6 +184,10 @@ class Cdp {
     for (const type of ['mousePressed', 'mouseReleased'])
       await this.send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 });
   }
+  async tapAt(x, y) {
+    for (const type of ['mousePressed', 'mouseReleased'])
+      await this.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+  }
   text(selector) { return this.eval((s) => document.querySelector(s)?.textContent ?? null, selector); }
   close() { this.ws.close(); }
 }
@@ -202,14 +206,22 @@ async function attachWebView() {
   return page;
 }
 
-async function playToWin(page) {
-  for (let guard = 0; guard < 200; guard++) {
-    const m = await page.eval(() => { const g = window.__tilebloom.G.game; return g.isWon() ? null : (g.solveFirstMove(4000, 1500) || g.matches()[0]); });
-    if (!m) break;
-    await page.tap(`.tile[data-i="${m[0]}"]`);
-    await page.tap(`.tile[data-i="${m[1]}"]`);
+// Spin Hunt: tap each token in order at the position the game draws it (the rings turn, so the
+// position is read right before each tap).
+async function playSpin(page) {
+  for (let guard = 0; guard < 80; guard++) {
+    const p = await page.eval(() => {
+      const T = window.__tilebloom;
+      if (T.shell.state.phase !== 'play') return null;
+      const d = T.shell.state.handle.debug;
+      const n = d.next();
+      return n == null ? null : d.pos(n);
+    });
+    if (!p) break;
+    await page.tapAt(p.x, p.y);
+    await sleep(60);
   }
-  await page.waitFor(() => !document.querySelector('#modal').classList.contains('hidden'), 'win dialog');
+  await page.waitFor(() => !document.querySelector('#results').classList.contains('hidden'), 'results', 30000);
 }
 
 async function debugSuite() {
@@ -224,31 +236,44 @@ async function debugSuite() {
   assert.deepEqual(native, { native: true, platform: 'android' });
   step('running as a native Android app');
   console.log('  WebView:', (await page.eval(() => navigator.userAgent)).match(/Chrome\/[\d.]+/)?.[0]);
-  // v3: an empty save opens the welcome cards over the hub; Skip leaves the player on the hub
-  await page.waitFor(() => !document.querySelector('#onboard').classList.contains('hidden'), 'welcome cards');
-  shot('01-onboarding');
+  // 4.0: an empty save opens the welcome sheet over Home; Skip leaves the player on Home
+  await page.waitFor(() => !document.querySelector('#onboard').classList.contains('hidden'), 'welcome sheet');
+  shot('01-welcome');
   await page.tap('#ob-skip');
-  await page.waitFor(() => document.querySelector('#onboard').classList.contains('hidden'), 'welcome cards closed');
-  step('welcome cards show on a fresh install and Skip closes them');
-  shot('01-home');
+  await page.waitFor(() => document.querySelector('#onboard').classList.contains('hidden'), 'welcome sheet closed');
+  step('welcome sheet shows on a fresh install and Skip closes it');
+  // Home: the Play button, the game grid and the two tabs
+  assert.equal((await page.text('#bw-l1')).trim(), 'Play');
+  assert.equal(await page.eval(() => document.querySelectorAll('#game-grid .gcard').length), 10);
+  assert.equal(await page.eval(() => document.querySelectorAll('#tabbar .tab').length), 2);
+  shot('02-home');
+  step('Home shows Play, ten game cards and two tabs');
+  await page.tap('#btn-stats');
+  await page.waitFor(() => !!document.querySelector('#stats:not(.hidden)'), 'Me screen');
+  shot('03-me');
+  await page.tap('#tab-home');
+  await page.waitFor(() => !!document.querySelector('#home:not(.hidden)'), 'Home again');
+  step('the Me tab opens and Play returns Home');
 
-  await page.tap('#btn-play');
-  await page.waitFor(() => document.querySelectorAll('.tile').length > 0, 'tiles');
-  assert.equal(await page.text('#m-title'), 'How to play');
-  await page.tap('#m-actions .btn');
-  shot('02-level1');
-  await playToWin(page);
+  // Stage 1, game 1: Spin Hunt. Its first play opens the how-to sheet over the intro.
+  await page.tap('#btn-workout');
+  await page.waitFor(() => !!document.querySelector('#intro:not(.hidden)'), 'intro');
+  assert.equal(await page.eval(() => window.__tilebloom.shell.state.gameId), 'spin');
+  await page.waitFor(() => !document.querySelector('#howto').classList.contains('hidden'), 'how-to sheet');
+  shot('04-howto');
+  await sleep(400);
+  await page.tap('#ht-close');
+  await page.waitFor(() => document.querySelector('#howto').classList.contains('hidden'), 'how-to closed');
+  step('the first play shows the how-to sheet');
+  await page.tap('#intro-start');
+  await page.waitFor(() => window.__tilebloom.shell.state.phase === 'play', 'Spin Hunt play', 10000);
+  shot('05-spin');
+  await playSpin(page);
   await sleep(600);
-  shot('03-win');
-  step(`level 1 won by tapping: "${await page.text('#m-title')}"`);
-  await page.tap('#m-actions .btn.primary');
-  await page.waitFor(() => window.__tilebloom.G.title === 'Level 2', 'level 2');
-  const [a, b] = await page.eval(() => window.__tilebloom.G.game.hint());
-  await page.tap(`.tile[data-i="${a}"]`);
-  await page.tap(`.tile[data-i="${b}"]`);
-  const left = await page.text('#g-left');
-  assert.equal(+left, await page.eval(() => window.__tilebloom.G.game.pos.length) - 2);
-  step('level 2 started and a pair matched');
+  shot('06-results');
+  assert.equal(await page.eval(() => window.__tilebloom.shell.state.result.passed), true);
+  assert.match(await page.text('#r-next'), /^Next: /);
+  step(`Spin Hunt level 1 won by tapping: "${(await page.text('#r-title')).trim()}"`);
 
   const haptic = await page.eval(async () => {
     try { await window.Capacitor.registerPlugin('Haptics').impact({ style: 'LIGHT' }); return 'ok'; } catch (e) { return String(e); }
@@ -256,41 +281,43 @@ async function debugSuite() {
   assert.equal(haptic, 'ok', 'Haptics plugin works');
   step('vibration plugin responds');
 
-  pressBack(); // hardware back
+  pressBack(); // hardware back on results
   await sleep(1500);
   const resumed = resumedActivity();
   console.log('  after back:', resumed, '| devtools connected:', !page.closed);
-  shot('03b-after-back');
-  assert.ok(!page.closed && /tilebloom/.test(resumed || ''), 'app stays open when back is pressed in a game');
+  shot('07-after-back');
+  assert.ok(!page.closed && /thinkbloom/.test(resumed || ''), 'app stays open when back is pressed after a game');
   await page.waitFor(() => !!document.querySelector('#home:not(.hidden)'), 'home after back');
-  assert.match(await page.text('#btn-continue'), /Level 2/);
-  step('Android back button returns home, game saved');
+  assert.equal((await page.text('#bw-l1')).trim(), 'Continue');
+  step('Android back button returns Home, the stage continues');
 
   page.close();
   stopApp();
   await launchApp();
   page = await attachWebView();
-  assert.match(await page.text('#home-level'), /Level 2/);
-  await page.tap('#btn-continue');
-  await page.waitFor(() => document.querySelectorAll('.tile').length > 0, 'resumed board');
-  assert.equal(await page.text('#g-left'), left);
-  shot('04-resumed');
+  const saved = await page.eval(() => ({ level: window.__tilebloom.data.games.spin.level, done: window.__tilebloom.data.v3.trail.slots.filter((s) => s.done).length }));
+  assert.deepEqual(saved, { level: 2, done: 1 });
+  assert.equal((await page.text('#bw-l1')).trim(), 'Continue');
+  shot('08-restarted');
   step('progress survives an app restart');
 
-  await page.tap('#g-back');
-  await page.tap('#btn-hunt');
-  await page.waitFor(() => document.querySelectorAll('.hex').length > 0, 'hunt board');
-  shot('05-hunt');
-  step('number hunt opens');
+  // the next game of the stage opens from Continue
+  await page.tap('#btn-workout');
+  await page.waitFor(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)')?.id), 'game 2');
+  assert.equal(await page.eval(() => window.__tilebloom.shell.state.gameId), 'glow');
+  step('Continue opens game 2 of the stage (Glow Grid)');
   assert.deepEqual(page.errors.filter((e) => !CAPACITOR_INSETS_RACE.test(e)), [], 'no JavaScript errors');
   page.close();
 
-  pressBack(); // hunt → home
+  pressBack(); // how-to sheet or intro → closes / goes Home
   await sleep(800);
-  pressBack(); // home → leave app
-  await sleep(1500);
-  assert.ok(!/tilebloom/.test(resumedActivity()), 'app closed by back on home');
-  step('back on the home screen leaves the app');
+  for (let i = 0; i < 3; i++) {
+    pressBack(); // ... → Home → leave the app
+    await sleep(1200);
+    if (!/thinkbloom/.test(resumedActivity())) break;
+  }
+  assert.ok(!/thinkbloom/.test(resumedActivity()), 'app closed by back on Home');
+  step('back on the Home screen leaves the app');
   checkLogcat();
   step('no crashes in logcat');
 }
@@ -306,29 +333,33 @@ async function releaseSuite() {
   adb(`shell pm clear ${PKG}`);
   adb('logcat -c');
   await launchApp();
-  // v3: a fresh install opens the welcome cards (an aria-modal dialog that hides the hub from the
+  // 4.0: a fresh install opens the welcome sheet (an aria-modal dialog that hides Home from the
   // accessibility tree); tap "Skip" first
   const sk = await waitFor(/^Skip$/, 40000);
-  shot('10-release-onboarding');
+  shot('10-release-welcome');
   adb(`shell input tap ${sk.x} ${sk.y}`);
-  step('release build shows the welcome cards; Skip closes them');
-  const play = await waitFor(/Play Level 1/, 20000);
+  step('release build shows the welcome sheet; Skip closes it');
+  const play = await waitFor(/^Play\. Stage 1/, 20000);
+  await waitFor(/^Spin Hunt, Level 1/);
   shot('11-release-home');
-  step('release build shows the home screen');
+  step('release build shows Home with the Play button and the game grid');
   adb(`shell input tap ${play.x} ${play.y}`);
-  const go = await waitFor(/Let’s go|Let's go/);
-  adb(`shell input tap ${go.x} ${go.y}`);
-  await waitFor(/Shuffle/);
-  await waitFor(/Hint/);
-  shot('12-release-game');
-  step('release build starts level 1');
-  // tap some tiles (exercises the Haptics plugin through minified code)
-  const tiles = ui().filter((n) => /of (Circles|Bamboo|Characters)|Wind|Dragon|Flower|Season/.test(n.label)).slice(0, 6);
-  for (const t of tiles) { adb(`shell input tap ${t.x} ${t.y}`); await sleep(250); }
-  pressBack();
-  await waitFor(/Continue Level 1/);
-  shot('13-release-back');
-  step('back button returns home with the game saved');
+  // the first play opens the how-to sheet over the intro
+  const close = await waitFor(/^Close$/);
+  shot('12-release-howto');
+  adb(`shell input tap ${close.x} ${close.y}`);
+  const start = await waitFor(/^Start$/);
+  adb(`shell input tap ${start.x} ${start.y}`);
+  await waitFor(/^Pause$/);
+  await waitFor(/^How to play$/);
+  shot('13-release-game');
+  step('release build starts Spin Hunt level 1 (how-to sheet first)');
+  pressBack(); // pauses
+  const quit = await waitFor(/^Quit$/);
+  adb(`shell input tap ${quit.x} ${quit.y}`);
+  await waitFor(/^Play\. Stage 1/);
+  shot('14-release-back');
+  step('back pauses the game; Quit returns Home');
   assert.ok(adb(`shell pidof ${PKG}`).trim(), 'app still running');
   checkLogcat();
   step('no crashes or JavaScript errors in logcat');

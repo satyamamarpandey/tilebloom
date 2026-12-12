@@ -956,10 +956,13 @@ export function playNow(id, level, opts = {}) {
   env.data.seen[id] = true;
   start();
 }
-// Home grid: an owned game at its frontier level (free play)
+// Home grid: an owned game at its frontier level (free play). Like instant next, the intro is
+// skipped unless it has something to show (DESIGN-v4 §3.2, §3.5).
 export function playGame(id) {
   state.slot = null; state.coach = false; state.mode = 'level';
-  openIntro(id, env.data.games[id].level);
+  const level = env.data.games[id].level;
+  if (needsIntro(id, level)) openIntro(id, level);
+  else playNow(id, level);
 }
 // Daily word (§6.1): Letter Lock's word of the day, no pace, no level change
 export function wordOf(data) {
