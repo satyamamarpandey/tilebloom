@@ -12,6 +12,10 @@ import { build as inkBuild } from '../www/js/games/ink.js';
 import { build as oddBuild } from '../www/js/games/odd.js';
 import sum from '../www/js/games/sum.js';
 import nextup from '../www/js/games/nextup.js';
+import { build as vineBuild } from '../www/js/games/vine.js';
+import { build as driftBuild } from '../www/js/games/drift.js';
+import { build as stonesBuild } from '../www/js/games/stones.js';
+import { build as twinBuild } from '../www/js/games/twin.js';
 import { levelParams, levelTiles, levelLayout } from '../www/js/levels.js';
 import { buildHunt, huntTarget, HUNT_MAX } from '../www/js/hunt.js';
 
@@ -33,6 +37,14 @@ const GAMES = {
   // tier (plus the share of top-tier trials) per second of deadline
   sum: { build: sum.build, m: (s) => ((s.tier + s.pTop) * 1000) / s.deadlineMs, every: 3 },
   nextup: { build: nextup.build, m: (s) => ((s.tier + s.pTop) * 1000) / s.deadlineMs, every: 3 },
+  // 3.3.0. Word Vine: bits to find, per second of the clock, times bits, per guess allowed
+  vine: { build: vineBuild, m: (s) => (s.bits * (s.bits / (s.timeMs / 1000)) * 6) / s.guesses, every: 2 },
+  // Letter Drift: tier (plus top share) per second of time per letter
+  drift: { build: driftBuild, m: (s) => ((s.tier + s.pTop) * 1000) / s.perLetterMs, every: 2 },
+  // Stepping Stones: stones on the pond times steps to recall, per ms of each step
+  stones: { build: stonesBuild, m: (s) => (s.N * s.rounds.reduce((a, r) => a + r.path.length, 0)) / s.stepMs, every: 2 },
+  // Twin Turn: tier (plus top share) per second of deadline
+  twin: { build: twinBuild, m: (s) => ((s.tier + s.pTop) * 1000) / s.deadlineMs, every: 2 },
 };
 
 function checkMonotone(name, m, from, to, every, isBoss = (n) => n % 10 === 0) {
