@@ -71,7 +71,33 @@ async function playGlow(page) {
   }
   await waitResults(page);
 }
-const PLAY = { spin: playSpin, glow: playGlow, sum: playTrials, ink: playTrials, odd: playTrials, nextup: playTrials };
+async function playVine(page) {
+  const answer = await dbg(page, 'd.answer()');
+  for (let i = 0; i < answer.length; i++) {
+    if ((await page.evaluate((i) => window.__tilebloom.shell.state.handle.debug.slotEl(i).textContent.trim(), i))) continue;
+    const box = await page.locator(`#p-stage .vine-key[data-k="${answer[i]}"]`).boundingBox();
+    await tapAt(page, box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(40);
+  }
+  const box = await page.locator('#p-stage .vine-check').boundingBox();
+  await tapAt(page, box.x + box.width / 2, box.y + box.height / 2);
+  await waitResults(page);
+}
+async function playStones(page) {
+  for (let guard = 0; guard < 400 && (await phase(page)) === 'play'; guard++) {
+    if ((await dbg(page, 'd.phase()')) === 'recall') {
+      for (const i of await dbg(page, 'd.want()')) {
+        const box = await page.locator(`#p-stage .stone[data-i="${i}"]`).boundingBox();
+        await tapAt(page, box.x + box.width / 2, box.y + box.height / 2);
+        await page.waitForTimeout(40);
+      }
+    }
+    await page.waitForTimeout(100);
+  }
+  await waitResults(page);
+}
+const PLAY = { spin: playSpin, glow: playGlow, sum: playTrials, ink: playTrials, odd: playTrials, nextup: playTrials,
+  vine: playVine, drift: playTrials, stones: playStones, twin: playTrials };
 
 test('hub renders; Mahjong play button is in the first viewport on a small phone', async () => {
   const page = await open(browser, srv.url, 'Galaxy S9+ (small)');
@@ -83,7 +109,7 @@ test('hub renders; Mahjong play button is in the first viewport on a small phone
   // locked games are listed in Journey (the map button on the Mind Trail card goes there)
   await page.click('#btn-trail-games');
   await page.waitForSelector('#journey:not(.hidden)');
-  assert.match(await page.textContent('#jc-nextup'), /Unlocks at player level 4/);
+  assert.match(await page.textContent('#jc-nextup'), /Finish Mind Trail stage 12 to unlock/);
   noErrors(page);
   await page.context().close();
 });
@@ -245,14 +271,18 @@ test('Mind Trail: Start Stage 1, three games, Next stage, the streak counts once
   await page.context().close();
 });
 
-test('unlocks follow player level', async () => {
+test('games unlock by finished Mind Trail stages (3.3), not by player level', async () => {
   const page = await open(browser, srv.url);
   await page.click('#tab-journey');
+  for (const id of ['spin', 'glow', 'vine']) assert.doesNotMatch(await page.getAttribute(`#jc-${id}`, 'class'), /\blocked\b/, id);
   assert.match(await page.getAttribute('#jc-ink', 'class'), /\blocked\b/);
-  await page.evaluate(() => { window.__tilebloom.data.xp = 100; window.__tilebloom.show('journey'); });
-  assert.doesNotMatch(await page.getAttribute('#jc-ink', 'class'), /\blocked\b/);
+  await page.evaluate(() => { window.__tilebloom.data.xp = 5000; window.__tilebloom.show('journey'); });
+  assert.match(await page.getAttribute('#jc-ink', 'class'), /\blocked\b/, 'XP alone does not unlock a game');
+  await page.evaluate(() => { const T = window.__tilebloom; T.data.v3.trail = { stage: 3, slots: null, prev: [], bonus: false }; T.progress.grantUnlocks(T.data); T.show('journey'); });
+  assert.doesNotMatch(await page.getAttribute('#jc-ink', 'class'), /\blocked\b/, 'two stages finished: Ink Clash');
+  assert.match(await page.getAttribute('#jc-drift', 'class'), /\blocked\b/);
   await page.click('#btn-stats');
-  assert.match(await page.textContent('#hub-next'), /Odd Bloom/);
+  assert.match(await page.textContent('#hub-next'), /theme/);
   noErrors(page);
   await page.context().close();
 });
@@ -297,7 +327,7 @@ test('back pauses play and freezes the clock; back again resumes', async () => {
 test('stats shows skills, the streak calendar and the old stats', async () => {
   const page = await open(browser, srv.url);
   await page.click('#btn-stats');
-  assert.equal(await page.locator('.skill-row').count(), 5);
+  assert.equal(await page.locator('.skill-row').count(), 6); // 3.3: Words
   assert.equal(await page.locator('#streak-cal .day').count(), 35);
   assert.ok(await page.isVisible('#stats-list'));
   assert.ok(await page.isVisible('#quests'), 'quests moved to Progress (3.2)');
@@ -332,14 +362,14 @@ for (const device of Object.keys(DEVICES)) {
   test(`focus games fit on ${device}`, async () => {
     const page = await open(browser, srv.url, device);
     const vp = page.viewportSize();
-    for (const id of ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup']) {
+    for (const id of ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'vine', 'drift', 'stones', 'twin']) {
       await begin(page, id, id === 'odd' ? 60 : 30);
       // let the screen-enter slide finish before measuring (slow CI machines lag behind timers)
       await page.evaluate(() => Promise.all(document.querySelector('#play').getAnimations().map((x) => x.finished)));
       await page.waitForTimeout(250);
       const r = await page.evaluate(() => {
         const st = document.querySelector('#p-stage').getBoundingClientRect();
-        const targets = [...document.querySelectorAll('#p-stage .ans, #p-stage .cell, #p-stage .glyph:not(g)')].map((e) => e.getBoundingClientRect());
+        const targets = [...document.querySelectorAll('#p-stage .ans, #p-stage .cell, #p-stage .glyph:not(g), #p-stage .vine-key, #p-stage .vine-slot, #p-stage .vine-btn, #p-stage .drift-tile, #p-stage .drift-slot, #p-stage .drift-shuffle, #p-stage .stone, #p-stage .tw-opt')].map((e) => e.getBoundingClientRect());
         const se = document.scrollingElement;
         return { st: { l: st.left, t: st.top, r: st.right, b: st.bottom }, min: Math.min(...targets.map((t) => Math.min(t.width, t.height))), max: Math.max(...targets.map((t) => t.bottom)), n: targets.length, scroll: se.scrollHeight > se.clientHeight + 1 };
       });
@@ -357,3 +387,26 @@ for (const device of Object.keys(DEVICES)) {
     await page.context().close();
   });
 }
+
+// 3.3: the Word Vine tray and buttons fit without scrolling on the smallest phone, at every word length
+test('Word Vine fits at 320×568 for levels 1, 26, 54 and 200', async () => {
+  const { openAt, FRESH } = await import('./harness.mjs');
+  const page = await openAt(browser, srv.url, [320, 568], FRESH);
+  for (const level of [1, 26, 54, 200]) {
+    await begin(page, 'vine', level);
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => {
+      const els = [...document.querySelectorAll('#p-stage .vine-key, #p-stage .vine-slot, #p-stage .vine-btn')].map((e) => e.getBoundingClientRect());
+      const se = document.scrollingElement;
+      return { n: els.length, min: Math.min(...els.map((b) => Math.min(b.width, b.height))), bottom: Math.max(...els.map((b) => b.bottom)), right: Math.max(...els.map((b) => b.right)), left: Math.min(...els.map((b) => b.left)), scroll: se.scrollHeight > se.clientHeight + 1 || se.scrollWidth > se.clientWidth + 1 };
+    });
+    assert.ok(r.n > 8, `level ${level}: keys drawn`);
+    assert.ok(!r.scroll, `level ${level}: no scrolling`);
+    assert.ok(r.bottom <= 568 && r.right <= 320 && r.left >= 0, `level ${level}: inside the screen ${JSON.stringify(r)}`);
+    assert.ok(r.min >= 40, `level ${level}: targets ${r.min.toFixed(1)} px`);
+    await page.evaluate(() => { window.__tilebloom.shell.pause(); });
+    await page.click('#pause-quit');
+  }
+  noErrors(page);
+  await page.context().close();
+});

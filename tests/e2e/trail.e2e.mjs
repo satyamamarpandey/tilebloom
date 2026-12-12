@@ -4,7 +4,7 @@
 // itself (the pattern of visual-taps.e2e.mjs), so a button hidden under another layer fails the test.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, open, openAt, FRESH } from './harness.mjs';
+import { serve, launch, open, openAt, FRESH, veteranSave } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -27,8 +27,15 @@ const probe = (page, sel, drawn = null) => page.evaluate(([sel, drawn]) => {
   const box = drawn ? el.querySelector(drawn) || el : el;
   let r = box.getBoundingClientRect();
   if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) { box.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); r = box.getBoundingClientRect(); }
-  const x = r.left + r.width / 2, y = r.top + r.height / 2;
-  const at = document.elementFromPoint(x, y);
+  let x = r.left + r.width / 2, y = r.top + r.height / 2;
+  let at = document.elementFromPoint(x, y);
+  if (!(at && (at === el || el.contains(at)))) {
+    // under the tab bar at the bottom of a scrolling screen: scroll it up the way a finger would
+    box.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    r = box.getBoundingClientRect();
+    x = r.left + r.width / 2; y = r.top + r.height / 2;
+    at = document.elementFromPoint(x, y);
+  }
   const ok = !!at && (at === el || el.contains(at));
   return { ok, x, y, why: ok ? '' : `hits ${at ? `${at.tagName.toLowerCase()}#${at.id}.${String(at.className.baseVal ?? at.className).trim()}` : 'nothing'}` };
 }, [sel, drawn]);
@@ -92,9 +99,24 @@ async function playTrials(page, { wrong = false } = {}) {
     await page.waitForTimeout(80);
   }
 }
+// Word Vine: tap the tray keys for the answer, then Check (all at their drawn centres)
+async function playVine(page) {
+  const answer = await page.evaluate(() => window.__tilebloom.shell.state.handle.debug.answer());
+  for (let i = 0; i < answer.length; i++) {
+    const filled = await page.evaluate((i) => (window.__tilebloom.shell.state.handle.debug.slotEl(i).textContent || '').trim(), i);
+    if (filled) continue;
+    await page.evaluate((c) => { document.querySelectorAll('[data-e2e]').forEach((e) => e.removeAttribute('data-e2e')); window.__tilebloom.shell.state.handle.debug.keyEl(c).setAttribute('data-e2e', '1'); }, answer[i]);
+    await tapDrawn(page, '[data-e2e]');
+    await page.waitForTimeout(40);
+  }
+  await tapDrawn(page, '#p-stage .vine-check');
+}
 async function playCurrent(page, { fail = false } = {}) {
   const id = await page.evaluate(() => window.__tilebloom.shell.state.gameId);
-  if (id === 'spin') {
+  if (id === 'vine') {
+    if (fail) await page.evaluate(() => window.__tilebloom.shell.state.handle.debug.setTimeLeft(50));
+    else await playVine(page);
+  } else if (id === 'spin') {
     if (fail) await page.evaluate(() => window.__tilebloom.shell.state.handle.debug.setTimeLeft(0.1));
     else await playSpin(page);
   } else if (id === 'glow') await playGlow(page, { wrong: fail });
@@ -146,8 +168,18 @@ test('new player: Start Stage 1, three games, Stage complete, Next stage starts 
   assert.equal((await page.textContent('#wk-stage')).trim(), 'Stage 1');
   assert.match(await page.textContent('#wk-meta'), /Short brain games\. Three per stage\./);
   assert.equal((await page.textContent('#wk-line')).trim(), 'About 4 minutes');
+  // 3.3: a new player owns the three starters and stage 1 is Spin Hunt, Glow Grid, Word Vine
+  assert.deepEqual(await T(page, () => window.__tilebloom.data.v3.trail.slots.map((x) => x.game)), ['spin', 'glow', 'vine']);
+  assert.deepEqual(await T(page, () => window.__tilebloom.data.v3.owned), ['spin', 'glow', 'vine']);
+  assert.match(await page.textContent('#wk-reward'), /Unlocks Sum Sprint/);
   await tapDrawn(page, '#btn-workout');
   await playStage(page, 1);
+  // the reward: Sum Sprint is unlocked, and the next stage opens with it
+  assert.ok(await page.isVisible('#wd-reward'), 'the reward tile shows');
+  assert.match(await page.textContent('#wd-reward'), /New game\s*Sum Sprint unlocked/);
+  assert.match(await page.textContent('#wd-stars'), /\d of 9 stars/);
+  assert.ok(await page.isVisible('#wd-tomorrow'), 'day 1: finish a stage tomorrow for day 2');
+  assert.ok(await T(page, () => window.__tilebloom.data.v3.owned.includes('sum')));
   // stage 1 is the first of the day: daily bonus, streak 1, the `workout` counter once
   assert.match(await page.textContent('#wd-title'), /^Stage 1 complete$/);
   const s1 = await T(page, () => ({ wsum: window.__tilebloom.shell.state.wsum, streak: window.__tilebloom.data.streak.count, days: window.__tilebloom.data.streak.days, workouts: window.__tilebloom.data.v3.counters.workouts }));
@@ -155,7 +187,7 @@ test('new player: Start Stage 1, three games, Stage complete, Next stage starts 
   assert.match(await page.textContent('#wd-xp'), /\+55 XP daily bonus/);
   assert.ok(await page.isVisible('#wd-streak'));
   assert.match(await page.textContent('#wd-daily'), /Daily goal done · 1-day streak/);
-  assert.equal((await page.textContent('#wd-continue')).trim(), 'Next stage');
+  assert.equal((await page.textContent('#wd-continue')).trim(), 'Next stage: Sum Sprint');
   assert.match(await page.getAttribute('#wd-continue', 'class'), /\bprimary\b/);
   // Next stage: no waiting, straight into stage 2
   const t0 = Date.now();
@@ -163,6 +195,7 @@ test('new player: Start Stage 1, three games, Stage complete, Next stage starts 
   await page.waitForSelector('#intro:not(.hidden)', { timeout: 1500 });
   assert.ok(Date.now() - t0 < 1500, 'stage 2 opens at once');
   assert.equal(await T(page, () => window.__tilebloom.data.v3.trail.stage), 2);
+  assert.equal(await T(page, () => window.__tilebloom.data.v3.trail.slots[0].game), 'sum', 'Sum Sprint is slot 1 of stage 2');
   // stage 2, same day, with a fail first: no second daily bonus, the streak stays 1
   await playStage(page, 2, { failFirst: true });
   assert.match(await page.textContent('#wd-title'), /^Stage 2 complete$/);
@@ -221,8 +254,8 @@ test('a 3.1 save that finished today’s workout opens on "Stage 1 complete · S
   assert.equal((await page.textContent('#btn-workout')).trim(), 'Start Stage 2');
   assert.equal(await page.locator('#workout-card .wk-slot.done').count(), 3);
   assert.equal((await page.textContent('#wk-line')).trim(), 'Daily goal done ✓ · 1-day streak');
-  // the what's-new card for 3.2 shows over it, and the button is still reachable
-  assert.match(await page.textContent('#whatsnew'), /Mind Trail/);
+  // the what's-new card (now 3.3) shows over it, and the button is still reachable
+  assert.match(await page.textContent('#whatsnew'), /Four new games/);
   await tapDrawn(page, '#btn-workout');
   await page.waitForSelector('#intro:not(.hidden)');
   assert.match(await page.textContent('#intro-wk'), /Mind Trail · Stage 2 · Game 1 of 3/);
@@ -280,6 +313,87 @@ test('Home rows open their screens: map buttons, Daily board, Zen Hunt', async (
   await tapDrawn(page, '#btn-daily');
   await page.waitForSelector('#game:not(.hidden)');
   assert.match(await T(page, () => window.__tilebloom.G.title), /^Daily/);
+  noErrors(page);
+  await page.context().close();
+});
+
+// ---------------------------------------------------------------- 3.3
+
+test('3.3: a 3.2 veteran keeps all six games, gets Word Vine, sees What’s new; locked cards point to Mind Trail', async () => {
+  const seed = veteranSave();
+  seed.v3.trail = { stage: 4, slots: null, prev: [], bonus: false }; // three stages finished
+  const page = await open(browser, srv.url, 'Pixel 7', { seed });
+  const owned = await T(page, () => window.__tilebloom.data.v3.owned.slice().sort());
+  for (const id of ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'vine', 'drift']) assert.ok(owned.includes(id), `${id} owned (${owned})`);
+  assert.ok(!owned.includes('stones') && !owned.includes('twin'), 'stage rewards still ahead');
+  // levels and stars untouched
+  assert.equal(await T(page, () => window.__tilebloom.data.games.sum.level), 41);
+  assert.match(await page.textContent('#whatsnew'), /Four new games: Word Vine, Letter Drift, Stepping Stones, Twin Turn/);
+  assert.match(await page.textContent('#wk-reward'), /2 stages to Stepping Stones/);
+  // the planner brings the unplayed new games one per stage, first slot
+  const first = await T(page, () => window.__tilebloom.progress.planStage(window.__tilebloom.data).slots[0].game);
+  assert.equal(first, 'vine');
+  // Journey: ten brain game cards; a locked one says how to unlock it, with a Play Mind Trail button
+  await tapDrawn(page, '#tab-journey');
+  await page.waitForSelector('#journey:not(.hidden)');
+  await page.waitForTimeout(300);
+  for (const id of ['spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup']) assert.equal(await page.locator(`#jc-${id}`).count(), 1, `#jc-${id}`);
+  assert.match(await page.textContent('#jc-stones'), /Finish Mind Trail stage 5 to unlock/);
+  await tapDrawn(page, '#jc-stones .jc-trail');
+  await page.waitForSelector('#intro:not(.hidden)');
+  assert.match(await page.textContent('#intro-wk'), /Mind Trail · Stage 4 · Game 1 of 3/);
+  noErrors(page);
+  await page.context().close();
+});
+
+test('3.3 second wind: two fails on one level ease the next try (chip, 1.25× clock), a pass clears it', async () => {
+  const page = await open(browser, srv.url, 'Pixel 7', { seed: { ...FRESH, settings: { sound: false, haptics: false } } });
+  const failOnce = async () => {
+    await T(page, () => { window.__tilebloom.startGame('vine', 3); window.__tilebloom.shell.begin(); });
+    await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
+    await T(page, () => window.__tilebloom.shell.state.handle.debug.setTimeLeft(50));
+    await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
+  };
+  await failOnce();
+  await T(page, () => window.__tilebloom.startGame('vine', 3));
+  assert.equal(await page.isVisible('#intro-ease'), false, 'one fail: no extra time yet');
+  await failOnce();
+  assert.deepEqual(await T(page, () => window.__tilebloom.data.v3.fails.vine), { level: 3, n: 2 });
+  await T(page, () => window.__tilebloom.startGame('vine', 3));
+  await page.waitForSelector('#intro:not(.hidden)');
+  assert.ok(await page.isVisible('#intro-ease'));
+  assert.match(await page.textContent('#intro-ease'), /Extra time on this try/);
+  const t = await T(page, () => { const T = window.__tilebloom; const g = T.games.find((x) => x.id === 'vine'); return { eased: T.shell.state.spec.timeMs, plain: g.build(3).timeMs, guesses: T.shell.state.spec.guesses, g0: g.build(3).guesses }; });
+  assert.ok(Math.abs(t.eased - 1.25 * t.plain) < 1, `clock ×1.25 (${t.plain} -> ${t.eased})`);
+  assert.equal(t.guesses, t.g0 + 1, 'Word Vine also gets one more guess');
+  await tapDrawn(page, '#intro-start');
+  await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play', null, { timeout: 5000 });
+  await page.waitForTimeout(150);
+  await playCurrent(page);
+  const r = await T(page, () => ({ stars: window.__tilebloom.shell.state.summary.stars, fails: window.__tilebloom.data.v3.fails.vine }));
+  assert.ok(r.stars <= 2, 'an eased try earns at most 2 stars');
+  assert.equal(r.fails, undefined, 'a pass clears the count');
+  noErrors(page);
+  await page.context().close();
+});
+
+test('3.3 near miss: a fail past 75% says "So close" and what was missing', async () => {
+  const page = await open(browser, srv.url, 'Pixel 7', { seed: { ...FRESH, settings: { sound: false, haptics: false } } });
+  await T(page, () => { window.__tilebloom.startGame('glow', 2); window.__tilebloom.shell.begin(); });
+  await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
+  // clear every round but the last, then slip three times
+  for (let guard = 0; guard < 400 && (await phase(page)) === 'play'; guard++) {
+    const d = await T(page, () => { const g = window.__tilebloom.shell.state.handle?.debug; return g ? { ph: g.phase(), pat: g.pattern(), round: g.round() } : null; });
+    const total = await T(page, () => window.__tilebloom.shell.state.spec.rounds.length);
+    if (d && d.ph === 'recall') {
+      if (d.round < total - 1) { for (const i of d.pat) await T(page, (i) => document.querySelector(`#p-stage .cell[data-i="${i}"]`).click(), i); }
+      else { const i = await T(page, (pat) => [...document.querySelectorAll('#p-stage .cell')].map((c) => +c.dataset.i).find((k) => !pat.includes(k) && !document.querySelector(`#p-stage .cell[data-i="${k}"]`).classList.contains('glow-bad')), d.pat); await T(page, (i) => document.querySelector(`#p-stage .cell[data-i="${i}"]`).click(), i); }
+    }
+    await page.waitForTimeout(60);
+  }
+  await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
+  assert.equal((await page.textContent('#r-title')).trim(), 'So close');
+  assert.match(await page.textContent('#r-tip'), /^1 round to go\. One more go\?$/);
   noErrors(page);
   await page.context().close();
 });

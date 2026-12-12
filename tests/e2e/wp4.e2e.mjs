@@ -86,7 +86,7 @@ test('3-star Sum Sprint pass completes a forced quest, pays 25 XP, shows chips; 
   await page.context().close();
 });
 
-test('trophies: first pass earns first-clear, 37 tiles, tab dot before the visit and not after', async () => {
+test('trophies: first pass earns first-clear, 40 tiles, tab dot before the visit and not after', async () => {
   const page = await open(browser, srv.url);
   await passSum(page);
   await page.click('#r-home');
@@ -94,7 +94,7 @@ test('trophies: first pass earns first-clear, 37 tiles, tab dot before the visit
   assert.ok(await page.isVisible('#tabbar .tab-dot'), 'dot before the visit');
   await page.click('#tab-trophies');
   await page.waitForSelector('#trophies:not(.hidden)');
-  assert.equal(await page.locator('#trophy-grid .trophy').count(), 37);
+  assert.equal(await page.locator('#trophy-grid .trophy').count(), 40);
   assert.match(await page.getAttribute('.trophy[data-ach="first-clear"]', 'class'), /\bearned\b/);
   assert.match(await page.getAttribute('.trophy[data-ach="streak-3"]', 'class'), /\blocked\b/);
   assert.match(await page.textContent('.trophy[data-ach="stars-50"]'), /3 \/ 50/);

@@ -52,7 +52,7 @@ test('fresh hub: Play button above the fold at 320x658; campaign line on the Jou
 test('intro, results and stage-complete primary buttons fit in landscape and small phones', async () => {
   for (const [w, h] of [[640, 360], [844, 390], [320, 568]]) {
     const page = await openAt(w, h);
-    await page.evaluate(() => { window.__tilebloom.data.xp = 4000; window.__tilebloom.startGame('glow', 41); });
+    await page.evaluate(() => { window.__tilebloom.data.xp = 4000; window.__tilebloom.startGame('glow', 45); }); // 45: a level with news (3.3 curve)
     await page.waitForSelector('#intro:not(.hidden)');
     if (w === 320) assert.match(await page.textContent('#intro'), /New at this level/);
     await inside(page, '#intro-start', w, h);

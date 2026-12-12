@@ -273,7 +273,7 @@ async function playTrials(page, id, level) {
       const el = d.answerEl();
       if (!el) return null;
       const text = id === 'odd' ? el.querySelector('svg') : id === 'ink' ? (el.querySelector('span') || el) : el;
-      const r = window.__vt.probe(el, { hit: id === 'odd' ? '.glyph' : '.ans', fill: el, text: id === 'odd' ? null : text });
+      const r = window.__vt.probe(el, { hit: id === 'odd' ? '.glyph' : id === 'twin' ? '.tw-opt' : '.ans', fill: el, text: id === 'odd' || id === 'twin' ? null : text });
       if (id === 'odd') {
         // the bloom's own colour against the tile it sits on
         const c = window.__vt.parse(getComputedStyle(el).color);
@@ -290,6 +290,7 @@ async function playTrials(page, id, level) {
       continue; // re-measure: the trial may have moved on
     }
     assertDrawn(p, `${id} level ${level} trial ${p.index + 1} answer`, { minFill: 0.1 });
+    if (id === 'twin') assert.ok(p.w >= 136 - 8 && p.h >= 96, `twin option card ${p.w.toFixed(0)}×${p.h.toFixed(0)} px`);
     await tap(page, p);
     await page.waitForFunction((i) => { const d = window.__tilebloom.shell.state.handle?.debug; return !d || d.phase() !== 'answer' || d.trial().index !== i; }, p.index, { timeout: 2000 });
     const tr = await dbg(page, 'd.trial()');
@@ -301,7 +302,7 @@ async function playTrials(page, id, level) {
   await assertPassed(page, `${id} level ${level} (${total} trials)`);
 }
 
-for (const id of ['sum', 'ink', 'odd', 'nextup']) {
+for (const id of ['sum', 'ink', 'odd', 'nextup', 'twin']) {
   for (const level of [1, LATE]) {
     test(`${id} level ${level}: every answer tapped at its drawn centre, painted and readable`, async () => {
       const page = await openGame();
@@ -525,3 +526,206 @@ for (const level of [1, LATE]) {
     await page.context().close();
   });
 }
+
+// ---------------------------------------------------------------- 3.3: Word Vine
+// Type the answer by tapping tray keys at their drawn centres; Check at its drawn centre.
+async function vineType(page, word, what) {
+  for (let i = 0; i < word.length; i++) {
+    const filled = await page.evaluate((i) => (window.__tilebloom.shell.state.handle.debug.slotEl(i).textContent || '').trim(), i);
+    if (filled) continue; // a starting hint or a root carried up
+    const before = await dbg(page, 'd.row()');
+    const p = await page.evaluate((c) => {
+      const el = window.__tilebloom.shell.state.handle.debug.keyEl(c);
+      return window.__vt.probe(el, { hit: '.vine-key', fill: el, text: el });
+    }, word[i]);
+    assertDrawn(p, `${what}: key ${word[i]}`);
+    assert.ok(p.w >= 40 && p.h >= 40, `${what}: key ${word[i]} is ${p.w.toFixed(0)}×${p.h.toFixed(0)} px`);
+    await tap(page, p);
+    await page.waitForFunction((b) => window.__tilebloom.shell.state.handle.debug.row() !== b, before, { timeout: 2000 });
+  }
+  assert.equal((await dbg(page, 'd.row()')).toLowerCase(), word, `${what}: the slots spell ${word}`);
+}
+async function vineCheck(page, what) {
+  const p = await page.evaluate(() => { const el = window.__tilebloom.shell.state.handle.debug.checkEl(); return window.__vt.probe(el, { hit: '.vine-check', fill: el, text: el }); });
+  assertDrawn(p, `${what}: Check`, { minFill: 0.1 });
+  await tap(page, p);
+}
+
+for (const level of [1, LATE]) {
+  test(`Word Vine level ${level}: tray keys and Check tapped where drawn; rooted letters readable`, async () => {
+    const page = await openGame();
+    await beginGame(page, 'vine', level);
+    await settle(page);
+    const answer = await dbg(page, 'd.answer()');
+    if (level === LATE) {
+      // a non-word costs no guess (real words only from level 10)
+      const junk = await page.evaluate(async (answer) => {
+        const { isWord } = await import('./js/words/valid.js');
+        const tray = window.__tilebloom.shell.state.handle.debug.tray();
+        for (let k = 0; k < 500; k++) {
+          let w = '';
+          for (let i = 0; i < answer.length; i++) w += tray[(k * 7 + i * 3 + i * i) % tray.length];
+          if (!isWord(w)) return w;
+        }
+        return null;
+      }, answer);
+      assert.ok(junk, 'a non-word from the tray');
+      // clear any prefilled letters first so the junk word fits
+      await vineType(page, junk, `vine ${level} non-word`);
+      const used0 = await dbg(page, 'd.used()');
+      await vineCheck(page, `vine ${level} non-word`);
+      await page.waitForTimeout(400);
+      assert.equal(await dbg(page, 'd.used()'), used0, 'a non-word used no guess');
+      for (let k = 0; k < answer.length; k++) {
+        const del = await page.evaluate(() => window.__vt.probe(window.__tilebloom.shell.state.handle.debug.delEl(), { hit: '.vine-del' }));
+        if (!(await dbg(page, 'd.row()'))) break;
+        await tap(page, del);
+        await page.waitForTimeout(40);
+      }
+    }
+    await vineType(page, answer, `vine ${level}`);
+    await vineCheck(page, `vine ${level}`);
+    const roots = await page.evaluate(() => [...document.querySelectorAll('#p-stage .vine-slot.mk-root, #p-stage .vine-leaf.mk-root')].map((el) => window.__vt.probe(el, { fill: el, text: el })));
+    assert.ok(roots.length >= answer.length, `rooted slots after the win (${roots.length})`);
+    for (const r of roots.slice(-answer.length)) {
+      assert.ok(r.fillAlpha >= 0.9, `rooted fill ${r.fill}`);
+      assert.ok(r.contrast >= 4.5, `rooted letter ${r.text} on ${r.fill}: ${r.contrast}`);
+    }
+    await assertPassed(page, `vine level ${level}`);
+    noErrors(page);
+    await page.context().close();
+  });
+}
+
+// ---------------------------------------------------------------- 3.3: Letter Drift
+for (const level of [1, LATE]) {
+  test(`Letter Drift level ${level}: bobbing tiles tapped where drawn, in solution order`, async () => {
+    const page = await openGame();
+    await page.evaluate(() => { window.__tilebloom.data.settings.reduceMotion = false; });
+    await beginGame(page, 'drift', level);
+    await settle(page);
+    // the tiles bob on screen (inner face moves; the button's box stays put)
+    const a = await page.evaluate(() => { const s = document.querySelector('#p-stage .drift-tile span'); return window.__vt.centre(s); });
+    await page.waitForTimeout(500);
+    const b = await page.evaluate(() => { const s = document.querySelector('#p-stage .drift-tile span'); return window.__vt.centre(s); });
+    assert.ok(Math.abs(a.y - b.y) >= 0.5, `a tile face moves between frames (${a.y.toFixed(1)} -> ${b.y.toFixed(1)})`);
+    for (let guard = 0; guard < 200 && (await phase(page)) === 'play'; guard++) {
+      const p = await page.evaluate(() => {
+        const d = window.__tilebloom.shell.state.handle.debug;
+        const el = d.answerEl();
+        if (!el || !el.classList.contains('drift-tile')) return null;
+        const r = window.__vt.probe(el, { hit: '.drift-tile', fill: el.querySelector('span'), text: el.querySelector('span') });
+        r.word = d.word();
+        r.index = d.trial().index;
+        return r;
+      });
+      if (!p) { await page.waitForTimeout(40); continue; }
+      assertDrawn(p, `drift level ${level} trial ${p.index + 1} tile`, { contrast: 4.5 });
+      assert.ok(p.w >= 52 && p.h >= 52, `tile ${p.w}×${p.h}`);
+      await tap(page, p);
+      await page.waitForFunction(([w, i]) => { const d = window.__tilebloom.shell.state.handle?.debug; return !d || d.word() !== w || d.trial().index !== i; }, [p.word, p.index], { timeout: 2000 });
+    }
+    await assertPassed(page, `drift level ${level}`);
+    noErrors(page);
+    await page.context().close();
+  });
+}
+
+// ---------------------------------------------------------------- 3.3: Stepping Stones
+// The lit order is read from the DOM (class changes), not from debug.
+const watchStones = (page) => page.evaluate(() => {
+  const pond = document.querySelector('#p-stage .stones-pond');
+  window.__lit = [];
+  window.__pos0 = null;
+  const obs = new MutationObserver((ms) => {
+    for (const m of ms) {
+      const el = m.target;
+      if (el.classList.contains('st-lit') && !el.classList.contains('st-replay') && window.__lit.at(-1) !== +el.dataset.i) {
+        if (!window.__pos0) window.__pos0 = [...pond.querySelectorAll('.stone')].map((s) => window.__vt.centre(s));
+        window.__lit.push(+el.dataset.i);
+      }
+    }
+  });
+  obs.observe(pond, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  window.__stonesObs = obs;
+});
+
+for (const level of [1, LATE]) {
+  test(`Stepping Stones level ${level}: the lit path, read from the screen, tapped back where drawn`, async () => {
+    const page = await openGame();
+    await beginGame(page, 'stones', level);
+    await settle(page);
+    await watchStones(page);
+    const R = await page.evaluate(() => window.__tilebloom.shell.state.spec.rounds.length);
+    let moved = false;
+    for (let round = 0; round < R && (await phase(page)) === 'play'; round++) {
+      await page.waitForFunction(() => window.__tilebloom.shell.state.handle.debug.phase() === 'recall', null, { timeout: 30000 });
+      const info = await page.evaluate(() => {
+        const pond = document.querySelector('#p-stage .stones-pond');
+        const now = [...pond.querySelectorAll('.stone')].map((s) => window.__vt.centre(s));
+        const shift = window.__pos0 ? Math.max(...now.map((c, i) => Math.hypot(c.x - window.__pos0[i].x, c.y - window.__pos0[i].y))) : 0;
+        const out = { lit: window.__lit.slice(), reverse: /reverse/.test(document.getElementById('p-prompt').textContent), shift };
+        window.__lit = []; window.__pos0 = null;
+        return out;
+      });
+      if (info.shift > 20) moved = true;
+      const order = info.reverse ? info.lit.slice().reverse() : info.lit;
+      assert.deepEqual(order, await dbg(page, 'd.want()'), `stones level ${level} round ${round + 1}: the path read from the screen`);
+      for (const i of order) {
+        const p = await page.evaluate((i) => { const el = window.__tilebloom.shell.state.handle.debug.stoneEl(i); return window.__vt.probe(el, { hit: '.stone', fill: el }); }, i);
+        assertDrawn(p, `stones level ${level} round ${round + 1} stone ${i + 1}`, { minFill: 0.1 });
+        assert.ok(p.w >= 52, `stone ${p.w.toFixed(0)} px`);
+        const left = (await dbg(page, 'd.want()')).length;
+        await tap(page, p);
+        await page.waitForFunction((n) => { const d = window.__tilebloom.shell.state.handle?.debug; return !d || d.want().length < n; }, left, { timeout: 2000 });
+      }
+    }
+    if (level === LATE) assert.ok(moved, 'the stones drifted after the show and the taps at their new places counted');
+    await assertPassed(page, `stones level ${level}`);
+    noErrors(page);
+    await page.context().close();
+  });
+}
+
+// ---------------------------------------------------------------- 3.3: a fail in each new game
+test('new games fail cleanly: Word Vine time out, Letter Drift three timeouts, Stepping Stones three slips, Twin Turn three wrong taps', async () => {
+  const page = await openGame();
+  const failed = async (what) => {
+    await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
+    assert.equal((await page.textContent('#r-next')).trim(), 'Try again', `${what} failed`);
+    assert.ok((await page.textContent('#r-tip')).trim().length > 0, `${what}: the results tip line`);
+  };
+  await beginGame(page, 'vine', 5);
+  await dbg(page, 'd.setTimeLeft(50)');
+  await failed('vine');
+  await beginGame(page, 'drift', 5);
+  for (let k = 0; k < 3; k++) {
+    await page.waitForFunction(() => window.__tilebloom.shell.state.handle?.debug?.phase() === 'answer', null, { timeout: 5000 });
+    await dbg(page, 'd.expire()');
+    await page.waitForTimeout(800);
+  }
+  await failed('drift');
+  await beginGame(page, 'stones', 5);
+  for (let k = 0; k < 3; k++) {
+    await page.waitForFunction(() => window.__tilebloom.shell.state.handle?.debug?.phase() === 'recall', null, { timeout: 30000 });
+    const wrong = await page.evaluate(() => { const d = window.__tilebloom.shell.state.handle.debug; const w = d.want()[0]; return w === 0 ? 1 : 0; });
+    const p = await page.evaluate((i) => window.__vt.probe(window.__tilebloom.shell.state.handle.debug.stoneEl(i), { hit: '.stone' }), wrong);
+    await tap(page, p);
+  }
+  await failed('stones');
+  await beginGame(page, 'twin', 5);
+  for (let k = 0; k < 3; k++) {
+    await page.waitForFunction(() => window.__tilebloom.shell.state.handle?.debug?.phase() === 'answer', null, { timeout: 5000 });
+    const p = await page.evaluate(() => {
+      const d = window.__tilebloom.shell.state.handle.debug;
+      const right = d.trial().answer;
+      const el = document.querySelector(`#p-stage .tw-opt[data-v="${right === 0 ? 1 : 0}"]`);
+      return window.__vt.probe(el, { hit: '.tw-opt' });
+    });
+    await tap(page, p);
+    await page.waitForTimeout(800);
+  }
+  await failed('twin');
+  noErrors(page);
+  await page.context().close();
+});

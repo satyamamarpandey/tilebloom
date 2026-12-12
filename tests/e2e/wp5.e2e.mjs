@@ -76,7 +76,19 @@ async function playTrials(page) {
   }
   await waitResults(page);
 }
-const PLAY = { spin: playSpin, glow: playGlow, sum: playTrials, ink: playTrials, odd: playTrials, nextup: playTrials };
+async function playVine(page) {
+  const answer = await dbg(page, 'd.answer()');
+  for (let i = 0; i < answer.length; i++) {
+    if ((await page.evaluate((i) => window.__tilebloom.shell.state.handle.debug.slotEl(i).textContent.trim(), i))) continue;
+    const box = await page.locator(`#p-stage .vine-key[data-k="${answer[i]}"]`).boundingBox();
+    await tapAt(page, box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(40);
+  }
+  const box = await page.locator('#p-stage .vine-check').boundingBox();
+  await tapAt(page, box.x + box.width / 2, box.y + box.height / 2);
+  await waitResults(page);
+}
+const PLAY = { spin: playSpin, glow: playGlow, sum: playTrials, ink: playTrials, odd: playTrials, nextup: playTrials, vine: playVine };
 async function beginFree(page, id, level) {
   await page.evaluate(([id, level]) => { const T = window.__tilebloom; T.data.xp = Math.max(T.data.xp, 2000); T.startGame(id, level); T.shell.begin(); }, [id, level]);
   await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
@@ -191,7 +203,7 @@ test('rate: a 3-star free session asks once after ≤ 3 s; never again within th
   assert.equal(await forbiddenText(page), false);
   const asks = await page.evaluate(() => window.__tilebloom.data.v3.rate);
   assert.deepEqual(asks.asks.length, 1);
-  assert.equal(asks.lastVersion, '3.2.0');
+  assert.equal(asks.lastVersion, '3.3.0');
   // a second 3-star session: no second ask
   await page.click('#r-next');
   await page.waitForSelector('#intro:not(.hidden)');
@@ -421,12 +433,12 @@ test('reminders: hidden on the web when unsupported; denied permission turns the
 test('what’s new: shown to an updated player, gone after "Got it" and reload; never for fresh saves', async () => {
   const page = await openWith({ tutorialDone: true, level: 30, xp: 1200, stars: { 1: 3, 2: 3 }, schema: 2 });
   await page.waitForSelector('#whatsnew:not([hidden])');
-  assert.match(await page.textContent('#whatsnew'), /Mind Trail: finish a stage, then go straight to the next/);
+  assert.match(await page.textContent('#whatsnew'), /Four new games: Word Vine, Letter Drift, Stepping Stones, Twin Turn/);
   assert.equal(await page.locator('#whatsnew li').count(), 3);
   assert.equal(await visible(page, '#onboard'), false);
   await page.click('#whatsnew-ok');
   assert.equal(await visible(page, '#whatsnew'), false);
-  assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.seenVersion), '3.2.0');
+  assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.seenVersion), '3.3.0');
   await page.reload();
   await page.waitForSelector('#home:not(.hidden)');
   await page.waitForTimeout(300);
@@ -435,7 +447,7 @@ test('what’s new: shown to an updated player, gone after "Got it" and reload; 
   await page.click('#btn-settings');
   await page.click('#btn-whatsnew');
   await page.waitForSelector('#modal:not(.hidden)');
-  assert.match(await page.textContent('#m-body'), /A simpler Home screen/);
+  assert.match(await page.textContent('#m-body'), /New games now unlock as you finish stages/);
   noErrors(page);
   await page.context().close();
 
@@ -443,7 +455,7 @@ test('what’s new: shown to an updated player, gone after "Got it" and reload; 
     const p = await openWith(seed);
     await p.waitForTimeout(300);
     assert.equal(await visible(p, '#whatsnew'), false, JSON.stringify(seed));
-    assert.equal(await p.evaluate(() => window.__tilebloom.data.v3.seenVersion), '3.2.0', 'set silently');
+    assert.equal(await p.evaluate(() => window.__tilebloom.data.v3.seenVersion), '3.3.0', 'set silently');
     noErrors(p);
     await p.context().close();
   }

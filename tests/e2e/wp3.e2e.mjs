@@ -33,21 +33,22 @@ async function gmap(page, id, level, s) {
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 
-test('journey tab: totals, eight campaign cards, Open map', async () => {
+test('journey tab: totals, twelve campaign cards, Open map', async () => {
   const page = await open(browser, srv.url);
   await page.click('#tab-journey');
   await page.waitForSelector('#journey:not(.hidden)');
   const total = await page.textContent('#journey-total');
-  assert.match(total, /3,300/);
-  assert.match(total, /330/);
-  assert.match(total, /0 of 3,300 levels · 0 of 330 stages/);
-  assert.match(total, /about 360 hours/);
-  assert.equal(await page.locator('[id^="jc-"]').count(), 8);
-  for (const id of ['mahjong', 'spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'zen']) assert.equal(await page.locator(`#jc-${id}`).count(), 1, id);
+  assert.match(total, /4,100/);
+  assert.match(total, /410/);
+  assert.match(total, /0 of 4,100 levels · 0 of 410 stages/);
+  assert.match(total, /about 390 hours/);
+  assert.equal(await page.locator('[id^="jc-"]').count(), 12);
+  for (const id of ['mahjong', 'spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup', 'zen']) assert.equal(await page.locator(`#jc-${id}`).count(), 1, id);
   assert.match(await page.textContent('#jc-spin'), /Level 1 of 200/);
   assert.match(await page.textContent('#jc-spin'), /Stage 1 of 20: Seed/);
-  assert.match(await page.textContent('#jc-spin'), /about 3\.5 h left/);
-  assert.match(await page.textContent('#jc-ink'), /Unlocks at player level 2/);
+  assert.match(await page.textContent('#jc-spin'), /about 4 h left/);
+  assert.match(await page.textContent('#jc-ink'), /Finish Mind Trail stage 2 to unlock/);
+  assert.match(await page.textContent('#jc-ink'), /Play Mind Trail/);
   await page.click('#jc-spin >> text=Open map');
   await page.waitForSelector('#gmap:not(.hidden)');
   assert.match(await page.textContent('#gmap-title'), /Spin Hunt levels/);
@@ -68,7 +69,7 @@ test('journey shows progress, completion and endless', async () => {
     t.show('journey');
   }, stars(200));
   const total = await page.textContent('#journey-total');
-  assert.match(total, /220 of 3,300 levels · 22 of 330 stages/);
+  assert.match(total, /220 of 4,100 levels · 22 of 410 stages/);
   const spin = await page.textContent('#jc-spin');
   assert.match(spin, /Complete · playing endless/);
   assert.match(spin, /Endless · Level 201/);
