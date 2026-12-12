@@ -1,17 +1,17 @@
-// WP1 acceptance (DESIGN-v3 §11 WP1): responsive shell, tab bar / rail, sheet modal, targets,
-// display settings, Zen Hunt auto-zoom, Mahjong/Zen chrome without emoji.
+// Shell acceptance (DESIGN-v3 §11 WP1, DESIGN-v4 §3.1): responsive shell, the two-tab bar / rail,
+// sheet modal, targets, display settings, themes, settings persistence, back navigation and chrome
+// without emoji.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, tapTile, BROWSER } from './harness.mjs';
+import { serve, launch, BROWSER, FRESH, beginGame, passSpin } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
 after(async () => { await browser.close(); srv.server.close(); });
 
 const VIEWPORTS = [[320, 568], [360, 640], [375, 667], [390, 844], [412, 915], [430, 932], [640, 360], [844, 390], [768, 1024], [1024, 1366]];
-const FRESH = { tutorialDone: true };
 const VETERAN = {
-  tutorialDone: true, level: 37, xp: 5200, stars: { 1: 3, 2: 2, 3: 3 }, best: { turtle: 300, sprout: 95 },
+  tutorialDone: true, level: 37, xp: 5200, v3: { warm: true }, stars: { 1: 3, 2: 2, 3: 3 }, best: { turtle: 300, sprout: 95 },
   stats: { played: 40, won: 36, matches: 2000, streak: 3, lastDaily: null },
   streak: { count: 23, best: 23, last: null, freezes: 1, days: {} }, hunt: { level: 12, best: { 1: 140 } },
   games: { spin: { level: 34, stars: { 1: 3 }, best: {}, plays: 40, top: [] }, glow: { level: 27, stars: {}, best: {}, plays: 30, top: [] } },
@@ -36,7 +36,8 @@ const settle = (page) => page.waitForTimeout(260); // screen enter animation (20
 // button / link / input / select must be at least 44×44.
 function audit() {
   const vw = innerWidth;
-  const roots = [document.querySelector('.screen:not(.hidden)'), document.querySelector('#tabbar:not(.hidden)'), document.querySelector('#modal:not(.hidden)')].filter(Boolean);
+  const sheet = document.querySelector('#howto:not(.hidden)');
+  const roots = sheet ? [sheet] : [document.querySelector('.screen:not(.hidden)'), document.querySelector('#tabbar:not(.hidden)'), document.querySelector('#modal:not(.hidden)')].filter(Boolean);
   const off = [], small = [];
   const visible = (el) => { const cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && el.getClientRects().length > 0; };
   const name = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : '');
@@ -52,26 +53,27 @@ function audit() {
       }
       // a scroll container that scrolls sideways hides overflow instead of fixing it (zoomed boards excepted)
       const cs = getComputedStyle(el);
-      if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && !el.matches('#board-wrap, #hunt-wrap') && el.scrollWidth > el.clientWidth + 1) off.push(`${name(el)} scrolls sideways ${el.scrollWidth}/${el.clientWidth}`);
+      if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 1) off.push(`${name(el)} scrolls sideways ${el.scrollWidth}/${el.clientWidth}`);
       if (rt - l <= 0) continue; // scrolled fully out of its container
       if (l < -1 || rt > vw + 1) off.push(`${name(el)} x[${Math.round(l)},${Math.round(rt)}]`);
-      if (el.matches('button, a, input, select') && !el.closest('#hunt-svg, #board') && (r.width < 43.5 || r.height < 43.5)) small.push(`${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+      const keyOk = el.matches('.lock-key') && r.width >= 25.5 && r.height >= 39.5; // Letter Lock keyboard (§6.1)
+      if (el.matches('button, a, input, select') && !keyOk && (r.width < 43.5 || r.height < 43.5)) small.push(`${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`);
     }
   }
   return { off, small, doc: document.documentElement.scrollWidth > vw + 1 };
 }
 
+const quit = (p) => p.evaluate(() => { const T = window.__tilebloom; if (T.shell.state.phase === 'play') { T.shell.pause(); document.querySelector('#pause-quit').click(); } T.howto.close(); T.show('home'); });
 const SCREENS = {
   home: (p) => p.evaluate(() => window.__tilebloom.show('home')),
-  journey: (p) => p.click('#tab-journey'),
-  trophies: (p) => p.click('#tab-trophies'),
   stats: (p) => p.click('#btn-stats'),
+  trophies: (p) => p.evaluate(() => window.__tilebloom.show('trophies')),
   settings: (p) => p.evaluate(() => window.__tilebloom.show('settings')),
-  boards: (p) => p.evaluate(() => window.__tilebloom.show('boards')),
-  levels: (p) => p.evaluate(() => window.__tilebloom.show('levels')),
-  game: (p) => p.evaluate(() => { window.__tilebloom.data.saved = null; window.__tilebloom.startMahjong('free', { layoutId: 'turtle' }); }),
-  hunt: (p) => p.evaluate(() => window.__tilebloom.startHunt(1)),
-  modal: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.click('#btn-reset'); },
+  intro: async (p) => { await quit(p); await p.evaluate(() => { const T = window.__tilebloom; T.startGame('spin', 1); T.howto.close(true); }); },
+  howto: (p) => p.evaluate(() => window.__tilebloom.howto.open('vine')),
+  'play-vine': async (p) => { await quit(p); await beginGame(p, 'vine', 1); },
+  'play-sum': async (p) => { await quit(p); await beginGame(p, 'sum', 120); },
+  modal: async (p) => { await quit(p); await p.evaluate(() => window.__tilebloom.show('settings')); await p.click('#btn-reset'); },
 };
 
 for (const vp of VIEWPORTS) {
@@ -89,10 +91,6 @@ for (const vp of VIEWPORTS) {
           const box = await page.locator('select[data-set=theme]').boundingBox();
           assert.ok(box.x + box.width <= vp[0], `theme select right edge ${box.x + box.width} (B1)`);
         }
-        if (id === 'hunt') { // level 1 Zen Hunt fits the width at every viewport
-          const hb = await page.locator('#hunt-svg').boundingBox();
-          assert.ok(hb.width <= vp[0] + 1, `hunt svg ${hb.width}px wide at ${vp.join('×')}`);
-        }
         if (id === 'modal') await page.locator('#m-actions .btn', { hasText: 'Cancel' }).click();
       }
       noErrors(page);
@@ -101,35 +99,12 @@ for (const vp of VIEWPORTS) {
   });
 }
 
-test('640×360: the Mahjong win sheet scrolls, so Home is reachable (B2)', async () => {
-  const page = await open([640, 360]);
-  await page.evaluate(() => { const t = window.__tilebloom; t.data.level = 20; t.startMahjong('level', { level: 20 }); });
-  await page.locator('#m-actions .btn', { hasText: 'ready' }).click();
-  // clear all but one pair in the engine, then tap the last pair like a player
-  const last = await page.evaluate(() => {
-    const { G } = window.__tilebloom, g = G.game;
-    while (g.remaining > 2) g.match(...(g.solveFirstMove(4000, 2000) || g.matches()[0]));
-    G.els.forEach((el, i) => el.classList.toggle('gone', !g.present[i]));
-    return g.matches()[0];
-  });
-  await tapTile(page, last[0]);
-  await tapTile(page, last[1]);
-  await page.waitForSelector('#modal:not(.hidden)');
-  assert.match(await page.textContent('#m-body'), /Stage 2 of .* complete/);
-  assert.match(await page.textContent('#m-body'), /Chapter complete/);
-  assert.equal(await page.locator('#modal .card').evaluate((el) => el.classList.contains('sheet')), true);
-  const home = page.locator('#m-actions .btn', { hasText: 'Home' });
-  await home.scrollIntoViewIfNeeded();
-  await home.click();
-  assert.ok(await page.isVisible('#home'));
-  noErrors(page);
-  await page.context().close();
-});
-
-test('tab bar: visible only on the four top-level screens; switches screens; bar vs rail', async () => {
+test('tab bar: two tabs, visible only on Home and Me; switches screens; bar vs rail', async () => {
   for (const [vp, rail] of [[[390, 844], false], [[844, 390], true], [[1024, 1366], true], [[768, 1024], false]]) {
     const page = await open(vp);
-    for (const [btn, screen] of [['#tab-journey', 'journey'], ['#tab-trophies', 'trophies'], ['#btn-stats', 'stats'], ['#tab-home', 'home']]) {
+    assert.equal(await page.locator('#tabbar .tab').count(), 2);
+    assert.deepEqual(await page.$$eval('#tabbar .tab-label', (els) => els.map((e) => e.textContent.trim())), ['Play', 'Me']);
+    for (const [btn, screen] of [['#btn-stats', 'stats'], ['#tab-home', 'home']]) {
       await page.click(btn);
       assert.ok(await page.isVisible(`#${screen}`), `${btn} shows #${screen}`);
       assert.ok(await page.isVisible('#tabbar'), `tab bar on ${screen}`);
@@ -144,11 +119,9 @@ test('tab bar: visible only on the four top-level screens; switches screens; bar
     if (rail) assert.ok(home.x >= box.x + box.width - 1); else assert.ok(home.y + home.height <= box.y + 1);
     for (const go of [
       () => page.click('#btn-settings'),
-      () => page.evaluate(() => window.__tilebloom.show('boards')),
-      () => page.evaluate(() => window.__tilebloom.show('levels')),
-      () => page.evaluate(() => window.__tilebloom.startMahjong('free', { layoutId: 'sprout' })),
-      () => page.evaluate(() => window.__tilebloom.startHunt(1)),
-      () => page.evaluate(() => window.__tilebloom.startGame('spin', 1)),
+      () => page.evaluate(() => window.__tilebloom.show('trophies')),
+      () => page.evaluate(() => { window.__tilebloom.startGame('spin', 1); window.__tilebloom.howto.close(true); }),
+      () => page.evaluate(() => window.__tilebloom.shell.begin()),
     ]) {
       await go();
       assert.equal(await page.isVisible('#tabbar'), false, 'no tab bar off the top-level screens');
@@ -187,7 +160,7 @@ test('theme picker: short option labels, unlock hint, swatches set the theme', a
   const page = await open([360, 640]);
   await page.click('#btn-settings');
   assert.equal((await page.textContent('select[data-set=theme] option[value=lavender]')).trim(), 'Lavender · locked');
-  assert.match(await page.textContent('#theme-hint'), /Lavender unlocks at Mahjong level 15 or player level 5/);
+  assert.match(await page.textContent('#theme-hint'), /Lavender unlocks at player level 5/);
   assert.equal(await page.locator('#theme-swatches .swatch').count(), 8);
   await page.click('#theme-swatches [data-swatch="lavender"]', { force: true }); // aria-disabled, still tappable: explains the rule
   assert.match(await page.textContent('#toast'), /Lavender unlocks/);
@@ -200,52 +173,105 @@ test('theme picker: short option labels, unlock hint, swatches set the theme', a
   await page.context().close();
 });
 
-test('Zen Hunt opens zoomed when cells would be tiny (T5); Zoom toggles back to fit', async () => {
-  const page = await open([320, 568]);
-  await page.evaluate(() => window.__tilebloom.startHunt(12));
-  const w = (await page.locator('.hex polygon').first().boundingBox()).width;
-  assert.ok(w >= 34, `level 12 cell ${w}px`);
-  assert.equal(await page.getAttribute('#h-zoom', 'aria-pressed'), 'true');
-  await page.click('#h-zoom');
-  const fit = await page.locator('#hunt-svg').boundingBox();
-  assert.ok(fit.width <= 321, 'fit view inside the viewport');
-  // level 1 stays unzoomed (cells ≥ 32 px)
-  await page.evaluate(() => window.__tilebloom.startHunt(1));
-  assert.equal(await page.getAttribute('#h-zoom', 'aria-pressed'), 'false');
-  const c1 = (await page.locator('.hex polygon').first().boundingBox()).width;
-  assert.ok(c1 >= 32, `level 1 cell ${c1}px`);
-  noErrors(page);
-  await page.context().close();
-});
-
-test('Mahjong remembers its zoom with the saved board', async () => {
-  const page = await open([320, 568]);
-  await page.evaluate(() => window.__tilebloom.startMahjong('free', { layoutId: 'turtle' }));
-  assert.ok(await page.isVisible('#g-zoom'), 'zoom offered');
-  await page.click('#g-zoom');
-  assert.equal(await page.evaluate(() => window.__tilebloom.data.saved.zoomed), true);
+test('a theme set from Settings survives a reload and a backup restore (theme-lavender)', async () => {
+  const page = await open([390, 844], { ...FRESH, xp: 900 }); // player level 5+
+  await page.click('#btn-settings');
+  await page.selectOption('select[data-set=theme]', 'lavender');
+  assert.equal(await page.evaluate(() => document.body.className), 'theme-lavender');
   await page.reload();
-  await page.waitForSelector('#btn-continue:not([hidden])');
-  await page.click('#btn-continue');
-  assert.equal(await page.evaluate(() => window.__tilebloom.G.zoomed), true);
-  assert.equal(await page.getAttribute('#g-zoom', 'aria-pressed'), 'true');
-  const tw = await page.evaluate(() => document.querySelector('.tile').getBoundingClientRect().width);
-  assert.ok(tw >= 34, `zoomed tile ${tw}px`);
+  await page.waitForSelector('#home:not(.hidden)');
+  assert.equal(await page.evaluate(() => document.body.className), 'theme-lavender');
+  await page.click('#btn-settings');
+  await page.click('#btn-export');
+  await page.waitForSelector('#backup-code', { state: 'visible' });
+  const code = await page.inputValue('#backup-code');
+  await page.click('#btn-reset');
+  await page.locator('#m-actions .btn', { hasText: 'Erase everything' }).click();
+  await page.waitForSelector('#home:not(.hidden)');
+  assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
+  await page.click('#btn-settings');
+  await page.click('#btn-import');
+  await page.fill('#import-code', code);
+  await page.click('#import-check');
+  await page.click('#import-replace');
+  await Promise.all([page.waitForEvent('load'), page.click('#import-confirm')]);
+  await page.waitForSelector('#home:not(.hidden)');
+  assert.equal(await page.evaluate(() => document.body.className), 'theme-lavender');
   noErrors(page);
   await page.context().close();
 });
 
-test('Mahjong and Zen Hunt chrome use SVG icons, no emoji', async () => {
+test('settings persist and reset clears progress', async () => {
+  const page = await open([390, 844], { ...FRESH, xp: 400, games: { spin: { level: 6, stars: { 1: 3 }, best: {}, plays: 5, top: [] } } });
+  await page.click('#btn-settings');
+  await page.uncheck('input[data-set=sound]');
+  await page.uncheck('input[data-set=adaptive]');
+  await page.reload();
+  await page.waitForSelector('#home:not(.hidden)');
+  await page.click('#btn-settings');
+  assert.equal(await page.isChecked('input[data-set=sound]'), false);
+  assert.equal(await page.isChecked('input[data-set=adaptive]'), false);
+  await page.click('#btn-reset');
+  await page.locator('#m-actions .btn', { hasText: 'Erase everything' }).click();
+  await page.waitForSelector('#home:not(.hidden)');
+  const d = await page.evaluate(() => window.__tilebloom.data);
+  assert.equal(d.xp || 0, 0);
+  assert.equal(d.games.spin.level, 1);
+  await page.click('#btn-settings');
+  assert.equal(await page.isChecked('input[data-set=sound]'), true);
+  assert.equal(await page.isChecked('input[data-set=adaptive]'), true);
+  noErrors(page);
+  await page.context().close();
+});
+
+test('back navigation (Android back button / Escape)', async () => {
   const page = await open([390, 844]);
-  const ascii = /^[\x20-\x7E]*$/;
-  await page.evaluate(() => window.__tilebloom.startMahjong('free', { layoutId: 'turtle' }));
-  const texts = await page.$$eval('#game .toolbar button, .topbar button, #home .more-row', (els) => els.map((e) => [e.id || e.className, e.textContent.trim()]));
-  for (const [id, t] of texts) assert.match(t, ascii, `${id}: "${t}"`);
-  assert.ok(await page.locator('#game .toolbar svg.ic').count() >= 3);
-  await page.evaluate(() => window.__tilebloom.startHunt(1));
-  for (const t of await page.$$eval('#hunt .toolbar button', (els) => els.map((e) => e.textContent.trim()))) assert.match(t, ascii);
+  await page.click('#btn-stats');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#home'), true);
+  await page.evaluate(() => window.__tilebloom.show('trophies'));
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#stats'), true, 'All trophies goes back to Me');
+  await page.click('#stats .to-settings');
+  assert.equal(await page.isVisible('#settings'), true);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#home'), true);
+  // an intro goes back Home; play pauses first, then the pause sheet closes
+  await page.evaluate(() => { window.__tilebloom.startGame('glow', 1); window.__tilebloom.howto.close(true); });
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#home'), true);
+  await beginGame(page, 'glow', 1);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#pause'), true);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#pause'), false);
+  noErrors(page);
+  await page.context().close();
+});
+
+test('chrome uses SVG icons, no emoji: Home, Me, intro, play, results, how-to', async () => {
+  const page = await open([390, 844]);
+  const ascii = /^[\x20-\x7E·’…✓★☆×÷−]*$/;
+  const check = async (where, sel) => {
+    const texts = await page.$$eval(sel, (els) => els.filter((e) => e.getClientRects().length).map((e) => [e.id || e.className, e.textContent.replace(/\s+/g, ' ').trim()]));
+    assert.ok(texts.length, `${where}: buttons found`);
+    for (const [id, t] of texts) assert.match(t, ascii, `${where} ${id}: "${t}"`);
+  };
+  await check('home', '#home button, #tabbar button');
+  assert.ok(await page.locator('#home svg.ic, #home .ic-slot svg').count() >= 3);
+  await page.click('#btn-stats');
+  await check('me', '#stats button');
+  await page.evaluate(() => { window.__tilebloom.startGame('spin', 1); window.__tilebloom.howto.close(true); });
+  await check('intro', '#intro button');
+  await page.evaluate(() => window.__tilebloom.shell.begin());
+  await check('play', '#play .hud button');
+  await page.evaluate(() => window.__tilebloom.howto.open('spin'));
+  await check('how-to', '#howto button');
+  await page.evaluate(() => window.__tilebloom.howto.close());
+  await passSpin(page, 1);
+  await check('results', '#results button');
   // toast sits at the top on play screens (H15)
-  await page.evaluate(() => { const t = document.querySelector('#toast'); t.textContent = 'x'; t.classList.add('show'); });
+  await page.evaluate(() => { window.__tilebloom.show('play'); const t = document.querySelector('#toast'); t.textContent = 'x'; t.classList.add('show'); });
   const tb = await page.locator('#toast').boundingBox();
   assert.ok(tb.y < 200, `toast at y ${tb.y}`);
   noErrors(page);
