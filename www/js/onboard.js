@@ -59,7 +59,7 @@ function bind() {
     const wasTour = tour;
     close();
     if (!wasTour) finish();
-    if (env.startPractice) env.startPractice('spin', { warm: true });
+    if (env.startPractice) env.startPractice('spin', { warm: !wasTour }); // a replay is a plain practice round: no XP
   };
   document.addEventListener('keydown', (e) => {
     if (!isOpen) return;

@@ -256,6 +256,7 @@ export default {
   practice,
   build,
   buildDaily,
+  shareRows,
   mount,
 };
 
