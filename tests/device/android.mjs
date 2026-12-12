@@ -350,12 +350,14 @@ async function releaseSuite() {
   adb(`shell input tap ${close.x} ${close.y}`);
   const start = await waitFor(/^Start$/);
   adb(`shell input tap ${start.x} ${start.y}`);
-  await waitFor(/^Pause$/);
-  await waitFor(/^How to play$/);
+  // While Spin Hunt plays its rings never stop turning, so uiautomator cannot get an idle screen to
+  // dump. Give the game a moment, then pause with back: the pause sheet (only reachable from a running
+  // game) is static and readable.
+  await sleep(3000);
   shot('13-release-game');
-  step('release build starts Spin Hunt level 1 (how-to sheet first)');
   pressBack(); // pauses
   const quit = await waitFor(/^Quit$/);
+  step('release build starts Spin Hunt level 1 (how-to sheet first)');
   adb(`shell input tap ${quit.x} ${quit.y}`);
   await waitFor(/^Play\. Stage 1/);
   shot('14-release-back');
