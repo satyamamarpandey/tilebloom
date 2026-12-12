@@ -1,1 +1,1 @@
-Tilebloom 3.2: a simpler Home screen. The brain games are now called Mind Trail: three short games make a stage, and when you finish one you can go straight on to the next, as many as you like. Your first stage each day keeps your streak going. Quests, your level and the weekly goal now live in the Progress tab.
+Four new games: Word Vine, Letter Drift, Stepping Stones and Twin Turn. Each early Mind Trail stage now unlocks a new game. Levels start a little harder and pick up faster; if a level beats you twice, the next try gives extra time.

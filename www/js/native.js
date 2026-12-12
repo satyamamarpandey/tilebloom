@@ -2,7 +2,7 @@
 // WP5 fills the function bodies. Every call resolves to a safe default on the web and when a
 // plugin is missing. No bundler: plugins are reached by their registered JS name
 // ('InAppReview', 'LocalNotifications', 'Share'), as the app already does for 'App' / 'Haptics'.
-export const APP_VERSION = '3.2.0';
+export const APP_VERSION = '3.3.0';
 export const APP_STORE_ID = ''; // iOS review link stays hidden until set (F19)
 export const PACKAGE_ID = 'com.tilebloom.mahjong';
 export const MARKET_URL = `market://details?id=${PACKAGE_ID}`;

@@ -28,9 +28,11 @@ test('no forbidden claims in README, store text, index.html or the app code', ()
   assert.deepEqual(hits, []);
 });
 
-test('README and store text state "3,300 levels in 330 stages"', () => {
-  for (const f of ['README.md', 'PLAY_STORE.md', `${META}/full_description.txt`]) assert.match(read(f), /3,300 levels in 330 stages/, f);
-  assert.match(read(`${META}/short_description.txt`), /3,300 levels/);
+test('README and store text state "4,100 levels in 410 stages"', () => {
+  for (const f of ['README.md', 'PLAY_STORE.md', `${META}/full_description.txt`]) assert.match(read(f), /4,100 levels in 410 stages/, f);
+  assert.match(read(`${META}/short_description.txt`), /4,100 levels/);
+  // no other publisher's trademark in the listing or the app (DESIGN-v3.3 §7)
+  for (const f of FILES) assert.doesNotMatch(read(f), /wordle/i, f);
 });
 
 test('Play Store text limits: title ≤ 30, short ≤ 80, full ≤ 4,000, release notes ≤ 500', () => {

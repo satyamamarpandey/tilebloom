@@ -1,10 +1,11 @@
 # Tilebloom: Focus Games & Mahjong
 
-Daily focus training for **Android, iOS and the web**: six short, original mind games played as
-**Mind Trail** stages, plus a full mahjong solitaire adventure. **3,300 levels in 330 stages** across 8 game
+Daily focus training for **Android, iOS and the web**: ten short, original mind and word games played as
+**Mind Trail** stages, plus a full mahjong solitaire adventure. **4,100 levels in 410 stages** across 12 game
 modes, then endless play. Calm, offline, ad-free. Design specs: [docs/DESIGN-v3.md](docs/DESIGN-v3.md)
 (look, campaigns, product layer; audit in [docs/AUDIT-v3.md](docs/AUDIT-v3.md)) and
-[docs/DESIGN-v3.2.md](docs/DESIGN-v3.2.md) (simple Home, Mind Trail), building on
+[docs/DESIGN-v3.2.md](docs/DESIGN-v3.2.md) (simple Home, Mind Trail) and
+[docs/DESIGN-v3.3.md](docs/DESIGN-v3.3.md) (four new games, stage-reward unlocks), building on
 [docs/DESIGN-v2.md](docs/DESIGN-v2.md) (game rules, curve, stars, XP, Focus Score).
 
 ## Focus games
@@ -13,9 +14,13 @@ modes, then endless play. Calm, offline, ad-free. Design specs: [docs/DESIGN-v3.
 |---|---|---|
 | Spin Hunt | Attention | Tap 1, 2, 3 ... in order on a spinning board before the clock runs out. Rings counter-rotate, digits tumble, decoys appear, the board sways and flips as levels rise. |
 | Glow Grid | Memory | Tiles light up; tap every one once they go dark. The grid turns and flickers later on. |
+| Word Vine | Words | Find the hidden word from a small tray of letters before the clock runs out; leaf marks show rooted, loose and bare letters. Real-word guesses from level 10. |
 | Sum Sprint | Speed | Mental arithmetic against a per-question timer, six tiers of problems. |
 | Ink Clash | Flexibility | Tap the ink colour or the word, as the rule card says; the rule switches. Colour-blind-safe palette. |
+| Letter Drift | Words | Tap floating letters in order to make a word; any real word from those letters counts. A decoy letter joins later. |
+| Stepping Stones | Memory | Stones light up one by one; tap the path back. Later: walk it back in reverse, ripples, drifting stones. |
 | Odd Bloom | Attention | Find the one glyph that differs, in growing grids with visual noise. |
+| Twin Turn | Logic | One of four shapes is the one on top, only turned; the others are mirror images or changed. |
 | Next Up | Logic | Fill the gap in a number sequence (every puzzle is checked to have one answer). |
 
 - **A 200-level campaign per game** (20 named stages of 10, each ending in a boss), then endless
@@ -24,18 +29,18 @@ modes, then endless play. Calm, offline, ad-free. Design specs: [docs/DESIGN-v3.
 - **Mind Trail:** short brain games, three per stage (about 4 minutes), weakest skill first. Finish a
   stage and go straight on to the next; the first stage of each day is your daily goal and grows the streak.
 - **Hooks without nagging:** streaks with rain checks, 1-3 stars per level, XP and player levels with
-  ranks, unlocks (games and themes) at every early level, a Focus Score across five skills that only
-  rises, personal records, three daily quests, a weekly goal and 37 trophies. No ads, no purchases,
+  ranks, a new game for each early Mind Trail stage (1, 2, 3, 5, 7, 9, 12) and themes by player level, a Focus
+  Score across six skills that only rises, personal records, three daily quests, a weekly goal and 40 trophies. No ads, no purchases,
   no loot boxes; the only notification is an opt-in daily reminder.
 
 ## Campaigns
 
 | Campaign | Levels | Stages | About |
 |---|---|---|---|
-| Six focus games | 6 × 200 | 6 × 20 | 3 to 5 h each, about 24 h in total |
+| Ten brain games | 10 × 200 | 10 × 20 | 3 to 5 h each, about 43 h in total |
 | Mahjong Solitaire | 2,000 | 200 (100 chapters, 5 Journeys) | about 320 h |
 | Zen Hunt | 100 | 10 | about 12 h |
-| **Total** | **3,300** | **330** | about 360 h, then endless |
+| **Total** | **4,100** | **410** | about 390 h, then endless |
 
 The Journey tab shows progress and an honest estimate of the time left (planning numbers from
 `node tools/time-estimate.mjs`, not a deadline).

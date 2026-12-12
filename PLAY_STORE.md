@@ -101,8 +101,9 @@ but you'll answer extra questions.
 - App name: `title.txt` · Short description: `short_description.txt` · Full description: `full_description.txt`
 - App icon: `images/icon.png` (512×512) · Feature graphic: `images/featureGraphic.png` (1024×500)
 - Phone screenshots: `images/phoneScreenshots/1–8.png` · Tablet: `images/tenInchScreenshots/1–8.png` (regenerate with `node tools/store-assets.mjs`)
-- Category: **Games → Puzzle** · Tags: brain games, focus, memory, puzzle, mahjong
-- Headline numbers: **3,300 levels in 330 stages** (1,200 focus levels in 120 stages, 2,000 Mahjong boards in 100 chapters, 100 Zen Hunts), then endless play. Present play time as information, never as a deadline.
+- Category: **Games → Puzzle** · Tags: brain games, focus, memory, word games, puzzle, mahjong
+- Headline numbers: **4,100 levels in 410 stages** (2,000 brain-game levels in 200 stages across ten games, 2,000 Mahjong boards in 100 chapters, 100 Zen Hunts), then endless play. Never use the name of another publisher's word game in the listing, keywords or screenshots.
+- Credits: the word games use SCOWL (Kevin Atkinson, permissive notice in `www/licenses.html`) and `cuss` (MIT) as a build-time filter; nothing is sent anywhere, so Data safety is unchanged. Present play time as information, never as a deadline.
 - Copy rules: describe it as focus *training* and *practice*, with no claims about effects outside the game and no health claims (Play policy on misleading claims). The word list is in `docs/DESIGN-v2.md` §1 and `tests/copy.test.js` checks the store text and the app. The app says "Tilebloom is for practice and fun. It is not a medical product."
 - Contact email: yours (required)
 

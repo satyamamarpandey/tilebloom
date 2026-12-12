@@ -1,21 +1,28 @@
-Tilebloom is daily focus training that feels like play. Short games for attention, memory and quick thinking, plus a full Mahjong Solitaire adventure. 3,300 levels in 330 stages across 8 game modes, then endless play. Calm, offline and ad-free.
+Tilebloom is daily focus training that feels like play. Short games for attention, memory, words and quick thinking, plus a full Mahjong Solitaire adventure. 4,100 levels in 410 stages across 12 game modes, then endless play. Calm, offline and ad-free.
 
 ★ MIND TRAIL
-Short brain games, three per stage, about four minutes. The first one practises the skill you've played least. Finish a stage and go straight on to the next. Your first stage each day grows your streak and fills this week's goal.
+Short brain games, three per stage, about four minutes. The first one practises the skill you've played least. Each early stage unlocks a new game. Finish a stage and go straight on to the next. Your first stage each day grows your streak and fills this week's goal.
 
-★ SIX ORIGINAL FOCUS GAMES
+★ TEN ORIGINAL BRAIN GAMES
 • Spin Hunt: find the numbers 1, 2, 3… in order while the board spins.
 • Glow Grid: tiles light up for a moment. Remember them and tap every one.
+• Word Vine: find the hidden word from a handful of letters before the clock runs out.
 • Sum Sprint: quick mental arithmetic against the clock.
 • Ink Clash: tap the ink colour, or what the word says. The rule can switch mid-game.
+• Letter Drift: untangle floating letters into a word.
+• Stepping Stones: remember the path.
 • Odd Bloom: every bloom matches except one. Spot it fast.
+• Twin Turn: spot the same shape, turned.
 • Next Up: work out the rule behind a number sequence and fill the gap.
 
+★ NEW WORD GAMES
+Word Vine: find the hidden word from a handful of letters before the clock runs out. Letter Drift: untangle floating letters into a word. Both work fully offline.
+
 ★ A JOURNEY YOU CAN SEE
-3,300 levels in 330 stages: a 200-level campaign for each focus game, 2,000 Mahjong boards in 100 chapters and 100 Zen Hunts. Every stage of 10 levels ends in a boss. Follow your progress on path maps and the Journey screen, then keep going in endless mode.
+4,100 levels in 410 stages: a 200-level campaign for each of ten brain games, 2,000 Mahjong boards in 100 chapters and 100 Zen Hunts. Every stage of 10 levels ends in a boss. Follow your progress on path maps and the Journey screen, then keep going in endless mode.
 
 ★ SMALL GOALS EVERY DAY
-Three daily quests, a weekly goal and 37 trophies to collect. Stars, XP, player levels and new themes along the way. Nothing to buy, no loot boxes, and nothing is ever taken away.
+Three daily quests, a weekly goal and 40 trophies to collect. Stars, XP, player levels and new themes along the way. Nothing to buy, no loot boxes, and nothing is ever taken away.
 
 ★ MAHJONG SOLITAIRE: 2,000 BOARDS
 100 chapters with boss levels, 22 hand-crafted boards plus generated ones, smart hints, unlimited undo and a daily board. Every deal can be cleared.
@@ -24,7 +31,7 @@ Three daily quests, a weekly goal and 37 trophies to collect. Stars, XP, player 
 No timer, no pressure: find the numbers in order inside beautiful shapes and watch them bloom.
 
 ★ TRACK YOUR FOCUS
-A Focus Score across five skills (Attention, Memory, Speed, Flexibility and Logic), personal records, a streak calendar and rain checks that protect your streak on a missed day.
+A Focus Score across six skills (Attention, Memory, Speed, Flexibility, Logic and Words), personal records, a streak calendar and rain checks that protect your streak on a missed day.
 
 ★ BUILT FOR EVERY SCREEN AND EVERY PLAYER
 • Phone and tablet layouts, in portrait or landscape
