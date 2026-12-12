@@ -5,7 +5,7 @@ order to do it in.
 
 | Item | Where |
 |---|---|
-| Package name | `com.tilebloom.mahjong` (permanent once published) |
+| Package name | `com.thinkbloom.braingames` (permanent once published; changed from `com.tilebloom.mahjong` in 4.0.0, before the first release) |
 | Target SDK | 37 (Play requires 36+ from 31 Aug 2026) · min SDK 26 (Android 8) |
 | Signed bundle (AAB) | built by the **Release** workflow, or signed by hand (below) |
 | Store text | `fastlane/metadata/android/en-US/*.txt` |
@@ -38,7 +38,7 @@ Every run gets a higher `versionCode` automatically, which Play requires.
 
 ```bash
 jarsigner -keystore tilebloom-upload.jks -signedjar tilebloom-signed.aab \
-  tilebloom-release-UNSIGNED.aab upload
+  thinkbloom-release-UNSIGNED.aab upload
 jarsigner -verify tilebloom-signed.aab
 ```
 

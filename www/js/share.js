@@ -1,6 +1,6 @@
 // Share texts. DESIGN-v3 §8.3. Owner: WP5. Pure module (no window/document at top level).
 // No reward for sharing, no counter, no badge: sharing stays a free choice.
-export const LISTING_URL = 'https://play.google.com/store/apps/details?id=com.tilebloom.mahjong';
+export const LISTING_URL = 'https://play.google.com/store/apps/details?id=com.thinkbloom.braingames';
 
 const GAME_NAMES = {
   spin: 'Spin Hunt', glow: 'Glow Grid', sum: 'Sum Sprint', ink: 'Ink Clash', odd: 'Odd Bloom',

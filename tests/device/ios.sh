@@ -18,7 +18,7 @@ echo "Simulator: $UDID"
 xcrun simctl boot "$UDID" || true
 xcrun simctl bootstatus "$UDID" -b
 xcrun simctl install "$UDID" "$APP"
-xcrun simctl launch "$UDID" com.tilebloom.mahjong
+xcrun simctl launch "$UDID" com.thinkbloom.braingames
 sleep 20
 xcrun simctl io "$UDID" screenshot "$OUT/ios-home.png"
 # simulator apps run as ordinary macOS processes

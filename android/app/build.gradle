@@ -17,10 +17,10 @@ def signingValue = { String env, String prop -> System.getenv(env) ?: keystorePr
 def releaseStoreFile = signingValue('TILEBLOOM_KEYSTORE_FILE', 'storeFile')
 
 android {
-    namespace = "com.tilebloom.mahjong"
+    namespace = "com.thinkbloom.braingames"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.tilebloom.mahjong"
+        applicationId "com.thinkbloom.braingames"
         minSdkVersion rootProject.ext.minSdkVersion
         // CI passes an increasing build number; Play rejects reused versionCodes.
         versionCode((System.getenv('VERSION_CODE') ?: '1') as int)

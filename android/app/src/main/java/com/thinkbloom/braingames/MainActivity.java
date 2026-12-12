@@ -1,4 +1,4 @@
-package com.tilebloom.mahjong;
+package com.thinkbloom.braingames;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

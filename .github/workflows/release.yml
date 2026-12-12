@@ -70,8 +70,8 @@ jobs:
         run: |
           mkdir dist
           V="${VERSION_NAME#v}"
-          cp android/app/build/outputs/bundle/release/app-release.aab "dist/tilebloom-$V-$VERSION_CODE.aab"
-          cp android/app/build/outputs/apk/release/app-release.apk "dist/tilebloom-$V-$VERSION_CODE.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "dist/thinkbloom-$V-$VERSION_CODE.aab"
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/thinkbloom-$V-$VERSION_CODE.apk"
           cp android/app/build/outputs/mapping/release/mapping.txt dist/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         with: { name: play-store-release, path: dist/ }
@@ -93,7 +93,7 @@ jobs:
         if: ${{ env.SKIP_PLAY != '1' && (github.event.inputs.track || 'internal') != 'none' }}
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: com.tilebloom.mahjong
+          packageName: com.thinkbloom.braingames
           releaseFiles: dist/*.aab
           releaseName: ${{ env.VERSION_NAME }} (${{ env.VERSION_CODE }})
           track: ${{ github.event.inputs.track || 'internal' }}

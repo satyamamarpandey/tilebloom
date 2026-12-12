@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resultText, LISTING_URL } from '../www/js/share.js';
 
-const URL = 'https://play.google.com/store/apps/details?id=com.tilebloom.mahjong';
+const URL = 'https://play.google.com/store/apps/details?id=com.thinkbloom.braingames';
 
 test('listing URL', () => { assert.equal(LISTING_URL, URL); });
 

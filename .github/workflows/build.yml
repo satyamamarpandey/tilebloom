@@ -53,19 +53,19 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
             export TILEBLOOM_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"
             ./gradlew bundleRelease assembleRelease --no-daemon
-            cp app/build/outputs/bundle/release/app-release.aab ../dist/tilebloom-release.aab
+            cp app/build/outputs/bundle/release/app-release.aab ../dist/thinkbloom-release.aab
           else
             # No upload key in this repo's secrets: build the AAB unsigned (sign it
             # yourself before uploading), and sign the test APK with a throwaway key.
             ./gradlew bundleRelease --no-daemon
-            cp app/build/outputs/bundle/release/app-release.aab ../dist/tilebloom-release-UNSIGNED.aab
+            cp app/build/outputs/bundle/release/app-release.aab ../dist/thinkbloom-release-UNSIGNED.aab
             keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storetype PKCS12 -alias test -keyalg RSA -keysize 2048 \
               -validity 30 -storepass testtest -keypass testtest -dname "CN=Tilebloom CI test key" 2>/dev/null
             TILEBLOOM_KEYSTORE_FILE="$RUNNER_TEMP/test.jks" TILEBLOOM_KEYSTORE_PASSWORD=testtest \
               TILEBLOOM_KEY_ALIAS=test TILEBLOOM_KEY_PASSWORD=testtest ./gradlew assembleRelease --no-daemon
           fi
-          cp app/build/outputs/apk/release/app-release.apk ../dist/tilebloom-release.apk
-          cp app/build/outputs/apk/debug/app-debug.apk ../dist/tilebloom-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk ../dist/thinkbloom-release.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../dist/thinkbloom-debug.apk
           cp app/build/outputs/mapping/release/mapping.txt ../dist/ 2>/dev/null || true
           ls -la ../dist
       - uses: actions/upload-artifact@v4
@@ -100,8 +100,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu guest -feature -Vulkan -noaudio -no-boot-anim -camera-back none
           script: |
-            bash tests/device/run-ci.sh debug dist/tilebloom-debug.apk
-            bash tests/device/run-ci.sh release dist/tilebloom-release.apk
+            bash tests/device/run-ci.sh debug dist/thinkbloom-debug.apk
+            bash tests/device/run-ci.sh release dist/thinkbloom-release.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:

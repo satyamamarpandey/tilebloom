@@ -4,7 +4,7 @@
 // ('InAppReview', 'LocalNotifications', 'Share'), as the app already does for 'App' / 'Haptics'.
 export const APP_VERSION = '3.3.0';
 export const APP_STORE_ID = ''; // iOS review link stays hidden until set (F19)
-export const PACKAGE_ID = 'com.tilebloom.mahjong';
+export const PACKAGE_ID = 'com.thinkbloom.braingames';
 export const MARKET_URL = `market://details?id=${PACKAGE_ID}`;
 export const LISTING_URL = `https://play.google.com/store/apps/details?id=${PACKAGE_ID}`;
 

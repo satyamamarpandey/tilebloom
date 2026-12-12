@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
 const [mode, apk] = process.argv.slice(2);
-const PKG = 'com.tilebloom.mahjong';
+const PKG = 'com.thinkbloom.braingames';
 const OUT = process.env.DEVICE_OUT || 'device-results';
 fs.mkdirSync(OUT, { recursive: true });
 const adb = (c) => execSync(`adb ${c}`, { encoding: 'utf8', maxBuffer: 64 << 20, timeout: 60000 });
