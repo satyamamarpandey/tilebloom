@@ -46,14 +46,14 @@ const watchErrors = (page) => {
 const seedScript = (s) => { if (!localStorage.getItem('tilebloom.v1')) localStorage.setItem('tilebloom.v1', JSON.stringify(s)); };
 
 // Open the app, failing the test on any page error.
-//   default: the seed { tutorialDone: true } (v2 behaviour: no onboarding, no what's-new card)
+//   default: the seed FRESH (no welcome sheet, warm-up done, no what's-new card)
 //   { tutorialDone: false } or { fresh: true }: empty storage (shows the v3 onboarding; §10 item 3)
 //   { seed }: any save object
 export async function open(browser, url, device = 'Pixel 7', { tutorialDone = true, fresh = false, seed = null } = {}) {
   const ctx = await browser.newContext({ ...DEVICES[device], ...(BROWSER === 'chromium' ? {} : { isMobile: undefined }) });
   const page = await ctx.newPage();
   watchErrors(page);
-  const s = fresh ? null : seed || (tutorialDone ? { tutorialDone: true } : null);
+  const s = fresh ? null : seed || (tutorialDone ? FRESH : null);
   if (s) await page.addInitScript(seedScript, s);
   await page.goto(url);
   await page.waitForSelector('#home:not(.hidden)');
@@ -75,7 +75,8 @@ export async function openAt(browser, url, [width, height], seed = FRESH, { text
 
 // ---------------------------------------------------------------- sample saves
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-export const FRESH = { tutorialDone: true };
+// a new player past the welcome sheet and warm-up (Play starts stage 1)
+export const FRESH = { tutorialDone: true, v3: { warm: true, coached: true } };
 // A player a few weeks in: player level 13, 23-day streak, games at levels 15–41, Mahjong 37
 // (the audit's "veteran" save; tools/store-assets.mjs uses it too). v3: false = an update from v2.
 export function veteranSave({ v3 = true } = {}) {

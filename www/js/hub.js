@@ -347,7 +347,11 @@ export function init(e) {
   streak.tabIndex = 0;
   streak.onclick = toStats;
   streak.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toStats(); } };
-  $('#btn-workout').onclick = () => env.startWorkout();
+  // state A (a new player who skipped nothing yet): Play starts the 20-second warm-up (§3.2, §4.5)
+  $('#btn-workout').onclick = () => {
+    if (heroCopy(env.data).state === 'A' && env.startPractice) env.startPractice('spin', { warm: true });
+    else env.startWorkout();
+  };
   $('#btn-word').onclick = () => env.openDaily && env.openDaily();
   $('#game-grid').addEventListener('click', (ev) => {
     const c = ev.target.closest('.gcard[data-game]');
