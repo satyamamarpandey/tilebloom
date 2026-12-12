@@ -56,3 +56,9 @@
 body.reduce-motion .glow-cell { transition: none; animation: none !important; }
 body.reduce-motion .glow-grid { transition: none; }
 @media (prefers-reduced-motion: reduce) { .glow-cell { transition: none; animation: none !important; } }
+
+/* 4.0 (DESIGN-v4 §6.4): ring tiles (do not tap) differ by shape: an outline with a centre dot */
+.glow-cell.glow-ring { background: transparent; box-shadow: inset 0 0 0 3px var(--ink, #fff); }
+.glow-cell.glow-ring::after { content: ''; width: 22%; height: 22%; border-radius: 50%; background: var(--ink, #fff); }
+.glow-badge.glow-mirror-badge { top: auto; bottom: -12px; transform: translate(-50%, 100%); width: 48px; height: 48px; }
+.glow-badge.glow-mirror-badge .ic { width: 28px; height: 28px; }

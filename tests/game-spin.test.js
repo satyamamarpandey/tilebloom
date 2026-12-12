@@ -1,7 +1,12 @@
+// Spin Hunt (DESIGN-v4 §6.2): level 1 plays like the old level 15 (b = e + 14), twists keyed on the
+// effective level keep adding difficulty to 200.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import spin, { build, positions, ringAngles, FEATURES, featureLevel, SLOT_COUNT } from '../www/js/games/spin.js';
-import { curve, trend, timeScale, firstLevelWith } from '../www/js/progress.js';
+import spin, {
+  build, practice, positions, ringAngles, swapEvent, blinkSet, FEATURES, TWISTS, OFFSET, SLOT_COUNT,
+  targetCount, ghostCount, omegaFor, timeLimit,
+} from '../www/js/games/spin.js';
+import { curve, trend, timeScale } from '../www/js/progress.js';
 
 const LEVELS = [1, 2, 5, 10, 17, 50, 100, 250, 1000];
 
@@ -9,71 +14,82 @@ test('module shape', () => {
   assert.equal(spin.id, 'spin');
   assert.equal(spin.name, 'Spin Hunt');
   assert.equal(spin.skill, 'attention');
-  assert.equal(typeof spin.build, 'function');
-  assert.equal(typeof spin.mount, 'function');
+  for (const k of ['build', 'mount', 'practice']) assert.equal(typeof spin[k], 'function', k);
+  assert.equal(spin.ease, undefined);
+  assert.ok(spin.help.steps.length >= 1 && spin.help.steps.length <= 3);
 });
 
 test('build is deterministic and JSON round-trips', () => {
   for (const n of LEVELS) {
-    const s = build(n);
-    assert.deepEqual(s, build(n), `level ${n}`);
-    assert.deepEqual(JSON.parse(JSON.stringify(s)), s, `level ${n} JSON`);
-    assert.equal(s.id, 'spin');
-    assert.equal(s.level, n);
+    for (const sh of [-8, 0, 6]) {
+      const s = build(n, sh);
+      assert.deepEqual(s, build(n, sh), `level ${n}/${sh}`);
+      assert.deepEqual(JSON.parse(JSON.stringify(s)), s, `level ${n} JSON`);
+      assert.equal(s.id, 'spin');
+      assert.equal(s.level, n);
+    }
   }
 });
 
-test('parameters follow the §3.2 formulas', () => {
+test('the §6.2 table (levels 1, 10, 25, 50, 100, 200)', () => {
+  const row = (n) => { const s = build(n); return [s.N, s.ghosts, +(360 / s.omega).toFixed(1), Math.round(s.limit * 10) / 10]; };
+  assert.deepEqual(row(1), [13, 0, 12.2, 33.9]);
+  assert.deepEqual(row(10), [17, 1, 11, 41.3]);
+  assert.deepEqual(row(25), [18, 3, 9.7, 40.9]);
+  assert.deepEqual(row(50), [24, 7, 8.7, 49.6]);
+  assert.deepEqual(row(100), [27, 10, 7.3, 49.3]);
+  assert.deepEqual(row(200), [28, 9, 6, 42.5]);
+  // seconds per number fall from 2.6 to 1.5
+  assert.ok(Math.abs(build(1).limit / 13 - 2.61) < 0.01);
+  assert.ok(Math.abs(build(200).limit / 28 - 1.52) < 0.01);
+  assert.deepEqual(build(1).feats, ['counter', 'colors', 'tumble']);
+  for (const k of ['swap', 'blink', 'flip', 'ghosts', 'sway', 'speeds']) assert.ok(build(200).feats.includes(k), k);
+  for (let n = 1; n <= 200; n++) for (const k of build(n).feats) assert.ok(spin.feats[k], `${n}: ${k} has a line`);
+});
+
+test('parameters follow the §6.2 formulas on b = e + 14', () => {
+  assert.equal(OFFSET, 14);
   for (let n = 1; n <= 300; n++) {
-    const s = build(n), d = curve(n), t = trend(n);
-    const N0 = Math.round(6 + 19 * d);
-    assert.equal(s.N, n % 10 === 0 ? Math.min(25, N0 + 2) : N0, `N at ${n}`);
-    assert.ok(Math.abs(s.omega - (18 + 30 * d)) < 1e-3);
-    assert.ok(Math.abs(s.limit - (3 + s.N * (2.8 - 1.1 * d)) * timeScale(n)) < 1e-2);
-    assert.equal(s.ghosts, t < 0.45 ? 0 : Math.round((t - 0.45) * 20));
-    assert.equal(s.dir, n % 2 ? 1 : -1);
+    const s = build(n), b = n + OFFSET, d = curve(b), t = trend(b);
+    assert.equal(s.N, targetCount(d, n % 10 === 0, n), `N at ${n}`);
+    assert.ok(s.N <= 28);
+    assert.ok(Math.abs(s.omega - omegaFor(d, n)) < 1e-3, `omega ${n}`);
+    assert.ok(Math.abs(s.limit - timeLimit(s.N, d, timeScale(b), n)) < 1e-2, `limit ${n}`);
+    if (s.ghosts) assert.equal(s.ghosts, ghostCount(t, n, s.N));
+    assert.ok(s.N + s.ghosts <= SLOT_COUNT, `N + G <= 37 at ${n}`);
   }
-  assert.equal(build(1).N, 9); // 3.3.0 curve: was 7 numbers in 22 s
-  assert.equal(Math.round(build(1).limit), 27);
 });
 
-test('spin validity: slots, numbers, ghosts, limit', () => {
-  const levels = [...LEVELS, ...Array.from({ length: 200 }, (_, i) => i + 1)];
-  for (const n of levels) {
+test('spin validity: slots, numbers, ghosts, order', () => {
+  for (let n = 1; n <= 220; n++) {
     const s = build(n);
     const slots = s.tokens.map((t) => t.slot);
     assert.equal(new Set(slots).size, slots.length, `unique slots ${n}`);
     assert.ok(slots.every((x) => Number.isInteger(x) && x >= 0 && x < SLOT_COUNT));
     const real = s.tokens.filter((t) => !t.ghost).map((t) => t.n).sort((a, b) => a - b);
-    assert.deepEqual(real, Array.from({ length: s.N }, (_, i) => i + 1), `real 1..N at ${n}`);
+    const want = Array.from({ length: s.N }, (_, i) => (i + 1) * s.m);
+    assert.deepEqual(real, want, `real numbers at ${n}`);
+    // the order the player must tap: up, down, or the times table
+    assert.deepEqual(s.order, s.f.down ? want.slice().reverse() : want, `order at ${n}`);
+    assert.equal(s.f.down, n >= TWISTS.down && n % 5 === 3, `down at ${n}`);
+    assert.equal(s.m > 1, n >= TWISTS.step && n % 5 === 1, `step at ${n}`);
+    if (s.m > 1) assert.ok([2, 3, 5].includes(s.m));
     const ghosts = s.tokens.filter((t) => t.ghost);
     assert.equal(ghosts.length, s.ghosts);
-    assert.ok(ghosts.every((g) => g.n >= 1 && g.n <= s.N));
-    assert.ok(s.N + s.ghosts <= 37 && s.N + s.ghosts <= 34);
-    assert.ok(s.limit > 0);
+    assert.ok(ghosts.every((g) => want.includes(g.n)));
   }
+  assert.ok(build(33).f.down && build(33).order[0] === build(33).N);
+  assert.ok(build(81).m > 1);
 });
 
-test('no two tokens closer than 27 units, for every feature combination', () => {
-  // one representative level per distinct feature set, plus the late game
-  const seen = new Map();
-  for (let n = 1; n <= 1000; n++) {
-    const key = JSON.stringify(build(n).f);
-    if (!seen.has(key)) seen.set(key, []);
-    if (seen.get(key).length < 3) seen.get(key).push(n);
-  }
-  assert.equal(seen.size, FEATURES.length + 1, 'features switch on one at a time');
-  const levels = [...[...seen.values()].flat(), 250, 999, 1000];
-  for (const n of levels) {
+test('no two tokens closer than 27 units, at any time, reduced motion or not', () => {
+  for (const n of [1, 12, 24, 51, 60, 110, 150, 200, 1000]) {
     const s = build(n);
     for (const rm of [false, true]) {
       for (const T of [0, 3.7, 12.1]) {
         const p = positions(s, T, rm);
         for (let i = 0; i < p.length; i++) {
-          for (let j = i + 1; j < p.length; j++) {
-            const d = Math.hypot(p[i].x - p[j].x, p[i].y - p[j].y);
-            assert.ok(d >= 27 - 1e-9, `level ${n} T ${T} rm ${rm}: ${d}`);
-          }
+          for (let j = i + 1; j < p.length; j++) assert.ok(Math.hypot(p[i].x - p[j].x, p[i].y - p[j].y) >= 27 - 1e-9, `level ${n} T ${T}`);
           assert.ok(Math.hypot(p[i].x, p[i].y) + 11.5 <= 96 + 1e-9, 'inside the disc');
         }
       }
@@ -81,67 +97,65 @@ test('no two tokens closer than 27 units, for every feature combination', () => 
   }
 });
 
-test('motion model: centre fixed, continuous turn, sway, flip', () => {
+test('motion model: centre fixed, continuous turn', () => {
   const s = build(1);
   assert.equal(ringAngles(s, 5)[0], 0);
-  // ring 1 at T=1 moved by omega degrees clockwise on odd levels
   const a0 = ringAngles(s, 0), a1 = ringAngles(s, 1);
   assert.ok(Math.abs(a1[1] - a0[1] - s.omega) < 1e-9);
-  const even = build(2);
-  assert.ok(ringAngles(even, 1)[1] < ringAngles(even, 0)[1]);
-  // counter-rotation from level 14
-  const c = build(featureLevel('counter'));
-  const dc = ringAngles(c, 1).map((v, k) => v - ringAngles(c, 0)[k]);
-  assert.ok(Math.sign(dc[2]) === -Math.sign(dc[1]) && Math.sign(dc[3]) === Math.sign(dc[1]));
-  // the rings never rest: every 0.25 s the angle has moved by omega / 4, reduced motion or not
-  for (let T0 = 0; T0 < 12; T0 += 0.25) {
-    assert.ok(Math.abs(ringAngles(s, T0 + 0.25)[1] - ringAngles(s, T0)[1] - s.omega / 4) < 1e-9, `T ${T0}`);
-  }
-  // reduced motion changes no token position outside a flip
+  // counter-rotation is on from level 1
+  const dc = ringAngles(s, 1).map((v, k) => v - ringAngles(s, 0)[k]);
+  assert.ok(Math.sign(dc[2]) === -Math.sign(dc[1]));
+  for (let T0 = 0; T0 < 12; T0 += 0.25) assert.ok(Math.abs(ringAngles(s, T0 + 0.25)[1] - ringAngles(s, T0)[1] - s.omega / 4) < 1e-9);
   for (const T0 of [0.7, 3.65, 10]) assert.deepEqual(positions(s, T0, true), positions(s, T0, false));
-  assert.equal(positions({ ...s, rm: true }, 1.2)[0].x, positions(s, 1.2, true)[0].x);
-  // level 1 turns at least once every 20 s, the late game at most once every 7 s
-  assert.ok(360 / build(1).omega <= 20 && 360 / build(1000).omega >= 7);
-  // sway returns to the start every 12 s
-  const w = build(featureLevel('sway'));
-  assert.ok(w.f.sway);
-  assert.ok(Math.abs(ringAngles(w, 12)[1] - ringAngles(w, 0)[1]) < 1e-9);
-  // flip mirrors x between 9 and 18 s
-  const f = build(featureLevel('flip'));
-  assert.ok(f.f.flip);
-  const pa = positions(f, 10), pb = positions({ ...f, f: { ...f.f, flip: false } }, 10);
-  pa.forEach((p, i) => { assert.ok(Math.abs(p.x + pb[i].x) < 1e-9 && Math.abs(p.y - pb[i].y) < 1e-9); });
-  const pc = positions(f, 19), pd = positions({ ...f, f: { ...f.f, flip: false } }, 19);
-  pc.forEach((p, i) => assert.ok(Math.abs(p.x - pd[i].x) < 1e-9));
 });
 
-test('difficulty rises on average across level windows', () => {
-  const avg = (a, b, fn) => { let s = 0; for (let n = a; n <= b; n++) s += fn(build(n)); return s / (b - a + 1); };
-  const windows = [[1, 20], [41, 60], [121, 140]];
-  for (const [name, fn, dirn] of [
-    ['N', (s) => s.N, 1], ['omega', (s) => s.omega, 1], ['seconds per target', (s) => s.limit / s.N, -1],
-  ]) {
-    const v = windows.map(([a, b]) => avg(a, b, fn));
-    assert.ok(dirn > 0 ? v[0] < v[1] && v[1] < v[2] : v[0] > v[1] && v[1] > v[2], `${name}: ${v}`);
+test('swap: two unfound tokens trade places; positions() glides them there', () => {
+  const s = build(150);
+  assert.ok(s.f.swap && s.f.blink);
+  assert.ok(!build(109).f.swap && !build(149).f.blink);
+  const found = new Set([0, 1, 2]);
+  for (let k = 0; k < 8; k++) {
+    const [a, b] = swapEvent(s, k, found);
+    assert.notEqual(a, b);
+    assert.ok(!found.has(a) && !found.has(b), 'swapped tokens are unfound');
+    assert.deepEqual(swapEvent(s, k, found), [a, b], 'deterministic');
   }
+  assert.equal(swapEvent(s, 0, new Set(s.tokens.map((_, i) => i))), null);
+  const [i, j] = swapEvent(s, 0, found);
+  const place = s.tokens.map((t) => [t.ring, t.a]);
+  [place[i], place[j]] = [place[j], place[i]];
+  const T0 = 6, before = positions(s, T0, false);
+  const start = positions(s, T0, false, place, { i, j, t0: T0 });
+  assert.ok(Math.abs(start[i].x - before[i].x) < 1e-9 && Math.abs(start[i].y - before[i].y) < 1e-9, 'starts where it was');
+  const T1 = T0 + 0.5, end = positions(s, T1, false, place, { i, j, t0: T0 }), plain = positions(s, T1, false);
+  assert.ok(Math.abs(end[i].x - plain[j].x) < 1e-9 && Math.abs(end[i].y - plain[j].y) < 1e-9, 'ends at the other spot');
 });
 
-test('features appear at the table levels and news is set only there', () => {
-  const table = { counter: 7, colors: 10, tumble: 13, ghosts: 21, sway: 26, speeds: 38, flip: 65 };
+test('blink hides a third of the unfound tokens', () => {
+  const s = build(160);
+  const found = new Set([0, 1]);
+  const b = blinkSet(s, 2, found);
+  assert.equal(b.length, Math.floor((s.tokens.length - 2) / 3));
+  assert.ok(b.every((i) => !found.has(i)));
+  assert.deepEqual(blinkSet(s, 2, found), b);
+});
+
+test('practice: 5 numbers, slow, no twists, no clock', () => {
+  const p = practice();
+  assert.equal(p.practice, true);
+  assert.equal(p.N, 5);
+  assert.equal(p.omega, 12);
+  assert.equal(p.ghosts, 0);
+  assert.deepEqual(p.feats, []);
+  assert.ok(p.untimed);
+  assert.deepEqual(p.tokens.map((t) => t.n).sort(), [1, 2, 3, 4, 5]);
+});
+
+test('features switch on in order of the trend and stay on', () => {
   for (const f of FEATURES) {
-    const L = firstLevelWith(f.th);
-    assert.equal(featureLevel(f.key), L);
-    assert.equal(L, table[f.key], `${f.key} first level`);
-    assert.equal(build(L).f[f.key], true);
-    assert.equal(build(L - 1).f[f.key], false);
-    assert.equal(build(L).news, f.news);
+    let first = null;
+    for (let n = 1; n <= 200 && first == null; n++) if (build(n).f[f.key]) first = n;
+    assert.ok(first != null, f.key);
+    for (let n = first; n <= 200; n++) assert.ok(build(n).f[f.key], `${f.key} stays on at ${n}`);
   }
-  const newsLevels = new Set(Object.values(table));
-  for (let n = 1; n <= 200; n++) if (!newsLevels.has(n)) assert.equal(build(n).news, null, `news ${n}`);
-  // ghosts begin with the ghost feature
-  assert.equal(build(20).ghosts, 0);
-  assert.ok(build(50).ghosts >= 3);
-  // rules mention decoys only once ghosts exist
-  assert.equal(spin.rules(build(1)).length, 2);
-  assert.equal(spin.rules(build(50)).length, 3);
 });

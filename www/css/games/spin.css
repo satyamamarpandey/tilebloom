@@ -53,3 +53,9 @@ body.reduce-motion .spin-tok.spin-next .spin-fx { animation: none; }
 
 body.reduce-motion .spin-shake, body.reduce-motion .spin-pop { animation: none; }
 @media (prefers-reduced-motion: reduce) { .spin-shake, .spin-pop { animation: none; } }
+
+/* 4.0 (DESIGN-v4 §6.2): three-digit times-table numbers, blink, swap */
+.spin-3d .spin-num { font-size: 9.5px; letter-spacing: -.3px; }
+.spin-tok.spin-blink .spin-fx { opacity: .25; transition: opacity .2s; }
+.spin-tok .spin-fx { transition: opacity .2s; }
+.spin-moving .spin-tok { pointer-events: none; }

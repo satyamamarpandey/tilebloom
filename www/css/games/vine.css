@@ -1,94 +1,97 @@
-/* Word Vine (DESIGN-v3.3 §2.1). One hue (--sk-words): marks differ by fill and shape, never by colour.
-   Rooted = solid leaf, dark letter, root mark below. Loose = dashed outline, ↔ in the corner.
-   Bare = faded, dotted hairline, letter struck through. */
-.vine-root {
+/* Letter Lock (DESIGN-v4 §6.1; game id `vine`). Our own look: circular dials on a thin rail, marks
+   shown by shape first and colour second. Locked = solid dial (--sk-words) with a padlock notch;
+   Close = thick dashed ring (--sk-attention) with ↔ under the letter; Out = small dim disc, letter
+   struck through. Keyboard keys: 48 px high; each key's hit area covers the gaps (no dead zone). */
+.lock-root {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-  gap: 8px; padding-bottom: 2px; --vw: var(--sk-words, #d9e86a); --vink: #1c2a06;
+  gap: 6px; padding: 0 0 4px; box-sizing: border-box;
+  --lw: var(--sk-words, #d9e86a); --lc: var(--sk-attention, #6fd3ff); --lock-ink: #1c2a06; --dial: 44px;
 }
-.vine-hist { display: flex; flex-direction: column; gap: 4px; align-items: center; width: 100%; min-height: 0; flex: 0 1 auto; overflow: hidden; }
-.vine-msg {
+.lock-board {
+  flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  display: flex; flex-direction: column; gap: 4px; width: 100%; align-items: center; padding: 2px 0;
+}
+.lock-board::-webkit-scrollbar { display: none; }
+.lock-row { position: relative; display: flex; gap: 4px; justify-content: center; flex: none; }
+.lock-rail {
+  position: absolute; left: calc(var(--dial) * -.15); right: calc(var(--dial) * -.15); top: 50%; height: 2px; margin-top: -1px;
+  border-radius: 1px; background: var(--stroke-strong, rgba(255,255,255,.28)); pointer-events: none;
+}
+.lock-dial {
+  position: relative; width: var(--dial); height: var(--dial); border-radius: 50%; box-sizing: border-box; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--glass-2, rgba(6,14,11,.44)); box-shadow: inset 0 0 0 2px var(--stroke, rgba(255,255,255,.14));
+  font: 800 calc(var(--dial) * .46) / 1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink, #fff);
+  text-transform: uppercase; -webkit-tap-highlight-color: transparent;
+}
+.lock-dial b { position: relative; font-weight: inherit; }
+.lock-active .lock-dial { box-shadow: inset 0 0 0 2px var(--stroke-strong, rgba(255,255,255,.28)); cursor: pointer; }
+.lock-active .lock-dial.lock-next { box-shadow: inset 0 0 0 3px var(--accent, #3ddc97); }
+.lock-dial.lock-filled { background: rgba(0, 0, 0, .34); }
+
+/* Locked: solid, dark letter, padlock notch at the bottom */
+.lock-dial.mk-lock { background: var(--lw); color: var(--lock-ink); box-shadow: none; }
+.lock-dial.mk-lock::after {
+  content: ''; position: absolute; left: 50%; bottom: 9%; width: 22%; height: 9%; margin-left: -11%;
+  border-radius: 2px 2px 3px 3px; background: var(--lock-ink); opacity: .55;
+}
+/* Close: thick dashed ring, no fill, ↔ under the letter */
+.lock-dial.mk-close { background: rgba(0, 0, 0, .34); box-shadow: none; border: max(3px, calc(var(--dial) * .08)) dashed var(--lc); }
+.lock-dial.mk-close::after {
+  content: '↔'; position: absolute; left: 0; right: 0; bottom: 4%; text-align: center;
+  font-size: max(10px, calc(var(--dial) * .24)); line-height: 1; color: var(--lc);
+}
+/* Out: a small flat disc, the letter struck through */
+.lock-dial.mk-out { background: transparent; box-shadow: none; }
+.lock-dial.mk-out::before { content: ''; position: absolute; inset: 14%; border-radius: 50%; background: rgba(0, 0, 0, .34); }
+.lock-dial.mk-out b { color: var(--muted, rgba(255,255,255,.78)); text-decoration: line-through; text-decoration-thickness: 2px; }
+
+.lock-turn { animation: lock-turn .24s ease-out both; }
+@keyframes lock-turn { 0% { transform: rotate(0); } 60% { transform: rotate(-70deg) scale(.92); } 100% { transform: rotate(0); } }
+.lock-shake { animation: lock-shake .36s; }
+@keyframes lock-shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+
+.lock-msg {
   min-height: 20px; font-size: 14px; font-weight: 700; color: var(--ink, #fff); text-align: center; line-height: 20px;
-  opacity: 0; transition: opacity .15s;
+  opacity: 0; transition: opacity .15s; flex: none; padding: 0 8px;
 }
-.vine-msg.on { opacity: 1; }
-.vine-msg.vine-reveal { font-size: 17px; color: var(--vw); }
+.lock-msg.on { opacity: 1; }
+.lock-msg.lock-reveal { font-size: 17px; color: var(--lw); }
 
-.vine-row {
-  position: relative; display: grid; grid-template-columns: repeat(var(--len), minmax(0, 48px)); gap: 6px;
-  justify-content: center; width: 100%; max-width: 360px;
+/* keyboard: three rows; keys fill the row with no gaps between hit areas */
+.lock-kb { flex: none; width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 6px; padding: 0 2px; box-sizing: border-box; }
+.lock-krow { display: flex; justify-content: center; }
+.lock-krow1 { padding: 0 5%; }
+.lock-key {
+  position: relative; flex: 1 1 0; min-width: 0; height: 48px; padding: 0 2px; margin: 0; border: 0; background: transparent;
+  color: var(--ink, #fff); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  font: 800 calc(17px * var(--fs, 1)) / 1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-.vine-stem { position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--vw); opacity: .45; pointer-events: none; }
-.vine-leaf {
-  position: relative; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
-  border-radius: 60% 12% 60% 12%; font-weight: 800; text-transform: uppercase; line-height: 1;
-  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+.lock-key > span {
+  position: absolute; inset: 0 2px; border-radius: 7px; display: flex; align-items: center; justify-content: center;
+  /* a light glass over a dark base, so a letter reads on the lightest theme too */
+  background: linear-gradient(var(--surface-2, rgba(255,255,255,.12)), var(--surface-2, rgba(255,255,255,.12))) rgba(0, 0, 0, .3);
+  box-shadow: inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14)), 0 2px 0 rgba(0,0,0,.25);
+  pointer-events: none;
 }
-.vine-leaf.vine-alt { border-radius: 12% 60% 12% 60%; }
-
-/* the active row: tall, tappable slots */
-.vine-slot {
-  height: 52px; min-width: 44px; padding: 0; margin: 0; font-size: 24px; color: var(--ink, #fff); cursor: pointer;
-  background: var(--glass-2, rgba(6, 14, 11, .44)); border: 2px solid rgba(255, 255, 255, .32);
+.lock-key.lock-enter, .lock-key.lock-del { flex: 1.5 1 0; }
+.lock-key.lock-enter > span { background: var(--accent, #3ddc97); color: var(--accent-ink, #06331f); }
+.lock-key.lock-enter:disabled > span { opacity: .45; }
+.lock-key.mk-lock > span { background: var(--lw); color: var(--lock-ink); box-shadow: none; }
+.lock-key.mk-close > span { background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 2px var(--lc); outline: 2px dashed var(--lc); outline-offset: -2px; }
+.lock-key.mk-out > span { background: rgba(0, 0, 0, .34); color: var(--muted, rgba(255,255,255,.78)); text-decoration: line-through; }
+/* pressed key: an enlarged preview above the finger (a plain highlight under reduced motion) */
+.lock-key.lock-press > span { filter: brightness(1.25); }
+.lock-key.lock-press:not(.lock-enter):not(.lock-del)::after {
+  content: attr(data-k); position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%);
+  min-width: 40px; height: 48px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+  background: var(--sheet, #14201b); color: var(--ink, #fff); text-transform: uppercase; font-size: 26px;
+  box-shadow: 0 8px 20px rgba(0,0,0,.4), inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14)); pointer-events: none; z-index: 2;
 }
-.vine-slot.vine-filled { border-color: rgba(255, 255, 255, .7); }
-.vine-slot.mk-root, .vine-slot.vine-answer { background: var(--vw); border-color: var(--vw); color: var(--vink); }
-.vine-slot.vine-pop { animation: vine-pop .14s ease-out; }
-
-/* earlier guesses: compact rows */
-.vine-old { grid-template-columns: repeat(var(--len), minmax(0, 40px)); gap: 5px; }
-.vine-old .vine-leaf { height: 30px; font-size: 16px; color: var(--ink, #fff); border: 1px solid transparent; }
-.vine-tight .vine-old .vine-leaf { height: 24px; font-size: 14px; }
-.vine-old .vine-leaf b { position: relative; font-weight: 800; }
-.vine-leaf.mk-root { background: var(--vw); color: var(--vink); }
-.vine-old .vine-leaf.mk-root::after {
-  content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -4px;
-  border: 4px solid transparent; border-top: 5px solid var(--vw); border-bottom: 0;
-}
-.vine-leaf.mk-loose { background: rgba(0, 0, 0, .18); border: 2px dashed var(--vw); }
-.vine-old .vine-leaf.mk-loose::after { content: '↔'; position: absolute; top: -1px; right: 3px; font-size: 10px; font-weight: 700; color: var(--vw); }
-.vine-leaf.mk-bare { opacity: .45; border: 1px dotted rgba(255, 255, 255, .7); }
-.vine-leaf.mk-bare b { text-decoration: line-through; text-decoration-thickness: 2px; }
-
-/* tray: fixed order for the level, 4 or 5 columns, keys ≥ 54 × 48 at 320 px */
-.vine-tray {
-  display: grid; grid-template-columns: repeat(var(--cols), minmax(44px, 64px)); gap: 6px; justify-content: center; width: 100%;
-}
-.vine-key {
-  position: relative; height: 48px; padding: 0; margin: 0; border-radius: var(--r-sm, 10px); cursor: pointer;
-  font-size: 21px; font-weight: 800; color: #17210a; background: #f4f7ea;
-  border: 2px solid transparent; box-shadow: 0 3px 0 rgba(0, 0, 0, .28);
-  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-}
-.vine-key:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .28); }
-.vine-key.mk-root { background: var(--vw); border-color: #f4f7ea; }
-.vine-key.mk-root::after { content: ''; position: absolute; left: 50%; bottom: 3px; margin-left: -4px; border: 4px solid transparent; border-top: 5px solid var(--vink); border-bottom: 0; }
-.vine-key.mk-loose { border: 2px dashed #3c5410; }
-.vine-key.mk-loose::after { content: '↔'; position: absolute; top: 1px; right: 4px; font-size: 11px; color: #3c5410; }
-.vine-key.mk-bare { background: #aeb2a4; color: #2b3024; box-shadow: none; text-decoration: line-through; text-decoration-thickness: 2px; }
-
-.vine-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; width: 100%; max-width: 360px; }
-.vine-btn {
-  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 52px; padding: 0 12px; margin: 0;
-  border-radius: var(--r-md, 14px); font: inherit; font-size: 17px; font-weight: 800; cursor: pointer;
-  color: var(--ink, #fff); background: var(--glass-2, rgba(6, 14, 11, .44)); border: 1px solid rgba(255, 255, 255, .28);
-  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-}
-.vine-btn .ic { width: 20px; height: 20px; }
-.vine-check { background: var(--vw); color: var(--vink); border-color: var(--vw); }
-.vine-check:disabled { opacity: .45; cursor: default; }
-
-.vine-root.vine-shake .vine-active { animation: vine-shake .36s; }
-@keyframes vine-pop { from { transform: scale(.86); } to { transform: none; } }
-@keyframes vine-shake { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
-.vine-rm .vine-slot, .vine-rm .vine-leaf, .vine-rm .vine-msg { animation: none !important; }
-.vine-rm .vine-old .vine-leaf { animation: vine-fade .15s ease-out; }
-@keyframes vine-fade { from { opacity: 0; } }
-
-/* phone landscape: the stage is short and wide */
-@media (orientation: landscape) and (max-height: 560px) {
-  .vine-root { gap: 5px; }
-  .vine-slot { height: 44px; font-size: 20px; }
-  .vine-key { height: 44px; font-size: 18px; }
-  .vine-btn { min-height: 44px; }
-  .vine-tray { grid-template-columns: repeat(calc(var(--cols) + 3), minmax(44px, 56px)); }
-}
+.lock-rm .lock-key.lock-press::after { display: none; }
+.lock-rm .lock-turn, .lock-rm .lock-shake { animation: none; }
+body.reduce-motion .lock-turn, body.reduce-motion .lock-shake { animation: none; }
+body.reduce-motion .lock-key.lock-press::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .lock-turn, .lock-shake { animation: none; } .lock-key.lock-press::after { display: none; } }
+@media (min-width: 360px) { .lock-key { height: 52px; } }
+@media (max-height: 500px) { .lock-key { height: 40px; } .lock-kb { gap: 4px; } }

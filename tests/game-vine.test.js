@@ -1,124 +1,147 @@
-// Word Vine (DESIGN-v3.3 §2.1): answers, tray, rules per level, feedback marks, solvability.
+// Letter Lock (DESIGN-v4 §6.1; replaces Word Vine on the id `vine`): bands, answers, marks, the
+// solver gate, the daily word and the share rows.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import vine, { build, mark, markCode, spellable, answerFor, solve, quality, ease, lenFor, STRICT_T } from '../www/js/games/vine.js';
+import vine, {
+  build, buildDaily, dailyAnswer, dailyOrder, mark, markCode, keepsLocks, solve, answerFor, rulesFor, bandFor,
+  shareRows, practice, quality, BANDS, MAX_LEVELS,
+} from '../www/js/games/vine.js';
+import { isAnswer, answersOf } from '../www/js/words/answers.js';
 import { isWord } from '../www/js/words/valid.js';
-import { isAnswer } from '../www/js/words/answers.js';
-import { trend, firstLevelWith } from '../www/js/progress.js';
+import { isGuess } from '../www/js/words/guess.js';
+import { shiftBounds, addDays } from '../www/js/progress.js';
 
-const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
-const SPECS = range(1, 200).map(build);
-
-test('module contract', () => {
+test('module shape', () => {
   assert.equal(vine.id, 'vine');
-  assert.equal(vine.name, 'Word Vine');
+  assert.equal(vine.name, 'Letter Lock');
   assert.equal(vine.skill, 'words');
-  for (const k of ['build', 'mount', 'ease']) assert.equal(typeof vine[k], 'function');
-  assert.equal(vine.rules(build(1)).length, 3);
-});
-
-test('levels 1..200: answer valid, right length, no repeated letter before level 54, all distinct', () => {
-  const seen = new Set();
-  for (const s of SPECS) {
-    const n = s.level;
-    assert.ok(isAnswer(s.answer) && isWord(s.answer), `level ${n}: ${s.answer} is an answer and a valid word`);
-    assert.equal(s.answer.length, s.len, `level ${n} length`);
-    assert.equal(s.len, lenFor(trend(n)));
-    if (n < 54) assert.equal(new Set(s.answer).size, s.len, `level ${n}: ${s.answer} has no repeated letter`);
-    assert.ok(!seen.has(s.answer), `level ${n}: ${s.answer} repeats`);
-    seen.add(s.answer);
-    assert.equal(s.answer, answerFor(n));
-  }
-  assert.equal(seen.size, 200);
-  // endless levels draw from the 6-letter pool
-  for (const n of [201, 250, 999]) assert.equal(build(n).answer.length, 6);
-});
-
-test('tray: T distinct letters holding the answer; vowels; no q/x/z/j decoys', () => {
-  for (const s of SPECS) {
-    const n = s.level;
-    assert.equal(new Set(s.tray).size, s.tray.length, `level ${n} distinct tray`);
-    assert.equal(s.tray.length, Math.min(15, s.len + 3 + Math.floor(7 * s.t)), `level ${n} T`);
-    for (const c of s.answer) assert.ok(s.tray.includes(c), `level ${n} tray holds ${c}`);
-    const vowels = s.tray.filter((c) => 'aeiou'.includes(c)).length;
-    assert.ok(vowels >= (s.tray.length <= 8 ? 2 : 3), `level ${n} vowels ${vowels}`);
-    for (const c of s.tray) if (!s.answer.includes(c)) assert.ok(!'qxzj'.includes(c), `level ${n} decoy ${c}`);
-    for (const i of s.hints) assert.ok(i >= 0 && i < s.len);
-  }
-});
-
-test('rules by level: length, hints, guesses, real words from level 10, repeats from 54', () => {
-  assert.equal(firstLevelWith(STRICT_T), 10);
-  for (const s of SPECS) {
-    const n = s.level;
-    assert.equal(s.strict, n >= 10, `level ${n} strict`);
-    assert.equal(s.repeats, n >= 54, `level ${n} repeats`);
-    assert.equal(s.guesses, n <= 20 ? 6 : n <= 64 ? 5 : 4, `level ${n} guesses`);
-    if (s.boss) assert.deepEqual(s.hints, [], `boss ${n} has no hint`);
-    const t = s.t, H = !s.boss && ((t < 0.25) || (t >= 0.30 && t < 0.45) || (t >= 0.60 && t < 0.70)) ? 1 : 0;
-    assert.equal(s.hints.length, H, `level ${n} hints`);
-    assert.ok(s.timeMs > 0 && s.timeMs % 10 === 0);
-  }
-  // the spec's measured table (DESIGN-v3.3 §2.1)
-  const row = (n) => { const s = build(n); return [s.len, s.hints.length, s.tray.length, s.guesses, +(s.timeMs / 1000).toFixed(1)]; };
-  assert.deepEqual(row(1), [4, 1, 8, 6, 63.8]);
-  assert.deepEqual(row(9), [4, 0, 9, 6, 72.7]);
-  assert.deepEqual(row(10), [5, 0, 10, 6, 68.4]);
-  assert.deepEqual(row(50), [6, 0, 13, 5, 69.5]);
-  assert.deepEqual(row(100), [6, 0, 14, 4, 64.4]);
-  assert.deepEqual(row(200), [6, 0, 15, 4, 60.9]);
-});
-
-test('real-word levels leave at least 30 words to spell from the tray', () => {
-  for (const s of SPECS) if (s.strict) assert.ok(spellable(s.tray, s.len) >= 30, `level ${s.level}: ${spellable(s.tray, s.len)}`);
-});
-
-test('mark: roots first, then loose left to right, limited by count', () => {
-  assert.deepEqual(mark('plant', 'plant'), Array(5).fill('root'));
-  assert.deepEqual(mark('eerie', 'level'), ['loose', 'root', 'bare', 'bare', 'bare']);
-  assert.deepEqual(mark('level', 'eerie'), ['bare', 'root', 'bare', 'loose', 'bare']);
-  assert.deepEqual(mark('stale', 'least'), ['loose', 'loose', 'root', 'loose', 'loose']);
-  assert.deepEqual(mark('allee', 'apple'), ['root', 'loose', 'bare', 'bare', 'root']);
-  assert.deepEqual(mark('wxyz', 'plan'), Array(4).fill('bare'));
-  for (const s of SPECS.slice(0, 50)) assert.deepEqual(mark(s.answer, s.answer), Array(s.len).fill('root'));
-  // the solver's numeric form agrees
-  for (const [g, a] of [['eerie', 'level'], ['level', 'eerie'], ['stale', 'least'], ['allee', 'apple']]) {
-    const code = mark(g, a).reduce((c, m) => c * 3 + { bare: 0, loose: 1, root: 2 }[m], 0);
-    assert.equal(markCode(g, a), code);
-  }
-});
-
-test('solvability: a plain solver finds every answer 1..200 within the level\'s guesses', () => {
-  for (const s of SPECS) {
-    const r = solve(s);
-    assert.ok(r.solved && r.used <= s.guesses, `level ${s.level} (${s.answer}): ${JSON.stringify(r)}`);
-  }
-});
-
-test('stars: guesses to spare and time left; solving on the last guess is 1 star', () => {
-  const s = build(30); // 5 guesses
-  assert.ok(quality(s, 1, s.timeMs).q >= 0.8);
-  assert.ok(quality(s, s.guesses, s.timeMs).q < 0.5, 'last guess');
-  assert.ok(quality(s, 3, 0).q < 0.8);
-  assert.ok(quality(s, 3, s.timeMs * 0.5).q >= 0.8);
-});
-
-test('second wind: more time and one more guess', () => {
-  const s = build(30), e = ease(s);
-  assert.equal(e.guesses, s.guesses + 1);
-  assert.ok(Math.abs(e.timeMs - s.timeMs * 1.25) < 1);
-  assert.equal(build(30).guesses, s.guesses);
-});
-
-test('build is deterministic and JSON-serialisable', () => {
-  for (const n of [1, 10, 26, 54, 99, 200, 333]) {
+  for (const k of ['build', 'mount', 'practice']) assert.equal(typeof vine[k], 'function', k);
+  for (const n of [1, 10, 25, 50, 100, 200, 500]) {
     const s = build(n);
-    assert.deepEqual(build(n), s);
+    assert.deepEqual(s, build(n));
     assert.deepEqual(JSON.parse(JSON.stringify(s)), s);
+    assert.equal(s.strict, true);
+    assert.equal(s.answer.length, s.len);
   }
 });
 
-test('news on the first level of each feature only', () => {
-  const withNews = range(1, 200).filter((n) => build(n).news);
-  assert.deepEqual(withNews, [10, 21, 26, 38, 54, 65]);
+test('the bands and the §6.1 table', () => {
+  const row = (n) => { const s = build(n); return [s.len, s.guesses, s.hints.length, s.timeMs == null ? null : Math.round(s.timeMs / 1000)]; };
+  assert.deepEqual(row(1), [5, 6, 1, null]);
+  assert.deepEqual(row(10), [5, 6, 0, 180]);
+  assert.deepEqual(row(25), [6, 6, 0, 240]);
+  assert.deepEqual(row(50), [4, 5, 0, 160]);
+  assert.deepEqual(row(100), [6, 5, 0, 120]);
+  assert.equal(build(102).len, 7);
+  assert.deepEqual(row(200), [6, 4, 0, 71]);
+  assert.equal(build(4).hints.length, 0);
+  assert.equal(build(15).timeMs, null, 'no clock between the bosses of levels 4..24');
+  for (let e = 1; e <= 200; e++) { const b = bandFor(e); assert.ok(e >= b.from && e <= b.to); }
+  assert.equal(BANDS.length, 6);
+  // boss: no hint, clock × 0.8
+  const r = rulesFor(60, 60, true), p = rulesFor(60, 60, false);
+  assert.ok(Math.abs(r.clock - p.clock * 0.8) < 1e-9);
+  assert.equal(rulesFor(3, 3, false).hint, 1);
+  for (const k of build(200).feats) assert.ok(vine.feats[k], k);
+  assert.deepEqual(build(200).feats, ['six', 'clock', 'repeats', 'four', 'rare', 'keep', 'seven', 'g4']);
+});
+
+test('every level 1..200 at every shift −10..10: a real answer, rules kept, solver gate passes, no repeats', () => {
+  const owner = new Map();
+  for (let n = 1; n <= MAX_LEVELS; n++) {
+    const [lo, hi] = shiftBounds(n);
+    for (let sh = -10; sh <= 10; sh++) {
+      if (sh < lo || sh > hi) continue;
+      const s = build(n, sh);
+      const where = `level ${n}/${sh}: ${s.answer}`;
+      assert.ok(isAnswer(s.answer) && isWord(s.answer) && isGuess(s.answer), where);
+      assert.ok(s.repeats || new Set(s.answer).size === s.len, `${where}: repeated letter`);
+      assert.ok(!s.tierB ? answersOf(s.len, 'a').includes(s.answer) || answersOf(s.len, 'b').includes(s.answer) : true, where);
+      assert.ok(solve(s.answer, s.guesses, { hint: s.hints.length > 0 }) > 0, `${where}: solver gate`);
+      const o = owner.get(s.answer);
+      assert.ok(o == null || o === n, `${where}: also the answer of level ${o}`);
+      owner.set(s.answer, n);
+    }
+  }
+});
+
+test('mark: locks first, then close left to right, limited by count', () => {
+  const m = (g, a) => mark(g, a).map((x) => x[0]).join('');
+  assert.equal(m('stone', 'stone'), 'lllll');
+  assert.equal(m('notes', 'stone'), 'ccccc');
+  assert.equal(m('crane', 'stone'), 'oooll');
+  assert.equal(m('geese', 'these'), 'oolll'); // the locked e's use up the answer's e's
+  assert.equal(m('eerie', 'these'), 'coool'); // one e left over: the first e is close, the second out
+  assert.equal(m('llama', 'hello'), 'ccooo');
+  assert.equal(m('sassy', 'oasis'), 'clloo'); // only one s is left for the close mark
+  // markCode is the same in base 3
+  const code = (g, a) => mark(g, a).reduce((c, x) => c * 3 + (x === 'lock' ? 2 : x === 'close' ? 1 : 0), 0);
+  for (const [g, a] of [['stone', 'notes'], ['geese', 'these'], ['llama', 'hello'], ['sassy', 'oasis'], ['plotter', 'pottery']]) assert.equal(markCode(g, a), code(g, a), `${g}/${a}`);
+});
+
+test('keep your locks: a guess must reuse every locked letter', () => {
+  const h = [{ word: 'crane', marks: mark('crane', 'stone') }];
+  assert.ok(keepsLocks('stone', h));
+  assert.ok(keepsLocks('prune', h));
+  assert.ok(!keepsLocks('stoic', h));
+  assert.ok(keepsLocks('anything', []));
+});
+
+test('solve: finds the word within G, 0 otherwise; the hint helps', () => {
+  assert.ok(solve('stone', 6) > 0);
+  assert.equal(solve('stone', 0), 0);
+  for (const w of answersOf(5, 'a').slice(0, 60)) {
+    const a = solve(w, 6), b = solve(w, 6, { hint: true });
+    if (a) assert.ok(b && b <= a + 1, w);
+  }
+});
+
+test('answerFor is stable; endless levels reuse the owned indices', () => {
+  const r = rulesFor(37, 37);
+  assert.equal(answerFor(37, r), answerFor(37, r));
+  assert.equal(answerFor(237, r), answerFor(37, r));
+});
+
+test('daily word: deterministic per day, 5 letters, no repeats, distinct across 365 days', () => {
+  const seen = new Set();
+  let day = '2026-12-12';
+  for (let i = 0; i < 365; i++, day = addDays(day, 1)) {
+    const s = buildDaily(day);
+    assert.deepEqual(s, buildDaily(day));
+    assert.equal(s.len, 5);
+    assert.equal(s.guesses, 6);
+    assert.equal(s.timeMs, null);
+    assert.deepEqual(s.hints, []);
+    assert.equal(new Set(s.answer).size, 5);
+    assert.ok(answersOf(5, 'a').includes(s.answer) || answersOf(5, 'b').includes(s.answer));
+    assert.ok(!seen.has(s.answer), `${day}: ${s.answer} repeats`);
+    seen.add(s.answer);
+  }
+  assert.ok(dailyOrder().length > 365);
+  assert.notEqual(dailyAnswer('2026-12-12'), dailyAnswer('2026-12-13'));
+});
+
+test('share rows use our own marks, one line per guess', () => {
+  assert.equal(shareRows(['crane', 'stone'], 'stone'), '○○○●●\n●●●●●');
+  assert.equal(shareRows(['notes'], 'stone'), '◐◐◐◐◐');
+  assert.doesNotMatch(shareRows(['crane'], 'stone'), /[🟩🟨⬛⬜]/u);
+});
+
+test('stars: spare guesses, the clock can cost only the third star', () => {
+  const s6 = { guesses: 6, timeMs: null }, s4 = { guesses: 4, timeMs: 60000 };
+  assert.equal(quality(s6, 4, 0).q, 1);
+  assert.ok(Math.abs(quality(s6, 5, 0).q - 0.725) < 1e-9);
+  assert.equal(quality(s6, 6, 0).q, 0.45);
+  assert.ok(Math.abs(quality(s4, 3, 60000).q - 1) < 1e-9);
+  assert.ok(quality(s4, 3, 0).q >= 0.8 && quality(s4, 3, 0).q < 1);
+  assert.ok(Math.abs(quality(s4, 4, 0).q - 0.85 * 0.45) < 1e-9);
+});
+
+test('practice: four letters, two locked, no clock', () => {
+  const p = practice();
+  assert.equal(p.practice, true);
+  assert.equal(p.len, 4);
+  assert.deepEqual(p.hints, [0, 3]);
+  assert.equal(p.timeMs, null);
+  assert.ok(isAnswer(p.answer));
 });

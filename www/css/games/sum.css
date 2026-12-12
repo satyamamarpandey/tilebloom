@@ -18,3 +18,8 @@
   .sum-card { padding: var(--sp-5, 24px) 40px; }
   .sum-expr { font-size: min(56px, calc((100cqi - 88px) / (var(--len, 9) * .58))); }
 }
+
+/* Math Rush 4.0 (DESIGN-v4 §6.3): typed answers and the sign question */
+.sum-q.sum-typing { min-width: 1.2em; display: inline-block; }
+.sum-q.sum-shown { background: var(--good, #3ddc97); color: #06331f; }
+.sum-signs .ans { font-size: calc(28px * var(--fs, 1)); }

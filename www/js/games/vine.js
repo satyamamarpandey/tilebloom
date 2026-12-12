@@ -1,173 +1,82 @@
-// Word Vine (DESIGN-v3.3 §2.1): find the hidden word from a small tray of letters before the clock
-// runs out. Our own design: a tray of letter keys (no keyboard, no grid of squares), leaf-shaped
-// slots on a stem, feedback by fill and shape in one hue, roots that carry up into the next guess.
-// build() is pure and deterministic; mount() reads time only from api.clock.
-import { baseSpec, clamp, firstLevelWith, easeSpec } from '../progress.js';
+// Letter Lock (DESIGN-v4 §6.1; replaces Word Vine on the same id `vine`): find the hidden word. Type a
+// guess on the on-screen keyboard; every letter is marked Locked (right letter, right place), Close
+// (in the word, other place) or Out (not in the word). Our own look: circular dials on a rail, marks
+// by shape first, our palette. build() is pure and deterministic; mount() reads time only from
+// api.clock. The daily word (buildDaily) is the same for every player on a day.
+import { baseSpec, clamp, curve } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
-import { isWord, validOf } from '../words/valid.js';
-import { answersOf } from '../words/answers.js';
+import { answersOf, isAnswer } from '../words/answers.js';
+import { isGuess } from '../words/guess.js';
+import { svg, txt, disc, tap as tapRing, goalArt } from './art.js';
 
 const ID = 'vine';
-// feature thresholds on t = trend(level) (levels under the 3.3 curve in brackets)
-export const LEN5_T = 0.30;   // [10] 5 letters
-export const LEN6_T = 0.60;   // [38] 6 letters
-export const STRICT_T = 0.30; // [10] every guess must be a real word (3.3 decision: from level 10)
-export const TIER_B_T = 0.50; // [26] answers also from the less common tier
-export const REPEAT_T = 0.70; // [54] a letter can appear twice
-export const G5_T = 0.45, G4_T = 0.75; // [21] 5 guesses, [65] 4 guesses
-const HINT_BANDS = [[0, 0.25], [0.30, 0.45], [0.60, 0.70]]; // one starting hint early in each length band
-const ENDLESS = 200; // levels 1..200 never repeat an answer
+export const MAX_LEVELS = 200;
 
-export const lenFor = (t) => (t < LEN5_T ? 4 : t < LEN6_T ? 5 : 6);
-export const guessesFor = (t) => (t < G5_T ? 6 : t < G4_T ? 5 : 4);
-export const hintsFor = (t, boss) => (!boss && HINT_BANDS.some(([a, b]) => t >= a && t < b) ? 1 : 0);
-export const traySize = (len, t) => Math.min(15, len + 3 + Math.floor(7 * t));
-export const bitsFor = (len, H, T) => (len - H) * Math.log2(T);
-export function timeFor(spec) {
-  const s = (30 + 3.4 * spec.bits) * (1.12 - 0.42 * spec.d) * spec.ts * (spec.boss ? 0.8 : 1);
-  return Math.round(s * 100) * 10; // ms, rounded to 10 ms
+// ---------------------------------------------------------------- bands (by effective level e)
+// lengths cycle by the real level: lens[level % lens.length]
+export const BANDS = [
+  { from: 1, to: 3, lens: [5], G: 6, H: 1, tierB: false, repeatsFrom: Infinity, clock: null, keep: false },
+  { from: 4, to: 24, lens: [5], G: 6, H: 0, tierB: false, repeatsFrom: Infinity, clock: null, keep: false },
+  { from: 25, to: 49, lens: [5, 6], G: 6, H: 0, tierB: false, repeatsFrom: 40, clock: [240, 200], keep: false },
+  { from: 50, to: 99, lens: [5, 6, 4, 6], G: 5, H: 0, tierB: true, repeatsFrom: 50, clock: [200, 150], keep: false },
+  { from: 100, to: 149, lens: [6, 5, 7, 4], G: 5, H: 0, tierB: true, repeatsFrom: 100, clock: [150, 120], keep: true },
+  { from: 150, to: 200, lens: [6, 7, 6, 5, 7, 4], G: 4, H: 0, tierB: true, repeatsFrom: 150, clock: [120, 90], keep: true },
+];
+export const bandFor = (e) => BANDS.find((b) => e >= b.from && e <= b.to) || BANDS[BANDS.length - 1];
+export const BOSS_EARLY_CLOCK = 180; // s, bosses before the first clocked band
+
+// The rules a level plays by: length, guesses, hint, pool, repeats, clock (s or null), keep.
+export function rulesFor(level, e, boss = level % 10 === 0) {
+  const b = bandFor(e);
+  const len = b.lens[level % b.lens.length];
+  let clock = null;
+  if (b.clock) {
+    const d0 = curve(b.from), d1 = curve(b.to + 1), d = curve(Math.min(e, 200));
+    const f = clamp((d - d0) / Math.max(1e-9, d1 - d0), 0, 1);
+    clock = b.clock[0] + (b.clock[1] - b.clock[0]) * f;
+    if (boss) clock *= 0.8;
+  } else if (boss) clock = BOSS_EARLY_CLOCK;
+  return { len, guesses: b.G, hint: boss ? 0 : b.H, tierB: b.tierB, repeats: e >= b.repeatsFrom, clock, keep: b.keep };
 }
-const distinct = (w) => new Set(w).size === w.length;
 
-// ---------------------------------------------------------------- feedback
-// 'root' = right letter, right place; 'loose' = in the word, other place; 'bare' = not in the word.
-// Repeated letters: roots first, then loose left to right, limited by how often the letter occurs.
+export const FEATS = {
+  six: 'Six-letter words join in.',
+  clock: 'A clock: solve it before the time runs out.',
+  repeats: 'A letter can appear twice.',
+  four: 'Four-letter words join in, with five guesses.',
+  rare: 'Less common words join in.',
+  keep: 'Keep your locks: every guess reuses the locked letters.',
+  seven: 'Seven-letter words join in.',
+  g4: 'Four guesses from now on.',
+};
+function featsOf(e, r) {
+  const f = [];
+  if (e >= 25) f.push('six', 'clock');
+  if (r.repeats) f.push('repeats');
+  if (e >= 50) f.push('four', 'rare');
+  if (e >= 100) f.push('keep', 'seven');
+  if (e >= 150) f.push('g4');
+  return f;
+}
+
+// ---------------------------------------------------------------- marks
+// 'lock' = right letter, right place; 'close' = in the word, other place; 'out' = not in the word.
+// Repeated letters: locks first, then close left to right, limited by how often the letter occurs.
 export function mark(guess, answer) {
-  const out = Array(guess.length).fill('bare');
+  const out = Array(guess.length).fill('out');
   const left = {};
   for (let i = 0; i < answer.length; i++) {
-    if (guess[i] === answer[i]) out[i] = 'root';
+    if (guess[i] === answer[i]) out[i] = 'lock';
     else left[answer[i]] = (left[answer[i]] || 0) + 1;
   }
   for (let i = 0; i < guess.length; i++) {
-    if (out[i] === 'root') continue;
-    if (left[guess[i]] > 0) { out[i] = 'loose'; left[guess[i]]--; }
+    if (out[i] === 'lock') continue;
+    if (left[guess[i]] > 0) { out[i] = 'close'; left[guess[i]]--; }
   }
   return out;
 }
-
-// ---------------------------------------------------------------- tray
-const DECOYS = 'etaoinsrhldcumfpgwybvk'; // common letters first; never q, x, z, j as decoys
-const VOWELS = 'aeiou';
-// letters as a 26-bit mask: a word can be typed from the tray when its mask is inside the tray's
-const maskOf = (w) => { let m = 0; for (let i = 0; i < w.length; i++) m |= 1 << (w.charCodeAt(i) - 97); return m; };
-const validCache = new Map();
-const validWords = (len) => {
-  if (!validCache.has(len)) { const ws = validOf(len); validCache.set(len, { ws, ms: Int32Array.from(ws, maskOf) }); }
-  return validCache.get(len);
-};
-// valid words of length len that can be typed from the tray (keys can be used more than once)
-export function spellableWords(tray, len) {
-  const t = maskOf(tray.join('')), { ws, ms } = validWords(len), out = [];
-  for (let i = 0; i < ws.length; i++) if ((ms[i] & ~t) === 0) out.push(ws[i]);
-  return out;
-}
-export function spellable(tray, len) {
-  const t = maskOf(tray.join('')), { ms } = validWords(len);
-  let n = 0;
-  for (let i = 0; i < ms.length; i++) if ((ms[i] & ~t) === 0) n++;
-  return n;
-}
-
-function weightedPick(rand, letters) {
-  const w = letters.map((c) => DECOYS.length - DECOYS.indexOf(c));
-  let r = rand() * w.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < letters.length; i++) { r -= w[i]; if (r < 0) return letters[i]; }
-  return letters[letters.length - 1];
-}
-function drawTray(rand, answer, T) {
-  const tray = [...new Set(answer)];
-  const needV = T <= 8 ? 2 : 3;
-  const pool = [...DECOYS].filter((c) => !tray.includes(c));
-  const take = (from) => { const c = weightedPick(rand, from); tray.push(c); pool.splice(pool.indexOf(c), 1); };
-  while (tray.length < T && tray.filter((c) => VOWELS.includes(c)).length < needV) take(pool.filter((c) => VOWELS.includes(c)));
-  while (tray.length < T) take(pool);
-  return shuffle(tray, rand);
-}
-
-// ---------------------------------------------------------------- answers per level
-// A pure, memoised table for levels 1..200: per length band a seeded shuffle of that length's pool;
-// each level takes the first unused word that meets its rules. Endless levels walk the 6-letter pool.
-let TABLE = null;
-const rulesOf = (level) => {
-  const s = baseSpec(ID, level);
-  return { len: lenFor(s.t), tierB: s.t >= TIER_B_T, repeats: s.t >= REPEAT_T };
-};
-function answerTable() {
-  if (TABLE) return TABLE;
-  TABLE = [null];
-  const pools = {};
-  const used = new Set();
-  for (let n = 1; n <= ENDLESS; n++) {
-    const r = rulesOf(n);
-    if (!pools[r.len]) pools[r.len] = { a: shuffle(answersOf(r.len, 'a'), mulberry32(hashString(`vine-pool-a-${r.len}`))), b: shuffle(answersOf(r.len, 'b'), mulberry32(hashString(`vine-pool-b-${r.len}`))) };
-    const p = pools[r.len];
-    // tier B words come in alongside tier A: alternate which pool is tried first
-    const order = r.tierB && n % 2 === 0 ? [p.b, p.a] : r.tierB ? [p.a, p.b] : [p.a];
-    let w = null;
-    for (const list of order) { w = list.find((x) => !used.has(x) && (r.repeats || distinct(x)) && fair(x, n)); if (w) break; }
-    used.add(w);
-    TABLE.push(w);
-  }
-  return TABLE;
-}
-let ENDLESS_POOL = null;
-export function answerFor(level) {
-  if (level <= ENDLESS) return answerTable()[level];
-  if (!ENDLESS_POOL) ENDLESS_POOL = shuffle(answersOf(6), mulberry32(hashString('vine-endless')));
-  return ENDLESS_POOL[(level - ENDLESS - 1) % ENDLESS_POOL.length];
-}
-
-// ---------------------------------------------------------------- build
-function rawSpec(level, answer) {
-  const spec = baseSpec(ID, level);
-  const { t, boss } = spec;
-  const len = lenFor(t);
-  const H = hintsFor(t, boss);
-  const T = traySize(len, t);
-  const strict = t >= STRICT_T;
-  const rand = mulberry32(hashString(ID + '-' + level));
-  let tray = drawTray(rand, answer, T);
-  if (strict) {
-    for (let k = 0; k < 40 && spellable(tray, len) < 30; k++) tray = drawTray(rand, answer, T);
-  }
-  const bits = +bitsFor(len, H, T).toFixed(4);
-  const out = {
-    ...spec, news: newsFor(level), len, hints: H ? [0] : [], tray, guesses: guessesFor(t), strict,
-    repeats: t >= REPEAT_T, answer, bits,
-  };
-  out.timeMs = timeFor(out);
-  return out;
-}
-// Every level 1..200 must be solvable by a plain player strategy within its guesses (see solve()).
-function fair(answer, level) {
-  if (rulesOf(level).len !== answer.length) return false;
-  const s = rawSpec(level, answer);
-  return solve(s).solved;
-}
-export function build(level) {
-  return rawSpec(level, answerFor(level));
-}
-
-function newsFor(level) {
-  const lines = [];
-  if (level === firstLevelWith(LEN5_T)) lines.push('Words now have 5 letters, and every guess must be a real word.');
-  if (level === firstLevelWith(G5_T)) lines.push('Five guesses from now on.');
-  if (level === firstLevelWith(TIER_B_T)) lines.push('Less common words join in.');
-  if (level === firstLevelWith(LEN6_T)) lines.push('Words now have 6 letters.');
-  if (level === firstLevelWith(REPEAT_T)) lines.push('A letter can appear twice.');
-  if (level === firstLevelWith(G4_T)) lines.push('Four guesses from now on.');
-  return lines.length ? lines.join(' ') : null;
-}
-
-// ---------------------------------------------------------------- reference solver (tests, fairness)
-// A plain strategy: keep the spellable valid words that agree with every mark so far (and with the
-// starting hint), guess the first of them in a fixed order (words with more distinct common letters
-// first). Returns { solved, used }.
-const SCORE = Object.fromEntries([...'etaoinsrhldcumfpgwybvkxjqz'].map((c, i) => [c, 26 - i]));
-const rank = (w) => [...new Set(w)].reduce((a, c) => a + SCORE[c], 0);
-// mark() as one number (base 3: 0 bare, 1 loose, 2 root), allocation-free for the solver's inner loop
+// mark() as one number (base 3: 0 out, 1 close, 2 lock), allocation-free for the solver
 const CNT = new Int8Array(26);
 export function markCode(g, a) {
   const L = g.length;
@@ -183,28 +92,121 @@ export function markCode(g, a) {
   }
   return code;
 }
-const ranked = new Map(); // len -> valid words in solver order
-function rankedWords(len) {
-  if (!ranked.has(len)) {
-    const { ws } = validWords(len);
-    const r = ws.map((w) => [w, rank(w)]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map((x) => x[0]);
-    ranked.set(len, { ws: r, ms: Int32Array.from(r, maskOf) });
-  }
-  return ranked.get(len);
+// "Keep your locks": a guess must reuse every locked letter in its place.
+export function keepsLocks(word, history) {
+  for (const h of history) for (let i = 0; i < h.word.length; i++) if (h.marks[i] === 'lock' && word[i] !== h.word[i]) return false;
+  return true;
 }
-export function solve(spec, guesses = spec.guesses) {
-  const t = maskOf(spec.tray.join('')), { ws, ms } = rankedWords(spec.len);
-  let cands = [];
-  for (let i = 0; i < ws.length; i++) if ((ms[i] & ~t) === 0) cands.push(ws[i]);
-  if (!cands.includes(spec.answer)) cands.push(spec.answer);
-  for (const i of spec.hints) cands = cands.filter((w) => w[i] === spec.answer[i]);
-  for (let used = 1; used <= guesses; used++) {
+const distinct = (w) => new Set(w).size === w.length;
+
+// ---------------------------------------------------------------- solver gate
+// A plain strategy: candidates = the answer list of that length (in a fixed order: words with more
+// distinct common letters first), keep those consistent with every mark (and the hint), guess the
+// first. Returns the guesses used, or 0 when it does not solve within G.
+const SCORE = Object.fromEntries([...'etaoinsrhldcumfpgwybvkxjqz'].map((c, i) => [c, 26 - i]));
+const rank = (w) => [...new Set(w)].reduce((a, c) => a + SCORE[c], 0);
+const rankedCache = new Map();
+function ranked(len) {
+  if (!rankedCache.has(len)) rankedCache.set(len, answersOf(len).map((w) => [w, rank(w)]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map((x) => x[0]));
+  return rankedCache.get(len);
+}
+export function solve(answer, G, rules = {}) {
+  let cands = ranked(answer.length);
+  if (rules.hint) cands = cands.filter((w) => w[0] === answer[0]);
+  if (!cands.includes(answer)) cands = [...cands, answer];
+  for (let used = 1; used <= G; used++) {
     const g = cands[0];
-    if (g === spec.answer) return { solved: true, used };
-    const m = markCode(g, spec.answer);
+    if (g === answer) return used;
+    const m = markCode(g, answer);
     cands = cands.filter((w) => w !== g && markCode(g, w) === m);
+    if (!cands.length) return 0;
   }
-  return { solved: false, used: guesses };
+  return 0;
+}
+
+// ---------------------------------------------------------------- answers per level
+// For each length a seeded shuffle of the tier A and tier B pools. Level n owns the entries at
+// indices ≡ n − 1 (mod 200) of both pools, so two levels never share a word, whatever their length
+// or pace. A level takes the first owned word that meets its rules and passes the solver gate.
+const pools = new Map();
+function poolOf(len) {
+  if (!pools.has(len)) {
+    pools.set(len, {
+      a: shuffle(answersOf(len, 'a'), mulberry32(hashString(`lock-pool-a-${len}`))),
+      b: shuffle(answersOf(len, 'b'), mulberry32(hashString(`lock-pool-b-${len}`))),
+    });
+  }
+  return pools.get(len);
+}
+const owned = (list, n) => { const out = []; for (let i = (n - 1) % MAX_LEVELS; i < list.length; i += MAX_LEVELS) out.push(list[i]); return out; };
+const memo = new Map();
+export function answerFor(level, rules) {
+  const key = `${level}|${rules.len}|${rules.guesses}|${rules.hint}|${rules.tierB}|${rules.repeats}`;
+  if (memo.has(key)) return memo.get(key);
+  const p = poolOf(rules.len);
+  const n = level > MAX_LEVELS ? ((level - 1) % MAX_LEVELS) + 1 : level;
+  const A = owned(p.a, n), B = owned(p.b, n);
+  // tier B comes in alongside tier A: even levels try B first; tier-A bands fall back to B only
+  const order = rules.tierB && n % 2 === 0 ? [...B, ...A] : [...A, ...B];
+  const ok = (w) => (rules.repeats || distinct(w)) && solve(w, rules.guesses, rules) > 0;
+  let w = order.find(ok);
+  // rare: no owned word of this length fits (6 or 7 letters with no repeated letter); the level then
+  // plays its owned 5-letter word instead, so the rules still hold and no word repeats
+  if (!w && rules.len !== 5) w = answerFor(level, { ...rules, len: 5 });
+  if (!w) w = order.find((x) => rules.repeats || distinct(x)) || order[0];
+  memo.set(key, w);
+  return w;
+}
+
+// ---------------------------------------------------------------- build
+export function build(level, shift = 0) {
+  const spec = baseSpec(ID, level, shift);
+  const r = rulesFor(level, spec.eff, spec.boss);
+  const answer = answerFor(level, r);
+  const timeMs = r.clock ? Math.round(r.clock * spec.ts) * 1000 : null;
+  return {
+    ...spec, feats: featsOf(spec.eff, r), len: answer.length, hints: r.hint ? [0] : [], guesses: r.guesses,
+    repeats: r.repeats, strict: true, keep: r.keep, tierB: r.tierB, timeMs, answer,
+  };
+}
+
+// ---------------------------------------------------------------- daily word
+// One word a day, the same for everyone: 5 letters, 6 guesses, no hint, no clock, no repeated
+// letters. The days walk a fixed seeded order of the distinct 5-letter answers (tier A first, then
+// tier B), so a word never comes back within a year (the order is longer than 365 days).
+export const DAILY_EPOCH = '2026-01-01';
+let dailyList = null;
+export function dailyOrder() {
+  if (!dailyList) {
+    const a = answersOf(5, 'a').filter(distinct), b = answersOf(5, 'b').filter(distinct);
+    dailyList = [...shuffle(a, mulberry32(hashString('daily-word-a'))), ...shuffle(b, mulberry32(hashString('daily-word-b')))]
+      .filter((w) => solve(w, 6) > 0);
+  }
+  return dailyList;
+}
+const dayNumber = (key) => Math.round((Date.parse(key + 'T00:00:00Z') - Date.parse(DAILY_EPOCH + 'T00:00:00Z')) / 86400000);
+export function dailyAnswer(dayKey) {
+  const list = dailyOrder();
+  const start = hashString('daily-word-' + DAILY_EPOCH) % list.length;
+  return list[(((start + dayNumber(dayKey)) % list.length) + list.length) % list.length];
+}
+export function buildDaily(dayKey) {
+  const spec = baseSpec(ID, 1);
+  return {
+    ...spec, level: 1, boss: false, tag: '', daily: true, day: dayKey, feats: [], len: 5, hints: [], guesses: 6,
+    repeats: false, strict: true, keep: false, tierB: false, timeMs: null, answer: dailyAnswer(dayKey),
+  };
+}
+// Share rows: one line per guess, ● locked, ◐ close, ○ out (our marks, not coloured squares).
+const SHARE = { lock: '●', close: '◐', out: '○' };
+export function shareRows(guesses, answer) {
+  return guesses.map((g) => mark(g, answer).map((m) => SHARE[m]).join('')).join('\n');
+}
+
+// Practice (DESIGN-v4 §4.4): a 4-letter word with two letters locked, no clock.
+export function practice() {
+  const spec = baseSpec(ID, 1);
+  return { ...spec, level: 1, boss: false, practice: true, untimed: true, feats: [], len: 4, hints: [0, 3], guesses: 6, repeats: false, strict: true, keep: false, timeMs: null, answer: 'mint' };
 }
 
 // ---------------------------------------------------------------- stars and score
@@ -212,101 +214,134 @@ export function quality(spec, used, leftMs) {
   const G = spec.guesses;
   const need = G >= 5 ? 2 : 1;
   const guessPart = clamp((G - used) / need, 0, 1);
-  const timePart = clamp(leftMs / spec.timeMs / 0.35, 0, 1);
-  return { q: 0.6 * guessPart + 0.4 * timePart, guessPart };
+  const base = 0.45 + 0.55 * guessPart;
+  if (!spec.timeMs) return { q: base, guessPart };
+  return { q: 0.85 * base + 0.15 * clamp(leftMs / spec.timeMs / 0.3, 0, 1), guessPart };
 }
-export const scoreOf = (spec, guessPart, leftMs) => Math.round((100 * spec.len + 400 * guessPart + 300 * leftMs / spec.timeMs) * (1 + spec.d));
+export const scoreOf = (spec, guessPart, leftMs) => Math.round((100 * spec.len + 400 * guessPart + (spec.timeMs ? 300 * leftMs / spec.timeMs : 150)) * (1 + spec.d));
 
-export function ease(spec) {
-  const s = easeSpec(spec);
-  s.guesses += 1;
-  return s;
+// ---------------------------------------------------------------- how-to scenes
+// letters: an array of 5 ('' = empty dial); marks: null or per-dial marks
+function dialsArt(letters, marks, y = 46) {
+  const r = 18, gap = 44, x0 = 120 - ((letters.length - 1) * gap) / 2;
+  let h = `<line x1="${x0 - 24}" y1="${y}" x2="${x0 + (letters.length - 1) * gap + 24}" y2="${y}" stroke="rgba(255,255,255,.3)" stroke-width="2"/>`;
+  letters.forEach((c, i) => {
+    const m = marks ? marks[i] : null, x = x0 + i * gap;
+    if (m === 'close') h += `<circle cx="${x}" cy="${y}" r="${r}" fill="rgba(0,0,0,.3)" stroke="#6fd3ff" stroke-width="4" stroke-dasharray="6 4"/>`;
+    else if (m === 'lock') h += disc(x, y, r, '#d9e86a');
+    else if (m === 'out') h += disc(x, y, r - 4, 'rgba(255,255,255,.18)');
+    else h += `<circle cx="${x}" cy="${y}" r="${r}" fill="rgba(0,0,0,.3)" stroke="rgba(255,255,255,.5)" stroke-width="2"/>`;
+    if (c) h += txt(x, y, c.toUpperCase(), 16, m === 'lock' ? '#1c2a06' : '#fff', 800);
+    if (c && m === 'out') h += `<line x1="${x - 8}" y1="${y}" x2="${x + 8}" y2="${y}" stroke="#fff" stroke-width="2"/>`;
+  });
+  return h;
 }
+const kbArt = (hi) => [...'QWERTYUIOP'].map((c, i) => `<rect x="${12 + i * 22}" y="100" width="19" height="28" rx="4" fill="${c === hi ? '#d9e86a' : 'rgba(255,255,255,.16)'}"/>`
+  + txt(21.5 + i * 22, 114, c, 12, c === hi ? '#1c2a06' : '#fff', 700)).join('');
+const STONE = ['lock', 'out', 'close', 'out', 'lock'];
 
 export default {
   id: ID,
-  name: 'Word Vine',
+  name: 'Letter Lock',
   skill: 'words',
   icon: ICONS.vine,
-  rules: (spec) => [
-    'Find the hidden word. Tap letters from the tray, then Check.',
-    'Filled leaf: right letter, right place. Dashed leaf: in the word, another place. Faded: not in it.',
-    spec && spec.strict ? 'Every guess must be a real word. Beat the clock.' : 'Any letters will do as a guess. Beat the clock.',
-  ],
-  goal: '3 stars: guesses to spare and time on the clock',
+  help: {
+    steps: [
+      { text: 'Find the hidden word. Type a guess, then Enter.', art: (f) => svg(dialsArt(f ? ['s', 't', 'o', 'n', 'e'] : ['s', 't', '', '', ''], null) + kbArt(f ? 'E' : 'O') + tapRing(f ? 65.5 : 197.5, 114)) },
+      { text: 'Filled: locked in. Dashed: in the word, elsewhere.', art: (f) => svg(dialsArt(['s', 't', 'o', 'n', 'e'], f ? STONE : null) + dialsArt(f ? ['s', '', '', '', 'e'] : ['', '', '', '', ''], f ? ['lock', null, null, null, 'lock'] : null, 100)) },
+      { text: '3 stars: solve it with 2 guesses to spare.', art: goalArt('Solve it early') },
+    ],
+  },
+  feats: FEATS,
+  practice,
   build,
-  ease,
+  buildDaily,
   mount,
 };
 
 // ---------------------------------------------------------------- mount
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const LABEL = { root: 'right place', loose: 'in the word, other place', bare: 'not in the word' };
-const RANK = { bare: 1, loose: 2, root: 3 };
-const REVEAL_MS = 1400, SHAKE_MS = 400;
+const LABEL = { lock: 'locked', close: 'in the word, other place', out: 'not in the word' };
+const RANK = { out: 1, close: 2, lock: 3 };
+const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+const REVEAL_STEP = 120, REVEAL_END_MS = 1400, SHAKE_MS = 400;
+const DEL_SVG = '<svg class="ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h11v14H9l-6-7z"/><path d="M12 9l5 6M17 9l-5 6"/></svg>';
+const ENTER_SVG = '<svg class="ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v7a3 3 0 0 1-3 3H5"/><path d="M9 11l-4 4 4 4"/></svg>';
 
 function mount(stage, spec, api) {
   const { len, guesses: G, answer, timeMs } = spec;
   const rm = !!api.reducedMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
     || document.body.classList.contains('reduce-motion');
   const root = document.createElement('div');
-  root.className = `vine-root${rm ? ' vine-rm' : ''}`;
+  root.className = `lock-root${rm ? ' lock-rm' : ''}`;
   root.style.setProperty('--len', len);
-  const cols = spec.tray.length <= 8 ? 4 : 5;
-  root.innerHTML = `<div class="vine-hist" aria-label="Earlier guesses"></div>
-    <div class="vine-msg" role="status" aria-live="polite"></div>
-    <div class="vine-row vine-active" role="group" aria-label="Your guess"><i class="vine-stem" aria-hidden="true"></i>${
-  Array.from({ length: len }, (_, i) => `<button class="vine-slot vine-leaf${i % 2 ? ' vine-alt' : ''}" data-i="${i}" aria-label="slot ${i + 1} of ${len}, empty"></button>`).join('')}</div>
-    <div class="vine-tray" style="--cols:${cols}">${spec.tray.map((c) => `<button class="vine-key" data-k="${c}" aria-label="${c.toUpperCase()}">${c.toUpperCase()}</button>`).join('')}</div>
-    <div class="vine-actions"><button class="vine-btn vine-del" aria-label="Delete">${ICONS.back}<span>Delete</span></button><button class="vine-btn vine-check" disabled>Check</button></div>`;
+  const dial = (i) => `<span class="lock-dial" data-i="${i}"><b></b></span>`;
+  const rowHtml = (r) => `<div class="lock-row" data-r="${r}" role="group"><i class="lock-rail" aria-hidden="true"></i>${Array.from({ length: len }, (_, i) => dial(i)).join('')}</div>`;
+  const keyRow = (letters, k) => `<div class="lock-krow lock-krow${k}">${k === 2 ? `<button type="button" class="lock-key lock-enter" data-k="enter" aria-label="Enter" disabled><span>${ENTER_SVG}</span></button>` : ''}${
+    [...letters].map((c) => `<button type="button" class="lock-key" data-k="${c}" aria-label="${c.toUpperCase()}"><span>${c.toUpperCase()}</span></button>`).join('')}${
+    k === 2 ? `<button type="button" class="lock-key lock-del" data-k="del" aria-label="Delete"><span>${DEL_SVG}</span></button>` : ''}</div>`;
+  root.innerHTML = `<div class="lock-board" aria-label="Guesses">${Array.from({ length: G }, (_, r) => rowHtml(r)).join('')}</div>
+    <div class="lock-msg" role="status" aria-live="polite"></div>
+    <div class="lock-kb" role="group" aria-label="Keyboard">${ROWS.map(keyRow).join('')}</div>`;
   stage.appendChild(root);
-  const hist = root.querySelector('.vine-hist');
-  const msg = root.querySelector('.vine-msg');
-  const slots = [...root.querySelectorAll('.vine-active .vine-slot')];
-  const keys = Object.fromEntries([...root.querySelectorAll('.vine-key')].map((b) => [b.dataset.k, b]));
-  const btnCheck = root.querySelector('.vine-check');
-  const btnDel = root.querySelector('.vine-del');
+  const board = root.querySelector('.lock-board');
+  const rowsEl = [...root.querySelectorAll('.lock-row')];
+  const msg = root.querySelector('.lock-msg');
+  const keys = Object.fromEntries([...root.querySelectorAll('.lock-key')].map((b) => [b.dataset.k, b]));
+  const btnEnter = keys.enter, btnDel = keys.del;
 
-  let row = Array(len).fill('');  // letters in the active row
-  let carried = Array(len).fill(false); // pre-filled rooted letters (hint or carried up)
-  let used = 0, bestRoots = 0, phase = 'play', destroyed = false, started = false;
+  let row = Array(len).fill('');
+  let given = Array(len).fill(false); // hint letters shown locked before any guess
+  let used = 0, bestLocks = 0, phase = 'play', destroyed = false, started = false;
   let shakeUntil = 0, revealUntil = 0, msgUntil = 0;
-  const learned = {}; // letter -> best mark seen
+  const learned = {};
   const history = [];
-  // Coach mode (§2.1): the clock waits for the first checked guess at level 1 of the guided stage.
-  const coach = !!api.coach && spec.level === 1;
+  const coach = !!api.coach && (spec.level === 1 || !!spec.practice);
+  const untimed = !timeMs || !!spec.untimed;
   let waiting = coach, tOff = 0;
   const elapsed = () => { const raw = api.clock.now(); if (waiting) tOff = raw; return raw - tOff; };
-  const timeLeft = () => Math.max(0, timeMs - elapsed());
+  const timeLeft = () => (untimed ? Infinity : Math.max(0, timeMs - elapsed()));
 
-  for (const i of spec.hints) { row[i] = answer[i]; carried[i] = true; }
+  for (const i of spec.hints) { row[i] = answer[i]; given[i] = true; }
 
-  function paintRow() {
-    slots.forEach((el, i) => {
+  const dialsOf = (r) => [...rowsEl[r].querySelectorAll('.lock-dial')];
+  function paintActive() {
+    rowsEl.forEach((r, k) => r.classList.toggle('lock-active', k === used && phase === 'play'));
+    btnEnter.disabled = row.some((c) => !c) || phase !== 'play';
+    if (used >= G || phase !== 'play') return;
+    const ds = dialsOf(used);
+    const next = row.findIndex((c) => !c);
+    ds.forEach((d, i) => {
       const c = row[i];
-      el.textContent = c ? c.toUpperCase() : '';
-      el.classList.toggle('vine-filled', !!c);
-      el.classList.toggle('mk-root', !!c && carried[i]);
-      el.setAttribute('aria-label', c ? `${c.toUpperCase()}${carried[i] ? ', right place' : ''}, slot ${i + 1} of ${len}` : `slot ${i + 1} of ${len}, empty`);
+      d.querySelector('b').textContent = c ? c.toUpperCase() : '';
+      d.className = `lock-dial${c ? ' lock-filled' : ''}${given[i] ? ' mk-lock' : ''}${i === next ? ' lock-next' : ''}`;
+      d.setAttribute('aria-label', c ? `${c.toUpperCase()}${given[i] ? ', locked' : ''}` : `letter ${i + 1}, empty`);
     });
-    btnCheck.disabled = row.some((c) => !c) || phase !== 'play';
   }
   function paintKeys() {
     for (const [c, b] of Object.entries(keys)) {
+      if (c.length !== 1) continue;
       const m = learned[c];
-      b.classList.remove('mk-root', 'mk-loose', 'mk-bare');
+      b.classList.remove('mk-lock', 'mk-close', 'mk-out');
       if (m) b.classList.add(`mk-${m}`);
       b.setAttribute('aria-label', `${c.toUpperCase()}${m ? `, ${LABEL[m]}` : ''}`);
     }
   }
   function hud() {
     api.setProgress(used, G);
-    api.setPrompt(phase === 'play' ? `Guess <b>${Math.min(G, used + 1)}</b> of ${G}` : phase === 'won' ? 'Found it!' : `The word was <b>${esc(answer.toUpperCase())}</b>`);
+    api.setPrompt(phase === 'play' ? `Guess <b>${Math.min(G, used + 1)}</b> of ${G}` : phase === 'won' ? 'Unlocked!' : `The word was <b>${esc(answer.toUpperCase())}</b>`);
   }
   function say(text, ms = 1600) {
     msg.textContent = text;
     msg.classList.toggle('on', !!text);
     msgUntil = text ? api.clock.now() + ms : 0;
+  }
+  function shake() {
+    api.feedback('soft');
+    if (rm || !rowsEl[used]) return;
+    const r = rowsEl[used];
+    r.classList.remove('lock-shake'); void r.offsetWidth; r.classList.add('lock-shake');
+    shakeUntil = api.clock.now() + SHAKE_MS;
   }
 
   function type(c) {
@@ -314,127 +349,154 @@ function mount(stage, spec, api) {
     const i = row.findIndex((x) => !x);
     if (i < 0) return;
     row[i] = c;
-    carried[i] = false;
-    if (!rm) { slots[i].classList.remove('vine-pop'); void slots[i].offsetWidth; slots[i].classList.add('vine-pop'); }
-    paintRow();
+    given[i] = false;
+    paintActive();
   }
-  function clearAt(i) {
-    if (phase !== 'play' || !row[i]) return;
-    row[i] = '';
-    carried[i] = false;
-    paintRow();
+  function clearFrom(i) {
+    if (phase !== 'play') return;
+    for (let k = i; k < len; k++) if (!given[k]) row[k] = '';
+    paintActive();
   }
   function del() {
     if (phase !== 'play') return;
-    for (let i = len - 1; i >= 0; i--) if (row[i]) return clearAt(i);
+    for (let i = len - 1; i >= 0; i--) if (row[i] && !given[i]) { row[i] = ''; return paintActive(); }
+    for (let i = len - 1; i >= 0; i--) if (row[i]) { row[i] = ''; given[i] = false; return paintActive(); }
   }
 
-  function addHistory(word, marks) {
-    const el = document.createElement('div');
-    el.className = 'vine-row vine-old';
-    el.setAttribute('role', 'group');
-    el.setAttribute('aria-label', `Guess ${history.length + 1}: ${word.toUpperCase()}`);
-    el.innerHTML = `<i class="vine-stem" aria-hidden="true"></i>${[...word].map((c, i) =>
-      `<span class="vine-leaf mk-${marks[i]}${i % 2 ? ' vine-alt' : ''}" aria-label="${c.toUpperCase()}, ${LABEL[marks[i]]}"><b>${c.toUpperCase()}</b></span>`).join('')}`;
-    hist.appendChild(el);
-    history.push({ word, marks });
-    fitHistory();
+  function paintRow(r, word, marks, instant) {
+    dialsOf(r).forEach((d, i) => {
+      const apply = () => {
+        d.className = `lock-dial lock-filled mk-${marks[i]}`;
+        d.querySelector('b').textContent = word[i].toUpperCase();
+        d.setAttribute('aria-label', `${word[i].toUpperCase()}, ${LABEL[marks[i]]}`);
+      };
+      if (instant || rm) apply();
+      else {
+        d.querySelector('b').textContent = word[i].toUpperCase();
+        d.classList.add('lock-turn');
+        d.style.animationDelay = `${i * REVEAL_STEP}ms`;
+        setTimeout(() => { if (!destroyed) apply(); }, i * REVEAL_STEP + 90);
+      }
+    });
+    rowsEl[r].setAttribute('aria-label', `Guess ${r + 1}: ${word.toUpperCase()}`);
   }
 
-  function check() {
-    if (phase !== 'play' || row.some((c) => !c)) return;
-    const word = row.join('');
-    if (spec.strict && !isWord(word)) {
-      say('Not in the word list');
-      api.feedback('soft');
-      if (!rm) { root.classList.remove('vine-shake'); void root.offsetWidth; root.classList.add('vine-shake'); shakeUntil = api.clock.now() + SHAKE_MS; }
-      return;
-    }
+  function accept(word, instant = false) {
     const marks = mark(word, answer);
+    paintRow(used, word, marks, instant);
     used++;
-    if (waiting) { waiting = false; if (api.coachDone) api.coachDone(); }
     for (let i = 0; i < len; i++) if (!learned[word[i]] || RANK[marks[i]] > RANK[learned[word[i]]]) learned[word[i]] = marks[i];
-    const roots = marks.filter((m) => m === 'root').length;
-    bestRoots = Math.max(bestRoots, roots);
-    addHistory(word, marks);
+    const locks = marks.filter((m) => m === 'lock').length, close = marks.filter((m) => m === 'close').length;
+    bestLocks = Math.max(bestLocks, locks);
+    history.push({ word, marks });
     paintKeys();
-    const rootsN = roots, looseN = marks.filter((m) => m === 'loose').length;
+    return { locks, close };
+  }
+
+  function enter() {
+    if (phase !== 'play') return;
+    if (row.some((c) => !c)) { shake(); return; }
+    const word = row.join('');
+    if (!isGuess(word) && !isAnswer(word)) { say('Not in the word list'); shake(); return; }
+    if (spec.keep && !keepsLocks(word, history)) { say('Keep the locked letters'); shake(); return; }
+    if (waiting) { waiting = false; if (api.coachDone) api.coachDone(); }
+    const { locks, close } = accept(word);
+    if (api.guessMade) api.guessMade(word, history.map((h) => h.word));
+    say(`Guess ${used}: ${locks} locked, ${close} close`, 2200);
     if (word === answer) {
       phase = 'won';
-      say('');
-      msg.textContent = `${answer.toUpperCase()}: found in ${used} ${used === 1 ? 'guess' : 'guesses'}`;
+      msg.textContent = `${answer.toUpperCase()}: unlocked in ${used} ${used === 1 ? 'guess' : 'guesses'}`;
+      msg.classList.add('on');
+      msgUntil = 0;
       api.feedback('good', used);
       hud();
-      return end(true);
+      paintActive();
+      revealUntil = api.clock.now() + (rm ? 300 : len * REVEAL_STEP + 500);
+      return;
     }
     api.feedback('bad');
-    say(`${rootsN} in the right place, ${looseN} in another place`, 2200);
     if (used >= G) return lose();
-    // roots carry up into the next guess
-    row = marks.map((m, i) => (m === 'root' ? word[i] : ''));
-    carried = marks.map((m) => m === 'root');
-    paintRow();
+    row = Array(len).fill('');
+    given = Array(len).fill(false);
+    paintActive();
     hud();
+    scrollActive();
   }
 
   function lose() {
     phase = 'lost';
-    say('');
     msg.textContent = `The word was ${answer.toUpperCase()}`;
-    msg.classList.add('on', 'vine-reveal');
-    row = [...answer];
-    carried = Array(len).fill(true);
-    paintRow();
-    slots.forEach((s) => s.classList.add('vine-answer'));
+    msg.classList.add('on', 'lock-reveal');
+    msgUntil = 0;
+    paintActive();
     hud();
-    revealUntil = api.clock.now() + REVEAL_MS;
+    revealUntil = api.clock.now() + REVEAL_END_MS;
   }
 
   function end(passed) {
-    const leftMs = passed ? timeLeft() : 0;
+    if (phase === 'done') return;
+    const leftMs = passed && !untimed ? timeLeft() : 0;
     const { q, guessPart } = passed ? quality(spec, used, leftMs) : { q: 0, guessPart: 0 };
-    const score = passed ? scoreOf(spec, guessPart, leftMs) : Math.round(40 * bestRoots * (1 + spec.d));
+    const score = passed ? scoreOf(spec, guessPart, leftMs) : Math.round(40 * bestLocks * (1 + spec.d));
     api.setScore(score);
-    phase = passed ? 'won' : 'done';
-    btnCheck.disabled = true;
+    phase = 'done';
+    btnEnter.disabled = true;
     const stars = !passed ? 0 : q >= 0.8 ? 3 : q >= 0.5 ? 2 : 1;
     let tip = null;
-    if (passed && stars < 3) tip = used >= G ? '3 stars needs guesses to spare: try words that test new letters.' : '3 stars needs a quicker solve with a guess or two to spare.';
+    if (passed && stars < 3) tip = used >= G ? '3 stars needs guesses to spare: try words that test new letters.' : '3 stars needs a quicker solve with a guess to spare.';
     api.finish({
-      passed, q: +q.toFixed(4), score, progress: passed ? 1 : bestRoots / len, guesses: used,
-      near: passed ? null : `${bestRoots} of ${len} letters in the right place`,
-      stats: [['Guesses', `${used}/${G}`], ['Time', `${Math.round(Math.min(timeMs, elapsed()) / 1000)} s`], ...(passed ? [] : [['The word', answer.toUpperCase()]])],
+      passed, q: +q.toFixed(4), score, progress: passed ? 1 : bestLocks / len, guesses: used,
+      near: passed ? null : `${bestLocks} of ${len} letters locked`,
+      stats: [['Guesses', `${used}/${G}`], ...(untimed ? [] : [['Time', `${Math.round(Math.min(timeMs, elapsed()) / 1000)} s`]]), ...(passed ? [] : [['The word', answer.toUpperCase()]])],
       tip,
+      word: answer,
+      history: history.map((h) => h.word),
     });
   }
 
-  // ---- layout: older rows shrink, and only the last few show when the stage is short
-  function fitHistory() {
-    const rows = [...hist.children];
-    root.classList.remove('vine-tight');
-    rows.forEach((r) => { r.hidden = false; });
-    const over = () => root.scrollHeight > stage.clientHeight + 1;
-    if (!over()) return;
-    root.classList.add('vine-tight');
-    for (let k = 0; k < rows.length - 1 && over(); k++) rows[k].hidden = true;
-    if (rows.length > 3) for (let k = 0; k < rows.length - 3; k++) rows[k].hidden = true;
+  // ---- layout: dial size from the space left above the keyboard; short stages scroll the board
+  function layout() {
+    if (destroyed) return;
+    const W = stage.clientWidth, H = stage.clientHeight;
+    const kbH = root.querySelector('.lock-kb').getBoundingClientRect().height || 156;
+    const avail = H - kbH - 34;
+    const byW = Math.floor((Math.min(W, 420) - 24 - (len - 1) * 4) / len);
+    const byH = Math.floor((avail - (G - 1) * 4) / G);
+    root.style.setProperty('--dial', Math.max(28, Math.min(52, byW, byH)) + 'px');
+    root.classList.toggle('lock-scroll', byH < 28);
+    scrollActive();
   }
-  window.addEventListener('resize', fitHistory);
+  function scrollActive() {
+    const r = rowsEl[Math.min(used, G - 1)];
+    if (r && board.scrollHeight > board.clientHeight) board.scrollTop = Math.max(0, r.offsetTop - board.clientHeight + r.offsetHeight + 4);
+  }
+  let ro = null;
+  if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(layout); ro.observe(stage); }
 
-  // ---- input
+  // ---- input: buttons only (no text input, so the system keyboard never opens)
+  const press = (b) => {
+    b.classList.add('lock-press');
+    setTimeout(() => b.classList.remove('lock-press'), 160);
+  };
   root.addEventListener('click', (e) => {
-    const k = e.target.closest('.vine-key');
-    if (k) return type(k.dataset.k);
-    const s = e.target.closest('.vine-active .vine-slot');
-    if (s) return clearAt(+s.dataset.i);
-    if (e.target.closest('.vine-del')) return del();
-    if (e.target.closest('.vine-check')) return check();
+    const k = e.target.closest('.lock-key');
+    if (k) {
+      if (k.disabled) return;
+      press(k);
+      if (k.dataset.k === 'enter') return enter();
+      if (k.dataset.k === 'del') return del();
+      return type(k.dataset.k);
+    }
+    const d = e.target.closest('.lock-active .lock-dial');
+    if (d) return clearFrom(+d.dataset.i);
   });
   const onKey = (e) => {
     if (destroyed || phase !== 'play' || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (!root.isConnected || root.getClientRects().length === 0) return; // only while the game is on screen
+    if (!root.isConnected || root.getClientRects().length === 0) return;
+    const ht = document.querySelector('#howto:not(.hidden)'); // the how-to sheet has the keyboard
+    if (ht) return;
     const k = e.key.toLowerCase();
-    if (k === 'backspace') { e.preventDefault(); del(); } else if (k === 'enter') { e.preventDefault(); check(); } else if (k.length === 1 && keys[k]) type(k);
+    if (k === 'backspace') { e.preventDefault(); del(); } else if (k === 'enter') { e.preventDefault(); enter(); } else if (/^[a-z]$/.test(k)) type(k);
   };
   document.addEventListener('keydown', onKey);
 
@@ -442,35 +504,51 @@ function mount(stage, spec, api) {
   api.onFrame(() => {
     if (destroyed) return;
     const now = api.clock.now();
-    if (shakeUntil && now >= shakeUntil) { root.classList.remove('vine-shake'); shakeUntil = 0; }
+    if (shakeUntil && now >= shakeUntil) { rowsEl.forEach((r) => r.classList.remove('lock-shake')); shakeUntil = 0; }
     if (msgUntil && now >= msgUntil && phase === 'play') { msg.textContent = ''; msg.classList.remove('on'); msgUntil = 0; }
-    if (phase === 'lost') { if (now >= revealUntil) end(false); return; }
-    if (phase !== 'play' || !started) return;
+    if (phase === 'won' || phase === 'lost') { if (started && now >= revealUntil) end(phase === 'won'); return; }
+    if (phase !== 'play' || !started || untimed) return;
     const left = timeLeft();
     api.setTimer(left / timeMs, left / 1000);
     if (left <= 0) lose();
   });
 
-  api.setTimer(1, timeMs / 1000);
+  // daily word: replay the guesses already made today (DESIGN-v4 §6.1)
+  for (const w of spec.prior || []) {
+    if (phase !== 'play' || used >= G) break;
+    accept(w, true);
+    if (w === answer) { phase = 'won'; revealUntil = 0; } else if (used >= G) { phase = 'lost'; revealUntil = 0; }
+  }
+
+  api.setTimer(1, untimed ? 0 : timeMs / 1000);
+  const tb = document.getElementById('p-timer');
+  if (tb) tb.classList.toggle('p-timer-off', untimed);
   api.setScore(0);
-  paintRow();
+  paintActive();
   paintKeys();
   hud();
-  if (coach && api.coachHint) api.coachHint('Tap letters, then Check. Filled leaf = right place.');
-  requestAnimationFrame(fitHistory);
+  if (coach && api.coachHint) api.coachHint(spec.practice ? 'Type the missing letters, then Enter' : 'Type a word, then Enter');
+  layout();
+  requestAnimationFrame(layout);
 
   return {
     root,
-    destroy() { destroyed = true; document.removeEventListener('keydown', onKey); window.removeEventListener('resize', fitHistory); root.remove(); },
+    destroy() {
+      destroyed = true;
+      document.removeEventListener('keydown', onKey);
+      if (ro) ro.disconnect();
+      if (tb) tb.classList.remove('p-timer-off');
+      root.remove();
+    },
     debug: {
       answer: () => answer,
-      tray: () => spec.tray.slice(),
       row: () => row.join(''),
+      rows: () => history.map((h) => ({ word: h.word, marks: h.marks.slice() })),
       used: () => used,
       phase: () => phase,
       keyEl: (c) => keys[c] || null,
-      slotEl: (i) => slots[i] || null,
-      checkEl: () => btnCheck,
+      dialEl: (r, i) => (rowsEl[r] ? dialsOf(r)[i] || null : null),
+      enterEl: () => btnEnter,
       delEl: () => btnDel,
       timeLeft,
       setTimeLeft: (ms) => { tOff = elapsed() - (timeMs - ms) + tOff; },

@@ -1,36 +1,31 @@
-// Glow Grid (DESIGN-v2 §4.1): memory. Some tiles light up; when they go dark, tap every tile that
-// was lit. Optional twists: the grid turns 90° before recall (t ≥ 0.55) and two decoy tiles
-// flicker as hollow outlines (t ≥ 0.75). build() is pure; mount() reads time only from api.clock.
-import { baseSpec, clamp, curve, trend, timeScale, firstLevelWith, starsFor, easeSpec } from '../progress.js';
+// Glow Grid (DESIGN-v2 §4.1; DESIGN-v4 §6.4): memory. Some tiles light up; when they go dark, tap
+// every tile that was lit. 4.0: starts on a 4 × 4 board with a short flash, then decoy outlines, a
+// quarter turn or a mirror before recall, a second kind of light (rings, not to be tapped) and a
+// split flash. build() is pure; mount() reads time only from api.clock.
+import { baseSpec, clamp, curve, trend, timeScale, starsFor } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
+import { svg, box, disc, tap as tapRing, goalArt } from './art.js';
 
 const ID = 'glow';
-const TURN_T = 0.55, FLICKER_T = 0.75;
-const GRID_STEPS = [[0.20, 4], [0.40, 5], [0.65, 6]];
+export const OFFSET = 14; // d = curve(eff + 14)
+export const E = { grid5: 8, grid6: 30, decoy1: 5, decoy2: 25, decoy3: 80, turn: 15, mirror: 60, kinds: 40, split: 100, both: 130 };
 const CROSS = '<svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
 // Timings (ms)
-const READY_MS = 400, FLICKER_MS = 250, TURN_MS = 500, TURN_RM_MS = 600, GOOD_MS = 350, MISS_MS = 700;
+const READY_MS = 400, FLICKER_MS = 250, TURN_MS = 500, TURN_RM_MS = 600, GOOD_MS = 350, MISS_MS = 700, SPLIT_GAP = 150;
 
-export const gridFor = (t) => (t < 0.20 ? 3 : t < 0.40 ? 4 : t < 0.65 ? 5 : 6);
-// Typical lit cells per round; a 3 × 3 grid allows 4 (of 9) so levels 1..9 can still grow.
-export const maxCells = (g) => (g === 3 ? 4 : Math.floor(0.4 * g * g));
-// Lit cells per round for a level (3.1.0). The level's total S = round(rounds · (2.4 + 9·d)) grows
-// with d, so the pattern load rises every couple of levels instead of stalling at the grid cap.
-// (3.3.0: slope 9, was 8 with 2.6, so it keeps rising late where the faster curve flattens.)
-// Rounds keep the familiar shape (one easier opener, one harder closer); the cells S adds beyond
-// that shape go to the later rounds first. No round lights more than maxCells(g) + 1.
-export function roundCounts(d, g, rounds) {
-  const cap = maxCells(g);
-  const S = Math.round(rounds * (2.4 + 9 * d));
-  const k = clamp(Math.floor(S / rounds), 3, cap);
-  const c = Array.from({ length: rounds }, (_, i) => (i === 0 ? k - 1 : i === rounds - 1 ? k + 1 : k)).map((x) => Math.max(2, x));
-  let extra = S - c.reduce((a, b) => a + b, 0);
-  for (let pass = 0; extra > 0 && pass < 4; pass++) {
-    for (let i = rounds - 2; extra > 0 && i >= 0; i--) if (c[i] < cap + 1) { c[i]++; extra--; }
-  }
-  return c.sort((a, b) => a - b);
+export const gridFor = (e) => (e < E.grid5 ? 4 : e < E.grid6 ? 5 : 6);
+export const capFor = (g) => Math.floor(0.45 * g * g);
+export const meanLit = (d, e) => 2.2 + 9.5 * d + e / 100;
+export const decoysFor = (e) => (e >= E.decoy3 ? 3 : e >= E.decoy2 ? 2 : e >= E.decoy1 ? 1 : 0);
+export const ringsFor = (d, e) => (e >= E.kinds ? 2 + Math.floor(3 * d) : 0);
+export const showMsFor = (n, d) => Math.round(350 + n * (170 - 80 * d));
+export const recallMsFor = (n, ts) => Math.round((1.5 + 0.9 * n) * ts * 1000);
+// Lit tiles per round: from mean − 1 to mean + 1, rising, capped by the grid.
+export function roundCounts(d, e, g, rounds) {
+  const m = meanLit(d, e), cap = capFor(g);
+  return Array.from({ length: rounds }, (_, i) => clamp(Math.round(m - 1 + (2 * i) / (rounds - 1)), 2, cap));
 }
 
 // Index of cell i after rotating a g×g board 90° (dir 1 = clockwise, -1 = counter-clockwise).
@@ -38,38 +33,85 @@ export function rotateIndex(i, g, dir) {
   const r = Math.floor(i / g), c = i % g;
   return dir > 0 ? c * g + (g - 1 - r) : (g - 1 - c) * g + r;
 }
-
-function newsFor(level) {
-  const lines = [];
-  for (const [th, g] of GRID_STEPS) if (level === firstLevelWith(th)) lines.push(`Bigger grid: ${g} × ${g}.`);
-  if (level === firstLevelWith(TURN_T)) lines.push('Turn: the grid rotates a quarter turn before you answer.');
-  if (level === firstLevelWith(FLICKER_T)) lines.push('Flicker: two decoy tiles outline briefly. They are not part of the pattern.');
-  return lines.length ? lines.join(' ') : null;
+// Index of cell i after a left-right mirror (its own inverse).
+export function mirrorIndex(i, g) {
+  const r = Math.floor(i / g), c = i % g;
+  return r * g + (g - 1 - c);
+}
+// Where a cell ends up after a round's move: mirror first, then turn (matches the CSS transform).
+export function moveIndex(i, g, round) {
+  let j = round.mirror ? mirrorIndex(i, g) : i;
+  if (round.turn) j = rotateIndex(j, g, round.turn);
+  return j;
 }
 
-export function build(level) {
+export const FEATS = {
+  grid5: 'Bigger grid: 5 × 5.',
+  grid6: 'Bigger grid: 6 × 6.',
+  decoy: 'Decoys: hollow outlines flash after the pattern. Ignore them.',
+  turn: 'Turn: the grid rotates a quarter turn before you answer.',
+  mirror: 'Mirror: the grid flips left to right before you answer.',
+  kinds: 'Two lights: only the filled tiles count. Rings with a dot do not.',
+  split: 'Split flash: the pattern comes in two halves. Tap them all.',
+  both: 'Turn and mirror in the same round.',
+};
+
+export function build(level, shift = 0) {
   const rand = mulberry32(hashString(ID + '-' + level));
-  const spec = baseSpec(ID, level);
-  const d = curve(level), t = trend(level), ts = timeScale(level);
-  const g = gridFor(t);
-  const counts = roundCounts(d, g, spec.boss ? 7 : 5);
+  const base = baseSpec(ID, level, shift);
+  const e = base.eff, b = e + OFFSET;
+  const spec = { ...base, d: curve(b), t: trend(b), ts: timeScale(b) };
+  const { d, ts } = spec;
+  const g = gridFor(e);
+  const counts = roundCounts(d, e, g, spec.boss ? 7 : 5);
   const k = counts[Math.floor(counts.length / 2)];
-  const turn = t >= TURN_T, flicker = t >= FLICKER_T;
+  const nDecoy = decoysFor(e), nRings = ringsFor(d, e);
+  const turn = e >= E.turn, mirror = e >= E.mirror, both = e >= E.both, split = e >= E.split;
   const all = Array.from({ length: g * g }, (_, i) => i);
   const rounds = counts.map((n) => {
     const order = shuffle(all.slice(), rand);
     const cells = order.slice(0, n).sort((a, b) => a - b);
-    const round = {
-      cells,
-      showMs: Math.round(500 + n * (220 - 100 * d)),
-      recallMs: Math.round((2 + 1.2 * n) * ts * 1000),
-      turn: turn ? (rand() < 0.5 ? 1 : -1) : 0,
-      flicker: [],
-    };
-    if (flicker) round.flicker = order.slice(n, n + 2).sort((a, b) => a - b);
+    const rest = order.slice(n);
+    const rings = rest.slice(0, Math.min(nRings, rest.length - nDecoy)).sort((a, b) => a - b);
+    const flicker = rest.slice(rings.length, rings.length + nDecoy).sort((a, b) => a - b);
+    const round = { cells, rings, flicker, showMs: showMsFor(n, d), recallMs: recallMsFor(n, ts), turn: 0, mirror: false, halves: null };
+    if (turn) {
+      const kind = both ? ['turn', 'mirror', 'both'][Math.floor(rand() * 3)] : mirror ? (rand() < 0.5 ? 'turn' : 'mirror') : 'turn';
+      const dir = rand() < 0.5 ? 1 : -1;
+      if (kind !== 'mirror') round.turn = dir;
+      if (kind !== 'turn') round.mirror = true;
+    }
+    if (split) {
+      const sh = shuffle(cells.slice(), rand), h = Math.ceil(n / 2);
+      round.halves = [sh.slice(0, h).sort((a, b) => a - b), sh.slice(h).sort((a, b) => a - b)];
+    }
     return round;
   });
-  return { ...spec, news: newsFor(level), g, k, turn, flicker, rounds };
+  const feats = [g >= 5 && 'grid5', g >= 6 && 'grid6', nDecoy > 0 && 'decoy', turn && 'turn', mirror && 'mirror',
+    nRings > 0 && 'kinds', split && 'split', both && 'both'].filter(Boolean);
+  return { ...spec, feats, g, k, turn, mirror, both, split, decoys: nDecoy, ringCount: nRings, rounds };
+}
+
+// Practice (DESIGN-v4 §4.4): a 4 × 4 board, three tiles, two rounds, no clock, no twists.
+export function practice() {
+  const spec = build(1);
+  const rand = mulberry32(hashString('glow-practice'));
+  const rounds = [3, 3].map(() => ({ cells: shuffle([...Array(16).keys()], rand).slice(0, 3).sort((a, b) => a - b), rings: [], flicker: [], showMs: 1400, recallMs: 8000, turn: 0, mirror: false, halves: null }));
+  return { ...spec, level: 1, boss: false, practice: true, untimed: true, feats: [], g: 4, k: 3, turn: false, mirror: false, split: false, rounds };
+}
+
+// how-to scenes
+const ART_LIT = [1, 6, 11, 12];
+function gridArt(lit, opts = {}) {
+  let h = '';
+  for (let i = 0; i < 16; i++) {
+    const x = 64 + (i % 4) * 28, y = 14 + Math.floor(i / 4) * 28;
+    const on = lit.includes(i), ring = (opts.rings || []).includes(i), good = (opts.good || []).includes(i);
+    h += box(x, y, 24, 24, on ? '#c4a5ff' : good ? '#3ddc97' : 'rgba(255,255,255,.16)', 6, ring ? '#c4a5ff' : 'none', ring ? 3 : 0);
+    if (ring) h += disc(x + 12, y + 12, 3, '#c4a5ff');
+  }
+  const tg = opts.tap != null ? tapRing(64 + (opts.tap % 4) * 28 + 12, 14 + Math.floor(opts.tap / 4) * 28 + 12) : '';
+  return svg(h + tg);
 }
 
 export default {
@@ -77,10 +119,16 @@ export default {
   name: 'Glow Grid',
   skill: 'memory',
   icon: ICONS.glow,
-  rules: ['Some tiles light up. Remember them.', 'When they go dark, tap every tile that was lit.', 'Three slips and the level ends.'],
-  goal: '3 stars: a flawless run, no slips',
+  help: {
+    steps: [
+      { text: 'Some tiles light up. Remember them.', art: (f) => gridArt(f ? ART_LIT : []) },
+      { text: 'When they go dark, tap every tile that was lit.', art: (f) => gridArt([], { good: f ? [1, 6] : [1], tap: f ? 11 : 6 }) },
+      { text: '3 stars: a flawless run, no slips.', art: goalArt('Every round right') },
+    ],
+  },
+  feats: FEATS,
+  practice,
   build,
-  ease: (spec) => easeSpec(spec),
   mount,
 };
 
@@ -89,7 +137,7 @@ function mount(stage, spec, api) {
   const total = rounds.length;
   const root = document.createElement('div');
   root.className = 'glow-root';
-  root.innerHTML = `<div class="glow-board"><div class="glow-grid" style="--g:${g}"></div><div class="glow-badge" hidden>${ICONS.turn}</div></div>`;
+  root.innerHTML = `<div class="glow-board"><div class="glow-grid" style="--g:${g}"></div><div class="glow-badge" hidden></div></div>`;
   stage.appendChild(root);
   const board = root.querySelector('.glow-board');
   const grid = root.querySelector('.glow-grid');
@@ -106,8 +154,10 @@ function mount(stage, spec, api) {
   let destroyed = false;
   const tileScore = Math.round(10 * (1 + spec.d));
   // Coach mode (DESIGN-v3 §7.3): round 1 recall is untimed at level 1 of the guided first workout
-  const coach = !!api.coach && spec.level === 1;
+  const coach = !!api.coach && (spec.level === 1 || !!spec.practice);
   let coachTip = coach;
+  let rings = [];           // ring tiles of the current round (a tap on one is a slip)
+  let half = 0;
 
   function layout() {
     const r = stage.getBoundingClientRect();
@@ -134,6 +184,8 @@ function mount(stage, spec, api) {
   function startRound() {
     const r = rounds[index];
     pattern = r.cells.slice();
+    rings = r.rings.slice();
+    half = 0;
     found = new Set();
     roundClean = true;
     clearCells();
@@ -146,13 +198,16 @@ function mount(stage, spec, api) {
 
   function startShow() {
     const r = rounds[index];
-    for (const i of r.cells) cells[i].classList.add('glow-lit');
-    enter('show', r.showMs);
+    const lit = r.halves ? r.halves[half] : r.cells;
+    for (const i of lit) cells[i].classList.add('glow-lit');
+    for (const i of r.rings) cells[i].classList.add('glow-ring');
+    enter('show', r.halves ? Math.round(0.6 * r.showMs) : r.showMs);
   }
 
   function afterShow() {
     clearCells();
     const r = rounds[index];
+    if (r.halves && half === 0) { half = 1; return enter('gap', SPLIT_GAP); }
     if (r.flicker.length) {
       for (const i of r.flicker) cells[i].classList.add('glow-flick');
       return enter('flicker', FLICKER_MS);
@@ -163,28 +218,33 @@ function mount(stage, spec, api) {
   function afterFlicker() {
     clearCells();
     const r = rounds[index];
-    if (r.turn) {
+    if (r.turn || r.mirror) {
       if (api.reducedMotion) {
         applyTurn();
         badge.hidden = false;
+        badge.innerHTML = r.turn ? ICONS.turn : ICONS.swap;
         badge.classList.toggle('glow-ccw', r.turn < 0);
+        badge.classList.toggle('glow-both', !!(r.turn && r.mirror));
         return enter('turn', TURN_RM_MS);
       }
-      return enter('turn', TURN_MS);
+      if (r.mirror) { badge.hidden = false; badge.innerHTML = ICONS.swap; badge.classList.add('glow-mirror-badge'); }
+      return enter('turn', r.turn && r.mirror ? TURN_MS * 1.4 : TURN_MS);
     }
     startRecall();
   }
 
-  // Rotate the data model so it matches the board after a quarter turn. The DOM tiles keep their
+  // Move the data model so it matches the board after the turn / mirror. The DOM tiles keep their
   // on-screen data-i; dark tiles are identical, so swapping indices is visually seamless.
   function applyTurn() {
-    const dir = rounds[index].turn;
-    pattern = pattern.map((i) => rotateIndex(i, g, dir));
+    const r = rounds[index];
+    pattern = pattern.map((i) => moveIndex(i, g, r));
+    rings = rings.map((i) => moveIndex(i, g, r));
     grid.style.transform = '';
   }
 
   function startRecall() {
     badge.hidden = true;
+    badge.classList.remove('glow-mirror-badge');
     api.setPrompt('Tap the lit tiles');
     enter('recall', rounds[index].recallMs);
   }
@@ -200,7 +260,7 @@ function mount(stage, spec, api) {
   }
 
   function loseLife() {
-    lives--;
+    if (!spec.practice) lives--;
     slips++;
     roundClean = false;
     api.setLives(lives);
@@ -266,7 +326,7 @@ function mount(stage, spec, api) {
     if (phase === 'wait') return startRound();
     const el = now - phaseStart;
     if (phase === 'recall') {
-      if (coach && index === 0) { api.setTimer(1, phaseLen / 1000); return; }
+      if ((coach && index === 0) || spec.untimed) { api.setTimer(1, phaseLen / 1000); return; }
       const left = phaseLen - el;
       api.setTimer(Math.max(0, left / phaseLen), Math.max(0, left / 1000));
       if (left <= 0) { loseLife(); endRound(false, true); }
@@ -275,12 +335,14 @@ function mount(stage, spec, api) {
     if (phase === 'turn' && !api.reducedMotion) {
       const p = Math.min(1, el / phaseLen);
       const e = p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p);
-      grid.style.transform = `rotate(${rounds[index].turn * 90 * e}deg)`;
+      const r = rounds[index];
+      grid.style.transform = `rotate(${r.turn * 90 * e}deg)${r.mirror ? ` scaleX(${(1 - 2 * e).toFixed(4)})` : ''}`;
     }
     if (el < phaseLen) return;
     switch (phase) {
       case 'ready': return startShow();
       case 'show': return afterShow();
+      case 'gap': return startShow();
       case 'flicker': return afterFlicker();
       case 'turn':
         if (!api.reducedMotion) applyTurn();
@@ -297,9 +359,13 @@ function mount(stage, spec, api) {
   return {
     root,
     destroy() { destroyed = true; window.removeEventListener('resize', layout); root.remove(); },
+    // "i" during the show: the round's show starts again on resume, no life lost (DESIGN-v4 §4.1)
+    replay() { if (['ready', 'show', 'gap', 'flicker', 'turn'].includes(phase)) startRound(); },
     debug: {
       phase: () => phase,
       pattern: () => pattern.filter((i) => !found.has(i)),
+      rings: () => rings.slice(),
+      cellEl: (i) => cells[i],
       round: () => index,
       lives: () => lives,
     },

@@ -53,22 +53,44 @@ test('theme-colors.json matches the CSS', () => {
   assert.ok(tokensCss.includes(`--glass-1: ${rgba(T.highContrast.glass1)}`), 'high contrast glass');
 });
 
-// Word Vine and Letter Drift (DESIGN-v3.3 §2.1, §2.2): marks are told apart by fill and shape; each
-// letter must still read at 4.5:1 on its own fill in every theme.
-test('word games: letter contrast on rooted, bare and loose marks and on drift tiles', () => {
-  const vineCss = fs.readFileSync(new URL('../www/css/games/vine.css', import.meta.url), 'utf8');
-  const driftCss = fs.readFileSync(new URL('../www/css/games/drift.css', import.meta.url), 'utf8');
-  const vink = vineCss.match(/--vink:\s*(#[0-9a-f]{6})/i)[1];
-  assert.ok(ratio(hex(vink), hex(T.skills.words)) >= 4.5, `rooted letter on --sk-words ${ratio(hex(vink), hex(T.skills.words)).toFixed(2)}:1`);
-  const bare = vineCss.match(/background:\s*(#[0-9a-f]{6});\s*color:\s*(#[0-9a-f]{6})/i);
-  assert.ok(bare, 'bare tray key colours');
-  assert.ok(ratio(hex(bare[2]), hex(bare[1])) >= 4.5, `bare key ${ratio(hex(bare[2]), hex(bare[1])).toFixed(2)}:1`);
-  assert.ok(ratio(hex('#2b2b2b'), hex('#fbf6e6')) >= 4.5 && driftCss.includes('#fbf6e6') && driftCss.includes('#2b2b2b'));
+// Letter Lock (DESIGN-v4 §6.1) and Letter Drift: marks are told apart by shape first (solid dial with
+// a notch, dashed ring, small dim disc with a struck-through letter); each letter must still read on its
+// own fill in every theme, with and without high contrast.
+const vineCss = fs.readFileSync(new URL('../www/css/games/vine.css', import.meta.url), 'utf8');
+const glass3 = (() => { const m = tokensCss.match(/--glass-3:\s*rgba\((\d+),\s*(\d+),\s*(\d+),\s*([.\d]+)\)/); return m.slice(1).map(Number); })();
+const rgbaIn = (re) => { const m = vineCss.match(re); assert.ok(m, String(re)); return [0, 0, 0, +m[1]]; };
+
+test('Letter Lock: locked, close and out dials and keys read in all eight themes and high contrast', () => {
+  const lockInk = vineCss.match(/--lock-ink:\s*(#[0-9a-f]{6})/i)[1];
+  assert.match(vineCss, /--lw:\s*var\(--sk-words/);
+  assert.ok(ratio(hex(lockInk), hex(T.skills.words)) >= 4.5, `locked letter on --sk-words ${ratio(hex(lockInk), hex(T.skills.words)).toFixed(2)}:1`);
+  const closeBg = rgbaIn(/\.lock-dial\.mk-close\s*{\s*background:\s*rgba\(0,\s*0,\s*0,\s*([.\d]+)\)/);
+  const outDot = rgbaIn(/\.lock-dial\.mk-out::before\s*{[^}]*background:\s*rgba\(0,\s*0,\s*0,\s*([.\d]+)\)/);
+  const outKey = rgbaIn(/\.lock-key\.mk-out > span\s*{\s*background:\s*rgba\(0,\s*0,\s*0,\s*([.\d]+)\)/);
+  const keyBase = rgbaIn(/\.lock-key > span\s*{[^}]*?\)\)\s*rgba\(0,\s*0,\s*0,\s*([.\d]+)\)/);
+  const closeKey = rgbaIn(/\.lock-key\.mk-close > span\s*{\s*background:\s*rgba\(0,\s*0,\s*0,\s*([.\d]+)\)/);
   for (const [id, th] of Object.entries(T.themes)) {
     for (const stop of ['bg1', 'bg2']) {
-      const well = over(T.glass2, page(th[stop]));
-      const loose = over([0, 0, 0, 0.18], well);
-      assert.ok(ratio(hex(T.ink), loose) >= 4.5, `${id} ${stop}: loose letter`);
+      const pg = page(th[stop]);
+      for (const hc of [false, true]) {
+        const muted = hc ? [255, 255, 255, 1] : T.muted;
+        const tag = `${id} ${stop}${hc ? ' high contrast' : ''}`;
+        const close = over(closeBg, pg);
+        assert.ok(ratio(hex(T.ink), close) >= 4.5, `${tag}: close letter ${ratio(hex(T.ink), close).toFixed(2)}:1`);
+        assert.ok(ratio(hex(T.skills.attention), close) >= 3, `${tag}: close ring`);
+        const outDisc = over(outDot, pg);
+        assert.ok(ratio(over(muted, outDisc), outDisc) >= 4.5, `${tag}: out letter ${ratio(over(muted, outDisc), outDisc).toFixed(2)}:1`);
+        const key = over(glass3, over(keyBase, pg));
+        assert.ok(ratio(hex(T.ink), key) >= 4.5, `${tag}: key letter ${ratio(hex(T.ink), key).toFixed(2)}:1`);
+        const ok = over(outKey, pg), ck = over(closeKey, pg);
+        assert.ok(ratio(over(muted, ok), ok) >= 4.5, `${tag}: out key ${ratio(over(muted, ok), ok).toFixed(2)}:1`);
+        assert.ok(ratio(hex(T.ink), ck) >= 4.5, `${tag}: close key`);
+      }
     }
   }
+});
+
+test('Letter Drift tiles keep their letter contrast', () => {
+  const driftCss = fs.readFileSync(new URL('../www/css/games/drift.css', import.meta.url), 'utf8');
+  assert.ok(ratio(hex('#2b2b2b'), hex('#fbf6e6')) >= 4.5 && driftCss.includes('#fbf6e6') && driftCss.includes('#2b2b2b'));
 });
