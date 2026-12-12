@@ -44,7 +44,7 @@ test('migrate on fresh and tutorialDone saves', () => {
   const f = base();
   M.migrate(f);
   assert.equal(f.v3.onboarded, false);
-  assert.equal(f.v3.seenVersion, '3.2.0');
+  assert.equal(f.v3.seenVersion, '3.3.0');
   assert.deepEqual(f.v3.ach, {});
   const t = { ...base(), tutorialDone: true };
   M.migrate(t);
@@ -219,4 +219,28 @@ test('the workout counter rises once per day across several stages', () => {
   assert.equal(runStage('2026-12-11').daily, true);
   assert.equal(d.v3.counters.workouts, 2);
   assert.equal(d.streak.count, 2);
+});
+
+test('3.3 migrateUnlocks: fresh save gets three starters, a 3.2 veteran keeps all six, idempotent', () => {
+  const f = base();
+  assert.equal(M.migrateUnlocks(f), true);
+  assert.deepEqual(f.v3.owned, ['spin', 'glow', 'vine']);
+  assert.equal(M.migrateUnlocks(f), false);
+  const v = veteran();
+  M.migrate(v);
+  M.migrateTrail(v);
+  M.migrateUnlocks(v);
+  for (const id of ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'vine']) assert.ok(v.v3.owned.includes(id), id);
+  const before = v.v3.owned.slice();
+  M.migrateUnlocks(v);
+  assert.deepEqual(v.v3.owned, before);
+  assert.deepEqual(M.ensureV3(base()).fails, {});
+  assert.equal(M.ensureV3(base()).owned, null);
+});
+
+test('3.3 Green Thumb counter: a Word Vine pass in two guesses or fewer', () => {
+  const d = base();
+  M.handleSession(d, { game: 'vine', mode: 'level', level: 1, passed: true, stars: 3, score: 10, guesses: 2 });
+  M.handleSession(d, { game: 'vine', mode: 'level', level: 2, passed: true, stars: 2, score: 10, guesses: 4 });
+  assert.equal(d.v3.counters.vineIn2, 1);
 });

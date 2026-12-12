@@ -52,3 +52,23 @@ test('theme-colors.json matches the CSS', () => {
   assert.ok(tokensCss.includes(`linear-gradient(${rgba(T.overlay)}, ${rgba(T.overlay)})`), 'body overlay layer');
   assert.ok(tokensCss.includes(`--glass-1: ${rgba(T.highContrast.glass1)}`), 'high contrast glass');
 });
+
+// Word Vine and Letter Drift (DESIGN-v3.3 §2.1, §2.2): marks are told apart by fill and shape; each
+// letter must still read at 4.5:1 on its own fill in every theme.
+test('word games: letter contrast on rooted, bare and loose marks and on drift tiles', () => {
+  const vineCss = fs.readFileSync(new URL('../www/css/games/vine.css', import.meta.url), 'utf8');
+  const driftCss = fs.readFileSync(new URL('../www/css/games/drift.css', import.meta.url), 'utf8');
+  const vink = vineCss.match(/--vink:\s*(#[0-9a-f]{6})/i)[1];
+  assert.ok(ratio(hex(vink), hex(T.skills.words)) >= 4.5, `rooted letter on --sk-words ${ratio(hex(vink), hex(T.skills.words)).toFixed(2)}:1`);
+  const bare = vineCss.match(/background:\s*(#[0-9a-f]{6});\s*color:\s*(#[0-9a-f]{6})/i);
+  assert.ok(bare, 'bare tray key colours');
+  assert.ok(ratio(hex(bare[2]), hex(bare[1])) >= 4.5, `bare key ${ratio(hex(bare[2]), hex(bare[1])).toFixed(2)}:1`);
+  assert.ok(ratio(hex('#2b2b2b'), hex('#fbf6e6')) >= 4.5 && driftCss.includes('#fbf6e6') && driftCss.includes('#2b2b2b'));
+  for (const [id, th] of Object.entries(T.themes)) {
+    for (const stop of ['bg1', 'bg2']) {
+      const well = over(T.glass2, page(th[stop]));
+      const loose = over([0, 0, 0, 0.18], well);
+      assert.ok(ratio(hex(T.ink), loose) >= 4.5, `${id} ${stop}: loose letter`);
+    }
+  }
+});

@@ -44,7 +44,7 @@ export const COACH_TEXT = {
   twin: 'Which one is the same shape, just turned?',
 };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-export const nearTrials = (left) => plural(left, 'more answer', 'more answers');
+export const nearTrials = (left) => `${plural(left, 'more answer', 'more answers')} needed`;
 
 export function runTrials(stage, spec, api, opts) {
   const trials = spec.trials;

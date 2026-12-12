@@ -18,6 +18,10 @@
   <link rel="stylesheet" href="css/games/ink.css" />
   <link rel="stylesheet" href="css/games/odd.css" />
   <link rel="stylesheet" href="css/games/nextup.css" />
+  <link rel="stylesheet" href="css/games/vine.css" />
+  <link rel="stylesheet" href="css/games/drift.css" />
+  <link rel="stylesheet" href="css/games/stones.css" />
+  <link rel="stylesheet" href="css/games/twin.css" />
   <link rel="stylesheet" href="css/v3/tokens.css" />
   <link rel="stylesheet" href="css/v3/shell.css" />
   <link rel="stylesheet" href="css/v3/hub.css" />
@@ -47,6 +51,7 @@
           <div class="h1" id="wk-stage">Stage 1</div>
           <div class="wk-slots"><div class="wk-slot" id="wk-slot-0"></div><div class="wk-slot" id="wk-slot-1"></div><div class="wk-slot" id="wk-slot-2"></div></div>
         </div>
+        <div class="small wk-reward" id="wk-reward" hidden></div>
         <button class="btn primary" id="btn-workout">Start Stage 1</button>
         <div class="small wk-line" id="wk-line"></div>
       </div>
@@ -179,7 +184,7 @@
         <button class="setting set-link" id="btn-tour"><span class="ic-slot s-ic" data-icon="flag"></span><span class="s-label">Replay the welcome tour</span><span class="ic-slot s-chev" data-icon="chevronR"></span></button>
         <a class="setting set-link" id="privacy-link" href="privacy.html"><span class="ic-slot s-ic" data-icon="shield"></span><span class="s-label">Privacy policy</span><span class="ic-slot s-chev" data-icon="chevronR"></span></a>
         <a class="setting set-link" id="licenses-link" href="licenses.html"><span class="ic-slot s-ic" data-icon="text"></span><span class="s-label">Word list credits</span><span class="ic-slot s-chev" data-icon="chevronR"></span></a>
-        <div class="setting"><span class="ic-slot s-ic" data-icon="info"></span><span class="s-label">Version</span><span class="s-value" id="app-version">3.2.0</span></div>
+        <div class="setting"><span class="ic-slot s-ic" data-icon="info"></span><span class="s-label">Version</span><span class="s-value" id="app-version">3.3.0</span></div>
       </div></div>
       <div class="set-group" id="set-danger"><div class="micro sec-title">Danger zone</div>
         <button class="btn danger" id="btn-reset"><span class="ic-slot" data-icon="trash"></span><span>Reset all progress</span></button>
@@ -199,6 +204,7 @@
       <div class="small" id="intro-stage" hidden></div>
       <ul class="rules" id="intro-rules"></ul>
       <div class="intro-new" id="intro-new" hidden></div>
+      <div class="intro-ease" id="intro-ease" hidden></div>
       <div class="small" id="intro-best"></div>
       <div class="small" id="intro-goal"></div>
       <button class="btn primary big" id="intro-start">Start</button>
@@ -260,12 +266,15 @@
       <div class="wd-flame"><span class="ic-slot wd-ic-flame" data-icon="flame"></span><span class="ic-slot wd-ic-check" data-icon="check"></span><b id="wd-streak">1</b></div>
       <h2 class="h1" id="wd-title">Stage 1 complete</h2>
       <div id="wd-slots" class="wd-slots"></div>
+      <div class="small wd-stars" id="wd-stars"></div>
+      <div id="wd-reward" class="wd-reward" hidden></div>
       <div id="wd-milestone" class="reward" hidden></div>
       <div class="r-xp"><div class="r-xp-label" id="wd-xp"></div></div>
       <div class="small wd-daily" id="wd-daily" hidden></div>
       <div id="wd-week" class="wd-week" hidden></div>
       <div class="small" id="wd-goal" hidden></div>
       <div id="wd-remind" class="wd-remind" hidden></div>
+      <div class="small wd-tomorrow" id="wd-tomorrow" hidden>Finish a stage tomorrow for day 2.</div>
       <div class="actions"><button class="btn primary big" id="wd-continue">Next stage</button><button class="btn ghost" id="wd-home">Home</button><button class="icon-btn" id="wd-share" aria-label="Share" hidden></button></div>
     </div></div>
   </section>

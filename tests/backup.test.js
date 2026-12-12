@@ -99,3 +99,20 @@ test('3.2: a round trip keeps v3.trail; a 3.1 payload without it still decodes a
   assert.equal(M.migrateTrail(old.data, '2026-12-10'), true);
   assert.deepEqual(old.data.v3.trail, { stage: 31, slots: null, prev: [], bonus: false });
 });
+
+test('3.3: a round trip keeps v3.owned and v3.fails; a 3.2 payload decodes and migrates', async () => {
+  const M = await import('../www/js/meta.js');
+  const d = veteran();
+  d.v3 = { ...(d.v3 || {}), rev: 1, owned: ['spin', 'glow', 'vine', 'sum'], fails: { vine: { level: 7, n: 2 } } };
+  const r = decode(encode(d));
+  assert.ok(r.ok);
+  assert.deepEqual(r.data.v3.owned, ['spin', 'glow', 'vine', 'sum']);
+  assert.deepEqual(r.data.v3.fails, { vine: { level: 7, n: 2 } });
+  // a 3.2 save: no owned list, player level 4+ (xp 4321) -> all six old games stay
+  const old = veteran();
+  if (old.v3) { delete old.v3.owned; delete old.v3.fails; }
+  const o = decode(encode(old));
+  assert.ok(o.ok);
+  M.migrateUnlocks(o.data);
+  for (const id of ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'vine']) assert.ok(o.data.v3.owned.includes(id), id);
+});

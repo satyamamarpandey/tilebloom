@@ -1,7 +1,7 @@
 // First-run onboarding overlay (#onboard), the welcome tour and the what's-new card.
 // DESIGN-v3 §7.1, §7.2, §8.6. Owner: WP5.
 import { ICONS } from './icons.js';
-import { GAME_META, planStage } from './progress.js';
+import { GAME_META, STARTERS, gameMeta, planStage } from './progress.js';
 import { APP_VERSION } from './native.js';
 
 let env = null;
@@ -20,27 +20,27 @@ export function shouldShow(data) {
 
 // ---------------------------------------------------------------- cards
 const ring = () => {
-  const ids = GAME_META.map((g) => g.id);
+  // 3.3: the three starters, spread round the ring (two places apart on the six-place ring)
   return `<div class="ob-ring" aria-hidden="true">
     <div class="ob-logo"><div class="logo-tile t1"></div><div class="logo-tile t2"></div></div>
-    ${ids.map((id, i) => `<span class="ob-gi" style="--i:${i};color:var(--sk-${GAME_META[i].skill}, #fff)">${icon(id)}</span>`).join('')}
+    ${STARTERS.map((id, i) => `<span class="ob-gi" style="--i:${2 * i};color:var(--sk-${gameMeta(id).skill}, #fff)">${icon(id)}</span>`).join('')}
   </div>`;
 };
 const path = () => `<div class="ob-path" aria-hidden="true">
     <i class="ob-line"><b></b></i>
-    ${[0, 1, 2].map((i) => `<span class="ob-node n${i}">${icon(GAME_META[i].id)}<em>${icon('check')}</em></span>`).join('')}
+    ${[0, 1, 2].map((i) => `<span class="ob-node n${i}">${icon(STARTERS[i])}<em>${icon('check')}</em></span>`).join('')}
     <span class="ob-flame">${icon('flame')}</span>
   </div>`;
 const journey = () => `<div class="ob-journey" aria-hidden="true">
-    <div class="ob-jbar">${['attention', 'memory', 'speed', 'flex', 'attention', 'logic'].map((k) => `<i style="background:var(--sk-${k}, #fff)"></i>`).join('')}</div>
-    <div class="ob-jnum">3,300</div>
+    <div class="ob-jbar">${GAME_META.map((g) => g.skill).map((k) => `<i style="background:var(--sk-${k}, #fff)"></i>`).join('')}</div>
+    <div class="ob-jnum">4,100</div>
     <span class="ob-lock">${icon('lock')}</span>
   </div>`;
 
 export const CARDS = [
-  { title: 'Welcome to Tilebloom', body: 'Short games for attention, memory and quick thinking. Plus 2,000 boards of Mahjong Solitaire.', art: ring },
-  { title: 'Mind Trail', body: 'Three quick brain games make a stage. Finish one a day to grow your streak, or keep going.', art: path },
-  { title: 'Yours, offline', body: '3,300 levels. No ads, no account, nothing to buy. Your progress stays on this device.', art: journey },
+  { title: 'Welcome to Tilebloom', body: 'Short games for attention, memory, words and quick thinking. Plus 2,000 boards of Mahjong Solitaire.', art: ring },
+  { title: 'Mind Trail', body: 'Three quick brain games make a stage. Each early stage unlocks a new game.', art: path },
+  { title: 'Yours, offline', body: '4,100 levels. No ads, no account, nothing to buy. Your progress stays on this device.', art: journey },
 ];
 
 function render() {
@@ -139,6 +139,11 @@ function bind() {
 
 // ---------------------------------------------------------------- what's new (§8.6)
 export const WHATS_NEW = {
+  '3.3.0': [
+    'Four new games: Word Vine, Letter Drift, Stepping Stones, Twin Turn',
+    'Levels start a little harder and move faster',
+    'New games now unlock as you finish stages',
+  ],
   '3.2.0': [
     'A simpler Home screen',
     'Mind Trail: finish a stage, then go straight to the next',

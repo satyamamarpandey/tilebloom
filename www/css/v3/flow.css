@@ -246,3 +246,14 @@ body.reduce-motion #r-stars span.pop { animation-name: fadeK; }
   #pause-restart { grid-column: 2; grid-row: 2; }
   #pause-quit { grid-column: 2; grid-row: 3; }
 }
+
+/* 3.3: second wind chip on the intro, near-miss line, stage reward tile and stars line */
+.intro-ease { display: flex; gap: 8px; align-items: center; align-self: flex-start; padding: 6px 12px; border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--sk-attention) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sk-attention) 55%, transparent);
+  font-size: calc(14px * var(--fs)); font-weight: 700; }
+.intro-ease .ic { width: 18px; height: 18px; color: var(--sk-attention); }
+.r-tip.r-near { font-weight: 700; background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+.wd-stars { font-weight: 700; color: var(--ink); }
+.wd-stars .stars-sm { color: var(--accent); }
+.wd-reward { align-self: stretch; display: flex; flex-direction: column; gap: 8px; }
+.wd-tomorrow { color: var(--ink); }

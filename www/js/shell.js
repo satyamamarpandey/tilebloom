@@ -282,7 +282,7 @@ export function openIntro(id, level, opts = {}) {
   state.level = level || data.games[id].level;
   state.slot = opts.slot != null ? opts.slot : null;
   state.coach = !!opts.coach; // only the onboarding entry point sets this
-  state.spec = g.build(state.level);
+  state.spec = buildSpec(g, state.level);
   state.phase = 'intro';
   const spec = state.spec;
   const sk = skillOf(g.skill);
@@ -332,6 +332,11 @@ export function openIntro(id, level, opts = {}) {
     const dots = [0, 1, 2].map((i) => `<i class="${sl[i] && sl[i].done ? 'done' : i === state.slot ? 'cur' : ''}"></i>`).join('');
     wk.innerHTML = `<span class="wk-dots" aria-hidden="true">${dots}</span><span class="iw-t"><span>Mind Trail ·</span> <span>Stage ${fmtN(tr.stage)} · Game ${state.slot + 1} of 3</span></span>`;
   }
+  const ez = $('#intro-ease');
+  if (ez) {
+    ez.hidden = !state.eased;
+    ez.innerHTML = state.eased ? `<span class="ic-wrap">${icon('clock')}</span><span>Extra time on this try</span>` : '';
+  }
   const co = $('#intro-coach');
   if (co) co.hidden = !state.coach;
   data.seen[id] = true;
@@ -339,6 +344,29 @@ export function openIntro(id, level, opts = {}) {
   if (reducedMotion()) $('#intro').classList.remove('enter');
   const body = $('#intro .intro-body');
   if (body) body.scrollTop = 0;
+}
+
+// ---------------------------------------------------------------- second wind (DESIGN-v3.3 §4.4)
+// After two fails in a row on the same level of a game, the next try is eased.
+function failsOf(data) {
+  data.v3 = data.v3 || {};
+  if (!data.v3.fails || typeof data.v3.fails !== 'object') data.v3.fails = {};
+  return data.v3.fails;
+}
+export function easedFor(id, level, data = env.data) {
+  const f = failsOf(data)[id];
+  return !!(f && f.level === level && f.n >= 2 && gameById(id) && typeof gameById(id).ease === 'function');
+}
+function buildSpec(g, level) {
+  const spec = g.build(level);
+  state.eased = easedFor(g.id, level);
+  return state.eased ? g.ease(spec) : spec;
+}
+function noteOutcome(data, id, level, passed) {
+  const fails = failsOf(data);
+  if (passed) { delete fails[id]; return; }
+  const f = fails[id];
+  fails[id] = f && f.level === level ? { level, n: f.n + 1 } : { level, n: 1 };
 }
 
 // ---------------------------------------------------------------- play
@@ -355,7 +383,7 @@ function teardown() {
 function mount() {
   teardown();
   const g = gameById(state.gameId);
-  const spec = state.spec = g.build(state.level);
+  const spec = state.spec = buildSpec(g, state.level);
   t = 0; paused = false; finished = false;
   state.result = null; state.summary = null;
   lastScore = 0;
@@ -442,6 +470,8 @@ function finish(r) {
   const data = env.data;
   const spec = state.spec;
   const result = { game: state.gameId, level: state.level, d: spec.d, boss: spec.boss, ...r };
+  if (state.eased && result.passed) result.q = Math.min(result.q || 0, P.EASED_Q); // an eased try earns at most 2 stars
+  noteOutcome(data, state.gameId, state.level, !!result.passed);
   state.result = result;
   state.xpBefore = data.xp || 0;
   state.xpFrom = P.playerLevel(state.xpBefore).frac;
@@ -536,7 +566,9 @@ function renderResults(r, s, wsum) {
   card.classList.toggle('passed', !!r.passed);
   card.classList.remove('skip');
   card.querySelectorAll('.rv').forEach((e) => e.classList.remove('in'));
-  const title = r.passed ? (boss ? 'Boss cleared!' : `Level ${r.level} complete`) : (r.title || (g.id === 'spin' ? 'Time’s up' : 'Out of lives'));
+  const nearMiss = !r.passed && (r.progress || 0) >= 0.75 && !!r.near;
+  const title = r.passed ? (boss ? 'Boss cleared!' : `Level ${r.level} complete`)
+    : nearMiss ? 'So close' : (r.title || (g.id === 'spin' ? 'Time’s up' : 'Out of lives'));
   $('#r-title').textContent = title;
 
   // stars (pass) or progress ring (fail)
@@ -580,8 +612,13 @@ function renderResults(r, s, wsum) {
   fu.innerHTML = `Focus Score <b>${s.focusAfter}</b> <span class="up">▲ <span class="fd">${rm ? fDelta : 0}</span></span>`;
   const un = P.unlocksBetween(from.level, to.level);
   const unEl = $('#r-unlock');
+  const ng = P.nextGameUnlock(data);
   if (un.length) unEl.innerHTML = unlockHTML(un);
-  else {
+  else if (ng) {
+    const done = P.stagesDone(data);
+    const f = Math.max(0, Math.min(1, done / Math.max(1, ng.stage)));
+    unEl.innerHTML = `<div class="r-next-line"><span class="ic-wrap" style="color:var(--sk-${P.gameMeta(ng.id).skill})">${gameById(ng.id).icon}</span><span class="grow">${esc(`Stage ${Math.min(ng.stage, done + 1)} of ${ng.stage} to ${ng.name}`)}</span></div><div class="hn-bar"><i style="width:${(f * 100).toFixed(0)}%"></i></div>`;
+  } else {
     const nu = P.nextUnlock(to.level);
     const a = P.xpForLevel(to.level), b = P.xpForLevel(nu.plv);
     const f = b > a ? Math.max(0, Math.min(1, (data.xp - a) / (b - a))) : 0;
@@ -604,7 +641,9 @@ function renderResults(r, s, wsum) {
   const tip = $('#r-tip');
   if (!r.passed) {
     tip.hidden = false;
-    tip.textContent = pr >= 0.9 ? 'So close. One more go?' : `You got ${Math.round(pr * 100)}% of the way through. One more go?`;
+    tip.textContent = nearMiss ? `${r.near.charAt(0).toUpperCase()}${r.near.slice(1)}. One more go?`
+      : pr >= 0.9 ? 'So close. One more go?' : `You got ${Math.round(pr * 100)}% of the way through. One more go?`;
+    tip.classList.toggle('r-near', nearMiss);
   } else {
     tip.hidden = !(r.tip && s.stars < 3);
     tip.textContent = r.tip || '';
@@ -787,6 +826,23 @@ export function showWorkoutDone(wsum) {
     const g = gameById(s.game);
     return `<div class="wd-slot well" style="--i:${i}"><span class="ic-wrap" style="color:var(--sk-${g.skill})">${g.icon}</span><span class="grow">${esc(g.name)}</span><span class="stars-sm" aria-label="${s.stars} stars">${'★'.repeat(s.stars)}${'☆'.repeat(3 - s.stars)}</span></div>`;
   }).join('');
+  // 3.3: stars for the stage, the game this stage unlocked, and where the next stage starts
+  const got = (tr.slots || []).reduce((a, s) => a + (s.stars || 0), 0);
+  $('#wd-stars').innerHTML = `<span class="stars-sm" aria-hidden="true">★</span> ${got} of ${3 * (tr.slots || []).length} stars`;
+  const won = (wsum && wsum.games) || [];
+  const rw = $('#wd-reward');
+  rw.hidden = !won.length;
+  rw.innerHTML = won.map((u) => {
+    const g = gameById(u.id);
+    return `<div class="unlock-tile wd-reward-tile"><span class="ut-ic" style="color:var(--sk-${g.skill})">${g.icon}</span><div class="grow"><div class="micro">New game</div><div class="ut-name"><b>${esc(g.name)}</b> unlocked</div></div></div>`;
+  }).join('');
+  const contBtn = $('#wd-continue');
+  // the next stage opens with the earliest unlocked game never played (progress.planStage)
+  const nextNew = P.GAME_META.find((m) => P.isUnlocked(m.id, data) && !(data.games[m.id] || {}).plays);
+  if (contBtn) contBtn.textContent = nextNew ? `Next stage: ${nextNew.name}` : 'Next stage';
+  const firstDay = daily && count === 1 && Object.values((data.streak || {}).days || {}).filter((v) => v === 1).length === 1;
+  const tm = $('#wd-tomorrow');
+  if (tm) tm.hidden = !firstDay;
   const pre = wsum ? P.playerLevel(state.xpPreBonus || Math.max(0, data.xp - wsum.xp)) : P.playerLevel(data.xp);
   const now = P.playerLevel(data.xp);
   const lvUp = now.level > pre.level ? now.level : 0;
@@ -824,9 +880,13 @@ export function showWorkoutDone(wsum) {
       el.textContent = String(count);
       if (!i && count !== old) { el.classList.add('bump'); env.sfx.star(3); burst(el); }
     } },
-    { at: 450, fn: (i) => { reveal($rv('#wd-slots'), i); if (!i && daily) confettiOnce(); } },
+    { at: 450, fn: (i) => { reveal($rv('#wd-slots'), i); reveal($rv('#wd-stars'), i); if (!i && daily) confettiOnce(); } },
+    { at: 600, fn: (i) => {
+      reveal($rv('#wd-reward'), i);
+      if (!i && won.length) { burst(rw.querySelector('.ut-ic')); env.sfx.badge(); confettiOnce(); }
+    } },
     { at: 750, fn: (i) => { reveal($rv('.wd-xp-wrap'), i); if (xbar) xpFill(xbar, wchip, pre, now, i || !wsum); } },
-    { at: 1100, fn: (i) => { for (const s of ['#wd-daily', '#wd-week', '#wd-milestone', '#wd-rain', '#wd-goal']) reveal($rv(s), i); if (!i && daily && wsum.milestone) burst(ms); } },
+    { at: 1100, fn: (i) => { for (const s of ['#wd-daily', '#wd-week', '#wd-milestone', '#wd-rain', '#wd-goal', '#wd-tomorrow']) reveal($rv(s), i); if (!i && daily && wsum.milestone) burst(ms); } },
   ];
   seqStart(card, steps, rm);
   const first = daily && Object.values(data.streak.days || {}).filter((v) => v === 1).length === 1;
@@ -876,7 +936,7 @@ function structure() {
     $('#intro-best').classList.add('well');
     $('#intro-goal').classList.add('well');
     const cells = wrap('intro-cells', [$('#intro-best'), $('#intro-goal')]);
-    const body = wrap('intro-body', [$('#intro-new'), how, $('#intro-rules'), cells]);
+    const body = wrap('intro-body', [$('#intro-new'), $('#intro-ease'), how, $('#intro-rules'), cells]);
     head.after(body);
     const coach = mk('div', 'intro-coach', `<span class="ic-wrap">${icon('sparkle')}</span>No rush. The first round waits for you.`, { id: 'intro-coach' });
     coach.hidden = true;
@@ -946,7 +1006,7 @@ function structure() {
     const rain = mk('div', 'small wd-rain', `<span class="ic-wrap">${ICONS.snow}</span>Rain check earned. It covers one missed day.`, { id: 'wd-rain' });
     rain.hidden = true;
     $('#wd-milestone').after(rain);
-    for (const id of ['#wd-week', '#wd-slots', '#wd-milestone', '#wd-rain', '#wd-goal', '#wd-daily']) $(id).classList.add('rv');
+    for (const id of ['#wd-week', '#wd-slots', '#wd-stars', '#wd-reward', '#wd-milestone', '#wd-rain', '#wd-goal', '#wd-daily', '#wd-tomorrow']) $(id).classList.add('rv');
     wrap('rc-body', [...wc.children].filter((c) => !c.classList.contains('actions')));
     const sb = $('#wd-share');
     if (!sb.firstChild) sb.innerHTML = icon('share', 'turn');

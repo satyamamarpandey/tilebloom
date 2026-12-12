@@ -68,6 +68,7 @@ export function renderJourney() {
   list.onclick = (e) => {
     const b = e.target.closest('[data-open]');
     if (b && !b.disabled) openCampaign(b.dataset.open);
+    if (e.target.closest('[data-trail]') && env.startWorkout) env.startWorkout();
   };
   return true;
 }
@@ -76,12 +77,14 @@ function campaignCard(data, id) {
   const name = C.NAMES[id];
   const style = `style="--skc:${colorOf(id)}"`;
   if (!unlockedFor(data, id)) {
-    const plv = (P.gameMeta(id) || {}).plv || 1;
-    const into = Math.max(0, Math.min(1, (data.xp || 0) / Math.max(1, P.xpForLevel(plv))));
+    // 3.3: games unlock by finished Mind Trail stages
+    const need = (P.gameMeta(id) || {}).stage || 1;
+    const into = Math.max(0, Math.min(1, P.stagesDone(data) / Math.max(1, need)));
     return `<article class="jc card2 locked" id="jc-${id}" ${style}>
       <div class="jc-top"><span class="jc-icon">${icon('lock')}</span><div class="jc-head"><div class="jc-name">${esc(name)}</div>
       <div class="jc-sub">${fmt(C.CAMPAIGNS[id])} levels in ${C.CAMPAIGNS[id] / C.STAGE} stages</div></div></div>
-      <div class="jc-line">Unlocks at player level ${plv}</div>${bar(into)}
+      <div class="jc-line">Finish Mind Trail stage ${fmt(need)} to unlock</div>${bar(into)}
+      <button class="btn tonal jc-open jc-trail" data-trail="${id}">${icon('path')}<span>Play Mind Trail</span></button>
     </article>`;
   }
   const p = C.campaignProgress(data, id), cur = C.currentLevel(data, id);

@@ -15,7 +15,7 @@
   --muted: rgba(255, 255, 255, .78);
   --faint: rgba(255, 255, 255, .56);
   --good: #3ddc97; --bad: #ff6b6b; --warn: #ffd166; --star: #ffd76a; --star-off: rgba(255, 255, 255, .22);
-  --sk-attention: #6fd3ff; --sk-memory: #c4a5ff; --sk-speed: #ffc266; --sk-flex: #ff9cc7; --sk-logic: #5fe3ab;
+  --sk-attention: #6fd3ff; --sk-memory: #c4a5ff; --sk-speed: #ffc266; --sk-flex: #ff9cc7; --sk-logic: #5fe3ab; --sk-words: #d9e86a;
   --paper-ink: #2b2b2b;
   /* aliases so v2 CSS keeps working */
   --panel: var(--glass-1); --surface: var(--glass-1); --surface-2: var(--glass-3);

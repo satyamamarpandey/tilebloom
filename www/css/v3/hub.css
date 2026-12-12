@@ -54,6 +54,9 @@
 .day.dmini.today i { color: var(--ink); }
 .wk-line { margin-top: -4px; text-align: center; text-wrap: balance; }
 .wk-line:empty { display: none; }
+.wk-reward { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 22px; margin-top: -2px; font-weight: 700; color: var(--ink); }
+.wk-reward[hidden] { display: none; }
+.wk-reward .ic { width: 18px; height: 18px; }
 #workout-card #btn-workout { min-height: 52px; padding: 13px; }
 
 /* ---------------------------------------------------------------- Mahjong card */

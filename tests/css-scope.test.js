@@ -147,6 +147,10 @@ const GAMES = {
   ink: { js: [read('js/games/ink.js'), trialsJs], own: ['css/games/ink.css', 'css/games/trials.css'], mount: 'p-stage' },
   odd: { js: [read('js/games/odd.js'), trialsJs], own: ['css/games/odd.css', 'css/games/trials.css'], mount: 'p-stage' },
   nextup: { js: [read('js/games/nextup.js'), trialsJs], own: ['css/games/nextup.css', 'css/games/trials.css'], mount: 'p-stage' },
+  vine: { js: [read('js/games/vine.js')], own: ['css/games/vine.css'], mount: 'p-stage' },
+  drift: { js: [read('js/games/drift.js'), trialsJs], own: ['css/games/drift.css', 'css/games/trials.css'], mount: 'p-stage' },
+  stones: { js: [read('js/games/stones.js')], own: ['css/games/stones.css'], mount: 'p-stage' },
+  twin: { js: [read('js/games/twin.js'), trialsJs], own: ['css/games/twin.css', 'css/games/trials.css'], mount: 'p-stage' },
   // Zen / Number Hunt: the hexes are built by app.js (renderHunt + tap handler)
   hunt: { js: [read('js/hunt.js'), section(appJs, /\/\/ -+ number hunt/)], own: ['css/style.css'], mount: 'hunt-svg' },
   // Mahjong: tiles from app.js renderBoard / refreshTiles / onTileTap, faces from faces.js

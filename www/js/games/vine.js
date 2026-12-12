@@ -432,7 +432,7 @@ function mount(stage, spec, api) {
   });
   const onKey = (e) => {
     if (destroyed || phase !== 'play' || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (!document.getElementById('play') || document.getElementById('play').classList.contains('hidden')) return;
+    if (!root.isConnected || root.getClientRects().length === 0) return; // only while the game is on screen
     const k = e.key.toLowerCase();
     if (k === 'backspace') { e.preventDefault(); del(); } else if (k === 'enter') { e.preventDefault(); check(); } else if (k.length === 1 && keys[k]) type(k);
   };

@@ -130,6 +130,17 @@ export function render() {
   btn.hidden = false;
   btn.textContent = `${!complete && done > 0 ? 'Continue' : 'Start'} Stage ${fmtN(tv.stage)}`;
   $('#wk-line').textContent = isNewPlayer(data) && tv.stage === 1 && done === 0 ? 'About 4 minutes' : dailyLine(data);
+  // 3.3: the game the next finished stage brings (hidden once all ten are owned)
+  const rw = $('#wk-reward');
+  const ng = P.nextGameUnlock(data);
+  if (rw) {
+    rw.hidden = !ng;
+    if (ng) {
+      const left = Math.max(1, ng.stage - P.stagesDone(data));
+      const g = gameById(ng.id);
+      rw.innerHTML = `<span class="ic-wrap" style="color:var(--sk-${g.skill})">${g.icon}</span><span>${left === 1 ? `Unlocks <b>${esc(ng.name)}</b>` : `${left} stages to <b>${esc(ng.name)}</b>`}</span>`;
+    }
+  }
 
   // Mahjong card (buttons: app.js refreshHome)
   const mjLevel = Math.min(data.level, TOTAL_LEVELS);
@@ -231,7 +242,7 @@ function totalsHTML(data) {
   if (!o || !o.total) {
     const ids = Object.keys(campaigns.CAMPAIGNS);
     const cleared = ids.reduce((a, id) => a + campInfo(data, id).cp.cleared, 0);
-    o = { cleared, total: 3300, stagesDone: ids.reduce((a, id) => a + campInfo(data, id).cp.stagesDone, 0), stages: 330 };
+    o = { cleared, total: 4100, stagesDone: ids.reduce((a, id) => a + campInfo(data, id).cp.stagesDone, 0), stages: 410 };
   }
   const stars = GAMES.reduce((a, g) => a + starsEarned(g.id), 0) + Object.values(data.stars || {}).reduce((a, b) => a + (+b || 0), 0);
   const v3 = data.v3 || {};
