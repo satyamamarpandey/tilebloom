@@ -1,0 +1,335 @@
+// Stepping Stones (DESIGN-v3.3 §2.3): memory. Stones light up one by one; tap them back in the same
+// order. Later: some rounds are walked back in reverse, ripples flicker on other stones during the
+// show, and the stones drift to new places before recall. build() is pure; mount() reads time only
+// from api.clock.
+import { baseSpec, clamp, firstLevelWith, starsFor, easeSpec } from '../progress.js';
+import { mulberry32, hashString, shuffle } from '../rng.js';
+import { ICONS } from '../icons.js';
+
+const ID = 'stones';
+export const REVERSE_T = 0.45, RIPPLE_T = 0.60, DRIFT_T = 0.75;
+export const COLS = 4, ROWS = 5;        // the pond grid (portrait; landscape shows it transposed)
+export const JITTER = 0.07;             // of a cell, each way: neighbours stay >= 64 px apart at 320 px
+export const GAP_MS = 250;
+const READY_MS = 600, DRIFT_MS = 600, FADE_MS = 300, GOOD_MS = 450, REPLAY_ON = 260, REPLAY_OFF = 90, MAX_K = 8;
+const BACK = '↩';
+
+export const stonesFor = (t) => (t < 0.25 ? 6 : t < 0.35 ? 7 : t < 0.50 ? 8 : t < 0.70 ? 9 : 10);
+export const stepFor = (d) => +(720 - 320 * d).toFixed(3);
+
+// Path lengths for R rounds: total = round(R·(3 + 4.2·d)) spread evenly and rising; one step moves
+// from the first round to the last when the first is above 3 and the last below 8; none above 8.
+export function pathLengths(d, R) {
+  const total = Math.min(MAX_K * R, Math.round(R * (3 + 4.2 * d)));
+  const base = Math.floor(total / R), rem = total - base * R;
+  const out = Array.from({ length: R }, (_, i) => base + (i >= R - rem ? 1 : 0));
+  if (out[0] > 3 && out[R - 1] < MAX_K) { out[0]--; out[R - 1]++; }
+  return out;
+}
+
+function newsFor(level) {
+  const lines = [];
+  if (level === firstLevelWith(REVERSE_T)) lines.push(`New: walk it back. When you see ${BACK}, tap the path in reverse.`);
+  if (level === firstLevelWith(RIPPLE_T)) lines.push('New: ripples. A dashed ring is not part of the path.');
+  if (level === firstLevelWith(DRIFT_T)) lines.push('New: drifting stones. The pond shifts before you answer.');
+  return lines.length ? lines.join(' ') : null;
+}
+
+export function build(level) {
+  const rand = mulberry32(hashString(ID + '-' + level));
+  const spec = baseSpec(ID, level);
+  const { d, t, ts } = spec;
+  const N = stonesFor(t);
+  const R = spec.boss ? 7 : 5;
+  const reverse = t >= REVERSE_T, ripples = t >= RIPPLE_T, drifting = t >= DRIFT_T;
+  // Drifting levels place the stones in a 3 × 4 window so the whole pond can shift one cell.
+  const wc = drifting ? COLS - 1 : COLS, wr = drifting ? ROWS - 1 : ROWS;
+  const cells = shuffle(Array.from({ length: wc * wr }, (_, i) => i), rand).slice(0, N).sort((a, b) => a - b);
+  const j = () => +((rand() * 2 - 1) * JITTER).toFixed(3) + 0; // + 0 turns -0 into 0 (JSON)
+  const stones = cells.map((i) => ({ c: i % wc, r: Math.floor(i / wc), jx: j(), jy: j() }));
+  const lens = pathLengths(d, R);
+  const share = 0.2 + 0.4 * d;
+  let offset = drifting ? [Math.floor(rand() * 2), Math.floor(rand() * 2)] : [0, 0];
+  const rounds = lens.map((k) => {
+    const path = shuffle(Array.from({ length: N }, (_, i) => i), rand).slice(0, k);
+    const round = {
+      path,
+      reverse: reverse && rand() < share,
+      ripples: [],
+      offset: offset.slice(),
+      drift: null,
+      recallMs: Math.round((2 + 1.0 * k) * ts * 1000),
+    };
+    if (ripples) {
+      const others = shuffle(Array.from({ length: N }, (_, i) => i).filter((i) => !path.includes(i)), rand);
+      const count = Math.min(others.length, rand() < 0.5 ? 1 : 2);
+      const steps = shuffle(Array.from({ length: k }, (_, i) => i), rand).slice(0, count).sort((a, b) => a - b);
+      round.ripples = steps.map((step, i) => ({ step, stone: others[i] }));
+    }
+    if (drifting) {
+      const moves = [[0, 1], [1, 0], [1, 1]].map(([dx, dy]) => [offset[0] ? -dx : dx, offset[1] ? -dy : dy]);
+      const [dx, dy] = moves[Math.floor(rand() * moves.length)];
+      offset = [offset[0] + dx, offset[1] + dy];
+      round.drift = offset.slice();
+    }
+    return round;
+  });
+  return {
+    ...spec,
+    news: newsFor(level),
+    N, stones, rounds,
+    stepMs: stepFor(d),
+    reverse, ripples, drifting,
+  };
+}
+
+// The order the player must tap.
+export const expected = (round) => (round.reverse ? round.path.slice().reverse() : round.path.slice());
+
+// Position of a stone (fractions of the board, portrait) for a pond offset.
+export function placeOf(stone, offset = [0, 0]) {
+  return { x: (stone.c + offset[0] + 0.5 + stone.jx) / COLS, y: (stone.r + offset[1] + 0.5 + stone.jy) / ROWS };
+}
+
+export default {
+  id: ID,
+  name: 'Stepping Stones',
+  skill: 'memory',
+  icon: ICONS[ID],
+  rules: ['Stones light up one by one. Watch the path.', 'Then tap the same stones in the same order.', 'Three slips and the level ends.'],
+  goal: '3 stars: a flawless run, no slips',
+  build,
+  ease: (spec) => easeSpec(spec),
+  mount,
+};
+
+function mount(stage, spec, api) {
+  const { rounds, stones, N } = spec;
+  const total = rounds.length;
+  const rm = !!api.reducedMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const root = document.createElement('div');
+  root.className = 'stones-root';
+  root.innerHTML = `<div class="stones-pond"><div class="stones-badge" hidden aria-hidden="true">${BACK}</div></div>`;
+  stage.appendChild(root);
+  const pond = root.querySelector('.stones-pond');
+  const badge = root.querySelector('.stones-badge');
+  const els = stones.map((_, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'stone';
+    b.dataset.i = i;
+    b.setAttribute('aria-label', `stone ${i + 1}`);
+    b.innerHTML = '<span class="stone-n"></span>';
+    pond.appendChild(b);
+    return b;
+  });
+
+  let phase = 'wait'; // wait | ready | show | drift | recall | replay | feedback | done
+  let index = 0, lives = 3, score = 0, perfect = 0, slips = 0;
+  let phaseStart = 0, phaseLen = 0;
+  let step = 0, lit = false;      // show / replay progress
+  let want = [], pos = 0;         // recall
+  let offset = rounds[0].offset;
+  let landscape = false, destroyed = false;
+  const coach = !!api.coach && spec.level === 1;
+  let coachTip = coach;
+  const stepScore = Math.round(10 * (1 + spec.d));
+
+  function layout() {
+    const r = stage.getBoundingClientRect();
+    landscape = r.width > r.height * 1.05;
+    const cols = landscape ? ROWS : COLS, rows = landscape ? COLS : ROWS;
+    const cell = Math.max(0, Math.min((r.width - 8) / cols, (r.height - 8) / rows, 110));
+    pond.style.width = cell * cols + 'px';
+    pond.style.height = cell * rows + 'px';
+    pond.style.setProperty('--sd', Math.round(clamp(cell * 0.74, 52, 84)) + 'px');
+    place();
+  }
+  function place() {
+    stones.forEach((s, i) => {
+      const p = placeOf(s, offset);
+      els[i].style.left = (landscape ? p.y : p.x) * 100 + '%';
+      els[i].style.top = (landscape ? p.x : p.y) * 100 + '%';
+    });
+  }
+  layout();
+  window.addEventListener('resize', layout);
+
+  const setScore = (n) => api.setScore(n);
+  function clear() { for (const b of els) { b.className = 'stone'; b.firstChild.textContent = ''; } }
+  function enter(p, len) { phase = p; phaseStart = api.clock.now(); phaseLen = len; root.dataset.phase = p; }
+
+  function startRound() {
+    const r = rounds[index];
+    clear();
+    if (offset[0] !== r.offset[0] || offset[1] !== r.offset[1]) { offset = r.offset; place(); }
+    api.setProgress(index + 1, total);
+    api.setPrompt(r.reverse ? `Watch: walk it back ${BACK}` : 'Watch');
+    badge.hidden = !r.reverse;
+    api.setTimer(1, r.recallMs / 1000);
+    step = 0; lit = false;
+    enter('ready', READY_MS);
+  }
+
+  function showStep(on) {
+    const r = rounds[index];
+    lit = on;
+    clear();
+    if (!on) return enter('show', GAP_MS);
+    els[r.path[step]].classList.add('st-lit');
+    for (const rp of r.ripples) if (rp.step === step) els[rp.stone].classList.add('st-ripple');
+    enter('show', spec.stepMs);
+  }
+
+  function afterShow() {
+    clear();
+    const r = rounds[index];
+    if (r.drift) {
+      offset = r.drift;
+      if (rm) { pond.classList.add('st-fade'); return enter('drift', FADE_MS); }
+      pond.classList.add('st-glide');
+      place();
+      return enter('drift', DRIFT_MS);
+    }
+    startRecall();
+  }
+
+  function startRecall() {
+    pond.classList.remove('st-glide', 'st-fade');
+    const r = rounds[index];
+    want = expected(r);
+    pos = 0;
+    api.setPrompt(r.reverse ? `Your turn, in reverse ${BACK}` : 'Your turn');
+    enter('recall', r.recallMs);
+  }
+
+  function slip(el) {
+    lives--;
+    slips++;
+    api.setLives(lives);
+    api.feedback('bad');
+    if (el) el.classList.add('st-bad');
+    // replay the right path quickly
+    step = 0; lit = false;
+    enter('replayWait', 500);
+  }
+
+  function tap(i) {
+    if (phase !== 'recall' || destroyed) return;
+    const el = els[i];
+    if (i === want[pos]) {
+      if (coachTip) { coachTip = false; if (api.coachDone) api.coachDone(); }
+      pos++;
+      el.classList.remove('st-tap'); void el.offsetWidth;
+      el.classList.add('st-tap');
+      el.firstChild.textContent = String(pos);
+      score += stepScore;
+      setScore(score);
+      api.feedback('good', pos);
+      if (pos === want.length) {
+        perfect++;
+        score += 20;
+        setScore(score);
+        root.classList.add('st-perfect');
+        enter('feedback', GOOD_MS);
+      }
+    } else slip(el);
+  }
+  pond.addEventListener('click', (e) => { const b = e.target.closest('.stone'); if (b) tap(+b.dataset.i); });
+
+  function finish() {
+    phase = 'done';
+    root.dataset.phase = 'done';
+    api.setTimer(0, 0);
+    const passed = lives > 0;
+    const q = 0.5 * Math.max(0, lives) / 3 + 0.5 * perfect / total;
+    const stars = starsFor(passed, q);
+    let tip = null;
+    if (stars < 3) {
+      tip = passed ? '3 stars needs a flawless run: every round right, no slips.'
+        : 'Say the path to yourself as a shape: up, across, down.';
+    }
+    const left = total - index;
+    api.finish({
+      passed, q, score, progress: passed ? 1 : index / total,
+      near: passed ? null : `${left} ${left === 1 ? 'round' : 'rounds'} to go`,
+      stats: [['Perfect rounds', `${perfect}/${total}`], ['Longest path', String(Math.max(...rounds.map((r) => r.path.length)))]],
+      tip,
+    });
+  }
+
+  function nextRound() {
+    root.classList.remove('st-perfect');
+    if (lives <= 0) return finish();
+    index++;
+    if (index >= total) { index = total; return finish(); }
+    startRound();
+  }
+
+  api.setLives(lives);
+  setScore(0);
+  api.setProgress(1, total);
+  api.setPrompt('Watch');
+  api.setTimer(1, rounds[0].recallMs / 1000);
+  if (coach && api.coachHint) api.coachHint('Watch the stones, then tap them in the same order');
+
+  api.onFrame(() => {
+    if (destroyed || phase === 'done') return;
+    const now = api.clock.now();
+    if (phase === 'wait') return startRound();
+    const el = now - phaseStart;
+    if (phase === 'recall') {
+      if (coach && index === 0) { api.setTimer(1, phaseLen / 1000); return; }
+      const left = phaseLen - el;
+      api.setTimer(Math.max(0, left / phaseLen), Math.max(0, left / 1000));
+      if (left <= 0) slip(null);
+      return;
+    }
+    if (el < phaseLen) return;
+    const r = rounds[index];
+    switch (phase) {
+      case 'ready': return showStep(true);
+      case 'show':
+        if (lit) return showStep(false);
+        step++;
+        return step < r.path.length ? showStep(true) : afterShow();
+      case 'drift':
+        if (rm && pond.classList.contains('st-fade')) {
+          place();
+          pond.classList.remove('st-fade');
+          return enter('drift', FADE_MS / 2);
+        }
+        return startRecall();
+      case 'replayWait':
+        clear();
+        api.setPrompt('The path was…');
+        if (lives <= 0) { step = want.length; return enter('feedback', 200); }
+        step = 0;
+        els[want[0]].classList.add('st-lit', 'st-replay');
+        lit = true;
+        return enter('replay', REPLAY_ON);
+      case 'replay':
+        if (lit) { clear(); lit = false; return enter('replay', REPLAY_OFF); }
+        step++;
+        if (step >= want.length) return enter('feedback', 300);
+        els[want[step]].classList.add('st-lit', 'st-replay');
+        lit = true;
+        return enter('replay', REPLAY_ON);
+      case 'feedback':
+        clear();
+        return nextRound();
+    }
+  });
+
+  return {
+    root,
+    destroy() { destroyed = true; window.removeEventListener('resize', layout); root.remove(); },
+    debug: {
+      phase: () => phase,
+      want: () => (phase === 'recall' ? want.slice(pos) : []),
+      stoneEl: (i) => els[i],
+      round: () => index,
+      lives: () => lives,
+    },
+  };
+}
