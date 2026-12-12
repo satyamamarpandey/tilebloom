@@ -1,5 +1,5 @@
 // Tiny pub/sub so feature modules never edit each other's files. DESIGN-v3 §9.3.
-// Owner: WP1. Events: session, workout, screen, results-shown, wdone-shown, mahjong-win-shown, xp.
+// Owner: WP1. Events: session, workout, screen, results-shown, wdone-shown, xp.
 const subs = new Map(); // name -> Set<fn>
 
 export function on(name, fn) {

@@ -1,5 +1,5 @@
 // In-app review eligibility and prompt. DESIGN-v3 §8.1. Owner: WP5.
-// Google Play policy: no pre-prompt of any kind ("Enjoying Tilebloom?"), no incentive, no own
+// Google Play policy: no pre-prompt of any kind ("Enjoying Thinkbloom?"), no incentive, no own
 // star widget, never from a button. The native review sheet is the only thing the player sees,
 // and we never assume it appeared. eligible() and recordAsk() are pure.
 import { api as native, APP_VERSION } from './native.js';
@@ -7,7 +7,7 @@ import { today as progressToday } from './progress.js';
 
 export const RATE = { minSessions: 8, minPlayDays: 3, minDaysSinceInstall: 2, cooldownDays: 60, maxPerYear: 3, noFailWithinMs: 120000 };
 // delay after each trigger screen appears (tunable), so the celebration settles first
-export const DELAY = { results3: 2500, wdone: 2000, mahjong3: 1500 };
+export const DELAY = { results3: 2500, wdone: 2000 };
 const MAX_KEPT = 6;
 
 const dayNum = (k) => {
@@ -17,7 +17,7 @@ const dayNum = (k) => {
 // whole days from a to b ('yyyy-mm-dd'); NaN when either is missing
 export const daysBetween = (a, b) => dayNum(b) - dayNum(a);
 
-// ctx: { today, platform, moment: 'results3' | 'wdone' | 'mahjong3', lastFailAt, now, version, coach }
+// ctx: { today, platform, moment: 'results3' | 'wdone', lastFailAt, now, version, coach }
 export function eligible(v3, ctx = {}) {
   if (!v3 || !ctx) return false;
   if (ctx.platform !== 'android' && ctx.platform !== 'ios') return false;
@@ -84,7 +84,7 @@ function schedule(moment, stillThere) {
 }
 const onScreen = (id) => env && env.current && env.current() === id;
 
-// Subscribes to results-shown / wdone-shown / mahjong-win-shown.
+// Subscribes to results-shown / wdone-shown.
 export function init(e) {
   env = e;
   const ev = e.events;
@@ -102,11 +102,6 @@ export function init(e) {
   ev.on('wdone-shown', () => {
     if (lastSession && lastSession.coach) return;
     schedule('wdone', () => onScreen('wdone'));
-  });
-  // 3. Mahjong level win with 3 stars (the win dialog is still open)
-  ev.on('mahjong-win-shown', (p) => {
-    if (!p || p.stars !== 3 || (p.mode && p.mode !== 'level')) return;
-    schedule('mahjong3', () => onScreen('game') && !document.querySelector('#modal').classList.contains('hidden'));
   });
   // leaving a trigger screen or pressing anything cancels a pending ask
   ev.on('screen', () => { clearTimeout(pending); pending = null; });

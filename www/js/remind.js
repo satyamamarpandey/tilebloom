@@ -75,7 +75,7 @@ export async function setOn(on, time) {
   await sync();
   return { on: r.on, perm };
 }
-export const DENIED_LINE = 'Notifications are off for Tilebloom. You can allow them in your phone’s settings, then try again.';
+export const DENIED_LINE = 'Notifications are off for Thinkbloom. You can allow them in your phone’s settings, then try again.';
 
 // ---------------------------------------------------------------- #wd-remind offer
 function shouldOffer(first) {

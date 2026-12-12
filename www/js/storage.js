@@ -1,18 +1,16 @@
 const KEY = 'tilebloom.v1';
 const DEFAULTS = {
+  // 1.x–3.x keys still read: the old Mahjong level and stars (backfill() and the theme rule, DESIGN-v4 §2.3).
+  // Other legacy keys (best, daily, hunt, stats, workout, games.mahjong, v3.today ...) stay in old saves,
+  // are ignored and are no longer created.
   level: 1,
-  stars: {},            // level -> best stars
-  best: {},             // layoutId -> best seconds
-  daily: {},            // yyyy-mm-dd -> seconds
-  hunt: { level: 1, best: {} },
-  stats: { played: 0, won: 0, matches: 0, streak: 0, lastDaily: null },
-  settings: { sound: true, haptics: true, freeHighlight: true, cornerIndex: true, theme: 'jade', textSize: 'm', highContrast: false },
-  saved: null,          // in-progress mahjong game
+  stars: {},
+  settings: { sound: true, haptics: true, theme: 'jade', textSize: 'm', highContrast: false, adaptive: true },
+  saved: null,
   // v2 (DESIGN-v2 §6)
   xp: 0,
-  games: {},            // per focus game: { level, stars, best, plays, top }
+  games: {},            // per brain game: { level, stars, best, plays, top }
   streak: { count: 0, best: 0, last: null, freezes: 0, days: {} },
-  workout: null,
   focusLog: {},
   seen: {},
   // v3 (DESIGN-v3 §9.1); schema stays 2, merged two levels deep in load()
@@ -25,9 +23,8 @@ const DEFAULTS = {
     playDays: 0, lastPlayDay: null,
     ach: {},              // id -> day earned
     achSeen: {},          // id -> true once viewed in Trophies
-    counters: { workouts: 0, threeStar: 0, questsDone: 0, vineIn2: 0 },
-    records: { starsDay: 0, focusBest: 0 },
-    today: null,          // quests.freshToday(day)
+    counters: { workouts: 0, threeStar: 0, vineIn2: 0 },
+    records: { starsDay: 0, focusBest: 0, dayKey: null, dayStars: 0 },
     week: { key: null, paid: false },
     campaignsDone: {},    // campaign id -> day
     rate: { asks: [], lastVersion: null },
@@ -35,10 +32,16 @@ const DEFAULTS = {
     coached: false,       // true after the guided first workout or a skip
     trail: null,          // Mind Trail (3.2): { stage, slots, prev, bonus }; null until meta.migrateTrail
     owned: null,          // 3.3: games unlocked (ids); null until meta.migrateUnlocks
-    fails: {},            // 3.3 second wind: game id -> { level, n } fails in a row on that level
+    // 4.0 (DESIGN-v4 §2.3)
+    gen: 3,               // 4 after meta.migrateV4; a plain marker, not a schema
+    pace: {},             // §5: game id -> { shift, fr, wr, last }
+    help: { seen: {}, auto: {} }, // §4: how-to seen per game; fail count at the last auto-open
+    feats: {},            // §5.4: game id -> [feature keys already announced]
+    word: { day: null, guesses: [], done: false, won: false, n: 0, best: 0 }, // §6.1 daily word
+    warm: false,          // §4.5: warm-up round finished or skipped
   },
 };
-const GAME_IDS = ['spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup', 'mahjong'];
+export const GAME_IDS = ['spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup'];
 const prefersHighContrast = () => {
   try { return !!(window.matchMedia && window.matchMedia('(prefers-contrast: more)').matches); } catch { return false; }
 };

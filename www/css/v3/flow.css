@@ -1,4 +1,4 @@
-/* Tilebloom v3 · flow.css · owner: WP2 (docs/DESIGN-v3.md §3.4–3.7, §2.4, §1.5).
+/* Thinkbloom v3 · flow.css · owner: WP2 (docs/DESIGN-v3.md §3.4–3.7, §2.4, §1.5).
    Intro, pause sheet, results, workout complete; sparks. */
 
 #intro [hidden], #results [hidden], #wdone [hidden], #pause [hidden], #play .hud-mid [hidden], #play .hud-score [hidden] { display: none !important; }

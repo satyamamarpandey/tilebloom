@@ -116,3 +116,25 @@ test('3.3: a round trip keeps v3.owned and v3.fails; a 3.2 payload decodes and m
   M.migrateUnlocks(o.data);
   for (const id of ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'vine']) assert.ok(o.data.v3.owned.includes(id), id);
 });
+
+test('4.0: a round trip keeps v3.pace, help, feats and word; a 3.3 code with Mahjong data decodes and migrates', async () => {
+  const M = await import('../www/js/meta.js');
+  const d = veteran();
+  d.v3 = { ...d.v3, gen: 4, pace: { spin: { shift: -3, fr: 1, wr: 0, last: '2026-12-10' } }, help: { seen: { spin: true }, auto: { glow: 2 }, repeat: {} },
+    feats: { spin: ['counter', 'colors'] }, word: { day: '2026-12-11', guesses: ['crane', 'stone'], done: true, won: true, n: 3, best: 2 } };
+  const r = decode(encode(d));
+  assert.ok(r.ok);
+  for (const k of ['pace', 'help', 'feats', 'word', 'gen']) assert.deepEqual(r.data.v3[k], d.v3[k], k);
+  // a 3.3 code: Mahjong levels, a board in progress (dropped by encode), second wind
+  const old = veteran();
+  old.v3 = { ...old.v3, owned: ['spin', 'glow', 'vine'], fails: { spin: { level: 33, n: 2 } } };
+  const o = decode(encode(old));
+  assert.ok(o.ok);
+  M.migrate(o.data); M.migrateTrail(o.data); M.migrateUnlocks(o.data);
+  assert.equal(M.migrateV4(o.data, '2026-12-12'), true);
+  assert.equal(o.data.v3.gen, 4);
+  assert.equal(o.data.xp, 4321);
+  assert.equal(o.data.games.spin.level, 34);
+  assert.ok(o.data.v3.pace.spin.shift < 0, 'second wind and the cushion make spin start slower');
+  assert.ok(o.data.v3.owned.includes('spin'));
+});

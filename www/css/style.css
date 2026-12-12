@@ -1,4 +1,4 @@
-/* Tilebloom base styles · owner: WP1. v3 tokens and components: css/v3/tokens.css; navigation,
+/* Thinkbloom base styles · owner: WP1. v3 tokens and components: css/v3/tokens.css; navigation,
    responsive layouts, settings and sheets: css/v3/shell.css. Theme colours are mirrored in
    css/v3/theme-colors.json for the contrast unit test. */
 :root, [data-swatch="jade"] {
@@ -33,95 +33,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* safe areas on every side (fixes B8) */
 .screen { position: fixed; inset: 0; display: flex; flex-direction: column; padding: var(--safe-top) var(--safe-r) var(--safe-bottom) var(--safe-l); }
 
-/* ---------- legacy home pieces (logo tiles are reused by the Mahjong card art) ---------- */
-.logo-tile { position: absolute; top: 10px; width: 66px; height: 88px; border-radius: 12px; background: linear-gradient(160deg, var(--tile), var(--tile2)); box-shadow: 5px 7px 0 var(--side), 6px 10px 14px rgba(0,0,0,.35); }
-.logo-tile.t1 { left: calc(50% - 72px); transform: rotate(-10deg); background-image: radial-gradient(circle at 50% 50%, #c62f2b 0 14px, #fff 15px 18px, #c62f2b 19px 24px, transparent 25px), linear-gradient(160deg, var(--tile), var(--tile2)); }
-.logo-tile.t2 { left: calc(50% + 4px); transform: rotate(8deg); background-image: radial-gradient(circle at 50% 30%, #17804a 0 9px, transparent 10px), radial-gradient(circle at 30% 70%, #e0457b 0 9px, transparent 10px), radial-gradient(circle at 70% 70%, #1f5fae 0 9px, transparent 10px), linear-gradient(160deg, var(--tile), var(--tile2)); }
 h1 { margin: 0; font-size: 44px; letter-spacing: .5px; font-weight: 800; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .grow { flex: 1; min-width: 0; }
 /* buttons, chips, icon buttons, cards: css/v3/tokens.css */
 
-/* ---------- game chrome: Mahjong and Zen Hunt (DESIGN-v3 §3.11) ---------- */
+/* ---------- screen top bars (DESIGN-v3 §3.11) ---------- */
 .topbar { display: flex; align-items: center; gap: var(--sp-2); padding: 8px var(--gutter) 8px; min-height: 60px; }
 .title-block { flex: 1; text-align: center; min-width: 0; }
 .g-title { font-weight: 800; font-size: calc(19px * var(--fs)); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .g-sub { font-size: calc(13px * var(--fs)); line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.target { display: inline-block; min-width: 1.6em; padding: 0 8px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-variant-numeric: tabular-nums; }
-.progress { position: relative; height: 10px; margin: 0 var(--gutter) 4px; border-radius: var(--r-pill); background: rgba(0,0,0,.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); overflow: hidden; flex-shrink: 0; }
-.progress > div { position: relative; height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width var(--t-slow) var(--ease); }
-.progress > div::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 18px; border-radius: inherit; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55)); }
-.toolbar { display: flex; justify-content: center; gap: var(--sp-2); padding: 8px var(--gutter) 12px; width: 100%; max-width: 720px; margin: 0 auto; flex-shrink: 0; }
-.tool {
-  flex: 1 1 0; max-width: 132px; min-height: 56px; border: 0; border-radius: var(--r-md); padding: 6px 4px;
-  background: var(--glass-2); box-shadow: var(--e-1); color: var(--ink);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  font-size: calc(13px * var(--fs)); font-weight: 700; line-height: 1.1; position: relative;
-  transition: transform var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
-}
-.tool:active { transform: scale(.95); }
-.tool-ico { display: grid; place-items: center; line-height: 0; }
-.tool-ico .ic { width: 22px; height: 22px; }
-.tool:disabled { opacity: .4; }
-
-/* ---------- board ---------- */
-#board-area { flex: 1; position: relative; min-height: 0; display: flex; }
-#board-wrap { flex: 1; min-width: 0; overflow: auto; display: flex; padding: 6px; touch-action: pan-x pan-y; scrollbar-width: none; }
-#board-wrap::-webkit-scrollbar { display: none; }
-#board-sizer { position: relative; margin: auto; flex: 0 0 auto; }
-#board { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.tool.on { background: var(--accent); color: var(--accent-ink); }
-.tool[hidden] { display: none; }
-/* Phones held sideways: the toolbar moves to a right column to give the board height (Mahjong and
-   Zen Hunt, fixes L3). */
-@media (orientation: landscape) and (max-height: 560px) {
-  #game, #hunt { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr); }
-  #game .topbar, #hunt .topbar { grid-column: 1; padding: 4px var(--gutter) 2px; min-height: 52px; }
-  #game .progress, #hunt .progress { grid-column: 1; }
-  #board-area, #hunt-wrap { grid-column: 1; grid-row: 3; }
-  #game .toolbar, #hunt .toolbar { grid-column: 2; grid-row: 1 / 4; flex-direction: column; justify-content: center; padding: 8px 8px 8px 0; gap: 8px; width: auto; margin: 0; }
-  #game .tool, #hunt .tool { flex: 0 0 auto; width: 76px; min-height: 56px; }
-}
-.tile {
-  position: absolute; border-radius: calc(var(--w) * .12);
-  background: linear-gradient(160deg, var(--tile) 55%, var(--tile2));
-  box-shadow: calc(var(--d) * .9) var(--d) 0 var(--side), calc(var(--d) * 1.3) calc(var(--d) * 1.6) 0 var(--side2), calc(var(--d) * 1.6) calc(var(--d) * 2.4) calc(var(--d) * 2) rgba(0,0,0,.35);
-  transition: transform .12s, opacity .25s;
-}
-.tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgba(40, 30, 10, .26); opacity: 0; transition: opacity .2s; pointer-events: none; }
-.tile svg { position: absolute; inset: 5% 6%; width: 88%; height: 90%; pointer-events: none; }
-.tile.blocked::after { opacity: 1; }
-.tile.sel { transform: translateY(calc(var(--d) * -1.2)); box-shadow: 0 0 0 3px var(--sel), calc(var(--d) * .9) var(--d) 0 var(--side), calc(var(--d) * 1.3) calc(var(--d) * 1.6) 0 var(--side2); background: linear-gradient(160deg, #fff6cf 55%, #f6dc8c); }
-.tile.hint { animation: hint .6s ease-in-out 3; box-shadow: 0 0 0 3px var(--hint), calc(var(--d) * .9) var(--d) 0 var(--side); }
-@keyframes hint { 50% { transform: translateY(calc(var(--d) * -1.5)) scale(1.05); } }
-.tile.shake { animation: shake .3s; }
-@keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-.tile.gone { opacity: 0; transform: scale(1.25) translateY(-10px); pointer-events: none; }
-.combo { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); font-weight: 900; font-size: 28px; color: var(--accent); text-shadow: 0 3px 0 rgba(0,0,0,.3); opacity: 0; pointer-events: none; }
-.combo.show { animation: pop 1s ease-out; }
-@keyframes pop { 0% { opacity: 0; transform: translate(-50%, 10px) scale(.7); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1.1); } 100% { opacity: 0; transform: translate(-50%, -30px); } }
-
-/* ---------- number hunt (Zen Hunt) ---------- */
-/* app.js sizes #hunt-svg in px: "fit" fills the wrap; zoomed boards (cells 38 px) scroll both ways. */
-#hunt-wrap { flex: 1; min-height: 0; min-width: 0; overflow: auto; display: flex; touch-action: pan-x pan-y; scrollbar-width: none; }
-#hunt-wrap::-webkit-scrollbar { display: none; }
-#hunt-svg { display: block; flex: 0 0 auto; margin: auto; width: 100%; height: 100%; }
-/* pan hint over a zoomed Zen Hunt board (3.1.0): app.js places it at the bottom of #hunt-wrap and
-   hides it after the first drag; while the board is zoomed its edges fade to show there is more */
-.pan-hint { position: absolute; z-index: 5; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 22px;
-  background: rgba(10,16,14,.9); color: #fff; box-shadow: var(--e-2); font-weight: 700; font-size: calc(15px * var(--fs)); line-height: 1.2; width: max-content; max-width: calc(100vw - 32px - var(--safe-l) - var(--safe-r)); text-align: center; pointer-events: none; animation: fade var(--t-base) var(--ease); }
-.pan-hint[hidden] { display: none; }
-.pan-hint .ic { width: 20px; height: 20px; flex: none; }
-#hunt-wrap.zoomed { -webkit-mask-image: linear-gradient(to right, transparent, #000 18px, #000 calc(100% - 18px), transparent), linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 18px), transparent);
-  -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent, #000 18px, #000 calc(100% - 18px), transparent), linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 18px), transparent); mask-composite: intersect; }
-.hex polygon { fill: #fff; stroke: #5b3f8f; stroke-width: .08; transition: fill .3s; }
-.hex text { font-weight: 800; fill: #2d2350; pointer-events: none; font-family: system-ui, -apple-system, Roboto, sans-serif; }
-.hex.done text { fill: #fff; }
-.hex.wrong polygon { fill: #ffb4b4; }
-.hex.reveal polygon { fill: #fff2a8; animation: pulse .5s 4; }
 @keyframes pulse { 50% { opacity: .4; } }
 
-/* ---------- lists (boards, levels, stats, settings; size classes in css/v3/shell.css) ---------- */
+/* ---------- lists (levels, stats, settings; size classes in css/v3/shell.css) ---------- */
 .list { flex: 1; overflow: auto; padding: 8px var(--gutter) 24px; display: flex; flex-direction: column; gap: var(--sp-3); width: min(560px, 100%); margin: 0 auto; }
 .item { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 16px; border-radius: var(--r-lg); background: var(--glass-1); box-shadow: var(--e-1); border: 0; color: inherit; text-align: left; font: inherit; }
 button.item:active { transform: scale(.985); }
@@ -177,8 +101,6 @@ button.item:active { transform: scale(.985); }
 .reward { margin-top: 10px; padding: 10px 12px; border-radius: var(--r-md); background: rgba(255,215,106,.14); box-shadow: inset 0 0 0 1px rgba(255,215,106,.4); color: var(--ink); display: flex; align-items: center; justify-content: center; gap: 8px; text-align: left; font-weight: 600; }
 .reward > .ic { width: 20px; height: 20px; flex: 0 0 auto; color: var(--star); }
 .meta-line > .ic { display: inline-block; width: 18px; height: 18px; vertical-align: -4px; margin-right: 6px; color: var(--star); }
-
-#hunt .toolbar, #game .toolbar { flex-shrink: 0; }
 
 #too-old { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 32px; text-align: center; line-height: 1.5; }
 #too-old[hidden] { display: none; }

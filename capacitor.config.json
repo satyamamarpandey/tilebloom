@@ -1,6 +1,6 @@
 {
   "appId": "com.thinkbloom.braingames",
-  "appName": "Tilebloom",
+  "appName": "Thinkbloom",
   "webDir": "www",
   "backgroundColor": "#0f3d2e",
   "android": { "allowMixedContent": false },

@@ -5,25 +5,47 @@ import * as P from '../www/js/progress.js';
 
 const fresh = () => { const d = { xp: 0, level: 1, stars: {}, hunt: { level: 1, best: {} }, streak: P.freshStreak(), v3: { ach: {}, counters: {} } }; P.ensureGames(d); return d; };
 
-test('40 unique achievements with tiers, groups and targets (37 + three in 3.3)', () => {
-  assert.equal(ACH.ACHIEVEMENTS.length, 40);
-  assert.equal(new Set(ACH.ACHIEVEMENTS.map((a) => a.id)).size, 40);
+test('44 trophies: 36 active in 4.0, the Mahjong / Zen / Quests ones retired', () => {
+  assert.equal(ACH.ACHIEVEMENTS.length, 44);
+  assert.equal(ACH.ACTIVE.length, 36);
+  assert.equal(new Set(ACH.ACHIEVEMENTS.map((a) => a.id)).size, 44);
   for (const a of ACH.ACHIEVEMENTS) {
     assert.ok([1, 2, 3].includes(a.tier), a.id);
-    assert.ok(ACH.GROUPS.includes(a.group), a.id);
+    assert.ok(ACH.GROUPS.includes(a.group) || ACH.RETIRED_GROUPS.includes(a.group), a.id);
     assert.ok(a.target > 0 && a.name && a.desc, a.id);
+    assert.equal(!!a.retired, ACH.RETIRED_GROUPS.includes(a.group), a.id);
   }
+  for (const id of ['mj-20', 'mj-2000', 'zen-10', 'zen-100', 'quests-10', 'quests-100']) assert.ok(ACH.byId(id).retired, id);
   const tier = (id) => ACH.byId(id).tier;
   assert.equal(tier('stars-50'), 1); assert.equal(tier('stars-250'), 2); assert.equal(tier('stars-1000'), 3);
-  assert.equal(tier('streak-100'), 3); assert.equal(tier('mj-2000'), 3); assert.equal(tier('campaign-6'), 3);
-  assert.equal(tier('campaign-1'), 1); assert.equal(tier('first-clear'), 1); assert.equal(tier('mj-400'), 2);
-  // 3.2: Mind Trail wording; the group "Workouts" is now "Daily goal" (ids unchanged)
-  assert.ok(ACH.GROUPS.includes('Daily goal') && !ACH.GROUPS.includes('Workouts'));
-  assert.equal(ACH.byId('workouts-10').group, 'Daily goal');
+  assert.equal(tier('streak-100'), 3); assert.equal(tier('campaign-6'), 3);
+  assert.equal(tier('campaign-1'), 1); assert.equal(tier('first-clear'), 1);
+  assert.ok(ACH.GROUPS.includes('Words'));
+  for (const id of ['dw-1', 'dw-7', 'dw-30', 'dw-2']) assert.equal(ACH.byId(id).group, 'Words', id);
   assert.equal(ACH.byId('workouts-10').desc, 'Reach your daily goal on 10 days.');
-  assert.equal(ACH.byId('first-workout').desc, 'Finish a Mind Trail stage.');
-  assert.equal(ACH.byId('streak-7').desc, 'Reach a 7-day streak.');
-  for (const a of ACH.ACHIEVEMENTS) assert.doesNotMatch(a.desc, /workout/i, a.id);
+  for (const a of ACH.ACTIVE) assert.doesNotMatch(a.desc, /workout|mahjong|zen/i, a.id);
+});
+
+test('retired trophies are never granted but stay shown when earned', () => {
+  const d = fresh();
+  d.level = 2001; d.hunt.level = 500; d.v3.counters = { questsDone: 500 };
+  const e = ACH.evaluate(d);
+  for (const id of ['mj-20', 'zen-10', 'quests-10']) assert.ok(!e.includes(id), id);
+  assert.ok(!ACH.shown(d).some((a) => a.retired));
+  d.v3.ach['mj-20'] = '2025-03-01';
+  const s = ACH.shown(d).map((a) => a.id);
+  assert.ok(s.includes('mj-20') && !s.includes('mj-100'));
+  assert.equal(s.length, 37);
+});
+
+test('daily word trophies read data.v3.word', () => {
+  const d = fresh();
+  d.v3.word = { n: 7, best: 2 };
+  const e = ACH.evaluate(d);
+  for (const id of ['dw-1', 'dw-7', 'dw-2']) assert.ok(e.includes(id), id);
+  assert.ok(!e.includes('dw-30'));
+  d.v3.word = { n: 3, best: 3 };
+  assert.ok(!ACH.evaluate(d).includes('dw-2'));
 });
 
 test('every value is a finite number for a fresh save and for { tutorialDone: true }', () => {
@@ -50,29 +72,25 @@ test('grant is idempotent and writes the day', () => {
   assert.deepEqual(ACH.progressOf(d, 'streak-30'), { value: 7, target: 30, done: false });
 });
 
-test('mahjong, campaigns, zen, stars, stages, bosses, perfect', () => {
+test('campaigns, stars, stages, bosses, perfect', () => {
   const d = fresh();
-  d.level = 21;
-  assert.ok(ACH.evaluate(d).includes('mj-20'));
-  assert.ok(ACH.evaluate(d).includes('first-clear'));
+  d.level = 21; d.stars = { 1: 3, 2: 3 };
+  assert.ok(!ACH.evaluate(d).includes('first-clear'), 'Mahjong levels no longer count');
   d.games.spin.level = 201;
+  assert.ok(ACH.evaluate(d).includes('first-clear'));
   assert.ok(ACH.evaluate(d).includes('campaign-1'));
   assert.ok(!ACH.evaluate(d).includes('campaign-6'));
-  d.hunt.level = 11;
-  assert.ok(ACH.evaluate(d).includes('zen-10'));
-  // stars: 10 focus levels with 3 stars + Mahjong 20 levels with 3 → 90 stars, one perfect focus stage
+  d.games.spin.level = 1;
   for (let n = 1; n <= 10; n++) d.games.sum.stars[n] = 3;
-  for (let n = 1; n <= 20; n++) d.stars[n] = 3;
-  assert.equal(ACH.totalStars(d), 90);
-  assert.equal(ACH.perfectStages(d), 3); // sum 1-10, mahjong 1-10, 11-20
-  assert.equal(ACH.bossesCleared(d), 3);
-  // stages: sum stage 1, mahjong stages 1-2, zen stage 1 (hunt level 11)
-  assert.equal(ACH.stagesDone(d), 4);
+  d.games.sum.level = 11;
+  assert.equal(ACH.totalStars(d), 30);
+  assert.equal(ACH.perfectStages(d), 1);
+  assert.equal(ACH.bossesCleared(d), 1);
+  assert.equal(ACH.stagesDone(d), 1);
   const e = ACH.evaluate(d);
-  for (const id of ['stars-50', 'stage-1', 'perfect-stage']) assert.ok(e.includes(id), id);
-  assert.ok(!e.includes('boss-10') && !e.includes('stages-10'));
-  // levels cleared caps each campaign at its length
-  assert.equal(ACH.levelsCleared(d), 20 + 200 + 10);
+  for (const id of ['stage-1', 'perfect-stage']) assert.ok(e.includes(id), id);
+  assert.ok(!e.includes('stars-50') && !e.includes('boss-10') && !e.includes('stages-10'));
+  assert.equal(ACH.levelsCleared(d), 10);
 });
 
 test('counters, player level, focus best and quests', () => {
@@ -81,8 +99,8 @@ test('counters, player level, focus best and quests', () => {
   d.xp = P.xpForLevel(10);
   d.v3.records = { focusBest: 260 };
   const e = ACH.evaluate(d);
-  for (const id of ['first-workout', 'workouts-10', 'first-3star', 'quests-10', 'plv-10', 'focus-250']) assert.ok(e.includes(id), id);
-  assert.ok(!e.includes('plv-25') && !e.includes('workouts-50') && !e.includes('focus-500'));
+  for (const id of ['first-workout', 'workouts-10', 'first-3star', 'plv-10', 'focus-250']) assert.ok(e.includes(id), id);
+  assert.ok(!e.includes('quests-10') && !e.includes('plv-25') && !e.includes('workouts-50') && !e.includes('focus-500'));
   for (const id of ['spin', 'glow', 'sum', 'ink', 'odd']) d.games[id].plays = 1;
   assert.equal(ACH.progressOf(d, 'all-six').value, 5);
   d.games.nextup.plays = 2;

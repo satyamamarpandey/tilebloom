@@ -9,13 +9,11 @@ export const ICONS = {
   ink: svg('<path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/>'),
   odd: svg('<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><rect x="15.5" y="15.5" width="5" height="5" rx="1" fill="currentColor"/>'),
   nextup: svg('<path d="M3 17l4-4 3 3 5-6"/><path d="M17 6h4v4"/><path d="M21 6l-6 6"/>'),
-  // 3.3 games (DESIGN-v3.3 §5.2): a vine with two leaves, letters on water, stepping stones, a turned twin
-  vine: svg('<path d="M4 21c3-2 5-5 6-9s4-7 10-8"/><path d="M9.5 13.5C6.5 14 4 12.5 3.5 9.5c3-.5 5.5 1 6 4z"/><path d="M14.5 7.5c-.5-3 1-5.5 4-6 .5 3-1 5.5-4 6z"/>'),
+  // 3.3 games (DESIGN-v3.3 §5.2): letters on water, stepping stones, a turned twin; 4.0 Letter Lock: a lock with a letter
+  vine: svg('<rect x="4" y="10" width="16" height="11.5" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M9.4 19l2.6-6 2.6 6M10.3 17h3.4"/>'),
   drift: svg('<path d="M2.5 19c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 7 0"/><path d="M4.5 14.5l3-9 3 9M5.6 11.5h3.8"/><path d="M14 5.5v9M14 10.5a2.5 2.5 0 1 1 0 .1"/>'),
   stones: svg('<circle cx="6" cy="18" r="3"/><circle cx="12.5" cy="11" r="2.5"/><circle cx="18.5" cy="5" r="2.5" fill="currentColor"/><path d="M8.4 15.6l2-2.2M14.6 9l1.9-2" stroke-dasharray="1.5 2"/>'),
   twin: svg('<path d="M3 3h4.5v8H12v4.5H3z"/><path d="M21 21h-4.5v-8H12V8.5h9z" fill="currentColor" fill-opacity=".3"/>'),
-  mahjong: svg('<rect x="3" y="4" width="8" height="12" rx="2"/><rect x="13" y="8" width="8" height="12" rx="2"/><circle cx="7" cy="10" r="1.5"/><circle cx="17" cy="14" r="1.5"/>'),
-  zen: svg('<path d="M12 21c-4-2-7-5-7-9 3 0 5 1 7 3 2-2 4-3 7-3 0 4-3 7-7 9z"/><path d="M12 15c0-4 1-7 0-11-2 3-2 7 0 11z"/>'),
   eye: svg('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
   grid: svg('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'),
   bolt: svg('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),

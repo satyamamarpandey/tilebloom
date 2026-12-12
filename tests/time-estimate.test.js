@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { estimate } from '../tools/time-estimate.mjs';
 import { AVG_SECONDS, CAMPAIGNS } from '../www/js/campaigns.js';
 
-const e = estimate({ mahjongStep: 10 }); // every 10th Mahjong level keeps the test fast
+const e = estimate();
 
 test('campaigns.AVG_SECONDS is within 10% of the time-estimate tool for every campaign', () => {
   assert.deepEqual(Object.keys(e).sort(), Object.keys(CAMPAIGNS).sort());
@@ -14,7 +14,7 @@ test('campaigns.AVG_SECONDS is within 10% of the time-estimate tool for every ca
   }
 });
 
-test('the whole app is about 360 hours (range 270–450 h)', () => {
+test('4.0: the ten brain games are about 47 hours (range 35–60 h)', () => {
   const h = Object.values(e).reduce((a, r) => a + r.hours, 0);
-  assert.ok(h > 300 && h < 420, `total ${h.toFixed(0)} h`);
+  assert.ok(h > 35 && h < 60, `total ${h.toFixed(0)} h`);
 });

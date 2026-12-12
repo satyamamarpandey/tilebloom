@@ -50,9 +50,9 @@ export function decode(text) {
 }
 
 export const REASONS = {
-  format: 'This doesn’t look like a Tilebloom backup code. Check that you pasted all of it.',
+  format: 'This doesn’t look like a Thinkbloom backup code. Check that you pasted all of it.',
   checksum: 'This code is damaged: part of it is missing or changed. Copy it again from where you saved it.',
-  version: 'This backup comes from a newer version of Tilebloom. Update the app, then try again.',
+  version: 'This backup comes from a newer version of Thinkbloom. Update the app, then try again.',
 };
 
 // levels cleared across Mahjong, the six focus games and Zen Hunt

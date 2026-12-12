@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../www/js/meta.js';
-import * as Q from '../www/js/quests.js';
 import * as P from '../www/js/progress.js';
 
 const D = '2026-12-10';
@@ -29,12 +28,12 @@ test('migrate on a veteran save: onboarded, counters, records, silent badges, se
   assert.equal(v.firstDay, D);
   assert.equal(v.onboarded, true);
   assert.equal(v.counters.workouts, 6);
-  assert.equal(v.counters.threeStar, 22 + 11);
+  assert.equal(v.counters.threeStar, 11, 'brain-game stars only (4.0)');
   assert.equal(v.seenVersion, null);
   assert.equal(v.sessions, 15 + 50);
   assert.ok(v.records.focusBest > 0);
-  for (const id of ['first-clear', 'mj-20', 'streak-3', 'streak-7', 'first-workout', 'first-3star', 'perfect-stage', 'stage-1', 'stars-50']) assert.equal(v.ach[id], D, id);
-  assert.ok(!v.ach['streak-30']);
+  for (const id of ['first-clear', 'streak-3', 'streak-7', 'first-workout', 'first-3star', 'perfect-stage', 'stage-1']) assert.equal(v.ach[id], D, id);
+  assert.ok(!v.ach['streak-30'] && !v.ach['mj-20'], 'retired trophies are not granted');
   assert.deepEqual(v.achSeen, {});
   // second call is a no-op
   assert.equal(M.migrate(d), false);
@@ -44,7 +43,7 @@ test('migrate on fresh and tutorialDone saves', () => {
   const f = base();
   M.migrate(f);
   assert.equal(f.v3.onboarded, false);
-  assert.equal(f.v3.seenVersion, '3.3.0');
+  assert.equal(f.v3.seenVersion, '4.0.0');
   assert.deepEqual(f.v3.ach, {});
   const t = { ...base(), tutorialDone: true };
   M.migrate(t);
@@ -58,46 +57,37 @@ test('migrate on fresh and tutorialDone saves', () => {
 
 const sess = (o) => ({ game: 'sum', mode: 'level', level: 1, passed: true, stars: 3, score: 900, firstClear: true, newBest: false, levelUp: 0, unlocked: [], inWorkout: false, coach: false, ...o });
 
-test('session: sessions, playDays once per day, starsDay, quests paid via grantXp, badges', () => {
-  Q.__setPlan(['workout', 'three1', 'stars6']);
+test('session: sessions, playDays once per day, starsDay, badges (no quests in 4.0)', () => {
+  const d = base(); M.migrate(d);
+  d.games.sum.stars[1] = 3; d.games.sum.level = 2; d.games.sum.plays = 1;
+  const xp0 = d.xp;
+  const o = M.handleSession(d, sess());
+  assert.equal(d.v3.sessions, 1);
+  assert.equal(d.v3.playDays, 1);
+  assert.equal(d.v3.lastPlayDay, D);
+  assert.equal(d.v3.records.starsDay, 3);
+  assert.equal(d.xp, xp0, 'no quest XP');
+  assert.deepEqual(o.quests, []);
+  assert.equal(d.v3.counters.threeStar, 1);
+  assert.ok(o.badges.some((b) => b.id === 'first-clear'));
+  assert.ok(o.badges.some((b) => b.id === 'first-3star'));
+  d.games.sum.stars[2] = 3; d.games.sum.level = 3;
+  const o2 = M.handleSession(d, sess({ level: 2 }));
+  assert.equal(d.v3.sessions, 2);
+  assert.equal(d.v3.playDays, 1);
+  assert.equal(d.v3.records.starsDay, 6);
+  assert.equal(o2.badges.length, 0);
+  d.streak.days[D] = 1; d.streak.best = 1;
+  const o3 = M.handleWorkout(d, { streak: 1, milestone: 0, xp: 55 }, D, o2);
+  assert.equal(o3.bonus, 0);
+  assert.equal(d.v3.counters.workouts, 1);
+  assert.ok(o3.badges.some((b) => b.id === 'first-workout'));
+  P.setToday(() => '2026-12-11');
   try {
-    const d = base(); M.migrate(d);
-    d.games.sum.stars[1] = 3; d.games.sum.level = 2; d.games.sum.plays = 1;
-    const xp0 = d.xp;
-    const o = M.handleSession(d, sess());
-    assert.equal(d.v3.sessions, 1);
-    assert.equal(d.v3.playDays, 1);
-    assert.equal(d.v3.lastPlayDay, D);
-    assert.equal(d.v3.records.starsDay, 3);
-    assert.equal(d.xp - xp0, 25);
-    assert.deepEqual(o.quests.map((q) => q.id), ['three1']);
-    assert.equal(d.v3.counters.questsDone, 1);
-    assert.equal(d.v3.counters.threeStar, 1);
-    assert.ok(o.badges.some((b) => b.id === 'first-clear'));
-    assert.ok(o.badges.some((b) => b.id === 'first-3star'));
-    // second session same day
-    d.games.sum.stars[2] = 3; d.games.sum.level = 3;
-    const o2 = M.handleSession(d, sess({ level: 2 }));
-    assert.equal(d.v3.sessions, 2);
-    assert.equal(d.v3.playDays, 1);
-    assert.equal(d.v3.records.starsDay, 6);
-    assert.deepEqual(o2.quests.map((q) => q.id), ['stars6']);
-    assert.equal(o2.badges.length, 0);
-    // workout completes the plan: workout quest + bonus, counter, badge
-    d.streak.days[D] = 1; d.streak.best = 1;
-    const o3 = M.handleWorkout(d, { streak: 1, milestone: 0, xp: 55 }, D, o2);
-    assert.deepEqual(o3.quests.map((q) => q.id), ['stars6', 'workout']);
-    assert.equal(o3.bonus, 50);
-    assert.equal(d.v3.counters.workouts, 1);
-    assert.ok(o3.badges.some((b) => b.id === 'first-workout'));
-    // next day: playDays increments, today resets
-    P.setToday(() => '2026-12-11');
     M.handleSession(d, sess({ level: 3, stars: 1 }), '2026-12-11');
     assert.equal(d.v3.playDays, 2);
-    assert.equal(d.v3.today.day, '2026-12-11');
-    assert.equal(d.v3.today.stars, 1);
     assert.equal(d.v3.records.starsDay, 6);
-  } finally { Q.__setPlan(null); P.setToday(() => D); }
+  } finally { P.setToday(() => D); }
 });
 
 test('weekly goal pays 150 XP once per week', () => {
@@ -134,9 +124,8 @@ test('stage and campaign outcome', () => {
   assert.equal(o.stage.campaignComplete, true);
   assert.equal(o.stage.name, "Master's Garden");
   assert.equal(d.v3.campaignsDone.spin, D);
-  d.stars[20] = 3; d.level = 21;
   o = M.handleSession(d, sess({ game: 'mahjong', level: 20 }));
-  assert.equal(o.stage.name, 'Bamboo Grove · part 2');
+  assert.equal(o.stage, null, 'a retired game never completes a zone');
 });
 
 test('records shape', () => {
@@ -144,14 +133,14 @@ test('records shape', () => {
   const r = M.records(d);
   assert.equal(r.bestStreak, 8);
   assert.ok(r.focusBest > 0);
-  assert.equal(r.fastestMahjong, 312);
+  assert.ok(!('fastestMahjong' in r));
   assert.deepEqual(r.bestScores.spin, { score: 1500, level: 10 });
   assert.equal(r.bestScores.glow, null);
-  assert.equal(r.totals.levelsTotal, 4100);
-  assert.equal(r.totals.levels, 44 + 11);
+  assert.equal(r.totals.levelsTotal, 2000);
+  assert.equal(r.totals.levels, 11);
   const empty = M.records({ tutorialDone: true });
   assert.equal(empty.bestStreak, 0);
-  assert.equal(empty.fastestMahjong, null);
+  assert.equal(empty.words, 0);
 });
 
 // ---------------------------------------------------------------- Mind Trail migration (DESIGN-v3.2 §3.4)
@@ -234,13 +223,97 @@ test('3.3 migrateUnlocks: fresh save gets three starters, a 3.2 veteran keeps al
   const before = v.v3.owned.slice();
   M.migrateUnlocks(v);
   assert.deepEqual(v.v3.owned, before);
-  assert.deepEqual(M.ensureV3(base()).fails, {});
   assert.equal(M.ensureV3(base()).owned, null);
 });
 
-test('3.3 Green Thumb counter: a Word Vine pass in two guesses or fewer', () => {
+test('3.3 Green Thumb counter: a Letter Lock pass in two guesses or fewer', () => {
   const d = base();
   M.handleSession(d, { game: 'vine', mode: 'level', level: 1, passed: true, stars: 3, score: 10, guesses: 2 });
   M.handleSession(d, { game: 'vine', mode: 'level', level: 2, passed: true, stars: 2, score: 10, guesses: 4 });
   assert.equal(d.v3.counters.vineIn2, 1);
+});
+
+// ---------------------------------------------------------------- 4.0 migration (DESIGN-v4 §2.3)
+// A 3.3 save from a player who mostly played Mahjong: board in progress, quests, second wind, Zen.
+function mahjongEra() {
+  const d = veteran();
+  d.saved = { layout: 'turtle', tiles: [1, 2, 3] };
+  d.hunt = { level: 14, best: { 3: 80 } };
+  d.games.mahjong = { level: 45, stars: {}, best: {}, plays: 40, top: [{ n: 3, p: 900 }] };
+  d.games.glow.level = 30; d.games.glow.plays = 25;
+  d.games.sum.level = 6; d.games.sum.plays = 5;
+  d.games.vine.level = 4; d.games.vine.plays = 3;
+  d.workout = { day: '2026-12-01', slots: [] };
+  M.migrate(d); M.migrateTrail(d); M.migrateUnlocks(d);
+  d.v3.ach['mj-20'] = '2026-01-05';
+  d.v3.counters.questsDone = 40;
+  d.v3.today = { day: D, quests: ['workout'] };
+  d.v3.fails = { glow: { n: 3, day: D }, ink: { n: 1, day: D } };
+  return d;
+}
+
+test('migrateV4 on a Mahjong-era save keeps brain-game progress, XP, streak and owned games', () => {
+  const d = mahjongEra();
+  d.games.mahjong.top = [{ n: 40, p: 700 }, { n: 39, p: 650 }, { n: 38, p: 600 }];
+  const before = structuredClone(d);
+  const sk0 = P.skills(d), f0 = P.focus(d);
+  assert.equal(M.migrateV4(d, D), true);
+  assert.deepEqual(P.skills(d), sk0, 'skills unchanged: the Mahjong rating stays frozen');
+  assert.equal(P.focus(d), f0);
+  const v = d.v3;
+  assert.equal(v.gen, 4);
+  assert.equal(d.saved, null, 'the open board is dropped');
+  assert.equal(d.xp, before.xp);
+  assert.deepEqual(d.streak, before.streak);
+  for (const id of ['spin', 'glow', 'sum', 'vine']) {
+    assert.equal(d.games[id].level, before.games[id].level, id);
+    assert.deepEqual(d.games[id].stars, before.games[id].stars, id);
+  }
+  for (const id of before.v3.owned) assert.ok(v.owned.includes(id), id);
+  assert.equal(v.ach['mj-20'], '2026-01-05', 'earned retired trophies stay');
+  assert.deepEqual(d.games.mahjong, before.games.mahjong, 'old keys stay, unread');
+  assert.deepEqual(d.hunt, before.hunt);
+  assert.ok(!('fails' in v));
+  // second wind → pace; then the cushion for glow (played), not for ink
+  const [lo] = P.shiftBounds(30);
+  assert.equal(v.pace.glow.shift, Math.max(lo, -4 + M.CUSHION.glow));
+  assert.equal(v.pace.glow.fr, 3);
+  assert.equal(v.pace.ink.shift, 0);
+  assert.equal(v.pace.spin.shift, Math.max(P.shiftBounds(12)[0], M.CUSHION.spin));
+  assert.equal(v.pace.sum.shift, Math.max(P.shiftBounds(6)[0], M.CUSHION.sum));
+  assert.equal(v.pace.twin.shift, 0, 'unplayed games get no cushion');
+  for (const id of Object.keys(v.pace)) {
+    const [a, b] = P.shiftBounds(d.games[id].level);
+    assert.ok(v.pace[id].shift >= a && v.pace[id].shift <= b, id);
+  }
+  // how-to: played games are seen except Letter Lock (new controls)
+  assert.equal(v.help.seen.spin, true);
+  assert.equal(v.help.seen.glow, true);
+  assert.ok(!v.help.seen.vine);
+  assert.ok(!v.help.seen.twin);
+  assert.ok(Array.isArray(v.feats.spin));
+  assert.equal(v.warm, true);
+  assert.equal(v.coached, true);
+  // the 4.0 shell reads it without throwing
+  const r = M.records(d);
+  assert.equal(r.totals.levelsTotal, 2000);
+  assert.ok(Number.isFinite(r.focusBest));
+});
+
+test('migrateV4 is idempotent and safe on fresh and raw saves', () => {
+  const d = mahjongEra();
+  M.migrateV4(d, D);
+  const once = JSON.stringify(d);
+  assert.equal(M.migrateV4(d, D), false);
+  assert.equal(JSON.stringify(d), once);
+  const f = base();
+  M.migrate(f); M.migrateTrail(f); M.migrateUnlocks(f);
+  M.migrateV4(f, D);
+  assert.equal(f.v3.warm, false, 'a new player still gets the warm-up');
+  assert.deepEqual(f.v3.help.seen, {});
+  for (const id of Object.keys(f.v3.pace)) assert.equal(f.v3.pace[id].shift, 0);
+  for (const raw of [{}, { tutorialDone: true }, { games: { mahjong: { level: 9 } }, v3: { fails: null } }]) {
+    assert.equal(M.migrateV4(raw, D), true);
+    assert.equal(raw.v3.gen, 4);
+  }
 });

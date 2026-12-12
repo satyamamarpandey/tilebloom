@@ -18,7 +18,7 @@ const FILES = ['README.md', 'PLAY_STORE.md', 'www/index.html', ...walk('fastlane
 
 // forbidden anywhere in UI or store text: IQ, intelligence, smarter, brain age, cure, treat,
 // improve memory loss, any medical or percentile claim
-const FORBIDDEN = [/\bIQ\b/, /\bintelligen/i, /\bsmarter\b/i, /brain[- ]age/i, /\bcur(e|es|ed|ing)\b/i, /\btreat(s|ed|ing|ment)?\b/i, /improves? (your )?memory/i, /\bpercentile/i, /\bclinical/i, /\bdoctor/i];
+const FORBIDDEN = [/\bIQ\b/, /\b(iq|intelligence) test/i, /\bbrain ?bloom/i, /\bmind ?bloom/i, /\bintelligen/i, /\bsmarter\b/i, /brain[- ]age/i, /\bcur(e|es|ed|ing)\b/i, /\btreat(s|ed|ing|ment)?\b/i, /improves? (your )?memory/i, /\bpercentile/i, /\bclinical/i, /\bdoctor/i];
 
 test('no forbidden claims in README, store text, index.html or the app code', () => {
   const hits = [];
@@ -28,11 +28,43 @@ test('no forbidden claims in README, store text, index.html or the app code', ()
   assert.deepEqual(hits, []);
 });
 
-test('README and store text state "4,100 levels in 410 stages"', () => {
-  for (const f of ['README.md', 'PLAY_STORE.md', `${META}/full_description.txt`]) assert.match(read(f), /4,100 levels in 410 stages/, f);
-  assert.match(read(`${META}/short_description.txt`), /4,100 levels/);
+test('README and store text state "2,000 levels" (4.0: ten brain games)', () => {
+  for (const f of ['README.md', `${META}/full_description.txt`]) assert.match(read(f), /2,000 levels in 200 zones/, f);
+  assert.match(read('PLAY_STORE.md'), /2,000 levels in 200 zones/);
+  assert.match(read(`${META}/short_description.txt`), /2,000 levels/);
+  for (const f of ['README.md', 'PLAY_STORE.md', ...walk('fastlane/metadata', ['.txt'])]) assert.doesNotMatch(read(f), /4,100|410 stages/, f);
   // no other publisher's trademark in the listing or the app (DESIGN-v3.3 §7)
   for (const f of FILES) assert.doesNotMatch(read(f), /wordle/i, f);
+});
+
+test('the listing and the app are called Thinkbloom', () => {
+  assert.equal(read(`${META}/title.txt`).trim(), 'Brain Games: Thinkbloom');
+  assert.match(read('www/index.html'), /<title>Thinkbloom[^<]*<\/title>/);
+  assert.match(read('www/manifest.webmanifest'), /"name": "Thinkbloom/);
+  assert.equal(JSON.parse(read('capacitor.config.json')).appName, 'Thinkbloom');
+  assert.match(read('android/app/src/main/res/values/strings.xml'), /<string name="app_name">Thinkbloom<\/string>/);
+  assert.match(read('ios/App/App/Info.plist'), /<key>CFBundleDisplayName<\/key>\s*<string>Thinkbloom<\/string>/);
+  // no player-facing Tilebloom left (the save key, cache name and keystore file keep the old name)
+  for (const f of ['www/index.html', 'www/privacy.html', 'www/licenses.html', 'www/manifest.webmanifest', ...walk('fastlane/metadata', ['.txt'])]) {
+    assert.doesNotMatch(read(f), /Tilebloom/, f);
+  }
+});
+
+test('no Mahjong or Zen Hunt left in the app or the listing (What\'s new and comments aside)', () => {
+  const hits = [];
+  const files = ['www/index.html', ...walk('www/js', ['.js']).filter((f) => !f.startsWith(path.join('www', 'js', 'words'))), ...walk('www/css', ['.css']), ...walk('fastlane/metadata', ['.txt']).filter((f) => !f.includes('changelogs'))];
+  for (const f of files) {
+    let src = read(f);
+    if (f.endsWith('onboard.js')) src = src.replace(/export const WHATS_NEW = \{[\s\S]*?\n\};/, '');
+    // retired trophies keep their names and texts: they are listed under "Classic" for players who earned them
+    if (f.endsWith('achievements.js') || f.endsWith('trophies.js')) continue;
+    src.split('\n').forEach((line, i) => {
+      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+      const code = line.replace(/\/\/.*$/, '').replace(/\/\*.*?\*\//g, '');
+      if (/mahjong|zen hunt/i.test(code) && !/games\.mahjong|LEGACY|legacyMahjong|'mahjong'/.test(code)) hits.push(`${f}:${i + 1}: ${line.trim().slice(0, 100)}`);
+    });
+  }
+  assert.deepEqual(hits, []);
 });
 
 test('Play Store text limits: title ≤ 30, short ≤ 80, full ≤ 4,000, release notes ≤ 500', () => {
@@ -45,15 +77,15 @@ test('Play Store text limits: title ≤ 30, short ≤ 80, full ≤ 4,000, releas
 });
 
 test('the disclaimer and the Focus Score caption stay', () => {
-  assert.match(read(`${META}/full_description.txt`), /It is not a medical product\./);
-  assert.match(read('www/index.html'), /It is not a medical product\./);
-  assert.match(read('www/index.html'), /Reflects your play in Tilebloom only\./);
+  assert.match(read(`${META}/full_description.txt`), /Thinkbloom is for practice and fun\. It is not a medical product\./);
+  assert.match(read('www/index.html'), /Thinkbloom is for practice and fun\. It is not a medical product\./);
+  assert.match(read('www/index.html'), /Reflects your play in Thinkbloom only\./);
 });
 
 test('no rating pre-prompt anywhere in the app (in-app review policy)', () => {
   // comment lines are skipped (rate.js documents the rule by quoting the forbidden question)
   for (const f of ['www/index.html', ...walk('www/js', ['.js'])]) {
     const code = read(f).split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l)).join('\n');
-    assert.doesNotMatch(code, /enjoying tilebloom|like (the|this) app|rate us/i, f);
+    assert.doesNotMatch(code, /enjoying (tilebloom|thinkbloom)|like (the|this) app|rate us/i, f);
   }
 });

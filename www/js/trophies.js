@@ -1,6 +1,6 @@
 // Trophies screen (#trophy-grid), badge art and the tab dot. DESIGN-v3 §3.9. Owner: WP4.
 // No DOM access at import time (medal() and hasNew() are pure string/data helpers).
-import { ACHIEVEMENTS, byId, progressOf } from './achievements.js';
+import { ACHIEVEMENTS, ACTIVE, byId, progressOf, shown } from './achievements.js';
 
 let env = null;
 export function init(e) {
@@ -35,6 +35,7 @@ const GLYPH = {
   Mahjong: '<rect x="3.5" y="4" width="8" height="12" rx="2"/><rect x="12.5" y="8" width="8" height="12" rx="2"/><circle cx="7.5" cy="10" r="1.3"/><circle cx="16.5" cy="14" r="1.3"/>',
   Zen: '<path d="M12 21c-4-2-7-5-7-9 3 0 5 1 7 3 2-2 4-3 7-3 0 4-3 7-7 9z"/><path d="M12 15c-1.2-3.8-1.2-7.4 0-11 1.2 3.6 1.2 7.2 0 11z"/>',
   Level: '<path d="M6 13.5l6-6 6 6"/><path d="M6 19l6-6 6 6"/>',
+  Words: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 15.5l3.5-8 3.5 8M9.8 12.8h4.4"/>',
   Focus: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>',
   Quests: '<circle cx="12" cy="12" r="8.5"/><path d="M8 12.2l2.8 2.8 5.2-6"/>',
 };
@@ -43,7 +44,7 @@ const RIBBON = {
   'First steps': 'var(--sk-logic, #5fe3ab)', Stars: 'var(--star, #ffd76a)', Streak: 'var(--sk-speed, #ffc266)',
   'Daily goal': 'var(--sk-attention, #6fd3ff)', Stages: 'var(--sk-logic, #5fe3ab)', Bosses: 'var(--sk-flex, #ff9cc7)',
   Campaigns: 'var(--sk-memory, #c4a5ff)', Mahjong: 'var(--sk-attention, #6fd3ff)', Zen: 'var(--sk-logic, #5fe3ab)',
-  Level: 'var(--sk-memory, #c4a5ff)', Focus: 'var(--sk-attention, #6fd3ff)', Quests: 'var(--sk-flex, #ff9cc7)',
+  Level: 'var(--sk-memory, #c4a5ff)', Words: 'var(--sk-words, #9fd86b)', Focus: 'var(--sk-attention, #6fd3ff)', Quests: 'var(--sk-flex, #ff9cc7)',
 };
 const TIER = {
   1: { name: 'Bronze', hi: '#f2c194', lo: '#9a5a2c', rim: '#6b3c1a', ink: '#4a2810' },
@@ -85,12 +86,14 @@ const v3 = (data) => (data && data.v3) || {};
 // → true when an earned badge has not been seen yet (Trophies tab dot)
 export function hasNew(data) {
   const { ach = {}, achSeen = {} } = v3(data);
-  return Object.keys(ach).some((id) => ach[id] && !achSeen[id] && byId(id));
+  return Object.keys(ach).some((id) => ach[id] && !achSeen[id] && byId(id) && !byId(id).retired);
 }
 export function earnedCount(data) {
   const ach = v3(data).ach || {};
-  return ACHIEVEMENTS.filter((a) => ach[a.id]).length;
+  return shown(data).filter((a) => ach[a.id]).length;
 }
+// active trophies plus the retired ones already earned (DESIGN-v4 §2.4)
+export const totalCount = (data) => shown(data).length;
 
 function tileHtml(data, a, i) {
   const ach = v3(data).ach || {}, seen = v3(data).achSeen || {};
@@ -114,11 +117,15 @@ export function render() {
   const grid = document.getElementById('trophy-grid');
   if (!grid) return;
   const n = earnedCount(data);
+  const total = totalCount(data);
   const count = document.getElementById('trophy-count');
-  if (count) count.textContent = `${n} of ${ACHIEVEMENTS.length}`;
-  grid.innerHTML = `<div class="t-summary card2"><div class="t-sum-bar" aria-hidden="true"><i style="width:${Math.round((100 * n) / ACHIEVEMENTS.length)}%"></i></div>`
-    + `<div class="small">${n === 0 ? 'Badges come from playing: clear levels, keep a streak, finish quests. None are secret.' : `${n} of ${ACHIEVEMENTS.length} badges earned. Tap one to see how it is earned.`}</div></div>`
-    + ACHIEVEMENTS.map((a, i) => tileHtml(data, a, i)).join('');
+  if (count) count.textContent = `${n} of ${total}`;
+  const list = shown(data);
+  const active = list.filter((a) => !a.retired), classic = list.filter((a) => a.retired);
+  grid.innerHTML = `<div class="t-summary card2"><div class="t-sum-bar" aria-hidden="true"><i style="width:${Math.round((100 * n) / total)}%"></i></div>`
+    + `<div class="small">${n === 0 ? 'Trophies come from playing: clear levels, keep a streak, solve the daily word. None are secret.' : `${n} of ${total} trophies earned. Tap one to see how it is earned.`}</div></div>`
+    + active.map((a, i) => tileHtml(data, a, i)).join('')
+    + (classic.length ? `<div class="micro sec-title t-classic">Classic</div>${classic.map((a, i) => tileHtml(data, a, i)).join('')}` : '');
   // seen once viewed (the tile keeps its dot for this visit; the tab dot clears)
   const d3 = data.v3 = data.v3 || {};
   d3.achSeen = d3.achSeen || {};

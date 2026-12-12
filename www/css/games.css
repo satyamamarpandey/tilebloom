@@ -1,4 +1,4 @@
-/* Tilebloom · focus-game shell: shared primitives, play HUD, stage, v2 level map, stats basics.
+/* Thinkbloom · focus-game shell: shared primitives, play HUD, stage, v2 level map, stats basics.
    Owner: WP2. Hub styles live in css/v3/hub.css, intro/results/workout-complete in css/v3/flow.css.
    DESIGN-v3 §1, §3.5. */
 
@@ -43,8 +43,6 @@
 /* screen enter motion */
 .screen.enter { animation: screenIn var(--t-base) var(--ease); }
 @keyframes screenIn { from { opacity: 0; transform: translateY(12px); } }
-#game.enter, #hunt.enter { animation-name: fadeIn; }
-@keyframes fadeIn { from { opacity: 0; } }
 
 /* cards and buttons (v2 look upgraded to dark glass; WP1's component styles take over after merge) */
 .card2 { background: var(--glass-1); border-radius: var(--r-lg); box-shadow: var(--e-1); padding: var(--sp-4); border: 0; color: inherit; text-align: left; }

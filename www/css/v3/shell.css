@@ -1,4 +1,4 @@
-/* Tilebloom v3 · shell.css · owner: WP1 (docs/DESIGN-v3.md §2, §3.10, §3.11).
+/* Thinkbloom v3 · shell.css · owner: WP1 (docs/DESIGN-v3.md §2, §3.10, §3.11).
    Navigation chrome (tab bar / rail), size-class layouts for lists, stats, boards and settings,
    the modal sheet and toast positions.
 
@@ -13,14 +13,12 @@
 /* page width used by lists and top bars */
 .screen { --page-w: 560px; }
 #settings { --page-w: 640px; }
-#game, #hunt { --page-w: 720px; }
 @media (min-width: 600px) and (min-height: 561px) { .screen { --page-w: 720px; } #settings { --page-w: 640px; } }
-@media (min-width: 960px) and (min-height: 561px) { .screen { --page-w: 1040px; } #settings { --page-w: 640px; } #game, #hunt { --page-w: 720px; } }
+@media (min-width: 960px) and (min-height: 561px) { .screen { --page-w: 1040px; } #settings { --page-w: 640px; } }
 @media (orientation: landscape) and (max-height: 560px) { .screen { --page-w: 960px; } #settings { --page-w: 640px; } }
 
 .list { width: min(var(--page-w), 100%); }
 .screen > .topbar { width: min(var(--page-w), 100%); margin: 0 auto; }
-#game .progress, #hunt .progress { width: calc(min(var(--page-w), 100%) - 2 * var(--gutter)); margin: 0 auto 4px; }
 
 /* ---------------------------------------------------------------- tab bar (phones, tablets) */
 #tabbar {
@@ -95,8 +93,8 @@
 #journey > .topbar .g-title, #trophies > .topbar .g-title, #stats > .topbar .g-title { font-size: calc(26px * var(--fs)); letter-spacing: -.01em; }
 
 /* screen titles wrap onto a second line (balanced) instead of an ellipsis: long titles, wide system
-   fonts and Extra large text. The Mahjong and Number Hunt in-game bars keep their one-line title. */
-.screen:not(#game):not(#hunt) > .topbar .g-title { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; overflow-wrap: break-word; text-wrap: balance; }
+   fonts and Extra large text. */
+.screen > .topbar .g-title { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; overflow-wrap: break-word; text-wrap: balance; }
 
 /* #btn-stats left the hub header: close its grid column on narrow phones */
 @media (max-width: 359px) {
@@ -118,8 +116,8 @@ html[data-screen="trophies"] .toast, html[data-screen="stats"] .toast { top: aut
   position: fixed; left: var(--safe-l); right: var(--safe-r); top: calc(var(--safe-top) + 8px); z-index: 60; pointer-events: none;
   display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 16px;
 }
-/* Mahjong, Zen Hunt and play: below the top bar, so a badge toast never sits on Back or the title */
-html[data-screen="game"] #toasts, html[data-screen="hunt"] #toasts, html[data-screen="play"] #toasts { top: calc(var(--safe-top) + 64px); }
+/* play: below the top bar, so a badge toast never sits on Back or the title */
+html[data-screen="play"] #toasts { top: calc(var(--safe-top) + 64px); }
 
 /* ---------------------------------------------------------------- modal sheet (§1.3, fixes B2, H1) */
 #modal { padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-r)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-l)); }
@@ -156,18 +154,9 @@ html[data-screen="game"] #toasts, html[data-screen="hunt"] #toasts, html[data-sc
   #modal .card.sheet:has(#m-body:not(:empty)) .reward { justify-content: flex-start; }
 }
 
-/* ---------------------------------------------------------------- Mahjong and Zen Hunt (§3.11) */
-.tool.on, .tool[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
-#game .g-title .badge, #intro-level .badge { vertical-align: 2px; }
-.combo { font-size: calc(28px * var(--fs)); }
+#intro-level .badge { vertical-align: 2px; }
 
 /* ---------------------------------------------------------------- lists per size class (§2.4) */
-/* boards: one column on phones, 2 across on tablets and sideways, 3 on wide */
-@media (min-width: 600px) {
-  #board-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
-}
-@media (min-width: 960px) and (min-height: 561px) { #board-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-
 /* progress (stats): cards flow into 2 columns (3 on wide); the screen scrolls, not the list */
 @media (min-width: 600px) {
   #stats { overflow-y: auto; }
@@ -177,7 +166,7 @@ html[data-screen="game"] #toasts, html[data-screen="hunt"] #toasts, html[data-sc
   #stats #stats-list { display: flex; flex-direction: column; gap: 10px; }
 }
 @media (min-width: 960px) and (min-height: 561px) { #stats > .list { column-count: 3; } }
-/* B7: the best-time rows under the Mahjong stat tiles get breathing room */
+/* B7: rows under the stat tiles get breathing room */
 #stats-list .stat-grid + .item { margin-top: 10px; }
 #stats-list .item + .item { margin-top: 10px; }
 
@@ -232,3 +221,5 @@ button.setting:active, a.setting:active { background: var(--glass-3); }
 @media (orientation: landscape) and (max-height: 560px) {
   .topbar { min-height: 52px; padding-top: 4px; padding-bottom: 4px; }
 }
+/* untimed levels (Letter Lock without a clock, practice rounds) */
+#p-timer.p-timer-off { visibility: hidden; }

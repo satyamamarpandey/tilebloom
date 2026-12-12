@@ -1,13 +1,13 @@
-// Meta progress: migration, event subscriber (sessions, quests, weekly goal, stages, badges), records,
-// and the WP4 views (#quests, #trophy-grid via trophies.js, #toasts); helpers for the WP2-rendered week, badges and records.
-// DESIGN-v3 §6, §9.2, §9.3. Owner: WP4. Nothing touches window/document at import time, so the pure
-// parts (migrate, handleSession, handleWorkout, records) run under node --test.
+// Meta progress: migrations, event subscriber (sessions, weekly goal, zones, badges), records and
+// #toasts; helpers for the week, badges and records. DESIGN-v3 §6, §9.2, §9.3; DESIGN-v4 §2.3.
+// Nothing touches window/document at import time, so the pure parts (migrate*, handleSession,
+// handleWorkout, records) run under node --test.
 import * as P from './progress.js';
 import * as Q from './quests.js';
 import * as ACH from './achievements.js';
 import { CAMPAIGNS, STAGE, STAGE_NAMES } from './campaigns.js';
-import { chapterName, LEVELS_PER_CHAPTER } from './levels.js';
 import { APP_VERSION } from './native.js';
+import { gameById } from './games/index.js';
 import { medal, updateDot } from './trophies.js';
 
 let env = null;
@@ -25,9 +25,10 @@ function emptyOutcome(ev = null) {
 // ---------------------------------------------------------------- v3 state
 const V3_DEFAULTS = () => ({
   rev: 1, onboarded: false, firstDay: null, seenVersion: null, sessions: 0, playDays: 0, lastPlayDay: null,
-  ach: {}, achSeen: {}, counters: { workouts: 0, threeStar: 0, questsDone: 0, vineIn2: 0 }, records: { starsDay: 0, focusBest: 0 },
-  today: null, week: { key: null, paid: false }, campaignsDone: {}, rate: { asks: [], lastVersion: null },
-  remind: { on: false, hour: 19, minute: 0, asked: 0 }, coached: false, trail: null, owned: null, fails: {},
+  ach: {}, achSeen: {}, counters: { workouts: 0, threeStar: 0, vineIn2: 0 }, records: { starsDay: 0, focusBest: 0, dayKey: null, dayStars: 0 },
+  week: { key: null, paid: false }, campaignsDone: {}, rate: { asks: [], lastVersion: null },
+  remind: { on: false, hour: 19, minute: 0, asked: 0 }, coached: false, trail: null, owned: null,
+  gen: 3, pace: {}, help: { seen: {}, auto: {} }, feats: {}, word: { day: null, guesses: [], done: false, won: false, n: 0, best: 0 }, warm: false,
 });
 // Fills missing v3 keys (storage.js does the same on load; this keeps raw test fixtures safe).
 export function ensureV3(data) {
@@ -41,6 +42,9 @@ export function ensureV3(data) {
 }
 const isFresh = (data) => !data.tutorialDone && !(data.xp > 0) && (data.level || 1) === 1
   && !Object.values(obj(data.games)).some((g) => g && g.plays > 0);
+// no progress at all (tutorialDone alone does not count): used by migrateV4 step 7
+const isEmpty = (data) => !(data.xp > 0) && (data.level || 1) === 1 && !Object.values(obj(data.games)).some((g) => g && g.plays > 0)
+  && !(obj(data.streak).last) && !(obj(data.v3).sessions > 0);
 
 // ---------------------------------------------------------------- migration (§9.2)
 // First v3 launch. Called once from app.js after progress.backfill. Returns true when it changed data.
@@ -54,7 +58,6 @@ export function migrate(data, day = P.today()) {
   v.counters.workouts = Math.max(v.counters.workouts || 0, Object.values(days).filter((x) => x === 1).length);
   let three = 0;
   for (const g of Object.values(obj(data.games))) for (const s of Object.values(obj(g && g.stars))) if (+s === 3) three++;
-  for (const s of Object.values(obj(data.stars))) if (+s === 3) three++;
   v.counters.threeStar = Math.max(v.counters.threeStar || 0, three);
   v.records.focusBest = Math.max(v.records.focusBest || 0, ACH.focusScore(data));
   for (const id of Object.keys(CAMPAIGNS)) if (ACH.nextLevel(data, id) > CAMPAIGNS[id] && !v.campaignsDone[id]) v.campaignsDone[id] = day;
@@ -90,6 +93,55 @@ export function migrateUnlocks(data) {
   return !was;
 }
 
+// 4.0 (DESIGN-v4 §2.3): brain games only. Runs while data.v3.gen !== 4; idempotent. Old keys stay in
+// the save and are ignored; nothing earned is removed. Returns true when it ran.
+export const CUSHION = { spin: -6, glow: -6, sum: -3 };
+export function migrateV4(data, day = P.today()) {
+  const v = ensureV3(data);
+  if (v.gen === 4) return false;
+  const games = P.ensureGames(data);
+  const fresh = isEmpty(data);
+  // 1. the in-progress Mahjong board cannot be opened any more
+  data.saved = null;
+  // 2. second wind merges into pace: 2+ fails in a row start a little slower
+  const fails = obj(v.fails);
+  v.pace = obj(v.pace);
+  for (const id of P.ALL_GAME_IDS) {
+    const p = { ...P.freshPace(), ...obj(v.pace[id]) };
+    const f = obj(fails[id]);
+    if (+f.n >= 2) { p.shift = -4; p.fr = +f.n; }
+    v.pace[id] = p;
+  }
+  delete v.fails;
+  // 3. cushion for the games that got harder at the same level number (played games only)
+  for (const [id, k] of Object.entries(CUSHION)) {
+    if (!(games[id].plays > 0)) continue;
+    const p = v.pace[id];
+    const [lo, hi] = P.shiftBounds(games[id].level);
+    p.shift = Math.max(lo, Math.min(hi, p.shift + k));
+  }
+  // 4. no how-to for games a veteran knows (the word game's controls changed, so not vine)
+  v.help = { seen: { ...obj(obj(v.help).seen) }, auto: { ...obj(obj(v.help).auto) } };
+  for (const id of P.ALL_GAME_IDS) if (games[id].plays > 0 && id !== 'vine') v.help.seen[id] = true;
+  // 5. features already met are not announced again
+  v.feats = obj(v.feats);
+  for (const id of P.ALL_GAME_IDS) {
+    if (!(games[id].plays > 0)) continue;
+    const g = gameById(id);
+    let keys = [];
+    try { keys = (g && g.build(Math.max(1, (games[id].level || 1) - 1)).feats) || []; } catch { keys = []; }
+    v.feats[id] = [...new Set([...(Array.isArray(v.feats[id]) ? v.feats[id] : []), ...keys])];
+  }
+  // 6. games the finished stages have earned (nobody loses a game)
+  P.grantUnlocks(data);
+  // 7. no warm-up and no coach for existing players
+  if (!fresh) { v.warm = true; v.coached = true; }
+  // 8. retired trophies: nothing to do, earned ids stay in v3.ach
+  // 9.
+  v.gen = 4;
+  return true;
+}
+
 // ---------------------------------------------------------------- event handling (pure core)
 const badgeInfo = (id) => { const a = ACH.byId(id); return { id, name: a.name, tier: a.tier, group: a.group, desc: a.desc }; };
 
@@ -102,17 +154,6 @@ function addGrant(data, out, amount, source) {
   (out.grants = out.grants || []).push(grant);
   return grant;
 }
-function payQuests(data, out) {
-  const v = data.v3;
-  const c = Q.claim(v.today);
-  if (!c.xp) return;
-  v.counters.questsDone = (v.counters.questsDone || 0) + c.newlyDone.length;
-  const grant = addGrant(data, out, c.xp, 'quest');
-  for (const id of c.newlyDone) out.quests.push({ id, text: Q.questById(id).text, xp: Q.TUNING.questXp });
-  if (c.bonus) out.bonus = Q.TUNING.bonusXp;
-  grant.quests = c.newlyDone.slice();
-  grant.bonus = c.bonus;
-}
 function checkWeek(data, out, day) {
   const v = data.v3;
   const key = Q.weekKey(day);
@@ -124,42 +165,40 @@ function checkWeek(data, out, day) {
     out.week = { xp: Q.TUNING.weekXp, done: wp.done, target: wp.target };
   }
 }
-function updateRecords(data) {
+function updateRecords(data, ev = null, day = P.today()) {
   const v = data.v3;
-  v.records.starsDay = Math.max(v.records.starsDay || 0, (v.today && v.today.stars) || 0);
-  v.records.focusBest = Math.max(v.records.focusBest || 0, ACH.focusScore(data));
+  const r = v.records;
+  if (r.dayKey !== day) { r.dayKey = day; r.dayStars = 0; }
+  if (ev && ev.passed) r.dayStars = (r.dayStars || 0) + (+ev.stars || 0);
+  r.starsDay = Math.max(r.starsDay || 0, r.dayStars || 0);
+  r.focusBest = Math.max(r.focusBest || 0, ACH.focusScore(data));
 }
-// Stage / campaign completion: a first clear of a boss level (every 10th).
+// Zone / campaign completion: a first clear of a boss level (every 10th).
 function stageOutcome(data, ev) {
   const id = ev.game;
   if (!(id in CAMPAIGNS) || !ev.passed || !ev.firstClear || (ev.mode || 'level') !== 'level') return null;
   const n = +ev.level;
   if (!(n > 0) || n % STAGE !== 0) return null;
   const k = n / STAGE - 1;
-  const stars = id === 'mahjong' ? obj(data.stars) : id === 'zen' ? null : obj(obj(obj(data.games)[id]).stars);
-  let earned = 0, perfect = !!stars;
-  if (stars) for (let i = n - STAGE + 1; i <= n; i++) { const s = +stars[i] || 0; earned += s; if (s < 3) perfect = false; }
-  let name;
-  if (id === 'mahjong') { const ch = Math.floor((n - 1) / LEVELS_PER_CHAPTER); name = `${chapterName(ch)} · part ${((n - 1) % LEVELS_PER_CHAPTER) < STAGE ? 1 : 2}`; }
-  else name = STAGE_NAMES[k] || `Stage ${k + 1}`;
+  const stars = obj(obj(obj(data.games)[id]).stars);
+  let earned = 0, perfect = true;
+  for (let i = n - STAGE + 1; i <= n; i++) { const s = +stars[i] || 0; earned += s; if (s < 3) perfect = false; }
+  const name = STAGE_NAMES[k] || `Zone ${k + 1}`;
   return {
-    game: id, stage: k, number: k + 1, name, first: n - STAGE + 1, last: n, earned, max: stars ? 30 : 0, perfect,
+    game: id, stage: k, number: k + 1, name, first: n - STAGE + 1, last: n, earned, max: 30, perfect,
     stages: CAMPAIGNS[id] / STAGE, endless: n > CAMPAIGNS[id], campaignComplete: n === CAMPAIGNS[id],
   };
 }
 
-// `session` handler. Order per §9.3: counters/playDays/records, quests, weekly goal, stage/campaign, badges.
+// `session` handler. Order per §9.3: counters/playDays/records, weekly goal, zone/campaign, badges.
 export function handleSession(data, ev, day = P.today()) {
   const v = ensureV3(data);
   const out = emptyOutcome(ev);
-  const today = Q.ensureToday(v, day);
   v.sessions = (v.sessions || 0) + 1;
   if (v.lastPlayDay !== day) { v.playDays = (v.playDays || 0) + 1; v.lastPlayDay = day; }
   if (ev.passed && +ev.stars === 3) v.counters.threeStar = (v.counters.threeStar || 0) + 1;
   if (ev.game === 'vine' && ev.passed && ev.guesses != null && +ev.guesses <= 2) v.counters.vineIn2 = (v.counters.vineIn2 || 0) + 1;
-  Q.track(today, { ...ev, kind: 'session' });
-  updateRecords(data);
-  payQuests(data, out);
+  updateRecords(data, ev, day);
   checkWeek(data, out, day);
   out.stage = stageOutcome(data, ev);
   const id = ev.game;
@@ -174,12 +213,9 @@ export function handleSession(data, ev, day = P.today()) {
 export function handleWorkout(data, ev, day = P.today(), into = null) {
   const v = ensureV3(data);
   const out = into || emptyOutcome();
-  const today = Q.ensureToday(v, day);
   v.counters.workouts = (v.counters.workouts || 0) + 1;
-  Q.track(today, { ...ev, kind: 'workout' });
-  updateRecords(data);
+  updateRecords(data, null, day);
   const q0 = out.quests.length, b0 = out.badges.length;
-  payQuests(data, out);
   checkWeek(data, out, day);
   out.badges.push(...ACH.grant(data, day).map(badgeInfo));
   out.workout = { streak: ev && ev.streak, newQuests: out.quests.length - q0, newBadges: out.badges.length - b0 };
@@ -194,7 +230,6 @@ export function lastOutcome() { return outcome; }
 export function records(data) {
   const v = obj(data.v3);
   const rec = obj(v.records);
-  const today = obj(v.today);
   const bestScores = {};
   for (const id of ACH.FOCUS_IDS) {
     const best = obj(obj(obj(data.games)[id]).best);
@@ -202,16 +237,12 @@ export function records(data) {
     for (const [n, s] of Object.entries(best)) if (+s > 0 && (!top || +s > top.score)) top = { score: +s, level: +n };
     bestScores[id] = top;
   }
-  let zen = null;
-  for (const [n, s] of Object.entries(obj(obj(data.hunt).best))) if (+s > 0 && (!zen || +s > zen.score)) zen = { score: +s, level: +n };
-  bestScores.zen = zen;
-  const times = [...Object.values(obj(data.best)), ...Object.values(obj(data.daily))].map(Number).filter((x) => x > 0 && Number.isFinite(x));
   return {
     bestStreak: +obj(data.streak).best || 0,
     focusBest: Math.max(+rec.focusBest || 0, ACH.focusScore(data)),
-    starsDay: Math.max(+rec.starsDay || 0, P.today() === today.day ? +today.stars || 0 : 0),
+    starsDay: Math.max(+rec.starsDay || 0, P.today() === rec.dayKey ? +rec.dayStars || 0 : 0),
     bestScores,
-    fastestMahjong: times.length ? Math.min(...times) : null, // seconds
+    words: +obj(v.word).n || 0,
     totals: {
       levels: ACH.levelsCleared(data), levelsTotal: Object.values(CAMPAIGNS).reduce((a, b) => a + b, 0),
       stars: ACH.totalStars(data), sessions: +v.sessions || 0, playDays: +v.playDays || 0,
@@ -227,39 +258,13 @@ const QI = {
   threeStar: '<path d="M12 3l1.6 3.3 3.6.5-2.6 2.5.6 3.6L12 11.2l-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z"/><path d="M5.5 14l1 2 2.2.3-1.6 1.6.4 2.2-2-1-2 1 .4-2.2-1.6-1.6 2.2-.3z"/><path d="M18.5 14l1 2 2.2.3-1.6 1.6.4 2.2-2-1-2 1 .4-2.2-1.6-1.6 2.2-.3z"/>',
   clears: '<path d="M6 21V3.5"/><path d="M6 4h11l-2.5 4 2.5 4H6"/>',
   games: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
-  mahjong: '<rect x="3.5" y="4" width="8" height="12" rx="2"/><rect x="12.5" y="8" width="8" height="12" rx="2"/><circle cx="7.5" cy="10" r="1.3"/><circle cx="16.5" cy="14" r="1.3"/>',
-  zen: '<path d="M12 21c-4-2-7-5-7-9 3 0 5 1 7 3 2-2 4-3 7-3 0 4-3 7-7 9z"/><path d="M12 15c-1.2-3.8-1.2-7.4 0-11 1.2 3.6 1.2 7.2 0 11z"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   snow: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/>',
   sparkle: '<path d="M12 3v5M12 16v5M3 12h5M16 12h5"/><path d="M12 8l1.2 2.8L16 12l-2.8 1.2L12 16l-1.2-2.8L8 12l2.8-1.2z"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
 };
-const ICON_BY_METRIC = { workout: 'workout', stars: 'stars', threeStar: 'threeStar', clears: 'clears', games: 'games', mahjong: 'mahjong', zen: 'zen' };
 
 // ---------------------------------------------------------------- views
-// #quests: title with a ring "1 / 3", rows #quest-0..2 (.well.quest, .done when complete).
-export function renderQuests() {
-  const el = $('#quests');
-  if (!el || !env) return;
-  const v = ensureV3(env.data);
-  const today = Q.ensureToday(v, P.today());
-  const st = Q.status(today);
-  const done = st.filter((q) => q.done).length;
-  const C = 2 * Math.PI * 15;
-  const ring = `<span class="q-ring" role="img" aria-label="${done} of ${st.length} quests done"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="q-ring-bg"/><circle cx="18" cy="18" r="15" class="q-ring-fg" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - done / (st.length || 1))).toFixed(1)}"/></svg><b>${done} / ${st.length}</b></span>`;
-  const rows = st.map((q, i) => {
-    const metric = Q.questById(q.id).metric;
-    const right = q.done ? `<span class="q-xp">+${Q.TUNING.questXp} XP</span>` : `<span class="q-val">${q.value} / ${q.target}</span>`;
-    return `<div class="quest well${q.done ? ' done' : ''}" id="quest-${i}" data-quest="${q.id}">`
-      + `<span class="q-ic">${svg(QI[ICON_BY_METRIC[metric]] || QI.check)}</span>`
-      + `<span class="q-main"><span class="q-text">${esc(q.text)}</span>${q.target > 1 && !q.done ? `<span class="q-bar" aria-hidden="true"><i style="width:${Math.round((100 * q.value) / q.target)}%"></i></span>` : ''}</span>`
-      + right + `<span class="q-check" aria-label="${q.done ? 'Done' : 'Not done yet'}">${q.done ? svg(QI.check) : ''}</span></div>`;
-  }).join('');
-  const foot = done === st.length && today.bonus ? `<div class="q-foot small">All done for today · +${Q.TUNING.bonusXp} XP bonus</div>` : `<div class="q-foot small">Finish all three for a +${Q.TUNING.bonusXp} XP bonus</div>`;
-  el.innerHTML = `<div class="q-head"><div class="q-title">Today’s quests</div>${ring}</div>${rows}${foot}`;
-  el.hidden = false;
-}
-
 // Seven day dots, Monday to Sunday (check = daily goal done, snowflake = rain check, ring = today).
 export function weekDotsHtml(data, day = P.today()) {
   const L = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -280,32 +285,9 @@ export function weekGoalText(data, day = P.today(), long = false) {
 export function badgeChips(o = outcome) {
   const chips = [];
   for (const b of o.badges) chips.push(`<span class="r-chip r-chip-badge" data-ach="${b.id}">${medal(b.id, true, 22)}<span>Badge · ${esc(b.name)}</span></span>`);
-  for (const q of o.quests) chips.push(`<span class="r-chip r-chip-quest" data-quest="${q.id}">${svg(QI.check)}<span>Quest done · +${q.xp} XP</span></span>`);
-  if (o.bonus) chips.push(`<span class="r-chip r-chip-quest">${svg(QI.sparkle)}<span>All quests done · +${o.bonus} XP</span></span>`);
   if (o.week) chips.push(`<span class="r-chip r-chip-quest">${svg(QI.calendar)}<span>Weekly goal · +${o.week.xp} XP</span></span>`);
   return chips.join('');
 }
-// Records and totals as rows (hub.js renders the #records card itself from records()).
-const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
-export function recordsHtml(data) {
-  const r = records(data);
-  const names = Object.fromEntries(P.GAME_META.map((g) => [g.id, g.name]));
-  names.zen = 'Zen Hunt';
-  const row = (label, value) => `<div class="rec-row"><span>${esc(label)}</span><b>${value}</b></div>`;
-  let h = '<div class="micro rec-title">Records</div>'
-    + row('Best streak', `${fmtN(r.bestStreak)} ${r.bestStreak === 1 ? 'day' : 'days'}`)
-    + row('Highest Focus Score', fmtN(r.focusBest))
-    + row('Most stars in a day', fmtN(r.starsDay))
-    + row('Fastest Mahjong board', r.fastestMahjong ? fmtTime(r.fastestMahjong) : '–');
-  for (const [id, b] of Object.entries(r.bestScores)) if (b) h += row(`Best ${names[id] || id}`, `${fmtN(b.score)} <small>Lv ${b.level}</small>`);
-  h += '<div class="micro rec-title">Totals</div>'
-    + row('Levels cleared', `${fmtN(r.totals.levels)} of ${fmtN(r.totals.levelsTotal)}`)
-    + row('Stars earned', fmtN(r.totals.stars))
-    + row('Sessions played', fmtN(r.totals.sessions))
-    + row('Days played', fmtN(r.totals.playDays));
-  return h;
-}
-
 // ---------------------------------------------------------------- toasts (#toasts, pointer-events: none)
 // On the results and workout-complete cards (portrait) the toasts stack just above the action
 // buttons, so they never cover the title and stars; elsewhere the stylesheet places them.
@@ -339,12 +321,7 @@ function announce(out, { silentBadges = false } = {}) {
   const buzz = (env && env.buzz) || (() => {});
   for (const g of out.grants || []) {
     const lvl = g.levelUp ? ` · Level up! ${g.levelUp}` : '';
-    if (g.source === 'quest') {
-      const n = (g.quests || []).length;
-      g.quests.forEach((id, i) => toast(`Quest done · +${Q.TUNING.questXp} XP${!g.bonus && i === n - 1 ? lvl : ''}`, 'quest', svg(QI.check)));
-      if (g.bonus) toast(`All quests done · +${Q.TUNING.bonusXp} XP${lvl}`, 'quest', svg(QI.sparkle));
-      if (sfx.quest) sfx.quest();
-    } else if (g.source === 'week') {
+    if (g.source === 'week') {
       toast(`Weekly goal reached · +${Q.TUNING.weekXp} XP${lvl}`, 'quest', svg(QI.calendar));
       if (sfx.quest) sfx.quest();
     }
@@ -380,13 +357,8 @@ export function init(e) {
     outcome.grants = [];
     updateDot();
   });
-  // #quests (on the Progress tab since 3.2) and #trophy-grid are rendered here. #wd-week, #wd-goal,
-  // #r-badges and #records are rendered by hub.js / shell.js (WP2) from the helpers in this module.
-  env.events.on('screen', ({ id }) => { if (id === 'stats') renderQuests(); });
   // toasts from a session are raised just before the results card shows: re-place them then
   env.events.on('screen', () => requestAnimationFrame(() => { const box = $('#toasts'); if (box) placeToasts(box); }));
-  // the hub is already showing when init runs from app.js
-  if (env.current && env.current() === 'stats') renderQuests();
   updateDot();
 }
 export const _env = () => env;

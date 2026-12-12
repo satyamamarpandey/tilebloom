@@ -1,6 +1,6 @@
 {
-  "name": "Tilebloom: Mahjong Solitaire",
-  "short_name": "Tilebloom",
+  "name": "Thinkbloom: Brain Games",
+  "short_name": "Thinkbloom",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait",

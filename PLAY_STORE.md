@@ -1,4 +1,4 @@
-# Publishing Tilebloom on Google Play
+# Publishing Thinkbloom on Google Play
 
 Everything the Play Console asks for is prepared in this repo. This is the
 order to do it in.
@@ -59,7 +59,7 @@ and run `npx cap sync android && cd android && ./gradlew bundleRelease`.
    *Personal* accounts created after Nov 13, 2023 must run a **closed test with at least 12
    testers for 14 days in a row** before they can publish to production. *Organization*
    accounts (with a D-U-N-S number) currently skip this.
-2. **Create app:** name *Tilebloom: Focus Games*, default language English (US), **Game**, **Free**.
+2. **Create app:** name *Brain Games: Thinkbloom*, default language English (US), **Game**, **Free**.
 3. **App signing:** accept *Play App Signing*. Upload the first AAB and Play registers your upload key from it.
 4. **Testing → Internal testing:** create a release, upload the `.aab`, add yourself as a tester,
    install from the opt-in link, and play a few levels on a real phone.
@@ -85,7 +85,7 @@ gambling, language, controlled substances, user interaction / chat, sharing loca
 digital purchases: **No** to all. Expected rating: *Everyone / PEGI 3*.
 
 **Target audience:** 13+ is simplest. If you include under‑13 age groups, the app must also
-follow the Families policy. Tilebloom has no ads and collects no data, so it should qualify,
+follow the Families policy. Thinkbloom has no ads and collects no data, so it should qualify,
 but you'll answer extra questions.
 
 **Data safety:**
@@ -101,10 +101,10 @@ but you'll answer extra questions.
 - App name: `title.txt` · Short description: `short_description.txt` · Full description: `full_description.txt`
 - App icon: `images/icon.png` (512×512) · Feature graphic: `images/featureGraphic.png` (1024×500)
 - Phone screenshots: `images/phoneScreenshots/1–8.png` · Tablet: `images/tenInchScreenshots/1–8.png` (regenerate with `node tools/store-assets.mjs`)
-- Category: **Games → Puzzle** · Tags: brain games, focus, memory, word games, puzzle, mahjong
-- Headline numbers: **4,100 levels in 410 stages** (2,000 brain-game levels in 200 stages across ten games, 2,000 Mahjong boards in 100 chapters, 100 Zen Hunts), then endless play. Never use the name of another publisher's word game in the listing, keywords or screenshots.
+- Category: **Games → Puzzle** · Tags: Puzzle, Brain games or Logic if offered, Word, Number / Math, Offline
+- Headline numbers: **2,000 levels in 200 zones** across ten brain games, then endless play (4.0 retired Mahjong and Zen Hunt). Never use the name of another publisher's word game in the listing, keywords or screenshots.
 - Credits: the word games use SCOWL (Kevin Atkinson, permissive notice in `www/licenses.html`) and `cuss` (MIT) as a build-time filter; nothing is sent anywhere, so Data safety is unchanged. Present play time as information, never as a deadline.
-- Copy rules: describe it as focus *training* and *practice*, with no claims about effects outside the game and no health claims (Play policy on misleading claims). The word list is in `docs/DESIGN-v2.md` §1 and `tests/copy.test.js` checks the store text and the app. The app says "Tilebloom is for practice and fun. It is not a medical product."
+- Copy rules: describe it as focus *training* and *practice*, with no claims about effects outside the game and no health claims (Play policy on misleading claims). The word list is in `docs/DESIGN-v2.md` §1 and `tests/copy.test.js` checks the store text and the app. The app says "Thinkbloom is for practice and fun. It is not a medical product." Never present it as a test of ability.
 - Contact email: yours (required)
 
 ## 4. Before every release
@@ -117,8 +117,8 @@ but you'll answer extra questions.
   `changelogs/<versionCode>.txt` only when a specific build needs its own notes.
 - Store limits: title ≤ 30 characters, short description ≤ 80, full description ≤ 4,000
   (`tests/copy.test.js` checks them).
-- In-app review (v3): the native sheet only, at three moments (3-star free-play results, Mind Trail
-  stage complete, 3-star Mahjong win), after 8 sessions on 3 days, at most 3 times a year. Check on an
+- In-app review (v3): the native sheet only, at three moments (3-star free-play results, stage
+  complete, a solved daily word), after 8 sessions on 3 days, at most 3 times a year. Check on an
   internal-test build that it appears once the conditions are met.
 
 ## 5. Automatic uploads to Google Play (Internal testing)
@@ -136,7 +136,7 @@ notes, straight to a Play track. One-time setup:
    *Keys → Add key → JSON* to download the key file.
 3. **Give it access in Play Console.** Go to *Users and permissions → Invite new users* and enter
    the service account's email, which ends in `iam.gserviceaccount.com`. Under *App
-   permissions*, add Tilebloom and tick **Release to testing tracks**. Tick **Release to
+   permissions*, add Thinkbloom and tick **Release to testing tracks**. Tick **Release to
    production** only if you want that. Then click *Invite user*. The permission can take a
    few minutes to apply.
 4. **Add the GitHub secrets.** Add the four signing secrets from section 1, plus one more:

@@ -138,12 +138,12 @@ export function ancestorsOf(html, id) {
 }
 
 // ---------------------------------------------------------------- the games
-const appJs = read('js/app.js');
+const numpadJs = read('js/games/numpad.js');
 const trialsJs = read('js/games/trials.js');
 const GAMES = {
   spin: { js: [read('js/games/spin.js')], own: ['css/games/spin.css'], mount: 'p-stage' },
   glow: { js: [read('js/games/glow.js')], own: ['css/games/glow.css'], mount: 'p-stage' },
-  sum: { js: [read('js/games/sum.js'), trialsJs], own: ['css/games/sum.css', 'css/games/trials.css'], mount: 'p-stage' },
+  sum: { js: [read('js/games/sum.js'), trialsJs, numpadJs], own: ['css/games/sum.css', 'css/games/trials.css', 'css/games/numpad.css'], mount: 'p-stage' },
   ink: { js: [read('js/games/ink.js'), trialsJs], own: ['css/games/ink.css', 'css/games/trials.css'], mount: 'p-stage' },
   odd: { js: [read('js/games/odd.js'), trialsJs], own: ['css/games/odd.css', 'css/games/trials.css'], mount: 'p-stage' },
   nextup: { js: [read('js/games/nextup.js'), trialsJs], own: ['css/games/nextup.css', 'css/games/trials.css'], mount: 'p-stage' },
@@ -151,13 +151,6 @@ const GAMES = {
   drift: { js: [read('js/games/drift.js'), trialsJs], own: ['css/games/drift.css', 'css/games/trials.css'], mount: 'p-stage' },
   stones: { js: [read('js/games/stones.js')], own: ['css/games/stones.css'], mount: 'p-stage' },
   twin: { js: [read('js/games/twin.js'), trialsJs], own: ['css/games/twin.css', 'css/games/trials.css'], mount: 'p-stage' },
-  // Zen / Number Hunt: the hexes are built by app.js (renderHunt + tap handler)
-  hunt: { js: [read('js/hunt.js'), section(appJs, /\/\/ -+ number hunt/)], own: ['css/style.css'], mount: 'hunt-svg' },
-  // Mahjong: tiles from app.js renderBoard / refreshTiles / onTileTap, faces from faces.js
-  mahjong: { js: [section(appJs, /\/\/ Board geometry/, /\n\/\/ -{20,} number hunt/), read('js/faces.js')], own: ['css/style.css'], mount: 'board',
-    // the same slice also builds the win dialog (chap, bar, meta-line, reward), the zoom button (on)
-    // and the combo banner (show); none of those is on a tile
-    notBoard: ['chap', 'bar', 'meta-line', 'reward', 'on', 'show'] },
 };
 // Collisions that are intended, with the reason. Key: `${file} ${selector}` → reason.
 const ALLOW = {
@@ -171,6 +164,8 @@ const KNOWN_BUGS = {
   // class to spin-next and scoping the bubble rules to #coach)
 };
 const known = (h) => KNOWN_BUGS[`${h.file} ${h.sel}`];
+// Stylesheets that must keep every rule under one root (4.0): the how-to sheet and the number pad.
+const ROOTED = { 'css/v3/howto.css': /^(?:(?:html|body)[.\w-]*\s+)?#howto\b/, 'css/games/numpad.css': /^(?:(?:html|body)[.\w-]*\s+)?\.numpad\b/ };
 
 // The classes a game's markup uses and the ids/classes of the containers it is mounted in.
 export function gameInfo(id) {
@@ -240,8 +235,7 @@ test('every game\'s markup classes were found (guards the extractor)', () => {
     ink: ['ans', 'ink-sw', 'ink-word'],
     odd: ['glyph', 'odd-grid', 'odd-svg'],
     nextup: ['nextup-chip', 'ans'],
-    hunt: ['hex', 'done', 'wrong', 'reveal'],
-    mahjong: ['tile', 'gone', 'blocked', 'sel', 'hint', 'shake'],
+    vine: ['lock-key', 'lock-dial', 'lock-kb'],
   };
   for (const [id, want] of Object.entries(expect)) {
     const { markup } = gameInfo(id);
@@ -290,4 +284,17 @@ test('every ALLOW entry still matches a rule (no stale exceptions)', () => {
     const file = key.slice(0, sp), sel = key.slice(sp + 1);
     assert.ok(sheets[file] && cssSelectors(sheets[file]).includes(sel), `stale ALLOW entry: ${key}`);
   }
+});
+
+for (const [file, re] of Object.entries(ROOTED)) {
+  test(`${file}: every rule is scoped under its root`, () => {
+    const bad = cssSelectors(read(file)).filter((sel) => !re.test(sel));
+    assert.deepEqual(bad, []);
+  });
+}
+
+test('4.0: no stylesheet or game module refers to the retired Mahjong / Zen Hunt screens', () => {
+  for (const f of ['js/engine.js', 'js/layouts.js', 'js/faces.js', 'js/hunt.js', 'js/levels.js']) assert.ok(!fs.existsSync(path.join(WWW, f)), f);
+  const html = read('index.html');
+  for (const id of ['board', 'hunt-svg', 'btn-hunt', 'btn-continue']) assert.doesNotMatch(html, new RegExp(`id="${id}"`), id);
 });
