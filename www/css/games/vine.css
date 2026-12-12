@@ -1,0 +1,94 @@
+/* Word Vine (DESIGN-v3.3 §2.1). One hue (--sk-words): marks differ by fill and shape, never by colour.
+   Rooted = solid leaf, dark letter, root mark below. Loose = dashed outline, ↔ in the corner.
+   Bare = faded, dotted hairline, letter struck through. */
+.vine-root {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  gap: 8px; padding-bottom: 2px; --vw: var(--sk-words, #d9e86a); --vink: #1c2a06;
+}
+.vine-hist { display: flex; flex-direction: column; gap: 4px; align-items: center; width: 100%; min-height: 0; flex: 0 1 auto; overflow: hidden; }
+.vine-msg {
+  min-height: 20px; font-size: 14px; font-weight: 700; color: var(--ink, #fff); text-align: center; line-height: 20px;
+  opacity: 0; transition: opacity .15s;
+}
+.vine-msg.on { opacity: 1; }
+.vine-msg.vine-reveal { font-size: 17px; color: var(--vw); }
+
+.vine-row {
+  position: relative; display: grid; grid-template-columns: repeat(var(--len), minmax(0, 48px)); gap: 6px;
+  justify-content: center; width: 100%; max-width: 360px;
+}
+.vine-stem { position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--vw); opacity: .45; pointer-events: none; }
+.vine-leaf {
+  position: relative; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  border-radius: 60% 12% 60% 12%; font-weight: 800; text-transform: uppercase; line-height: 1;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.vine-leaf.vine-alt { border-radius: 12% 60% 12% 60%; }
+
+/* the active row: tall, tappable slots */
+.vine-slot {
+  height: 52px; min-width: 44px; padding: 0; margin: 0; font-size: 24px; color: var(--ink, #fff); cursor: pointer;
+  background: var(--glass-2, rgba(6, 14, 11, .44)); border: 2px solid rgba(255, 255, 255, .32);
+}
+.vine-slot.vine-filled { border-color: rgba(255, 255, 255, .7); }
+.vine-slot.mk-root, .vine-slot.vine-answer { background: var(--vw); border-color: var(--vw); color: var(--vink); }
+.vine-slot.vine-pop { animation: vine-pop .14s ease-out; }
+
+/* earlier guesses: compact rows */
+.vine-old { grid-template-columns: repeat(var(--len), minmax(0, 40px)); gap: 5px; }
+.vine-old .vine-leaf { height: 30px; font-size: 16px; color: var(--ink, #fff); border: 1px solid transparent; }
+.vine-tight .vine-old .vine-leaf { height: 24px; font-size: 14px; }
+.vine-old .vine-leaf b { position: relative; font-weight: 800; }
+.vine-leaf.mk-root { background: var(--vw); color: var(--vink); }
+.vine-old .vine-leaf.mk-root::after {
+  content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -4px;
+  border: 4px solid transparent; border-top: 5px solid var(--vw); border-bottom: 0;
+}
+.vine-leaf.mk-loose { background: rgba(0, 0, 0, .18); border: 2px dashed var(--vw); }
+.vine-old .vine-leaf.mk-loose::after { content: '↔'; position: absolute; top: -1px; right: 3px; font-size: 10px; font-weight: 700; color: var(--vw); }
+.vine-leaf.mk-bare { opacity: .45; border: 1px dotted rgba(255, 255, 255, .7); }
+.vine-leaf.mk-bare b { text-decoration: line-through; text-decoration-thickness: 2px; }
+
+/* tray: fixed order for the level, 4 or 5 columns, keys ≥ 54 × 48 at 320 px */
+.vine-tray {
+  display: grid; grid-template-columns: repeat(var(--cols), minmax(44px, 64px)); gap: 6px; justify-content: center; width: 100%;
+}
+.vine-key {
+  position: relative; height: 48px; padding: 0; margin: 0; border-radius: var(--r-sm, 10px); cursor: pointer;
+  font-size: 21px; font-weight: 800; color: #17210a; background: #f4f7ea;
+  border: 2px solid transparent; box-shadow: 0 3px 0 rgba(0, 0, 0, .28);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.vine-key:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .28); }
+.vine-key.mk-root { background: var(--vw); border-color: #f4f7ea; }
+.vine-key.mk-root::after { content: ''; position: absolute; left: 50%; bottom: 3px; margin-left: -4px; border: 4px solid transparent; border-top: 5px solid var(--vink); border-bottom: 0; }
+.vine-key.mk-loose { border: 2px dashed #3c5410; }
+.vine-key.mk-loose::after { content: '↔'; position: absolute; top: 1px; right: 4px; font-size: 11px; color: #3c5410; }
+.vine-key.mk-bare { background: #aeb2a4; color: #2b3024; box-shadow: none; text-decoration: line-through; text-decoration-thickness: 2px; }
+
+.vine-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; width: 100%; max-width: 360px; }
+.vine-btn {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 52px; padding: 0 12px; margin: 0;
+  border-radius: var(--r-md, 14px); font: inherit; font-size: 17px; font-weight: 800; cursor: pointer;
+  color: var(--ink, #fff); background: var(--glass-2, rgba(6, 14, 11, .44)); border: 1px solid rgba(255, 255, 255, .28);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.vine-btn .ic { width: 20px; height: 20px; }
+.vine-check { background: var(--vw); color: var(--vink); border-color: var(--vw); }
+.vine-check:disabled { opacity: .45; cursor: default; }
+
+.vine-root.vine-shake .vine-active { animation: vine-shake .36s; }
+@keyframes vine-pop { from { transform: scale(.86); } to { transform: none; } }
+@keyframes vine-shake { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+.vine-rm .vine-slot, .vine-rm .vine-leaf, .vine-rm .vine-msg { animation: none !important; }
+.vine-rm .vine-old .vine-leaf { animation: vine-fade .15s ease-out; }
+@keyframes vine-fade { from { opacity: 0; } }
+
+/* phone landscape: the stage is short and wide */
+@media (orientation: landscape) and (max-height: 560px) {
+  .vine-root { gap: 5px; }
+  .vine-slot { height: 44px; font-size: 20px; }
+  .vine-key { height: 44px; font-size: 18px; }
+  .vine-btn { min-height: 44px; }
+  .vine-tray { grid-template-columns: repeat(calc(var(--cols) + 3), minmax(44px, 56px)); }
+}
