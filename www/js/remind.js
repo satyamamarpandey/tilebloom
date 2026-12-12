@@ -6,7 +6,7 @@ import { api as native } from './native.js';
 import { today as progressToday } from './progress.js';
 
 export const NOTIF_IDS = [1001, 1002, 1003, 1004, 1005, 1006, 1007];
-export const COPY = { title: 'Your next Mind Trail stage is ready', body: 'Three short games, about four minutes.' };
+export const COPY = { title: 'Your next stage is ready', body: 'Three short games, about four minutes.' };
 export const MAX_OFFERS = 2; // #wd-remind is shown at most twice ever
 
 // → 7 fire times (Date) at hour:minute on consecutive days, skipping today when the daily goal is

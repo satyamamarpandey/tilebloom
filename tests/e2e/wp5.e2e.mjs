@@ -1,8 +1,8 @@
-// End-to-end tests for WP5: onboarding, rate prompt, reminders, share, backup, what's new
-// (DESIGN-v3 §7.1, §7.2, §8.1–8.4, §8.6). Run: npm run test:e2e
+// End-to-end tests for the rate prompt, reminders, share, backup and what's new (DESIGN-v3 §8.1–8.4,
+// §8.6; DESIGN-v4 §1.4 names). The welcome sheet moved to onboard.e2e.mjs. Run: npm run test:e2e
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, DEVICES, BROWSER } from './harness.mjs';
+import { serve, launch, DEVICES, BROWSER, typeLock } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -77,103 +77,14 @@ async function playTrials(page) {
   await waitResults(page);
 }
 async function playVine(page) {
-  const answer = await dbg(page, 'd.answer()');
-  for (let i = 0; i < answer.length; i++) {
-    if ((await page.evaluate((i) => window.__tilebloom.shell.state.handle.debug.slotEl(i).textContent.trim(), i))) continue;
-    const box = await page.locator(`#p-stage .vine-key[data-k="${answer[i]}"]`).boundingBox();
-    await tapAt(page, box.x + box.width / 2, box.y + box.height / 2);
-    await page.waitForTimeout(40);
-  }
-  const box = await page.locator('#p-stage .vine-check').boundingBox();
-  await tapAt(page, box.x + box.width / 2, box.y + box.height / 2);
+  await typeLock(page, await dbg(page, 'd.answer()'));
   await waitResults(page);
 }
 const PLAY = { spin: playSpin, glow: playGlow, sum: playTrials, ink: playTrials, odd: playTrials, nextup: playTrials, vine: playVine };
 async function beginFree(page, id, level) {
-  await page.evaluate(([id, level]) => { const T = window.__tilebloom; T.data.xp = Math.max(T.data.xp, 2000); T.startGame(id, level); T.shell.begin(); }, [id, level]);
+  await page.evaluate(([id, level]) => { const T = window.__tilebloom; T.data.v3.trail = { stage: 13, slots: null, prev: [], bonus: false }; T.progress.grantUnlocks(T.data); T.startGame(id, level); T.howto.close(true); T.shell.begin(); }, [id, level]);
   await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
 }
-
-// ---------------------------------------------------------------- onboarding
-test('onboarding: fresh install shows the cards over the hub; Play my first game starts the coached first stage', async () => {
-  const page = await openWith(null);
-  assert.equal(await visible(page, '#onboard'), true);
-  assert.equal(await page.evaluate(() => document.querySelector('#home').classList.contains('hidden')), false, '#home not hidden underneath');
-  assert.equal(await page.getAttribute('#onboard', 'role'), 'dialog');
-  assert.equal(await visible(page, '#ob-skip'), true);
-  assert.equal(await page.locator('#ob-dots i').count(), 3);
-  assert.match(await page.textContent('#ob-cards .ob-card:not([hidden])'), /Welcome to Tilebloom/);
-  assert.equal(await visible(page, '#ob-start'), false);
-  await page.click('#ob-next');
-  assert.match(await page.textContent('#ob-cards .ob-card:not([hidden])'), /Mind Trail/);
-  await page.click('#ob-next');
-  assert.match(await page.textContent('#ob-cards .ob-card:not([hidden])'), /Yours, offline/);
-  assert.equal(await visible(page, '#ob-next'), false);
-  assert.equal(await visible(page, '#ob-start'), true);
-  assert.equal((await page.textContent('#ob-start')).trim(), 'Play my first game');
-  await page.click('#ob-start');
-  await page.waitForSelector('#intro:not(.hidden)');
-  assert.equal(await visible(page, '#onboard'), false);
-  assert.match(await page.textContent('#intro-wk'), /Mind Trail · Stage 1 · Game 1 of 3/);
-  assert.equal(await page.evaluate(() => window.__tilebloom.shell.state.coach), true, 'coach mode on');
-  assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.onboarded), true);
-  await page.reload();
-  await page.waitForSelector('#home:not(.hidden)');
-  await page.waitForTimeout(300);
-  assert.equal(await visible(page, '#onboard'), false, 'not shown again after reload');
-  assert.equal(await visible(page, '#whatsnew'), false, 'fresh install: no what’s-new card');
-  noErrors(page);
-  await page.context().close();
-});
-
-test('onboarding: Skip on card 1 lands on the hub with #btn-play clickable', async () => {
-  const page = await openWith(null, 'Galaxy S9+ (small)');
-  await page.waitForSelector('#onboard:not(.hidden)');
-  await page.click('#ob-skip');
-  assert.equal(await visible(page, '#onboard'), false);
-  const d = await page.evaluate(() => window.__tilebloom.data.v3);
-  assert.equal(d.onboarded, true);
-  assert.equal(d.coached, true);
-  await page.click('#btn-play'); // fails if anything still covers it
-  await page.waitForSelector('#game:not(.hidden)');
-  await page.reload();
-  await page.waitForSelector('#home:not(.hidden)');
-  assert.equal(await visible(page, '#onboard'), false);
-  noErrors(page);
-  await page.context().close();
-});
-
-test('onboarding: never shown for { tutorialDone: true } or an existing player; swipe moves cards', async () => {
-  for (const seed of [{ tutorialDone: true }, { level: 5, xp: 0 }, { games: { spin: { level: 2, plays: 1 } } }]) {
-    const page = await openWith(seed);
-    await page.waitForTimeout(300);
-    assert.equal(await visible(page, '#onboard'), false, JSON.stringify(seed));
-    assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.onboarded), true, 'existing saves are marked onboarded silently');
-    noErrors(page);
-    await page.context().close();
-  }
-  // replay from settings: swipe works, #ob-start reads "Done" and only closes
-  const page = await openWith({ tutorialDone: true });
-  await page.click('#btn-settings');
-  await page.click('#btn-tour');
-  await page.waitForSelector('#onboard:not(.hidden)');
-  const box = await page.locator('#ob-cards').boundingBox();
-  const y = box.y + box.height / 2;
-  for (let i = 0; i < 2; i++) {
-    await page.mouse.move(box.x + box.width * 0.8, y);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width * 0.2, y, { steps: 4 });
-    await page.mouse.up();
-  }
-  assert.match(await page.textContent('#ob-cards .ob-card:not([hidden])'), /Yours, offline/);
-  assert.equal((await page.textContent('#ob-start')).trim(), 'Done');
-  await page.click('#ob-start');
-  assert.equal(await visible(page, '#onboard'), false);
-  assert.equal(await visible(page, '#settings'), true);
-  assert.equal(await page.evaluate(() => window.__tilebloom.shell.state.phase), 'idle', 'tour does not start a game');
-  noErrors(page);
-  await page.context().close();
-});
 
 // ---------------------------------------------------------------- rate prompt
 const today = () => new Date().toISOString().slice(0, 10);
@@ -203,10 +114,10 @@ test('rate: a 3-star free session asks once after ≤ 3 s; never again within th
   assert.equal(await forbiddenText(page), false);
   const asks = await page.evaluate(() => window.__tilebloom.data.v3.rate);
   assert.deepEqual(asks.asks.length, 1);
-  assert.equal(asks.lastVersion, '3.3.0');
+  assert.equal(asks.lastVersion, '4.0.0');
   // a second 3-star session: no second ask
   await page.click('#r-next');
-  await page.waitForSelector('#intro:not(.hidden)');
+  await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id));
   await page.evaluate(() => window.__tilebloom.shell.begin());
   await playGlow(page);
   await page.waitForTimeout(3200);
@@ -264,20 +175,23 @@ test('rate: a tap during the wait or leaving the screen cancels the ask; web nev
 });
 
 // ---------------------------------------------------------------- settings: rate, backup
-test('settings: Rate Tilebloom opens the listing (never the review API); backup code restores progress', async () => {
-  const page = await openWith({ tutorialDone: true, level: 37, xp: 900, stars: { 1: 3, 2: 2 }, streak: { count: 4, best: 4, last: today(), freezes: 0, days: {} } });
-  assert.match(await page.textContent('#home-level'), /Level 37/);
+test('settings: Rate Thinkbloom opens the listing (never the review API); backup code restores progress', async () => {
+  const sum = { level: 37, stars: { 1: 3, 2: 2 }, best: {}, plays: 40, top: [] };
+  const page = await openWith({ tutorialDone: true, xp: 900, games: { sum }, streak: { count: 4, best: 4, last: today(), freezes: 0, days: {} } });
+  const sumLevel = () => page.evaluate(() => window.__tilebloom.data.games.sum.level);
+  assert.equal(await sumLevel(), 37);
   await page.evaluate(() => {
     window.__opened = []; window.__reviews = 0;
     window.open = (u) => { window.__opened.push(String(u)); return null; };
     window.__tilebloom.native.requestReview = async () => { window.__reviews++; };
   });
   await page.click('#btn-settings');
-  assert.ok(await page.locator('#btn-rate').count());
+  assert.equal((await page.textContent('#btn-rate')).trim(), 'Rate Thinkbloom');
+  assert.equal((await page.textContent('#btn-share-app')).trim(), 'Share Thinkbloom');
   await page.click('#btn-rate');
   const opened = await page.evaluate(() => window.__opened);
   assert.equal(opened.length, 1);
-  assert.match(opened[0], /details\?id=com\.tilebloom\.mahjong/);
+  assert.match(opened[0], /details\?id=com\.thinkbloom\.braingames/);
   assert.equal(await reviews(page), 0);
   // export
   await page.click('#btn-export');
@@ -289,7 +203,7 @@ test('settings: Rate Tilebloom opens the listing (never the review API); backup 
   await page.click('#btn-reset');
   await page.locator('#m-actions .btn', { hasText: 'Erase everything' }).click();
   await page.waitForSelector('#home:not(.hidden)');
-  assert.match(await page.textContent('#home-level'), /Level 1/);
+  assert.equal(await sumLevel(), 1);
   // import: a damaged code is refused with the reason
   await page.click('#btn-settings');
   await page.click('#btn-import');
@@ -306,7 +220,7 @@ test('settings: Rate Tilebloom opens the listing (never the review API); backup 
   await page.click('#import-replace');
   await Promise.all([page.waitForEvent('load'), page.click('#import-confirm')]);
   await page.waitForSelector('#home:not(.hidden)');
-  assert.match(await page.textContent('#home-level'), /Level 37/);
+  assert.equal(await sumLevel(), 37);
   assert.equal(await visible(page, '#onboard'), false);
   noErrors(page);
   await page.context().close();
@@ -322,14 +236,14 @@ test('share: app share copies on the web and toasts "Copied"; result share text'
   await page.click('#btn-settings');
   await page.click('#btn-share-app');
   await page.waitForFunction(() => window.__copied.length === 1);
-  assert.match(await page.evaluate(() => window.__copied[0]), /^Tilebloom: calm daily focus games and Mahjong\. Offline, no ads\.\nhttps:\/\/play\.google\.com\/store\/apps\/details\?id=com\.tilebloom\.mahjong$/);
+  assert.match(await page.evaluate(() => window.__copied[0]), /^Thinkbloom: quick brain games for words, math, memory and logic\. Offline, no ads\.\nhttps:\/\/play\.google\.com\/store\/apps\/details\?id=com\.thinkbloom\.braingames$/);
   assert.match(await page.textContent('#toast'), /Copied/);
   await beginFree(page, 'glow', 1);
   await playGlow(page);
   assert.equal(await visible(page, '#r-share'), true);
   await page.click('#r-share');
   await page.waitForFunction(() => window.__copied.length === 2);
-  assert.match(await page.evaluate(() => window.__copied[1]), /^Tilebloom · Glow Grid Level 1 · ★★★ · [\d,]+ points\nhttps:\/\/play\.google\.com\//);
+  assert.match(await page.evaluate(() => window.__copied[1]), /^Thinkbloom · Glow Grid level 1 · ★★★ · [\d,]+ points\nhttps:\/\/play\.google\.com\//);
   noErrors(page);
   await page.context().close();
 });
@@ -346,10 +260,10 @@ async function finishWorkoutQuick(page) {
     T.startWorkout();
   });
   await page.waitForSelector('#intro:not(.hidden)');
-  const id = await page.evaluate(() => window.__tilebloom.shell.state.gameId);
+  const id = await page.evaluate(() => { window.__tilebloom.howto.close(true); return window.__tilebloom.shell.state.gameId; });
   await page.evaluate(() => window.__tilebloom.shell.begin());
   await PLAY[id](page);
-  assert.equal((await page.textContent('#r-next')).trim(), 'Finish stage');
+  assert.equal((await page.textContent('#r-next')).trim(), 'Continue');
   await page.click('#r-next');
   await page.waitForSelector('#wdone:not(.hidden)');
 }
@@ -385,7 +299,7 @@ test('reminders: offer after the first daily stage; permission only on "Remind m
   assert.deepEqual({ on: r.on, hour: r.hour, minute: r.minute, asked: r.asked }, { on: true, hour: 8, minute: 15, asked: 1 });
   const list = await page.evaluate(() => window.__sched.at(-1));
   assert.deepEqual(list.map((n) => n.id), [1001, 1002, 1003, 1004, 1005, 1006, 1007]);
-  assert.equal(list[0].title, 'Your next Mind Trail stage is ready');
+  assert.equal(list[0].title, 'Your next stage is ready');
   const first = new Date(list[0].at);
   assert.equal(first.getHours(), 8); assert.equal(first.getMinutes(), 15);
   assert.ok(first.toDateString() !== new Date().toDateString(), 'daily goal done today: first reminder tomorrow');
@@ -433,12 +347,13 @@ test('reminders: hidden on the web when unsupported; denied permission turns the
 test('what’s new: shown to an updated player, gone after "Got it" and reload; never for fresh saves', async () => {
   const page = await openWith({ tutorialDone: true, level: 30, xp: 1200, stars: { 1: 3, 2: 3 }, schema: 2 });
   await page.waitForSelector('#whatsnew:not([hidden])');
-  assert.match(await page.textContent('#whatsnew'), /Four new games: Word Vine, Letter Drift, Stepping Stones, Twin Turn/);
-  assert.equal(await page.locator('#whatsnew li').count(), 3);
+  assert.match(await page.textContent('#whatsnew'), /What’s new in 4\.0\.0/);
+  assert.match(await page.textContent('#whatsnew'), /New name: Thinkbloom/);
+  assert.equal(await page.locator('#whatsnew li').count(), 5);
   assert.equal(await visible(page, '#onboard'), false);
   await page.click('#whatsnew-ok');
   assert.equal(await visible(page, '#whatsnew'), false);
-  assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.seenVersion), '3.3.0');
+  assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.seenVersion), '4.0.0');
   await page.reload();
   await page.waitForSelector('#home:not(.hidden)');
   await page.waitForTimeout(300);
@@ -447,7 +362,7 @@ test('what’s new: shown to an updated player, gone after "Got it" and reload; 
   await page.click('#btn-settings');
   await page.click('#btn-whatsnew');
   await page.waitForSelector('#modal:not(.hidden)');
-  assert.match(await page.textContent('#m-body'), /New games now unlock as you finish stages/);
+  assert.match(await page.textContent('#m-body'), /Letter Lock: the word game now has a full keyboard/);
   noErrors(page);
   await page.context().close();
 
@@ -455,7 +370,7 @@ test('what’s new: shown to an updated player, gone after "Got it" and reload; 
     const p = await openWith(seed);
     await p.waitForTimeout(300);
     assert.equal(await visible(p, '#whatsnew'), false, JSON.stringify(seed));
-    assert.equal(await p.evaluate(() => window.__tilebloom.data.v3.seenVersion), '3.3.0', 'set silently');
+    assert.equal(await p.evaluate(() => window.__tilebloom.data.v3.seenVersion), '4.0.0', 'set silently');
     noErrors(p);
     await p.context().close();
   }
