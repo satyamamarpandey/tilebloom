@@ -1,6 +1,6 @@
-// Builds the bundled English word data for Word Vine and Letter Drift (DESIGN-v3.3 §3).
+// Builds the bundled English word data for Letter Lock and Letter Drift (DESIGN-v3.3 §3, DESIGN-v4 §6.1).
 //
-//   node tools/build-words.mjs          writes www/js/words/valid.js and www/js/words/answers.js
+//   node tools/build-words.mjs          writes www/js/words/valid.js, answers.js and guess.js
 //   node tools/build-words.mjs --list   also prints the answer list, one length per block, for review
 //
 // Run by hand after changing tools/words/*.txt or the devDependencies; the output is committed.
@@ -16,8 +16,11 @@ import { cuss } from 'cuss';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const wlDir = path.dirname(require.resolve('wordlist-english/package.json'));
-const LENGTHS = [3, 4, 5, 6];
-const WORD = /^[a-z]{3,6}$/;
+const LENGTHS = [3, 4, 5, 6, 7];
+const WORD = /^[a-z]{3,7}$/;
+// Letter Lock's guess list adds SCOWL size 70 for these lengths (DESIGN-v4 §6.1)
+const GUESS_LENGTHS = [4, 5, 6, 7];
+const GUESS_SIZES = [70];
 
 const readList = (dialect, size) => JSON.parse(fs.readFileSync(path.join(wlDir, `${dialect}-words-${size}.json`), 'utf8'));
 // one word per line; '#' starts a comment
@@ -37,6 +40,15 @@ const valid = new Set();
 for (const d of DIALECTS) for (const s of VALID_SIZES) for (const w of readList(d, s)) if (WORD.test(w)) valid.add(w);
 for (const w of [...valid]) if ((cussSure.has(w) && !allow.has(w)) || denyHard.has(w)) valid.delete(w);
 for (const w of allow) if (WORD.test(w) && !denyHard.has(w)) valid.add(w);
+
+// ---------------------------------------------------------------- guess list (Letter Lock)
+// Extra words a Letter Lock player may type: SCOWL size 70, same block lists, not in the valid list.
+const guessExtra = new Set();
+for (const d of DIALECTS) for (const s of GUESS_SIZES) for (const w of readList(d, s)) {
+  if (!WORD.test(w) || !GUESS_LENGTHS.includes(w.length) || valid.has(w)) continue;
+  if ((cussSure.has(w) && !allow.has(w)) || denyHard.has(w) || deny.has(w)) continue;
+  guessExtra.add(w);
+}
 
 // ---------------------------------------------------------------- answer list
 // Words in SCOWL up to size 35 (any dialect): used to recognise inflected forms.
@@ -132,12 +144,21 @@ export function answersOf(len, tier = 'ab') {
 export const isAnswer = (w) => typeof w === 'string' && !!ANSWERS[w.length] && (inSorted(ANSWERS[w.length].a, w) || inSorted(ANSWERS[w.length].b, w));
 `;
 
+const guessBy = Object.fromEntries(GUESS_LENGTHS.map((L) => [L, [...guessExtra].filter((w) => w.length === L).sort()]));
+const guessJs = header('Letter Lock guesses: SCOWL size 70 words beyond the valid list.')
+  + `import { inSorted, isWord } from './valid.js';\n\nexport const EXTRA = {\n${GUESS_LENGTHS.map((L) => `  ${L}: ${q(guessBy[L].join(''))},`).join('\n')}\n};
+// a word Letter Lock accepts as a guess: the valid list plus the extra list
+export const isGuess = (w) => isWord(w) || (typeof w === 'string' && !!EXTRA[w.length] && /^[a-z]+$/.test(w) && inSorted(EXTRA[w.length], w));
+`;
+
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const out = path.join(root, 'www/js/words');
   fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'valid.js'), validJs);
   fs.writeFileSync(path.join(out, 'answers.js'), answersJs);
+  fs.writeFileSync(path.join(out, 'guess.js'), guessJs);
+  console.log(`guess   +${guessExtra.size} words (${GUESS_LENGTHS.map((L) => `${L}: ${guessBy[L].length}`).join(', ')}), ${(guessJs.length / 1024).toFixed(1)} KB`);
   const count = (o) => LENGTHS.map((L) => `${L}: ${o[L].length}`).join(', ');
   console.log(`valid   ${valid.size} words (${count(validBy)}), ${(validJs.length / 1024).toFixed(1)} KB`);
   console.log(`answers a ${count(answers.a)}; b ${count(answers.b)}; ${(answersJs.length / 1024).toFixed(1)} KB`);

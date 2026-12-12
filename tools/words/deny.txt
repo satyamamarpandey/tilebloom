@@ -221,3 +221,17 @@ filthy # unpleasant
 sordid # unpleasant
 horror # grim
 vice # vice
+# 4.0: seven-letter read-through (DESIGN-v4 §6.1)
+atheism
+atheist
+fascist
+obscene
+lunatic
+bigotry
+idiotic
+elitist
+trouser
+issuing
+queuing
+valuing
+arguing
