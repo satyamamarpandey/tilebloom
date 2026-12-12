@@ -1,0 +1,223 @@
+# Hand-kept answer block list (DESIGN-v3.3 §3.2). One word per line, then # reason.
+# A word here can still be typed as a guess when it is in the valid list; it is never an answer.
+# Read the whole answer list once before a release and the diff after every regeneration:
+#   node tools/build-words.mjs --list
+# 3.3.0 hand pass: every answer of tiers a and b was read; these were taken out.
+
+# awkward: contractions without the apostrophe, abbreviations, odd or archaic forms
+hes # he's
+cant # can't
+wont # won't
+info # abbreviation
+mod # slang
+char # odd
+lain # odd
+datum # odd
+ditto # odd
+leach # odd
+borne # odd
+physic # odd
+baud # jargon
+buss # odd
+ergo # odd
+alas # archaic
+rend # archaic
+thee # archaic
+thou # archaic
+thy # archaic
+unto # archaic
+wive # archaic
+whence # archaic
+hereby # legal register
+whilst # regional
+fiscal # jargon
+huh # interjection
+ugh # interjection
+nay # odd
+ken # odd
+sic # odd
+goody # odd
+taker # odd
+eater # odd
+unset # jargon
+thieve # odd
+tripos # odd
+pseudo # odd
+assort # odd
+impend # odd
+ashcan # odd
+# inflections the automatic rule misses
+lied # inflection
+tied # inflection
+goes # inflection
+being # inflection
+doing # inflection
+going # inflection
+tying # inflection
+suing # inflection
+sued # inflection
+bred # inflection
+ups # inflection
+pends # inflection
+pended # inflection
+# regional words in an American-spelling list
+lorry # regional
+petrol # regional
+pence # regional
+fiver # regional
+mum # regional
+mummy # regional
+dole # regional
+duff # regional
+daft # regional
+bog # regional slang
+advert # regional
+anorak # regional slang
+slag # regional insult
+# names, nations, brands
+bob # name
+don # name
+roman # national term
+french # national term
+polish # national term
+scotch # national term and alcohol
+native # ethnic term
+tribe # ethnic term
+coke # brand and drug
+# insults and rude words
+jerk # insult
+fool # insult
+bigot # insult
+dummy # insult
+freak # insult
+ugly # insult
+bust # body
+wee # bodily
+dump # crude
+hung # crude
+lust # sexual
+lover # sexual
+moan # sexual
+male # sex term
+female # sex term
+gender # political
+sexist # sexism
+racism # racism
+woke # political
+regime # political
+lisp # disability
+deaf # disability
+insane # mental health
+mental # mental health
+mania # mental health
+# violence and weapons
+war # violence
+gang # violence
+riot # violence
+sword # weapon
+bullet # weapon
+battle # violence
+combat # violence
+blood # violence
+bloody # violence and swearing
+wound # violence
+wrath # violence
+brutal # violence
+deadly # violence
+lethal # violence
+kidnap # violence
+invade # violence
+injure # violence
+injury # violence
+victim # violence
+prison # crime
+punish # violence
+poison # violence
+hate # hate
+hatred # hate
+evil # evil
+vile # vile
+# death, illness and medical
+bury # death
+grave # death
+fatal # death
+skull # death
+drown # death
+corpse # death
+demise # death
+mortal # death
+famine # death
+starve # death
+plague # illness
+virus # illness
+fever # illness
+cough # illness
+ill # illness
+infect # illness
+immune # medical
+clinic # medical
+doctor # medical
+remedy # medical
+cure # medical
+pill # drugs
+inject # drugs
+acid # drugs
+sicken # illness
+grief # grief
+agony # pain
+misery # grief
+abort # abortion
+inter # burial
+lung # body
+liver # body
+kidney # body
+organ # body
+flesh # body
+# alcohol and smoking
+wine # alcohol
+beer # alcohol
+pub # alcohol
+cider # alcohol
+lager # alcohol
+sober # alcohol
+smoker # smoking
+# religion
+saint # religion
+nun # religion
+sin # religion
+holy # religion
+lord # religion
+pope # religion
+pray # religion
+sect # religion
+cult # religion
+angel # religion
+bless # religion
+choir # religion
+creed # religion
+deity # religion
+dogma # religion
+vicar # religion
+witch # religion
+advent # religion
+bishop # religion
+chapel # religion
+divine # religion
+gospel # religion
+heaven # religion
+heresy # religion
+prayer # religion
+preach # religion
+repent # religion
+ritual # religion
+sacred # religion
+sermon # religion
+sinful # religion
+temple # religion
+# swearing and other grim or unpleasant words
+curse # swearing
+swear # swearing
+filthy # unpleasant
+sordid # unpleasant
+horror # grim
+vice # vice

@@ -122,6 +122,11 @@ assets (`fastlane/metadata/android/en-US`) and the Play Console checklist.
 - [Capacitor](https://capacitorjs.com) (MIT) wraps the web game as native Android and iOS apps.
 - The *Turtle* layout and mahjong tile suits are traditional and in the public domain.
 - PRNG: mulberry32 (public domain). Hash: FNV‑1a (public domain).
+- Word list: [SCOWL](http://wordlist.aspell.net/) by Kevin Atkinson (Copyright 2000-2016, permissive
+  notice in [www/licenses.html](www/licenses.html) and `tools/words/SCOWL-Copyright.txt`), via the
+  [wordlist-english](https://www.npmjs.com/package/wordlist-english) npm package 1.2.1 (MIT).
+  [cuss](https://www.npmjs.com/package/cuss) 2.2.0 (MIT, Titus Wormer) filters it at build time; its
+  data is not shipped. `node tools/build-words.mjs` rebuilds `www/js/words/` (see `tools/words/`).
 
 All game code and tile artwork in this repository are original.
 

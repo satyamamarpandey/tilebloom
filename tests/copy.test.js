@@ -12,7 +12,9 @@ const walk = (dir, ext) => fs.readdirSync(path.join(root, dir), { withFileTypes:
   return e.isDirectory() ? walk(p, ext) : ext.some((x) => e.name.endsWith(x)) ? [p] : [];
 });
 const META = 'fastlane/metadata/android/en-US';
-const FILES = ['README.md', 'PLAY_STORE.md', 'www/index.html', ...walk('fastlane/metadata', ['.txt']), ...walk('www/js', ['.js'])];
+// www/js/words/ holds dictionary data ("cure", "treat" are words), not copy: skipped
+const FILES = ['README.md', 'PLAY_STORE.md', 'www/index.html', ...walk('fastlane/metadata', ['.txt']),
+  ...walk('www/js', ['.js']).filter((f) => !f.startsWith(path.join('www', 'js', 'words')))];
 
 // forbidden anywhere in UI or store text: IQ, intelligence, smarter, brain age, cure, treat,
 // improve memory loss, any medical or percentile claim

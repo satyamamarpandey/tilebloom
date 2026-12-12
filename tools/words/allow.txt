@@ -1,0 +1,31 @@
+# Ordinary words that cuss rates 2 ("sure") which stay valid guesses: rejecting them would look like
+# a bug. Allowed as guesses only, never as answers (the answer filter drops every cuss word).
+chug
+chugs
+chunky
+diddle
+dope
+dumb
+flange
+gables
+geezer
+idiot
+jig
+jigger
+jigs
+looser
+loser
+niggle
+pud
+rigger
+slave
+sooty
+spit
+stupid
+sucker
+tang
+tinker
+vomit
+whiz
+yank
+yanks

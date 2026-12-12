@@ -1,0 +1,8 @@
+# Slurs removed from the valid list (and so from the answers), on top of every word cuss rates 2.
+# One word per line, then # reason. These can never be typed as a guess.
+fag # slur
+dyke # slur
+dike # slur spelling
+kraut # ethnic slur
+mick # ethnic slur
+jew # lowercase verb form is a slur
