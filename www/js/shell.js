@@ -464,6 +464,13 @@ function buildSpec(g, level) {
   if (isWord()) { const w = wordOf(data); return { ...g.buildDaily(w.day), prior: w.guesses.slice(), untimed: true }; }
   // Today's five (§3.1): built from the date, always Relaxed, no pace shift, three hearts
   if (state.mode === 'daily') return { ...g.buildDaily(state.dday), bonus: 0, lives: 3, untimed: true };
+  // a friend's challenge (§6.9): their level with shift 0, in their play style
+  if (state.mode === 'challenge') {
+    let cs = g.build(level, 0);
+    if (cs.k > 1) cs = P.easeSpec(cs, cs.k);
+    cs = { ...cs, bonus: 0, lives: 3 };
+    return state.challenge && state.challenge.mode === 'r' ? { ...cs, untimed: true } : { ...cs, untimed: false };
+  }
   const on = paceOn(g.id, level, data);
   let p = P.paceOf(data, g.id);
   if (on) {
@@ -546,7 +553,8 @@ function mount() {
   t = 0; paused = false; finished = false;
   state.result = null; state.summary = null;
   lastScore = 0;
-  $('#p-title').textContent = state.mode === 'practice' ? `${g.name} · Practice` : state.mode === 'daily' ? (isWord() ? `${g.name} · Daily word` : dailyTitle()) : `${g.name} · Level ${state.level}`;
+  $('#p-title').textContent = state.mode === 'practice' ? `${g.name} · Practice` : state.mode === 'daily' ? (isWord() ? `${g.name} · Daily word` : dailyTitle())
+    : state.mode === 'challenge' ? `${g.name} · Beat ${fmtN(state.challenge.score)}` : `${g.name} · Level ${state.level}`;
   $('#p-lives').hidden = true;
   $('#p-lives').innerHTML = '';
   $('#p-prompt').innerHTML = '';
@@ -605,7 +613,8 @@ function ready(resume = false) {
   const pi = $('#p-ready .pr-icon');
   if (pi) { pi.innerHTML = g.icon; pi.style.color = `var(--sk-${g.skill})`; }
   const pl = $('#p-ready .pr-level');
-  if (pl) pl.textContent = state.mode === 'practice' ? 'Practice' : state.mode === 'daily' ? (isWord() ? 'Daily word' : dailyTitle()) : `Level ${state.level}`;
+  if (pl) pl.textContent = state.mode === 'practice' ? 'Practice' : state.mode === 'daily' ? (isWord() ? 'Daily word' : dailyTitle())
+    : state.mode === 'challenge' ? `Level ${state.level} · Beat ${fmtN(state.challenge.score)}` : `Level ${state.level}`;
   const pr = $('#p-ready .pr-relaxed');
   if (pr) pr.hidden = !(state.spec && state.spec.untimed);
   const pc = $('#p-ready .pr-chip');
@@ -752,7 +761,7 @@ function finish(r) {
   events.emit('session', {
     game: result.game, mode: state.mode, level: result.level, passed: !!result.passed, stars: summary.stars, score: summary.score,
     firstClear: summary.firstClear, newBest: summary.newBest, levelUp: summary.levelUp, unlocked: summary.unlocked,
-    inWorkout: state.slot != null, coach: !!state.coach, summary,
+    inWorkout: state.slot != null, coach: !!state.coach, summary, relaxed: !!result.relaxed, d: result.d,
     ...(result.guesses != null ? { guesses: result.guesses } : {}),
   });
   // `workout` keeps its meaning: the day's goal was reached (at most once a day)
@@ -841,7 +850,10 @@ function renderResults(r, s, wsum) {
     prEl.querySelector('.rp-bar i').style.width = `${(pr * 100).toFixed(1)}%`;
     $('#r-prog-words').textContent = progressWords(r) || (pr >= 0.75 ? 'Nearly there' : 'Part of the way');
   }
-  $('#r-line').textContent = isWord() ? (r.passed ? 'See you tomorrow for a new word.' : 'A new word comes tomorrow.') : state.mode === 'daily' ? dailyLine(r, s) : resultLine(r, { ...s, eased: !!state.eased });
+  if (state.mode === 'challenge') {
+    const goal = state.challenge.score;
+    $('#r-line').textContent = r.passed && (r.score || 0) > goal ? `You beat ${fmtN(goal)}!` : r.passed ? `Level done. ${fmtN(goal)} still to beat.` : `${fmtN(goal)} to beat. Try again?`;
+  } else $('#r-line').textContent = isWord() ? (r.passed ? 'See you tomorrow for a new word.' : 'A new word comes tomorrow.') : state.mode === 'daily' ? dailyLine(r, s) : resultLine(r, { ...s, eased: !!state.eased });
 
   // Details: score, the game's stats, points, rank bar, next unlock, Focus Score, All levels
   const scoreEl = $('#r-score');
@@ -953,6 +965,13 @@ function renderResults(r, s, wsum) {
       next.textContent = 'Home';
       next.onclick = () => { seqStop(); state.phase = 'idle'; state.mode = 'level'; env.show('home'); };
     }
+  } else if (state.mode === 'challenge') {
+    // one round at the friend's level: again, or back to the player's own level
+    retry.textContent = 'Try again';
+    retry.hidden = false;
+    retry.onclick = () => { seqStop(); start(); };
+    next.textContent = 'Play my level';
+    next.onclick = () => { seqStop(); state.challenge = null; playGame(r.game); };
   } else if (inRun) {
     const nextSlot = tr.slots.findIndex((x) => !x.done);
     if (nextSlot < 0) {
@@ -1142,6 +1161,29 @@ export function openDailySlot(slot) {
   }
   mount();
   ready();
+}
+// A friend's challenge (DESIGN-v5 §6.9): c = challenge.parse(...) → { game, level, score, mode }. One
+// round of that level, open to any player (a locked game or a level past their own included); it
+// does not move their level. A first meeting with the game shows its how-to first.
+export function startChallenge(c) {
+  if (!c || !gameById(c.game)) return false;
+  if (!isLoaded(c.game)) { withGame(c.game, () => startChallenge(c)); return true; }
+  seqStop();
+  teardown();
+  state.challenge = { ...c };
+  state.gameId = c.game;
+  state.level = c.level;
+  state.slot = null; state.coach = false;
+  state.mode = 'challenge';
+  env.data.seen[c.game] = true;
+  if (!helpOf(env.data).seen[c.game]) {
+    env.show('home');
+    howto.open(c.game, { auto: true, onClose: () => { mount(); ready(); } });
+    return true;
+  }
+  mount();
+  ready();
+  return true;
 }
 function dailyResult(row) {
   const box = $('#pdone');

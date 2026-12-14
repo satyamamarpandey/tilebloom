@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>A challenge from a friend · Brain Games: Thinkbloom</title>
+<!-- Challenge page (DESIGN-v5 §6.9). Publish next to the privacy page. Reads ?g=&l=&s=&m= and
+     links to the store; it stores nothing and sends nothing anywhere. -->
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 18px/1.5 system-ui, -apple-system, Roboto, sans-serif;
+    color: #fff; background: linear-gradient(160deg, #0f3d2e, #1d6b4c); }
+  main { max-width: 520px; padding: 32px 24px; text-align: center; }
+  h1 { font-size: 30px; line-height: 1.25; margin: 0 0 12px; }
+  p { margin: 0 0 24px; color: rgba(255, 255, 255, .85); }
+  a.btn { display: block; padding: 16px 20px; margin: 0 0 16px; border-radius: 16px; background: #f2b544; color: #3a2500;
+    font-weight: 800; font-size: 20px; text-decoration: none; }
+  a.open { color: #fff; font-size: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Brain Games: Thinkbloom</h1>
+  <p id="line">Short brain games for words, math, memory and logic. Big text, no ads, offline.</p>
+  <a class="btn" id="store" href="https://play.google.com/store/apps/details?id=com.thinkbloom.braingames">Get it free on Google Play</a>
+  <a class="open" id="open" href="#" hidden>Already installed? Open the app</a>
+</main>
+<script>
+  // the same checks as www/js/challenge.js parse()
+  const NAMES = { spin: 'Spin Hunt', glow: 'Glow Grid', vine: 'Letter Lock', sum: 'Math Rush', sudoku: 'Mini Sudoku',
+    drift: 'Letter Drift', ink: 'Ink Clash', path: 'One Path', forge: 'Number Forge', stones: 'Stepping Stones',
+    piece: 'Missing Piece', odd: 'Odd Bloom', chain: 'Number Chain', twin: 'Twin Turn', nextup: 'Next Up' };
+  const q = new URLSearchParams(location.search);
+  const int = (v) => (/^\d{1,8}$/.test(v || '') ? Number(v) : NaN);
+  const g = q.get('g'), l = int(q.get('l')), s = int(q.get('s')), m = q.get('m');
+  if (NAMES[g] && l >= 1 && l <= 9999 && s >= 0 && s <= 1e7 && (m === 'r' || m === 't')) {
+    const n = (x) => x.toLocaleString('en-US');
+    document.getElementById('title').textContent = `Can you beat ${n(s)} in ${NAMES[g]} level ${n(l)}?`;
+    document.getElementById('line').textContent = m === 'r' ? 'Played Relaxed: no clock, take your time.' : 'Played Timed: beat the clock and the score.';
+    const store = `https://play.google.com/store/apps/details?id=com.thinkbloom.braingames&referrer=utm_source%3Dchallenge%26utm_medium%3Dshare%26utm_campaign%3D${g}`;
+    document.getElementById('store').href = store;
+    const open = document.getElementById('open');
+    open.href = `intent://${location.host}${location.pathname}?g=${g}&l=${l}&s=${s}&m=${m}#Intent;scheme=https;package=com.thinkbloom.braingames;S.browser_fallback_url=${encodeURIComponent(store)};end`;
+    open.hidden = false;
+  }
+</script>
+</body>
+</html>

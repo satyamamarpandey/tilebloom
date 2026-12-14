@@ -8,6 +8,7 @@ import * as backup from './backup.js';
 import * as onboard from './onboard.js';
 import { resultText, LISTING_URL, gameNameOf } from './share.js';
 import * as sharecard from './sharecard.js';
+import * as challenge from './challenge.js';
 import { ICONS } from './icons.js';
 
 let env = null;
@@ -147,6 +148,8 @@ function wireShareButtons() {
   const ev = env.events;
   ev.on('session', (s) => { lastSession = s || null; });
   ev.on('results-shown', (p) => {
+    const ch0 = $('#r-challenge');
+    if (ch0) ch0.hidden = true; // a pass only
     const b = $('#r-share');
     if (!b) return;
     const s = lastSession;
@@ -156,6 +159,12 @@ function wireShareButtons() {
     const campaign = FOCUS.has(s.game) && s.level === 200 && s.firstClear;
     const text = campaign ? resultText('campaign', { game: s.game, levels: 200 })
       : resultText('session', { game: s.game, level: s.level, stars: s.stars, score: s.score });
+    // Details → Challenge a friend (§6.9): the level, the score and the play style
+    const ch = $('#r-challenge');
+    if (ch) {
+      ch.hidden = !(s.mode === 'level' || s.mode === 'challenge');
+      ch.onclick = () => doShare(challenge.text({ game: s.game, level: s.level, score: s.score, mode: s.relaxed ? 'r' : 't' }));
+    }
     const card = sharecard.make('session', { name: gameNameOf(s.game), level: s.level, stars: s.stars, score: s.score });
     b.onclick = () => doShare(text, card);
   });

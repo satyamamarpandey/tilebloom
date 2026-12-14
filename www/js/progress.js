@@ -345,6 +345,15 @@ export function record(data, r) {
     return { xp, stars, newBest: false, firstClear: false, levelUp: lv.after > lv.before ? lv.after : 0, unlocked: lv.unlocked,
       focusBefore, focusAfter: focusBefore, player: playerLevel(data.xp), daily: true };
   }
+  if (r.mode === 'challenge') {
+    // a friend's challenge (DESIGN-v5 §6.9): one round at their level; points as a daily puzzle, and
+    // no level, stars on the map, record, pace or top list (it does not move the player's level)
+    stars = r.passed ? starsFor(true, r.q || 0) : 0;
+    xp = r.passed ? 20 + 10 * Math.max(1, stars) : 5;
+    const lv = addXp(data, xp);
+    return { xp, stars, newBest: false, firstClear: false, levelUp: lv.after > lv.before ? lv.after : 0, unlocked: lv.unlocked,
+      focusBefore, focusAfter: focusBefore, player: playerLevel(data.xp), challenge: true };
+  }
   if (r.mode === 'daily') {
     // the daily word (DESIGN-v4 §6.1): +30 XP for a solve, +5 for a miss; no level, stars or streak
     data.v3 = data.v3 || {};

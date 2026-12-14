@@ -23,6 +23,7 @@ import * as share from './share.js';
 import * as backup from './backup.js';
 import * as native from './native.js';
 import * as settings2 from './settings2.js';
+import * as challenge from './challenge.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -262,11 +263,19 @@ function goBack() {
   try { AppPlugin?.exitApp(); } catch { /* web */ }
 }
 let AppPlugin = null;
+// bad or missing parameters change nothing: Today opens as usual
+function openChallenge(c) {
+  if (howto.isOpen()) howto.close();
+  if (modalOpen()) closeModal();
+  shell.startChallenge(c);
+}
 try {
   const C = window.Capacitor;
   if (C?.isNativePlatform?.()) {
     AppPlugin = C.registerPlugin('App');
     AppPlugin.addListener('backButton', goBack);
+    // a challenge link (Android App Links, DESIGN-v5 §6.9)
+    AppPlugin.addListener('appUrlOpen', (e) => { const c = challenge.parse(e && e.url); if (c) openChallenge(c); });
   }
 } catch { /* not native */ }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') goBack(); });
@@ -306,6 +315,7 @@ settings2.init(v3env);
 window.__tilebloom = {
   data, progress, games: GAMES, shell, howto,
   startGame: (id, level) => shell.openIntro(id, level),
+  challenge,
   startWorkout: () => shell.startWorkout(),
   pace: (id) => (data.v3.pace || {})[id] || null,
   show,
@@ -314,6 +324,13 @@ window.__tilebloom = {
 };
 // the mutable facade, so tests can stub requestReview / share / notifPermission (WP5)
 window.__tilebloom.native = native.api;
+// the web: a challenge link that reached the app itself (?g=sum&l=12&s=2340&m=r); the query is
+// dropped from the address so a reload does not start it again
+{
+  const c = location.search ? challenge.parse(location.search) : null;
+  if (location.search && /[?&]g=/.test(location.search)) { try { history.replaceState(null, '', location.pathname + location.hash); } catch { /* file: */ } }
+  if (c) setTimeout(() => openChallenge(c), 0);
+}
 // every game's code, fetched in the background once the first screen is up; `ready` for tests
 window.__tilebloom.ready = false;
 setTimeout(() => loadAll().then(() => { window.__tilebloom.ready = true; }, (e) => console.error(e)), 0);

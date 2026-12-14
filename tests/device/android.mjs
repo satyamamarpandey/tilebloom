@@ -309,12 +309,21 @@ async function debugSuite() {
   await page.waitFor(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)')?.id), 'game 2');
   assert.equal(await page.eval(() => window.__tilebloom.shell.state.gameId), 'glow');
   step('Continue opens game 2 of the stage (Glow Grid)');
+
+  // a challenge link (DESIGN-v5 §6.9): the app link intent reaches the running app (appUrlOpen).
+  // The debug build's host is the placeholder from build.gradle; the intent names the package.
+  adb(`shell am start -W -a android.intent.action.VIEW -d "'https://thinkbloom.invalid/c/?g=spin&l=12&s=2340&m=r'" ${PKG}`);
+  await page.waitFor(() => window.__tilebloom.shell.state.mode === 'challenge', 'challenge round');
+  const ch = await page.eval(() => ({ id: window.__tilebloom.shell.state.gameId, level: window.__tilebloom.shell.state.level, title: document.querySelector('#p-title').textContent, own: window.__tilebloom.data.games.spin.level }));
+  assert.deepEqual(ch, { id: 'spin', level: 12, title: 'Spin Hunt · Beat 2,340', own: 2 });
+  shot('09-challenge');
+  step('a challenge link opens Spin Hunt level 12, "Beat 2,340"');
   assert.deepEqual(page.errors.filter((e) => !CAPACITOR_INSETS_RACE.test(e)), [], 'no JavaScript errors');
   page.close();
 
   pressBack(); // how-to sheet or intro → closes / goes Home
   await sleep(800);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     pressBack(); // ... → Home → leave the app
     await sleep(1200);
     if (!/thinkbloom/.test(resumedActivity())) break;

@@ -2090,3 +2090,15 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   The Daily Word's own Share stays text only; "Share today" sends the five-puzzle card. Native
   builds write the PNG to the cache directory with `@capacitor/filesystem` (9.0.0); the Android
   Gradle and iOS package lists were updated by hand because the Capacitor CLI needs Node 24.
+- **WP19.** The site's address is not known to the code yet: `challenge.js` has `SITE = ''`, and while
+  it is empty "Challenge a friend" ends with the store listing link instead of the `/c/` link (still
+  a referral). The owner sets `SITE`, and for Android App Links the Gradle properties
+  `challengeHost` / `challengePath` (default host `thinkbloom.invalid`, which never matches) and the
+  SHA-256 in `site/.well-known/assetlinks.json`. "Challenge a friend" sits in Results → Details after
+  a pass of a level or a challenge. A challenge round uses mode `challenge`: the level built with
+  shift 0, three hearts, the sender's style (Relaxed or Timed, whatever the player's own setting),
+  title "Spin Hunt · Beat 2,340"; it pays points like a daily puzzle and touches no level, map
+  stars, record, pace or top list; the results line says whether the score was beaten, and the
+  buttons are "Try again" and "Play my level". A game never played shows its how-to first. On the
+  web the query is read once and removed from the address. The page's "Open the app" link is an
+  Android intent link with the store as its fallback.

@@ -23,6 +23,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Challenge links (DESIGN-v5 §6.9): https://<challengeHost>/c/?g=…  The host and path come
+                 from the Gradle properties challengeHost and challengePath (gradle.properties); site/.well-known/assetlinks.json
+                 on that host lets Android verify the link. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${challengeHost}" android:pathPrefix="${challengePath}" />
+            </intent-filter>
+
         </activity>
 
         <provider
