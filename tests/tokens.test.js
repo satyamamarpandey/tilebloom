@@ -23,10 +23,11 @@ test('no font-size in www/css resolves under 16 px, and every one scales with --
     const css = fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     for (const m of css.matchAll(/font-size:\s*([^;}]+)/g)) {
       const v = m[1].trim();
-      if (v === '0' || v === 'inherit' || /^\d*\.?\d+em$/.test(v) || v === '100%') continue;
+      if (v === '0' || v === 'inherit' || /^\d*\.?\d+em$/.test(v) || v === '100%' || /^var\(--t-(display|title|h2|btn|body|small)\)$/.test(v)) continue; // type tokens are checked below
       const rel = path.relative(ROOT, f);
       if (/^[\d.]+px$/.test(v)) { bad.push(`${rel}: bare ${v}`); continue; }
       const px = [...v.matchAll(/([\d.]+)px/g)].map((x) => +x[1]);
+      if (/var\(--dev\)/.test(v) && !/var\(--fs\)/.test(v)) { const n = (v.match(/calc\(\s*([\d.]+)px/) || [])[1]; if (n == null || +n < 16) bad.push(`${rel}: ${v}`); continue; }
       if (/var\(--fs\)/.test(v)) {
         const n = (v.match(/calc\(\s*([\d.]+)px\s*\*\s*var\(--fs\)\s*\)/) || [])[1];
         if (n != null && +n < 16) bad.push(`${rel}: ${v}`);

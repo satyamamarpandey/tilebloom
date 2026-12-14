@@ -1867,3 +1867,21 @@ Never cut WP1–WP11.
 11. **Owner's tasks:** publish `site/`, paste the signing SHA-256, upload the icon, screenshots and
     texts, recruit the fifteen playtesters (five children with a parent's consent, five adults, five
     people over 70), run the closed test.
+
+## Implementation notes
+
+Decisions taken while building 5.0.0, where the spec left room or a step had to move.
+
+- **WP1.** Every `font-size` and `font` shorthand is written as `calc(Npx * var(--fs))` with N ≥ 16
+  (16–17 became 18, 19 became 20); sizes on `--dev` (drawn in their own size, like the text-size
+  segments) are allowed when ≥ 16. Letter tiles in Letter Drift keep upper case; everything else
+  lost `text-transform: uppercase`. The backup file is `thinkbloom-backup.txt`.
+- **WP2.** Top-bar titles are 24 px (`--t-h2`), not 30, so Back + title + one bar button fit at
+  320 px with Extra large text. The tab bar counts as one control: its tabs sit flush (no 12 px gap).
+  The three-row HUD and the intro top bar (Back, Help; no map button) were pulled forward from WP4,
+  because the 56 px bar buttons with words did not fit beside the old HUD and the map button at
+  320 px. The level map therefore opens from **All levels** on the pause sheet (also WP4) and Back
+  from the map returns to the intro. Reset asks twice ("Reset all progress?" then "Are you sure?",
+  both with **Keep my progress** as the safe button). A locked theme swatch shows "Rank N" and the hint
+  below the swatches names the next one ("Next: Ink & Paper at rank 15"). The seconds beside the
+  clock bar always show ("12 s") and turn red under 5 s.

@@ -19,4 +19,4 @@ export function themeOwned(data, t) {
   if (!t) return false;
   return playerLevel((data && data.xp) || 0).level >= t.plv || ((data && data.level) || 1) >= t.legacy;
 }
-export const themeRule = (t) => `${t.name} unlocks at player level ${t.plv}.`;
+export const themeRule = (t) => `${t.name} opens at rank ${t.plv}.`;

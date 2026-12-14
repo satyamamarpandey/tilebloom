@@ -63,7 +63,7 @@ function closePanel() {
 }
 function openExport() {
   const code = backup.encode(env.data);
-  const p = panel(`<div class="bk-head"><b class="h2">Back up progress</b><button class="icon-btn bk-close" aria-label="Close">${ICONS.close || '×'}</button></div>
+  const p = panel(`<div class="bk-head"><b class="h2">Back up progress</b><button class="bar-btn bk-close">${ICONS.close || ""}<span>Close</span></button></div>
     <p class="small bk-sum">${esc(backup.summary(env.data))}</p>
     <p class="small">Save this code somewhere safe, like a note or an email to yourself. Paste it into “Restore from backup” on any device to get this progress back.</p>
     <textarea id="backup-code" readonly rows="4" aria-label="Backup code"></textarea>
@@ -87,7 +87,7 @@ function openExport() {
   }
 }
 function openImport() {
-  const p = panel(`<div class="bk-head"><b class="h2">Restore from backup</b><button class="icon-btn bk-close" aria-label="Close">${ICONS.close || '×'}</button></div>
+  const p = panel(`<div class="bk-head"><b class="h2">Restore from backup</b><button class="bar-btn bk-close">${ICONS.close || ""}<span>Close</span></button></div>
     <p class="small">Paste a backup code that starts with TB1.</p>
     <textarea id="import-code" rows="4" aria-label="Backup code" placeholder="TB1.…" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
     <div class="bk-row"><button class="btn tonal" id="import-check">Check code</button></div>

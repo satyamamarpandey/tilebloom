@@ -123,20 +123,22 @@ html[data-contrast="high"] body {
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2);
-  min-height: var(--tap); padding: 12px 18px; border: 0; border-radius: var(--r-md);
-  background: var(--glass-3); color: var(--ink); box-shadow: var(--e-1);
-  font: inherit; font-size: calc(18px * var(--fs)); font-weight: 700; line-height: 1.2; text-align: center;
+  min-height: calc(56px * var(--ui)); padding: 10px 20px; border: 0; border-radius: var(--r-md);
+  background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--stroke-strong);
+  font: inherit; font-size: var(--t-btn); font-weight: 800; line-height: 1.2; text-align: center;
   -webkit-backdrop-filter: none; backdrop-filter: none;
   transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
 }
-.btn .ic { width: 20px; height: 20px; flex: 0 0 auto; }
-.btn:active { transform: scale(.98); }
-.btn.primary { min-height: 52px; background: var(--accent); color: var(--accent-ink); box-shadow: var(--e-press); font-size: calc(18px * var(--fs)); }
-.btn.primary:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0, 0, 0, .28); }
-.btn.big { min-height: 56px; font-size: calc(20px * var(--fs)); padding: 14px 20px; }
-.btn.tonal { background: var(--glass-3); box-shadow: var(--e-1); }
-.btn.ghost { background: transparent; box-shadow: none; color: var(--muted); }
-.btn.danger { background: transparent; color: #ffb4b4; box-shadow: inset 0 0 0 1.5px var(--bad); }
+.btn .ic { width: 24px; height: 24px; flex: 0 0 auto; }
+.btn:active { transform: scale(.97); background-color: var(--glass-3); }
+/* the one main button of a screen (§2.4): 64 high, full width of its card */
+.btn.primary { min-height: calc(64px * var(--ui)); border-radius: 20px; background: var(--accent); color: var(--accent-ink); box-shadow: var(--e-press); font-size: var(--t-btn); }
+.btn.primary:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0, 0, 0, .28); background: var(--accent); }
+.btn.big { min-height: calc(64px * var(--ui)); }
+.btn.tonal { background: transparent; box-shadow: inset 0 0 0 2px var(--stroke-strong); }
+/* plain: no border, underlined label ("Home", "Not now", "Skip") */
+.btn.ghost { background: transparent; box-shadow: none; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.btn.danger { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--bad); }
 .btn:disabled, .btn[aria-disabled="true"] { opacity: .7; }
 
 .chip {
@@ -150,39 +152,83 @@ html[data-contrast="high"] body {
 .chip .chip-done .ic { width: 16px; height: 16px; stroke-width: 3; }
 
 .icon-btn, .icon-btn.sm {
-  width: 44px; height: 44px; flex: 0 0 44px; padding: 0; border: 0; border-radius: 14px;
+  width: 56px; height: 56px; flex: 0 0 56px; padding: 0; border: 0; border-radius: 16px;
   display: inline-grid; place-items: center; background: var(--glass-3); box-shadow: var(--e-1); color: var(--ink);
   font-size: calc(22px * var(--fs)); line-height: 1;
 }
-.icon-btn .ic { width: 22px; height: 22px; }
+.icon-btn .ic { width: 24px; height: 24px; }
 .icon-btn:active { transform: scale(.94); }
 span.icon-btn { background: none; box-shadow: none; }
 .icon-btn[hidden] { display: none; }
+
+/* bar button (§2.4): replaces every icon-only button. Icon 24 + a word, 56 high, ≥ 56 wide. */
+.bar-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 0 0 auto;
+  min-width: calc(56px * var(--ui)); min-height: calc(56px * var(--ui)); padding: 0 14px; border: 0; border-radius: 16px;
+  background: var(--glass-3); box-shadow: inset 0 0 0 2px var(--stroke-strong); color: var(--ink);
+  font: inherit; font-size: calc(18px * var(--fs)); font-weight: 800; line-height: 1.1;
+}
+.bar-btn .ic { width: calc(24px * var(--ui)); height: calc(24px * var(--ui)); flex: 0 0 auto; }
+.bar-btn:active { transform: scale(.97); }
+.bar-btn[hidden] { display: none; }
+.bar-btn:disabled { opacity: .7; }
+span.bar-btn.spacer { visibility: hidden; }
+
+/* list row (§2.4): ≥ 72 high, the whole row is the target */
+.row {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: calc(72px * var(--ui)); padding: 12px 16px;
+  border: 0; border-radius: var(--r-lg); background: var(--glass-1); box-shadow: inset 0 0 0 2px var(--stroke);
+  color: var(--ink); text-align: left; font: inherit; font-size: var(--t-body); font-weight: 700; line-height: 1.3;
+  text-decoration: none;
+}
+.row:active { transform: scale(.99); background-color: var(--glass-2); }
+.row > .row-ic { flex: 0 0 calc(40px * var(--ui)); width: calc(40px * var(--ui)); height: calc(40px * var(--ui)); display: grid; place-items: center; color: var(--skc, var(--ink)); }
+.row > .row-ic .ic, .row > .row-ic svg { width: calc(32px * var(--ui)); height: calc(32px * var(--ui)); }
+.row > .row-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.row .row-sub { font-size: var(--t-small); font-weight: 600; color: var(--muted); line-height: 1.38; }
+.row > .row-end { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-small); font-weight: 800; color: var(--ink); }
+.row > .row-end .ic { width: 24px; height: 24px; }
+
+/* segmented control (§2.4): replaces every <select>; selected = accent fill plus a tick */
+.seg { display: flex; flex-wrap: wrap; gap: 0; border-radius: var(--r-md); box-shadow: inset 0 0 0 2px var(--stroke-strong); overflow: hidden; }
+.seg > button {
+  flex: 1 1 calc(96px * var(--ui)); min-width: calc(96px * var(--ui)); min-height: calc(56px * var(--ui)); padding: 6px 10px; border: 0;
+  background: transparent; color: var(--ink); font: inherit; font-size: calc(18px * var(--fs)); font-weight: 800; line-height: 1.15;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-shadow: inset 1px 0 0 var(--stroke-strong);
+}
+.seg > button:first-child { box-shadow: none; }
+.seg > button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); }
+.seg > button[aria-checked="true"]::before { content: '✓'; font-weight: 900; }
+.seg > button:active { transform: scale(.98); }
 
 /* opaque sheet: modal, pause, onboarding, backup (§1.3, fixes H1) */
 .sheet { background: var(--sheet); color: var(--ink); border-radius: var(--r-lg); box-shadow: var(--e-3), inset 0 0 0 1px var(--stroke); }
 .sheet p, .sheet .meta-line { color: var(--muted); }
 
-/* switch: the checkbox itself stays the clickable element (tests call .check() on it).
-   Its box is 52×44 (a full tap target); the visible track is 52×32 with a 26 px thumb. */
+/* switch (§2.4): the checkbox itself stays the clickable element (tests call .check() on it).
+   Its box is 64×48; the visible track is 64×36 with a 30 px thumb. The row is the target and shows
+   "On" / "Off" as text beside the track (.sw-state). */
 .switch, .setting input[type="checkbox"] {
-  -webkit-appearance: none; appearance: none; margin: 0; flex: 0 0 52px;
-  width: 52px; height: 44px; border: solid transparent; border-width: 6px 0; border-radius: 22px;
+  -webkit-appearance: none; appearance: none; margin: 0; flex: 0 0 64px;
+  width: 64px; height: 48px; border: solid transparent; border-width: 6px 0; border-radius: 24px;
   background:
-    radial-gradient(circle closest-side, #fff 0 calc(100% - 3px), rgba(0, 0, 0, .28) calc(100% - 2.5px), transparent 100%) 0 50% / 32px 32px no-repeat,
+    radial-gradient(circle closest-side, #fff 0 calc(100% - 3px), rgba(0, 0, 0, .28) calc(100% - 2.5px), transparent 100%) 0 50% / 36px 36px no-repeat,
     rgba(255, 255, 255, .2);
   background-clip: padding-box; background-origin: padding-box;
-  box-shadow: inset 0 0 0 1px var(--stroke-strong);
+  box-shadow: inset 0 0 0 2px var(--stroke-strong);
   cursor: pointer;
   transition: background-position var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
 }
 .switch:checked, .setting input[type="checkbox"]:checked {
   background:
-    radial-gradient(circle closest-side, #fff 0 calc(100% - 3px), rgba(0, 0, 0, .28) calc(100% - 2.5px), transparent 100%) 100% 50% / 32px 32px no-repeat,
+    radial-gradient(circle closest-side, #fff 0 calc(100% - 3px), rgba(0, 0, 0, .28) calc(100% - 2.5px), transparent 100%) 100% 50% / 36px 36px no-repeat,
     var(--accent);
   background-clip: padding-box; background-origin: padding-box;
   box-shadow: none;
 }
+.sw-state { flex: 0 0 auto; min-width: 2.2em; text-align: right; font-size: var(--t-small); font-weight: 800; color: var(--ink); }
+.sw-state::after { content: 'Off'; }
+input:checked + .sw-state::after { content: 'On'; }
 html[data-contrast="high"] .switch:checked, html[data-contrast="high"] .setting input[type="checkbox"]:checked { box-shadow: inset 0 0 0 2px #fff; }
 
 /* SVG progress ring: <svg class="pring" viewBox="0 0 44 44"><circle class="ring-bg" …/><circle class="ring-fg" …/></svg>
@@ -198,14 +244,19 @@ html[data-contrast="high"] .switch:checked, html[data-contrast="high"] .setting 
 
 /* keyboard / switch-access focus (§8.5) */
 :focus { outline: none; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 html[data-contrast="high"] :focus-visible { outline: 3px solid #fff; }
 
 /* high contrast: locked things get a dashed outline instead of fading out (§1.1) */
 html[data-contrast="high"] .locked,
 html[data-contrast="high"] [aria-disabled="true"] { opacity: 1 !important; outline: 2px dashed rgba(255, 255, 255, .7); outline-offset: -2px; }
-html[data-contrast="high"] .btn.ghost { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+html[data-contrast="high"] .btn.ghost { color: #fff; }
+/* high contrast (§2.3.2): every card, button and cell gets a 2 px border; a 4 px white selection ring */
+html[data-contrast="high"] .card2, html[data-contrast="high"] .row, html[data-contrast="high"] .btn:not(.ghost),
+html[data-contrast="high"] .bar-btn, html[data-contrast="high"] .sheet { box-shadow: inset 0 0 0 2px var(--stroke-strong); }
+html[data-contrast="high"] :focus-visible, html[data-contrast="high"] .seg > button[aria-checked="true"] { outline: 4px solid #fff; outline-offset: 2px; }
 
 /* icon slots filled by icons.fillIcons() */
 .ic { display: block; }
 .ic-slot { display: inline-grid; place-items: center; line-height: 0; }
+.link-btn { min-height: 48px; }

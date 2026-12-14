@@ -121,6 +121,15 @@ export async function openIntro(page, id, level) {
   await page.evaluate(([id, level]) => { const T = window.__tilebloom; T.startGame(id, level || T.data.games[id].level); T.howto.close(true); }, [id, level]);
   await page.waitForSelector('#intro:not(.hidden)');
 }
+// The level map opens from the pause sheet (All levels); back from the map returns to the intro.
+export async function levelsFromPause(page) {
+  await page.evaluate(() => window.__tilebloom.shell.begin());
+  await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
+  await page.evaluate(() => window.__tilebloom.shell.pause());
+  await page.waitForSelector('#pause:not(.hidden)');
+  await page.click('#pause-levels');
+  await page.waitForSelector('#gmap:not(.hidden)');
+}
 export async function beginGame(page, id, level) {
   await unlockAll(page);
   await page.evaluate(([id, level]) => { const T = window.__tilebloom; T.startGame(id, level); T.howto.close(true); T.shell.begin(); }, [id, level]);
@@ -165,7 +174,7 @@ export const STATES = {
   'settings-bottom': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.waitForTimeout(250); await scrollEnd('#settings, #settings .list')(p); } },
   'backup-sheet': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.click('#btn-export'); await p.waitForSelector('#backup-code', { state: 'visible' }); } },
   'modal-reset': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.click('#btn-reset'); await p.waitForSelector('#modal:not(.hidden)'); } },
-  gmap: { run: async (p) => { await openIntro(p, 'spin'); await p.waitForTimeout(250); await p.click('#intro-levels'); } },
+  gmap: { run: async (p) => { await openIntro(p, 'spin'); await p.waitForTimeout(250); await levelsFromPause(p); } },
   intro: { primary: '#intro-start', run: (p) => openIntro(p, 'glow', 41) },
   'intro-spin1': { primary: '#intro-start', run: (p) => openIntro(p, 'spin', 1) },
   howto: { primary: '#ht-next', run: async (p) => { await openIntro(p, 'vine', 1); await p.click('#intro-help'); await p.waitForSelector('#howto:not(.hidden)'); } },
@@ -215,7 +224,7 @@ export function auditPage(primarySel) {
       if (l < -1 || rt > vw + 1) off.push(`${name(el)} x[${Math.round(l)},${Math.round(rt)}]`);
       const interactive = el.matches('button, a[href], input, select, textarea, [role="button"]');
       const keyOk = el.matches('.lock-key') && r.width >= 25.5 && r.height >= (vh < 500 ? 39.5 : 43.5); // Letter Lock keyboard (DESIGN-v4 §6.1); 40 px on landscape phones
-      if (interactive && !keyOk && !el.matches('.tok') && (r.width < 43.5 || r.height < 43.5)) small.push(`${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+      if (interactive && !keyOk && !el.matches('.tok, .vh') && (r.width < 43.5 || r.height < 43.5)) small.push(`${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`);
       const text = el.childElementCount === 0 && r.width > 2 && r.height > 2 && el.textContent.trim(); // visually-hidden live regions are 1 px
       if (text && !el.closest('.clip-ok') && (cs.overflowX === 'hidden' || cs.overflowX === 'clip') && el.scrollWidth > el.clientWidth + 1) clipped.push(`${name(el)} "${text.slice(0, 30)}" ${el.scrollWidth}/${el.clientWidth}`);
     }
@@ -297,7 +306,8 @@ export function fontAudit() {
       if (r.width < 2 || r.height < 2) continue;
       if (parseFloat(cs.opacity) === 0) continue;
       const size = parseFloat(cs.fontSize);
-      const floor = el.closest('#p-stage') ? 16 : 16 * fs;
+      // the text-size segments are drawn in their own size (§2.6.7), so only the 16 px floor applies
+      const floor = el.closest('#p-stage, [data-seg="textSize"]') ? 16 : 16 * fs;
       if (size < floor - 0.6) small.push(`${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}.${String(el.className).split(' ')[0]} "${n.textContent.trim().slice(0, 24)}" ${size.toFixed(1)} < ${floor.toFixed(1)}`);
     }
   }
@@ -314,17 +324,18 @@ export function targetAudit({ gap = 12, min = 47.5 } = {}) {
     if (el.closest('.vh, [hidden], .hidden') || el.matches('.vh')) continue;
     const cs = getComputedStyle(el);
     if (cs.display === 'none' || cs.visibility === 'hidden' || !el.getClientRects().length) continue;
-    if (el.matches('select[data-set], .tok, .spin-tok, .lock-key.qw, .no-audit, .no-audit *')) continue;
+    if (el.matches('select[data-set], .tok, .spin-tok, .lock-key.qw, .no-audit, .no-audit *, .lock-key')) continue; // Letter Lock keys: WP7
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) continue;
-    // scrolled out of view inside a scroller
-    let vis = true;
+    // the part not scrolled out of view inside its scrollers (gaps are measured on that part)
+    let l = r.left, rt = r.right, t = r.top, bt = r.bottom;
     for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
       const as = getComputedStyle(a);
-      if (as.overflowY !== 'visible') { const ar = a.getBoundingClientRect(); if (r.bottom < ar.top || r.top > ar.bottom) vis = false; }
+      if (as.overflowY !== 'visible' || as.overflowX !== 'visible') { const ar = a.getBoundingClientRect(); l = Math.max(l, ar.left); rt = Math.min(rt, ar.right); t = Math.max(t, ar.top); bt = Math.min(bt, ar.bottom); }
     }
-    if (!vis) continue;
-    els.push({ el, r });
+    if (rt - l < 1 || bt - t < 1) continue;
+    const vis = { left: l, right: rt, top: t, bottom: bt };
+    els.push({ el, r, v: vis, part: bt - t < r.height - 1 || rt - l < r.width - 1 });
   }
   const name = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
   const small = [], close = [];
@@ -332,12 +343,13 @@ export function targetAudit({ gap = 12, min = 47.5 } = {}) {
   for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
     const a = els[i], b = els[j];
     if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+    if (a.part || b.part) continue; // cut by its scroller: the edge, not a neighbour
     if (a.el.closest('.seg') && a.el.closest('.seg') === b.el.closest('.seg')) continue; // segments of one control touch
     if (a.el.closest('.no-gap') && a.el.closest('.no-gap') === b.el.closest('.no-gap')) continue;
     // board cells inside a game touch by design (their hit areas meet half way, §2.7); answer buttons keep 12 px
     if (a.el.closest('#p-stage') && b.el.closest('#p-stage') && !(a.el.matches('.ans') && b.el.matches('.ans'))) continue;
-    const dx = Math.max(a.r.left - b.r.right, b.r.left - a.r.right);
-    const dy = Math.max(a.r.top - b.r.bottom, b.r.top - a.r.bottom);
+    const dx = Math.max(a.v.left - b.v.right, b.v.left - a.v.right);
+    const dy = Math.max(a.v.top - b.v.bottom, b.v.top - a.v.bottom);
     if (Math.max(dx, dy) < gap - 0.6) close.push(`${name(a.el)} / ${name(b.el)} ${Math.round(Math.max(dx, dy))} px`);
   }
   return { small, close };

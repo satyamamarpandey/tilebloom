@@ -28,7 +28,7 @@
 .ink-flip { animation: ink-flip .2s ease-in-out; }
 @keyframes ink-flip { 0% { transform: perspective(600px) rotateX(0); } 50% { transform: perspective(600px) rotateX(90deg); } 100% { transform: perspective(600px) rotateX(0); } }
 
-.g-ink .pad.ink-pad { flex: none; display: grid; gap: var(--sp-2, 8px); width: 100%; max-width: 520px; margin: 0 auto; padding-bottom: var(--safe-bottom, 0px); }
+.g-ink .pad.ink-pad { flex: none; display: grid; gap: 12px; width: 100%; max-width: 520px; margin: 0 auto; padding-bottom: var(--safe-bottom, 0px); }
 .g-ink .pad.ink-pad-3 { grid-template-columns: repeat(3, 1fr); }
 .g-ink .pad.ink-pad-4 { grid-template-columns: repeat(2, 1fr); }
 .g-ink .pad.ink-pad-5 { grid-template-columns: repeat(6, 1fr); }

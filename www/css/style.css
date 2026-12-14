@@ -39,7 +39,7 @@ h1 { margin: 0; font-size: calc(44px * var(--fs)); letter-spacing: .5px; font-we
 /* buttons, chips, icon buttons, cards: css/v3/tokens.css */
 
 /* ---------- screen top bars (DESIGN-v3 §3.11) ---------- */
-.topbar { display: flex; align-items: center; gap: var(--sp-2); padding: 8px var(--gutter) 8px; min-height: 60px; }
+.topbar { display: flex; align-items: center; gap: 12px; padding: 8px var(--gutter) 8px; min-height: 72px; }
 .title-block { flex: 1; text-align: center; min-width: 0; }
 .g-title { font-weight: 800; font-size: calc(20px * var(--fs)); line-height: 1.25; overflow-wrap: break-word; }
 .g-sub { font-size: calc(16px * var(--fs)); line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; overflow-wrap: break-word; }
@@ -69,7 +69,7 @@ button.item:active { transform: scale(.985); }
 @keyframes rise { from { transform: translateY(20px) scale(.95); } }
 .card h2 { margin: 6px 0; font-size: calc(24px * var(--fs)); line-height: 1.2; }
 .card p { margin: 0 0 16px; line-height: 1.45; }
-.actions { display: flex; flex-direction: column; gap: 10px; }
+.actions { display: flex; flex-direction: column; gap: 12px; }
 .stars { color: var(--star); min-height: 10px; display: flex; justify-content: center; gap: 6px; }
 .stars span { display: inline-grid; place-items: center; line-height: 0; }
 .stars .off { color: var(--star-off); }

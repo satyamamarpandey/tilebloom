@@ -105,7 +105,7 @@ test('the pause sheet has a How to play row', async () => {
   await page.context().close();
 });
 
-test('swipes move between steps; arrows too', async () => {
+test('swipes move between steps; the Next and Back buttons too', async () => {
   const page = await open(browser, srv.url, 'Pixel 7', { seed: seed() });
   await T(page, () => window.__tilebloom.howto.open('spin'));
   await page.waitForSelector('#howto:not(.hidden)');
@@ -119,7 +119,7 @@ test('swipes move between steps; arrows too', async () => {
   assert.equal(await step(), 1);
   await swipe(box.x + box.width * 0.2, box.x + box.width * 0.8); // right: back
   assert.equal(await step(), 0);
-  await tapEl(page, '#ht-nextarrow');
+  await tapEl(page, '#ht-next');
   assert.equal(await step(), 1);
   await tapEl(page, '#ht-prev');
   assert.equal(await step(), 0);

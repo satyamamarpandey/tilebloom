@@ -1,7 +1,7 @@
 // Per-game path level maps (DESIGN-v3 §3.3, §11 WP3; DESIGN-v4 §3.6: zones, opened from the intro).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, open } from './harness.mjs';
+import { serve, launch, open, levelsFromPause } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -33,11 +33,12 @@ async function gmap(page, id, level, s) {
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 
-test('the map opens from the intro’s map icon and back returns to the intro', async () => {
+test('the map opens from the pause sheet (All levels) and back returns to the intro', async () => {
   const page = await open(browser, srv.url);
   await page.evaluate(() => { const T = window.__tilebloom; T.startGame('spin', 1); T.howto.close(true); });
   await page.waitForSelector('#intro:not(.hidden)');
-  await page.click('#intro-levels');
+  await page.waitForSelector('#intro:not(.hidden)');
+  await levelsFromPause(page);
   await page.waitForSelector('#gmap:not(.hidden)');
   assert.match(await page.textContent('#gmap-title'), /Spin Hunt levels/);
   await page.click('#gmap-back');

@@ -89,3 +89,14 @@ test('no rating pre-prompt anywhere in the app (in-app review policy)', () => {
     assert.doesNotMatch(code, /enjoying (tilebloom|thinkbloom)|like (the|this) app|rate us/i, f);
   }
 });
+
+// DESIGN-v5 §2.4 rule 4 (WP2): every button shows a word; an icon may sit beside it, never alone.
+test('every <button> in index.html has visible text, not only an aria-label', () => {
+  const html = read('www/index.html');
+  const bad = [];
+  for (const m of html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)) {
+    const text = m[2].replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, 'x').trim();
+    if (!text) bad.push(m[0].slice(0, 90));
+  }
+  assert.deepEqual(bad, []);
+});

@@ -34,7 +34,6 @@ function draw() {
   const n = S.steps.length;
   $('#ht-dots').innerHTML = S.steps.map((_, i) => `<i class="${i === S.step ? 'on' : ''}"></i>`).join('');
   $('#ht-prev').disabled = S.step === 0;
-  $('#ht-nextarrow').disabled = S.step >= n - 1;
   const last = S.step >= n - 1;
   $('#ht-next').textContent = last ? 'Got it' : 'Next';
   $('#ht-show').hidden = !(last && S.onShow);
@@ -98,7 +97,6 @@ export function init(e) {
   env = e;
   $('#ht-close').onclick = () => close(false);
   $('#ht-prev').onclick = () => go(S.step - 1);
-  $('#ht-nextarrow').onclick = () => go(S.step + 1);
   $('#ht-next').onclick = () => {
     if (S.step < S.steps.length - 1) go(S.step + 1);
     else close(true);

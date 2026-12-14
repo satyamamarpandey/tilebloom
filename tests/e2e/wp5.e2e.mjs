@@ -201,6 +201,7 @@ test('settings: Rate Thinkbloom opens the listing (never the review API); backup
   assert.match(await page.textContent('#backup-panel'), /Player level \d+ · 36 levels · 4-day streak/);
   // reset everything
   await page.click('#btn-reset');
+  await page.locator('#m-actions .btn', { hasText: 'Reset' }).click();
   await page.locator('#m-actions .btn', { hasText: 'Erase everything' }).click();
   await page.waitForSelector('#home:not(.hidden)');
   assert.equal(await sumLevel(), 1);

@@ -88,21 +88,22 @@ const hud = {
     bar.setAttribute('aria-valuenow', String(Math.round(f * 100)));
     bar.setAttribute('aria-valuetext', `${(+secs).toFixed(1)} seconds left`);
     // under 5 s the seconds also show as a number (the bar is never the only cue)
+    // the seconds always show as words beside the bar (the bar is never the only cue)
     const sx = $('#p-timer-secs');
     if (sx) {
-      const show = secs > 0 && secs < 5 && f < 1;
-      sx.textContent = show ? String(Math.ceil(secs)) : '';
-      sx.classList.toggle('on', show);
+      const show = secs > 0;
+      sx.textContent = show ? `${Math.ceil(secs)} s` : '';
+      sx.classList.toggle('on', show && secs < 5 && f < 1);
     }
   },
   setLives(n) {
     const el = $('#p-lives');
     el.hidden = false;
-    const prev = el.children.length ? el.querySelectorAll('.life:not(.lost)').length : 3;
-    el.innerHTML = [0, 1, 2].map((i) => `<span class="life${i < n ? '' : ' lost'}${i === n && n < prev ? ' just' : ''}">${ICONS.heart}</span>`).join('');
+    const prev = el.querySelectorAll('.life').length ? el.querySelectorAll('.life:not(.lost)').length : 3;
+    el.innerHTML = [0, 1, 2].map((i) => `<span class="life${i < n ? '' : ' lost'}${i === n && n < prev ? ' just' : ''}">${ICONS.heart}</span>`).join('') + `<span class="life-n" aria-hidden="true">${n}</span>`;
     el.setAttribute('aria-label', `${n} lives`);
   },
-  setProgress(a, b) { $('#p-progress').textContent = `${a}/${b}`; },
+  setProgress(a, b) { $('#p-progress').textContent = `${a} of ${b}`; },
   setPrompt(html) { $('#p-prompt').innerHTML = html; },
   setScore(n) {
     $('#p-score').textContent = fmtN(n);
@@ -1219,24 +1220,28 @@ function structure() {
     $('#intro-start').before(coach);
     wrap('intro-actions', [coach, $('#intro-start')]);
   }
-  // HUD: [pause | prompt (+title) | combo, score] / [lives | timer | progress]
+  // HUD (§2.6.4): [Pause … Help] / prompt / [hearts n · clock bar + seconds · "4 of 12"]
   const rows = document.querySelectorAll('#play .hud-row');
   if (rows.length === 2 && !$('#play .hud-mid')) {
     const [top, small] = rows;
     top.classList.add('hud-top');
     const tb = top.querySelector('.title-block');
-    const mid = mk('div', 'hud-mid');
-    top.insertBefore(mid, tb);
+    const mid = mk('div', 'hud-row hud-mid');
+    top.after(mid);
     mid.appendChild($('#p-prompt'));
-    mid.appendChild(tb);
+    // the score, combo and title leave the HUD; they stay in the DOM, hidden
     const sc = mk('div', 'hud-score');
+    sc.hidden = true;
     top.appendChild(sc);
+    sc.appendChild(tb);
     sc.appendChild($('#p-combo'));
     sc.appendChild($('#p-score'));
     sc.appendChild(mk('span', 'p-gain', '', { id: 'p-gain', 'aria-hidden': 'true' }));
-    top.appendChild($('#p-help'));
-    small.insertBefore($('#p-timer'), $('#p-progress'));
-    $('#p-timer').appendChild(mk('span', 'p-timer-secs', '', { id: 'p-timer-secs', 'aria-hidden': 'true' }));
+    top.insertBefore(mk('span', 'hud-gap'), $('#p-help'));
+    const clock = mk('div', 'p-clock');
+    small.insertBefore(clock, $('#p-progress'));
+    clock.appendChild($('#p-timer'));
+    clock.appendChild(mk('span', 'p-timer-secs', '', { id: 'p-timer-secs', 'aria-hidden': 'true' }));
   }
   // Ready overlay and pause sheet
   const rn = $('#p-ready-name');
@@ -1298,9 +1303,9 @@ export function init(e) {
   $('#pause-help').onclick = () => helpDuringPlay();
   $('#pd-home').onclick = () => { $('#pdone').classList.add('hidden'); state.phase = 'idle'; env.show('home'); };
   $('#intro-back').onclick = () => back();
-  $('#intro-levels').onclick = () => { state.from = 'intro'; env.showGmap(state.gameId); };
   $('#p-pause').onclick = () => pause();
   $('#pause-resume').onclick = () => resume();
+  $('#pause-levels').onclick = () => { $('#pause').classList.add('hidden'); teardown(); state.phase = 'idle'; state.from = 'intro'; env.showGmap(state.gameId); };
   $('#pause-restart').onclick = () => { $('#pause').classList.add('hidden'); start(); };
   $('#pause-quit').onclick = () => { teardown(); state.phase = 'idle'; state.slot = null; state.coach = false; state.mode = 'level'; env.show('home'); };
   $('#wd-home').onclick = () => { seqStop(); env.show('home'); };

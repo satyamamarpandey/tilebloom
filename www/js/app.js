@@ -29,13 +29,17 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 const data = load();
 
 // ---------------------------------------------------------------- helpers
+// Toasts (DESIGN-v5 §2.4): one at a time, under the header, 5 s, never on a results or stage screen.
 let toastTimer;
+const NO_TOAST = new Set(['results', 'wdone']);
 function toast(msg) {
   const t = $('#toast');
+  if (NO_TOAST.has(current)) return;
   t.textContent = msg;
+  t.setAttribute('role', 'status');
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 5000);
 }
 
 // top-level screens that show the tab bar (DESIGN-v4 §3.1: Play and Me)
@@ -71,7 +75,7 @@ function modal({ title, body = '', stars = null, actions }) {
   box.innerHTML = '';
   actions.forEach(([label, fn, primary]) => {
     const b = document.createElement('button');
-    b.className = 'btn' + (primary ? ' primary' : ' tonal');
+    b.className = 'btn' + (primary ? ' primary' : primary === false ? ' ghost' : '');
     b.textContent = label;
     b.onclick = (e) => { if (ghostClick(e)) return; closeModal(); fn && fn(); };
     box.appendChild(b);
@@ -122,17 +126,28 @@ function applySettings() {
 // ---------------------------------------------------------------- settings
 // Theme select with short labels, the unlock rule as a hint line, and a swatch row.
 const themeOk = (t) => themeOwned(data, t);
+// Settings (DESIGN-v5 §2.6.7): segments and named swatches drive the hidden selects, which stay
+// in the DOM and in sync (tests and applySettings read them).
+const rankOf = (t) => t.plv;
+function syncSegs() {
+  $$('.seg[data-seg]').forEach((seg) => {
+    const v = String(data.settings[seg.dataset.seg]);
+    seg.querySelectorAll('[data-v]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === v)));
+  });
+}
 function renderSettings() {
   const sel = $('select[data-set=theme]');
   sel.innerHTML = THEMES.map((t) => `<option value="${t.id}" ${themeOk(t) ? '' : 'disabled'}>${t.name}${themeOk(t) ? '' : ' · locked'}</option>`).join('');
   const next = THEMES.find((t) => !themeOk(t));
   const hint = $('#theme-hint');
-  hint.textContent = next ? `Next: ${themeRule(next)}` : '';
+  hint.textContent = next ? `Next: ${next.name} at rank ${rankOf(next) || ''}`.trim() : '';
   hint.hidden = !next;
   const sw = $('#theme-swatches');
   sw.innerHTML = THEMES.map((t) => {
     const ok = themeOk(t), on = data.settings.theme === t.id;
-    return `<button class="swatch${ok ? '' : ' locked'}" data-swatch="${t.id}" aria-pressed="${on}" aria-label="${t.name}${ok ? '' : ', locked'}"${ok ? '' : ' aria-disabled="true"'}>${ok ? '' : ICONS.lock}</button>`;
+    const r = rankOf(t);
+    return `<button class="swatch${ok ? '' : ' locked'}" role="radio" data-swatch="${t.id}" aria-checked="${on}" aria-pressed="${on}" aria-label="${t.name}${ok ? '' : `, opens at rank ${r}`}"${ok ? '' : ' aria-disabled="true"'}>`
+      + `<span class="sw-dot" data-swatch="${t.id}">${ok ? (on ? ICONS.check : '') : ICONS.lock}</span><span class="sw-name">${t.name}</span>${ok ? '' : `<span class="sw-rank">Rank ${r}</span>`}</button>`;
   }).join('');
   sw.hidden = false;
   $$('[data-set]').forEach((el) => {
@@ -140,13 +155,23 @@ function renderSettings() {
     if (el.type === 'checkbox') el.checked = k === 'adaptive' ? data.settings[k] !== false : !!data.settings[k];
     else el.value = data.settings[k];
   });
+  syncSegs();
 }
+$$('.seg[data-seg]').forEach((seg) => seg.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-v]');
+  if (!b) return;
+  const sel = $(`select[data-set="${seg.dataset.seg}"]`);
+  sel.value = b.dataset.v;
+  sel.dispatchEvent(new Event('change'));
+  sfx.tap(); buzz();
+}));
 $$('[data-set]').forEach((el) => el.addEventListener('change', () => {
   const k = el.dataset.set;
   data.settings[k] = el.type === 'checkbox' ? el.checked : el.value;
   save();
   applySettings();
-  if (k === 'theme') $$('#theme-swatches .swatch').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.swatch === el.value)));
+  if (k === 'theme') renderSettings();
+  syncSegs();
 }));
 $('#theme-swatches').addEventListener('click', (e) => {
   const b = e.target.closest('.swatch');
@@ -166,9 +191,14 @@ function migrateAll() {
   meta.migrateUnlocks(data);
   meta.migrateV4(data);
 }
+// asks twice (§2.6.7): a destructive action is never one tap
+function eraseAll() { const s = reset(); Object.assign(data, s); migrateAll(); save(); applySettings(); show('home'); toast('Progress reset'); }
 $('#btn-reset').onclick = () => modal({
-  title: 'Reset all progress?', body: 'Levels, stars, XP and your streak will be erased.',
-  actions: [['Erase everything', () => { const s = reset(); Object.assign(data, s); migrateAll(); save(); applySettings(); show('home'); toast('Progress reset'); }, true], ['Cancel']],
+  title: 'Reset all progress?', body: 'Levels, stars, points and your streak will be erased.',
+  actions: [['Keep my progress', null, true], ['Reset', () => setTimeout(() => modal({
+    title: 'Are you sure?', body: 'This cannot be undone.',
+    actions: [['Keep my progress', null, true], ['Erase everything', eraseAll]],
+  }), 0)]],
 });
 
 // ---------------------------------------------------------------- navigation

@@ -1,7 +1,7 @@
 // End-to-end tests for the brain games, Home, stages, streak and the Me screen (DESIGN-v4 §8.3).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, open, openAt, DEVICES, FRESH, playLock, unlockAll } from './harness.mjs';
+import { serve, launch, open, openAt, DEVICES, FRESH, playLock, unlockAll, levelsFromPause } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -305,7 +305,8 @@ test('per-game level map shows stars, the current level and a locked zone', asyn
   await begin(page, 'sum', 1);
   await playTrials(page);
   await page.evaluate(() => { const T = window.__tilebloom; T.startGame('sum', 2); T.howto.close(true); });
-  await page.click('#intro-levels');
+  await page.waitForSelector('#intro:not(.hidden)');
+  await levelsFromPause(page);
   await page.waitForSelector('#gmap:not(.hidden)');
   assert.match(await page.textContent('.lvl[data-glevel="1"]'), /★/);
   assert.ok(await page.locator('.lvl.current[data-glevel="2"]').count());

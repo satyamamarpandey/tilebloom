@@ -2,7 +2,7 @@
 // device scale), nothing spills sideways, at every size and every text size.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, openAt, veteranSave, beginGame, openIntro, passSpin, failSpin, skipSequence, auditPage, fontAudit } from './harness.mjs';
+import { serve, launch, openAt, veteranSave, beginGame, openIntro, passSpin, failSpin, skipSequence, auditPage, fontAudit, targetAudit } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -58,3 +58,20 @@ test('body text is 18 px on a phone and 21.6 px on a tablet; body.className stay
     await page.context().close();
   }
 });
+
+// Controls (§2.4, WP2): every interactive element ≥ 48×48 and ≥ 12 px from its neighbours.
+for (const [size, ts] of [[[320, 568], 'm'], [[360, 800], 'm'], [[412, 915], 'm'], [[800, 1280], 'm'], [[320, 568], 'xl']]) {
+  test(`${size[0]}×${size[1]} text ${ts}: targets ≥ 48 px and ≥ 12 px apart`, async () => {
+    const page = await openAt(browser, srv.url, size, VET, { textSize: ts });
+    const fails = [];
+    for (const [name, run] of Object.entries(SCREENS)) {
+      await run(page);
+      await settle(page);
+      const t = await page.evaluate(targetAudit, {});
+      if (t.small.length) fails.push(`${name}: small ${t.small.slice(0, 4).join(' | ')}`);
+      if (t.close.length) fails.push(`${name}: close ${t.close.slice(0, 4).join(' | ')}`);
+    }
+    assert.deepEqual(fails, []);
+    await page.context().close();
+  });
+}

@@ -36,8 +36,8 @@
 #howto .ht-dots { display: flex; gap: 8px; }
 #howto .ht-dots i { width: 8px; height: 8px; border-radius: 99px; background: var(--stroke-strong, rgba(255,255,255,.28)); }
 #howto .ht-dots i.on { width: 22px; background: var(--accent, #3ddc97); }
-#howto .ht-actions { display: flex; gap: var(--sp-2, 8px); }
-#howto .ht-actions .btn { flex: 1; min-height: 52px; }
+#howto .ht-actions { display: flex; gap: 12px; }
+#howto .ht-actions .btn { flex: 1; }
 @keyframes ht-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes ht-a { 0% { opacity: 1; } 50% { opacity: 0; } }
 @keyframes ht-b { 0% { opacity: 0; } 50% { opacity: 1; } }

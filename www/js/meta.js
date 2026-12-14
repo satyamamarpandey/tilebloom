@@ -302,18 +302,22 @@ function placeToasts(box) {
   box.style.top = 'auto';
   box.style.bottom = `${Math.round(innerHeight - r.top + 8)}px`;
 }
+// 5.0 (DESIGN-v5 §2.4): one toast at a time, 5 s, never over the results or stage screens (those show
+// banners inside the card instead).
 export function toast(text, kind = 'quest', iconHtml = '') {
   const box = $('#toasts');
   if (!box) return null;
+  const scr = document.documentElement.dataset.screen;
+  if (scr === 'results' || scr === 'wdone') return null;
   const t = document.createElement('div');
   t.className = `tb-toast toast-${kind}`;
   t.setAttribute('role', 'status');
   t.innerHTML = `${iconHtml}<span>${esc(text)}</span>`;
   placeToasts(box);
   box.appendChild(t);
-  while (box.children.length > 3) box.firstElementChild.remove();
-  setTimeout(() => t.classList.add('out'), 3000);
-  setTimeout(() => t.remove(), 3300);
+  while (box.children.length > 1) box.firstElementChild.remove();
+  setTimeout(() => t.classList.add('out'), 5000);
+  setTimeout(() => t.remove(), 5300);
   return t;
 }
 function announce(out, { silentBadges = false } = {}) {

@@ -57,7 +57,7 @@ function audit() {
       if (rt - l <= 0) continue; // scrolled fully out of its container
       if (l < -1 || rt > vw + 1) off.push(`${name(el)} x[${Math.round(l)},${Math.round(rt)}]`);
       const keyOk = el.matches('.lock-key') && r.width >= 25.5 && r.height >= 39.5; // Letter Lock keyboard (§6.1)
-      if (el.matches('button, a, input, select') && !keyOk && (r.width < 43.5 || r.height < 43.5)) small.push(`${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+      if (el.matches('button, a, input, select') && !el.matches('.vh') && !keyOk && (r.width < 43.5 || r.height < 43.5)) small.push(`${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`);
     }
   }
   return { off, small, doc: document.documentElement.scrollWidth > vw + 1 };
@@ -91,7 +91,7 @@ for (const vp of VIEWPORTS) {
           const box = await page.locator('select[data-set=theme]').boundingBox();
           assert.ok(box.x + box.width <= vp[0], `theme select right edge ${box.x + box.width} (B1)`);
         }
-        if (id === 'modal') await page.locator('#m-actions .btn', { hasText: 'Cancel' }).click();
+        if (id === 'modal') await page.locator('#m-actions .btn', { hasText: 'Keep my progress' }).click();
       }
       noErrors(page);
       await page.context().close();
@@ -131,52 +131,58 @@ test('tab bar: two tabs, visible only on Home and Me; switches screens; bar vs r
   }
 });
 
-test('display settings: text size and high contrast live on <html>; body class untouched', async () => {
+test('display settings: text size segments and high contrast live on <html>; body class untouched', async () => {
   const page = await open([390, 844]);
   assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
-  await page.click('#btn-settings');
-  await page.selectOption('select[data-set=textSize]', 'xl');
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.text), 'xl');
+  await page.evaluate(() => window.__tilebloom.show('settings'));
+  assert.equal(await page.locator('.seg[data-seg=textSize] [role=radio]').count(), 3, 'Normal, Large, Extra large');
+  await page.click('.seg[data-seg=textSize] [data-v=xl]');
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.text), 'xl', 'applies at once');
+  assert.equal(await page.inputValue('select[data-set=textSize]'), 'xl', 'the hidden select follows');
+  assert.equal(await page.getAttribute('.seg[data-seg=textSize] [data-v=xl]', 'aria-checked'), 'true');
   await page.check('input[data-set=highContrast]');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.contrast), 'high');
   assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
   const fs = await page.evaluate(() => getComputedStyle(document.querySelector('#settings .setting')).fontSize);
-  assert.equal(fs, '20px', 'text size scales the type tokens');
+  assert.equal(fs, '23.4px', 'text size scales the type tokens (18 px × 1.3)');
   await page.reload();
   await page.waitForSelector('#home:not(.hidden)');
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.text), 'xl');
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.text), 'xl', 'persists after a reload');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.contrast), 'high');
   assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
   // XL text at 320×568: settings still has no horizontal overflow
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.click('#btn-settings');
+  await page.evaluate(() => window.__tilebloom.show('settings'));
+  assert.equal(await page.getAttribute('.seg[data-seg=textSize] [data-v=xl]', 'aria-checked'), 'true');
   await settle(page);
   assert.deepEqual((await page.evaluate(audit)).off, []);
   noErrors(page);
   await page.context().close();
 });
 
-test('theme picker: short option labels, unlock hint, swatches set the theme', async () => {
+test('theme picker: named swatches, unlock hint, swatches set the theme', async () => {
   const page = await open([360, 640]);
-  await page.click('#btn-settings');
+  await page.evaluate(() => window.__tilebloom.show('settings'));
   assert.equal((await page.textContent('select[data-set=theme] option[value=lavender]')).trim(), 'Lavender · locked');
-  assert.match(await page.textContent('#theme-hint'), /Lavender unlocks at player level 5/);
+  assert.match(await page.textContent('#theme-hint'), /Lavender at rank 5/);
   assert.equal(await page.locator('#theme-swatches .swatch').count(), 8);
-  await page.click('#theme-swatches [data-swatch="lavender"]', { force: true }); // aria-disabled, still tappable: explains the rule
-  assert.match(await page.textContent('#toast'), /Lavender unlocks/);
+  assert.equal((await page.textContent('#theme-swatches .swatch[data-swatch="night"] .sw-name')).trim(), 'Night');
+  assert.equal((await page.textContent('#theme-swatches .swatch[data-swatch="lavender"] .sw-rank')).trim(), 'Rank 5');
+  await page.click('#theme-swatches .swatch[data-swatch="lavender"]', { force: true }); // aria-disabled, still tappable: explains the rule
+  assert.match(await page.textContent('#toast'), /Lavender opens at rank 5/);
   assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
-  await page.click('#theme-swatches [data-swatch="night"]');
+  await page.click('#theme-swatches .swatch[data-swatch="night"]');
   assert.equal(await page.evaluate(() => document.body.className), 'theme-night');
   assert.equal(await page.inputValue('select[data-set=theme]'), 'night');
-  assert.equal(await page.getAttribute('#theme-swatches [data-swatch="night"]', 'aria-pressed'), 'true');
+  assert.equal(await page.getAttribute('#theme-swatches .swatch[data-swatch="night"]', 'aria-checked'), 'true');
   noErrors(page);
   await page.context().close();
 });
 
 test('a theme set from Settings survives a reload and a backup restore (theme-lavender)', async () => {
   const page = await open([390, 844], { ...FRESH, xp: 900 }); // player level 5+
-  await page.click('#btn-settings');
-  await page.selectOption('select[data-set=theme]', 'lavender');
+  await page.evaluate(() => window.__tilebloom.show('settings'));
+  await page.click('#theme-swatches .swatch[data-swatch="lavender"]');
   assert.equal(await page.evaluate(() => document.body.className), 'theme-lavender');
   await page.reload();
   await page.waitForSelector('#home:not(.hidden)');
@@ -186,6 +192,7 @@ test('a theme set from Settings survives a reload and a backup restore (theme-la
   await page.waitForSelector('#backup-code', { state: 'visible' });
   const code = await page.inputValue('#backup-code');
   await page.click('#btn-reset');
+  await page.locator('#m-actions .btn', { hasText: 'Reset' }).click();
   await page.locator('#m-actions .btn', { hasText: 'Erase everything' }).click();
   await page.waitForSelector('#home:not(.hidden)');
   assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
@@ -212,6 +219,7 @@ test('settings persist and reset clears progress', async () => {
   assert.equal(await page.isChecked('input[data-set=sound]'), false);
   assert.equal(await page.isChecked('input[data-set=adaptive]'), false);
   await page.click('#btn-reset');
+  await page.locator('#m-actions .btn', { hasText: 'Reset' }).click();
   await page.locator('#m-actions .btn', { hasText: 'Erase everything' }).click();
   await page.waitForSelector('#home:not(.hidden)');
   const d = await page.evaluate(() => window.__tilebloom.data);

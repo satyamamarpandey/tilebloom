@@ -14,13 +14,13 @@
 .games-block { order: 4; }
 
 /* ---------------------------------------------------------------- header */
-#hub-head { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+#hub-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 56px; }
 .hub-title { flex: 1; min-width: 0; font-size: calc(22px * var(--fs)); letter-spacing: -.01em; }
-.hub-streak { display: flex; align-items: center; gap: 4px; height: 44px; min-width: 44px; padding: 0 12px; border-radius: var(--r-pill); background: var(--glass-1); box-shadow: var(--e-1); color: var(--muted); cursor: pointer; flex: none; }
+.hub-streak { display: flex; align-items: center; gap: 4px; height: 56px; min-width: 56px; padding: 0 12px; border-radius: var(--r-pill); background: var(--glass-1); box-shadow: var(--e-1); color: var(--muted); cursor: pointer; flex: none; }
 .hub-streak.on { color: #ffb347; box-shadow: inset 0 0 0 1px rgba(255, 179, 71, .45); }
 .hub-streak .ic { width: 20px; height: 20px; }
 .hub-streak b { color: var(--ink); font-size: calc(18px * var(--fs)); font-variant-numeric: tabular-nums; }
-#hub-head #btn-settings { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 14px; background: var(--glass-1); box-shadow: var(--e-1); }
+
 /* small map buttons in a card's top-right corner */
 .corner-btn { background: var(--glass-2); box-shadow: none; color: var(--muted); align-self: flex-start; }
 .corner-btn .ic { width: 20px; height: 20px; }
@@ -89,7 +89,7 @@ body.reduce-motion #btn-workout.pulse { animation: none; }
 /* ---------------------------------------------------------------- game grid (§3.2) */
 .games-block { display: flex; flex-direction: column; gap: 6px; }
 .games-block > .sec-title { margin: 0 4px; }
-.game-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.game-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .gcard { position: relative; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px 12px; border: 0; border-radius: var(--r-md);
   background: var(--glass-1); box-shadow: var(--e-1); color: var(--ink); text-align: left; cursor: pointer; font: inherit; overflow: hidden; }
 .gcard:active { background: var(--glass-2); }
