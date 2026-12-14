@@ -70,21 +70,21 @@ for (const size of [[320, 568], [390, 844]]) {
     await page.waitForSelector('#home:not(.hidden)');
     await page.waitForTimeout(300);
     assert.equal(await page.isVisible('#onboard'), false, 'not shown again');
-    assert.equal(await page.isVisible('#whatsnew'), false, 'fresh install: no what’s-new card');
+    assert.equal(await page.isVisible('#modal'), false, 'fresh install: no what’s-new sheet');
     noErrors(page);
     await page.context().close();
   });
 }
 
-test('Skip lands on Home with a clickable Play that starts stage 1', async () => {
+test('Skip lands on Today with a clickable Play that starts stage 1', async () => {
   const page = await openAt(browser, srv.url, [320, 568], null);
   await page.waitForSelector('#onboard:not(.hidden)');
   await tapDrawn(page, '#ob-skip');
   assert.equal(await page.isVisible('#onboard'), false);
   const v3 = await T(page, () => window.__tilebloom.data.v3);
   assert.deepEqual([v3.onboarded, v3.warm], [true, true]);
-  assert.equal((await page.textContent('#bw-l2')).trim(), 'Stage 1 · 3 games');
-  await tapDrawn(page, '#btn-workout');
+  assert.equal((await page.textContent('#bt-label')).trim(), 'Play stage 1');
+  await tapDrawn(page, '#btn-today');
   await page.waitForSelector('#intro:not(.hidden)');
   assert.match(await page.textContent('#intro-wk'), /Stage 1 · Game 1 of 3/);
   noErrors(page);
@@ -100,6 +100,10 @@ test('never shown to existing players; Settings replays the warm-up only', async
     await page.context().close();
   }
   const page = await open(browser, srv.url, 'Pixel 7', { seed: { xp: 120 } });
+  // an older save sees the one-time What's new sheet first; close it
+  await page.waitForSelector('#modal:not(.hidden)');
+  await page.click('#m-actions .btn');
+  await page.waitForSelector('#modal', { state: 'hidden' });
   await T(page, () => window.__tilebloom.show('settings'));
   await page.click('#btn-tour');
   await page.waitForSelector('#onboard:not(.hidden)');

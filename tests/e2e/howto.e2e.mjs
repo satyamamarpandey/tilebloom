@@ -16,6 +16,7 @@ const settle = (page) => page.evaluate(() => Promise.all(document.getAnimations(
 
 test('first play opens the how-to by itself; the second does not', async () => {
   const page = await open(browser, srv.url, 'Pixel 7', { seed: seed() });
+  await page.click('#tab-games');
   await page.click('.gcard[data-game="glow"]');
   await page.waitForSelector('#intro:not(.hidden)');
   await page.waitForSelector('#howto:not(.hidden)');

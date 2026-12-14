@@ -35,15 +35,17 @@ async function passSum(page) {
   await playTrials(page);
 }
 
-test('Me: no quests; streak calendar and week line; trophy strip with the active count', async () => {
+test('Me: no quests; the calendar row opens the calendar; the trophies row has the active count', async () => {
   const page = await open(browser, srv.url);
   await page.click('#btn-stats');
   await page.waitForSelector('#stats:not(.hidden)');
   assert.equal(await page.locator('#quests, .quest').count(), 0);
-  assert.equal(await page.locator('#st-streak #streak-cal .day').count(), 35);
-  assert.match(await page.textContent('#st-week'), /This week: 0 of 5 days/);
+  assert.match(await page.textContent('#me-cal-sub'), /No streak yet/);
+  await page.click('#me-calendar');
+  assert.equal(await page.locator('#modal #st-streak #streak-cal .day').count(), 35);
+  await page.click('#m-actions .btn');
   assert.ok(await page.isVisible('#me-trophies'));
-  assert.equal((await page.textContent('#me-trophy-count')).trim(), '0 / 36');
+  assert.equal((await page.textContent('#me-trophy-count')).trim(), '0 of 36');
   assert.ok(await page.isHidden('#tabbar .tab-dot'));
   noErrors(page);
   await page.context().close();
@@ -82,10 +84,10 @@ test('trophies: first pass earns first-clear, 36 tiles, Me dot before the visit 
   assert.ok(await page.isVisible('#tabbar .tab-dot'), 'dot before the visit');
   await page.click('#btn-stats');
   await page.waitForSelector('#stats:not(.hidden)');
-  const earned = +(await page.textContent('#me-trophy-count')).trim().split(' / ')[0];
+  const earned = +(await page.textContent('#me-trophy-count')).trim().split(' of ')[0];
   assert.ok(earned >= 1, `${earned} earned`);
-  assert.equal(await page.locator('#me-trophies .mt-medal').count(), Math.min(4, earned), 'the strip shows the latest earned trophies');
-  await page.click('#me-all-trophies');
+  assert.ok(await page.isVisible('#me-trophy-dot'), 'the row shows a dot for a new trophy');
+  await page.click('#me-trophies');
   await page.waitForSelector('#trophies:not(.hidden)');
   assert.equal(await page.locator('#trophy-grid .trophy').count(), 36);
   assert.equal(await page.locator('.t-classic').count(), 0, 'no Classic section without retired trophies');
@@ -133,8 +135,12 @@ test('veteran save: silent badges on migration (no toasts), Me dot shown; record
   assert.equal(v3.ach['mj-20'], undefined, 'retired trophies are never granted');
   assert.equal(await page.locator('#toasts > *').count(), 0, 'no toasts for retroactive badges');
   assert.ok(await page.isVisible('#tabbar .tab-dot'));
+  // the update's What's-new sheet comes first
+  await page.click('#m-actions .btn');
   await page.click('#btn-stats');
   await page.waitForSelector('#stats:not(.hidden)');
+  await page.click('#me-records');
+  await page.waitForSelector('#records-screen:not(.hidden)');
   const rec = await page.textContent('#records');
   assert.match(rec, /Best streak\s*9 days/);
   assert.deepEqual(page.errors, []);

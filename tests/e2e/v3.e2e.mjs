@@ -15,7 +15,7 @@ before(async () => { srv = await serve(); browser = await launch(); });
 after(async () => { await browser.close(); srv.server.close(); });
 
 // states shown with the fresh save too (empty states, first results, onboarding)
-const FRESH_STATES = ['home', 'home-bottom', 'trophies', 'stats', 'intro-spin1', 'howto', 'results-pass', 'wdone'];
+const FRESH_STATES = ['home', 'home-bottom', 'games', 'trophies', 'stats', 'intro-spin1', 'howto', 'results-pass', 'wdone'];
 
 async function runMatrix(vp, opts = {}) {
   const problems = [];

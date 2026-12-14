@@ -86,7 +86,7 @@ test('games unlock by Mind Trail stages (3.3), themes by player level', () => {
   assert.deepEqual(P.STARTERS, ['spin', 'glow', 'vine']);
   assert.deepEqual(P.GAME_META.map((g) => g.stage), [0, 0, 0, 1, 2, 3, 5, 7, 9, 12]);
   assert.ok(P.UNLOCKS.every((u) => u.kind === 'theme'));
-  assert.match(P.nextUnlock(1).text, /Lavender theme at level 5/);
+  assert.match(P.nextUnlock(1).text, /^Lavender theme at rank 5$/);
   assert.ok(P.nextUnlock(25).text);
   assert.deepEqual(P.nextGameUnlock(d), { id: 'sum', name: 'Math Rush', stage: 1, left: 1 });
   // grantUnlocks after stages 1, 2, 3, 5, 7, 9, 12

@@ -135,7 +135,7 @@ export function levelLabel(id, level) {
 export function stageLabel(id, level) {
   const s = stageInfo(id, level);
   if (s.endless) return '';
-  return `Zone ${s.stage + 1} of ${s.stages}: ${s.name}`;
+  return `Levels ${s.stage * 10 + 1} to ${s.stage * 10 + 10}: ${s.name}`;
 }
 
 // Accepts a level number or a save object.

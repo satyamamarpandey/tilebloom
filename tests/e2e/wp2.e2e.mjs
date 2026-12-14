@@ -38,12 +38,13 @@ async function passSum(page, level) {
   await page.waitForSelector('#results:not(.hidden)');
 }
 
-test('fresh Home: the 64 px Play button above the fold at 320x658; game cards show their level', async () => {
+test('fresh Today: the 64 px Play button above the fold at 320x658; game rows show their level', async () => {
   const page = await openAt(320, 658);
-  const r = await rect(page, '#btn-workout');
-  assert.ok(r.b <= 598, `#btn-workout bottom ${r.b}`);
-  assert.ok(r.h >= 63.5, `#btn-workout height ${r.h}`);
-  assert.match(await page.textContent('.gcard[data-game="spin"]'), /Level 1/);
+  const r = await rect(page, '#btn-today');
+  assert.ok(r.b <= 586, `#btn-today bottom ${r.b}`);
+  assert.ok(r.h >= 63.5, `#btn-today height ${r.h}`);
+  await page.click('#tab-games');
+  assert.match(await page.textContent('.gcard[data-game="spin"]'), /Level 1 of 200/);
   assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
   noErrors(page); await close(page);
 });
@@ -51,8 +52,8 @@ test('fresh Home: the 64 px Play button above the fold at 320x658; game cards sh
 test('the Play button fits in landscape', async () => {
   for (const [w, h] of [[640, 360], [844, 390]]) {
     const page = await openAt(w, h);
-    await inside(page, '#btn-workout', w, h);
-    const r = await rect(page, '#btn-workout');
+    await inside(page, '#btn-today', w, h);
+    const r = await rect(page, '#btn-today');
     assert.ok(r.h >= 63.5, `Play ${r.h} px tall at ${w}x${h}`);
     noErrors(page); await close(page);
   }
@@ -113,7 +114,7 @@ test('results: Next clickable at once, XP bar starts at pre-session fraction, le
   assert.ok(first.hit, 'nothing covers #r-next');
   assert.ok(Math.abs(first.w - first.from) < 0.02, `first-frame bar ${first.w} vs ${first.from}`);
   await page.waitForTimeout(3000);
-  assert.match(await page.textContent('#r-xp-label'), /Level up/);
+  assert.match(await page.textContent('#r-xp-label'), /New rank!/);
   assert.equal(await page.isVisible('#r-level'), true);
   noErrors(page); await close(page);
 });
@@ -161,7 +162,7 @@ test('stage complete shows week strip and final streak when the daily goal was r
   assert.equal(await page.isVisible('#wd-week'), false);
   assert.equal(await page.isVisible('#wd-streak'), false);
   assert.match(await page.textContent('#wd-title'), /Stage 2 complete/);
-  assert.match(await page.textContent('#wd-xp'), /\+15 XP stage bonus/);
+  assert.match(await page.textContent('#wd-xp'), /\+15 points stage bonus/);
   noErrors(page); await close(page);
 });
 

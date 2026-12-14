@@ -1,13 +1,13 @@
 /* Thinkbloom v3 · shell.css · owner: WP1 (docs/DESIGN-v3.md §2, §3.10, §3.11).
-   Navigation chrome (tab bar / rail), size-class layouts for lists, stats, boards and settings,
+   Navigation chrome (the tab bar, at the bottom on every device), size-class layouts for lists, stats, boards and settings,
    the modal sheet and toast positions.
 
    Size classes (CSS only, §2.1):
      xs      (max-width: 359px)
      phone   360–599 portrait
-     land    (orientation: landscape) and (max-height: 560px)      → rail, icons only
-     tablet  (min-width: 600px) and (min-height: 561px)            → bottom bar
-     wide    (min-width: 960px) and (min-height: 561px)            → rail with labels
+     land    (orientation: landscape) and (max-height: 560px)
+     tablet  (min-width: 600px) and (min-height: 561px)
+     wide    (min-width: 960px) and (min-height: 561px)
    `html[data-screen]` carries the visible screen id (set by app.js show()). */
 
 /* page width used by lists and top bars */
@@ -39,10 +39,10 @@
   font: inherit; font-size: calc(16px * var(--fs)); line-height: 1.17; font-weight: 600;
 }
 #tabbar .tab .ic-slot {
-  display: grid; place-items: center; width: 56px; height: 30px; border-radius: var(--r-pill);
+  display: grid; place-items: center; width: 64px; height: 32px; border-radius: var(--r-pill);
   transition: background-color var(--t-base) var(--ease), color var(--t-base) var(--ease), transform var(--t-fast) var(--ease);
 }
-#tabbar .tab .ic { width: 22px; height: 22px; }
+#tabbar .tab .ic { width: 24px; height: 24px; }
 #tabbar .tab:active .ic-slot { transform: scale(.92); }
 #tabbar .tab[aria-current="page"] { color: var(--ink); font-weight: 800; }
 #tabbar .tab[aria-current="page"] .ic-slot { background: var(--accent); color: var(--accent-ink); }
@@ -53,65 +53,29 @@
 }
 #tabbar .tab:focus-visible { outline-offset: -3px; border-radius: var(--r-md); }
 
-/* the four tabbed screens end above the bar */
-#home, #journey, #trophies, #stats { bottom: calc(var(--tabbar-h) + var(--safe-bottom)); padding-bottom: 0; }
-
-/* ---------------------------------------------------------------- rail (land, wide) */
-@media (orientation: landscape) and (max-height: 560px), (min-width: 960px) and (min-height: 561px) {
-  #tabbar {
-    top: 0; right: auto; width: calc(var(--rail-w) + var(--safe-l)); height: auto;
-    flex-direction: column; justify-content: center; gap: 8px;
-    padding: var(--safe-top) 0 var(--safe-bottom) var(--safe-l);
-    box-shadow: inset -1px 0 0 var(--stroke), 8px 0 24px rgba(0, 0, 0, .22);
-  }
-  #tabbar .tab { flex: 0 0 auto; max-width: none; width: 100%; height: 56px; }
-  #tabbar .tab-dot { top: 8px; }
-  #home, #journey, #trophies, #stats { bottom: 0; left: calc(var(--rail-w) + var(--safe-l)); padding-left: 0; padding-bottom: var(--safe-bottom); }
-}
-@media (orientation: landscape) and (max-height: 560px) {
-  #tabbar .tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); }
-  #tabbar .tab .ic-slot { width: 48px; height: 40px; border-radius: 14px; }
-  #tabbar .tab .ic { width: 24px; height: 24px; }
-  #tabbar .tab-dot { top: 6px; left: calc(50% + 14px); }
-}
-@media (min-width: 960px) and (min-height: 561px) {
-  :root { --rail-w: 88px; }
-  #tabbar { gap: 12px; }
-  #tabbar .tab { height: 68px; gap: 6px; }
-  #tabbar .tab .ic { width: 26px; height: 26px; }
-  #tabbar .tab .ic-slot { width: 60px; height: 36px; }
-  #tabbar .tab-dot { top: 2px; left: calc(50% + 16px); }
-}
+/* the tabbed screens end above the bar */
+#home, #games, #stats { bottom: calc(var(--tabbar-h) + var(--safe-bottom)); padding-bottom: 0; }
+/* the bar stays at the bottom on every device (§2.5): 72 high, at most 720 wide, centred */
+#tabbar .tab { max-width: 240px; }
+@media (min-width: 760px) { #tabbar { padding-left: calc((100vw - 720px) / 2); padding-right: calc((100vw - 720px) / 2); } }
 
 /* tab switches fade only (§1.5) */
 .screen.enter.tab-fade { animation: tbFade var(--t-base) var(--ease); }
 @keyframes tbFade { from { opacity: 0; } }
 
 /* top-level screens use a large left-aligned title; the tab bar replaces their back button */
-#journey > .topbar [data-home], #trophies > .topbar [data-home], #stats > .topbar [data-home] { display: none; }
-#journey > .topbar .title-block, #trophies > .topbar .title-block, #stats > .topbar .title-block { text-align: left; padding-left: 4px; }
-#journey > .topbar .g-title, #trophies > .topbar .g-title, #stats > .topbar .g-title { font-size: calc(26px * var(--fs)); letter-spacing: -.01em; }
+#games > .topbar .title-block, #stats > .topbar .title-block { text-align: left; padding-left: 4px; }
+#games > .topbar .g-title, #stats > .topbar .g-title { font-size: var(--t-title); letter-spacing: -.01em; }
 
 /* screen titles wrap onto a second line (balanced) instead of an ellipsis: long titles, wide system
    fonts and Extra large text. */
 .screen > .topbar .g-title { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; overflow-wrap: break-word; text-wrap: balance; }
 
-/* #btn-stats left the hub header: close its grid column on narrow phones */
-@media (max-width: 359px) {
-  #hub-head { grid-template-columns: 48px minmax(0, 1fr) auto 44px; }
-  #btn-settings { grid-column: 4; }
-}
-
 /* ---------------------------------------------------------------- toasts (§2.5, fixes H15) */
 /* play screens and everything without a tab bar: under the top bar, clear of pads and toolbars */
 .toast { top: calc(var(--safe-top) + 64px); bottom: auto; }
-/* tabbed screens: just above the bar (or the bottom edge beside the rail) */
-html[data-screen="home"] .toast, html[data-screen="journey"] .toast,
-html[data-screen="trophies"] .toast, html[data-screen="stats"] .toast { top: auto; bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 16px); }
-@media (orientation: landscape) and (max-height: 560px), (min-width: 960px) and (min-height: 561px) {
-  html[data-screen="home"] .toast, html[data-screen="journey"] .toast,
-  html[data-screen="trophies"] .toast, html[data-screen="stats"] .toast { bottom: calc(var(--safe-bottom) + 20px); left: calc(50% + (var(--rail-w) + var(--safe-l)) / 2); }
-}
+/* tabbed screens: just above the bar */
+html[data-screen="home"] .toast, html[data-screen="games"] .toast, html[data-screen="stats"] .toast { top: auto; bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 16px); }
 #toasts {
   position: fixed; left: var(--safe-l); right: var(--safe-r); top: calc(var(--safe-top) + 8px); z-index: 60; pointer-events: none;
   display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 16px;
@@ -156,19 +120,11 @@ html[data-screen="play"] #toasts { top: calc(var(--safe-top) + 64px); }
 
 #intro-level .badge { vertical-align: 2px; }
 
-/* ---------------------------------------------------------------- lists per size class (§2.4) */
-/* progress (stats): cards flow into 2 columns (3 on wide); the screen scrolls, not the list */
-@media (min-width: 600px) {
-  #stats { overflow-y: auto; }
-  #stats > .list { flex: none; overflow: visible; display: block; column-count: 2; column-gap: 12px; }
-  #stats #stats-v2, #stats #stats-mid { display: contents; }
-  #stats > .list > *, #stats #stats-v2 > *, #stats #stats-mid > * { break-inside: avoid; margin: 0 0 12px; }
-  #stats #stats-list { display: flex; flex-direction: column; gap: 10px; }
+/* ---------------------------------------------------------------- lists per size class (§2.5) */
+/* Me on tablets: the head card above, the five rows in two columns */
+@media (min-width: 600px) and (min-height: 600px) {
+  #stats .me-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 }
-@media (min-width: 960px) and (min-height: 561px) { #stats > .list { column-count: 3; } }
-/* B7: rows under the stat tiles get breathing room */
-#stats-list .stat-grid + .item { margin-top: 10px; }
-#stats-list .item + .item { margin-top: 10px; }
 
 /* ---------------------------------------------------------------- settings (§3.10) */
 #settings > .list { gap: 24px; padding-bottom: 32px; }

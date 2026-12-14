@@ -100,3 +100,57 @@ test('every <button> in index.html has visible text, not only an aria-label', ()
   }
   assert.deepEqual(bad, []);
 });
+
+// ---------------------------------------------------------------- words (DESIGN-v5 §2.9)
+// string literals of a JS source, with ${…} replaced by N (nested templates handled)
+function literals(src){
+  const out=[]; let i=0;
+  const readTpl=()=>{ let s=''; i++; while(i<src.length&&src[i]!=='`'){ if(src[i]==='\\'){s+=src[i+1];i+=2;continue;} if(src[i]==='$'&&src[i+1]==='{'){ i+=2; let d=1; while(i<src.length&&d>0){ const c=src[i]; if(c==='`'){ out.push(readTpl()); continue;} if(c==="'"||c==='"'){ out.push(readQ(c)); continue;} if(c==='{')d++; if(c==='}')d--; i++; } s+='N'; continue;} s+=src[i++]; } i++; return s; };
+  const readQ=(q)=>{ let s=''; i++; while(i<src.length&&src[i]!==q&&src[i]!=='\n'){ if(src[i]==='\\'){s+=src[i+1];i+=2;continue;} s+=src[i++]; } i++; return s; };
+  while(i<src.length){ const c=src[i];
+    if(c==='/'&&src[i+1]==='/'){ while(i<src.length&&src[i]!=='\n') i++; continue; }
+    if(c==='/'&&src[i+1]==='*'){ i=src.indexOf('*/',i+2); i=i<0?src.length:i+2; continue; }
+    if(c==='`'){ out.push(readTpl()); continue; }
+    if(c==="'"||c==='"'){ out.push(readQ(c)); continue; }
+    if(c==='/'&&/[=(,:!&|?]\s*$/.test(src.slice(Math.max(0,i-3),i))){ i++; while(i<src.length&&src[i]!=='/'&&src[i]!=='\n'){ if(src[i]==='\\') i++; if(src[i]==='['){ while(i<src.length&&src[i]!==']') i++; } i++; } i++; continue; }
+    i++; }
+  return out;
+}
+// UI strings: string literals in www/js that read as words (the word lists and comments skipped,
+// selectors, class lists and code-like strings skipped), and the text of index.html.
+function uiStrings() {
+  const out = [];
+  for (const f of walk('www/js', ['.js']).filter((x) => !x.startsWith(path.join('www', 'js', 'words')))) {
+    let src = read(f);
+    // the What's-new history keeps its old wording
+    if (f.endsWith('onboard.js')) src = src.replace(/export const WHATS_NEW = \{[\s\S]*?\n\};/, '');
+    for (let t of literals(src)) {
+      t = t.replace(/<[^>]*>/g, ' | ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!/[A-Za-z]{2,}/.test(t) || !/ /.test(t) || /^[#.[:]|=>|[;{}=]|^[a-z-]+( [a-z-]+)*$/.test(t)) continue;
+      out.push([f, t]);
+    }
+  }
+  const html = read('www/index.html').replace(/<script[\s\S]*?<\/script>/g, '');
+  for (const t of html.replace(/<[^>]*>/g, '\n').split('\n').map((x) => x.trim()).filter(Boolean)) out.push(['www/index.html', t]);
+  return out;
+}
+
+test('UI words: no zone (outside the level map), XP, fail, lose or "lost your"', () => {
+  const BANNED = [/\bzones?\b/i, /\bXP\b/, /\bfail(ed|s)?\b/i, /\blose\b/i, /lost your/i];
+  const hits = [];
+  for (const [f, t] of uiStrings()) {
+    for (const re of BANNED) if (re.test(t) && !(f.endsWith('journey.js') && /zone/i.test(t))) hits.push(`${f}: ${t.slice(0, 90)}`);
+  }
+  assert.deepEqual(hits, []);
+});
+
+test('UI sentences are at most 14 words', () => {
+  const long = [];
+  for (const [f, t] of uiStrings()) {
+    for (const sen of t.split(/[.!?:;·|]\s|\s\|\s/)) {
+      const words = sen.split(/\s+/).filter((x) => /[A-Za-z0-9]/.test(x));
+      if (words.length > 14) long.push(`${f}: ${words.length} words: ${sen.slice(0, 100)}`);
+    }
+  }
+  assert.deepEqual(long, []);
+});

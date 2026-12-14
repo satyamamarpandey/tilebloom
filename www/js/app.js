@@ -42,8 +42,10 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove('show'), 5000);
 }
 
-// top-level screens that show the tab bar (DESIGN-v4 §3.1: Play and Me)
-const TABBED = new Set(['home', 'stats']);
+// top-level screens that show the tab bar (DESIGN-v5 §2.6: Today, Games, Me)
+const TABBED = new Set(['home', 'games', 'stats']);
+// Me's sub-screens: Back returns to Me
+const ME_SUB = new Set(['trophies', 'skills', 'records-screen']);
 let current = 'home';
 function show(id) {
   const from = current;
@@ -59,7 +61,10 @@ function show(id) {
   $('#tabbar').classList.toggle('hidden', !TABBED.has(id));
   $$('#tabbar [data-tab]').forEach((b) => { if (b.dataset.tab === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (id === 'home') hub.render();
+  if (id === 'games') hub.renderGames();
   if (id === 'stats') hub.renderStats();
+  if (id === 'skills') hub.renderSkills();
+  if (id === 'records-screen') hub.renderRecords();
   if (id === 'settings') { renderSettings(); settings2.render(); }
   if (id === 'trophies') trophies.render();
   $('#tabbar .tab-dot').hidden = !trophies.hasNew(data);
@@ -204,8 +209,9 @@ $('#btn-reset').onclick = () => modal({
 // ---------------------------------------------------------------- navigation
 $('#btn-stats').onclick = () => show('stats');
 $('#tab-home').onclick = () => show('home');
-$('#btn-settings').onclick = () => show('settings');
+$('#tab-games').onclick = () => show('games');
 $('#trophies-back').onclick = () => show('stats');
+$$('.to-stats').forEach((b) => (b.onclick = () => show('stats')));
 $$('.to-settings').forEach((b) => (b.onclick = () => show('settings')));
 $('#app-version').textContent = native.APP_VERSION;
 $$('[data-home]').forEach((b) => (b.onclick = () => show('home')));
@@ -217,7 +223,7 @@ function goBack() {
   if (onboard.opened()) return onboard.back();
   if (modalOpen()) return closeModal();
   if (shell.back()) return;
-  if (current === 'trophies') return show('stats');
+  if (ME_SUB.has(current) || current === 'settings') return show('stats');
   if (current !== 'home') return show('home');
   try { AppPlugin?.exitApp(); } catch { /* web */ }
 }
@@ -241,7 +247,7 @@ migrateAll();
 save();
 shell.init({ data, save, show, confetti, toast, sfx, buzz, current: () => current, showGmap, applySettings });
 howto.init({ data, save, buzz, sfx });
-hub.init({ data, save, show, toast, openIntro: shell.openIntro, playGame: shell.playGame, startWorkout: shell.startWorkout, startPractice: shell.startPractice, openDaily: shell.openDaily });
+hub.init({ data, save, show, toast, modal, openIntro: shell.openIntro, playGame: shell.playGame, startWorkout: shell.startWorkout, startPractice: shell.startPractice, openDaily: shell.openDaily });
 // shared env for the feature modules (they talk to each other through events.js)
 const v3env = {
   data, save, show, toast, modal, confetti, sfx, buzz, events, current: () => current,

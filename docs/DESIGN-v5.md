@@ -1885,3 +1885,14 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   both with **Keep my progress** as the safe button). A locked theme swatch shows "Rank N" and the hint
   below the swatches names the next one ("Next: Ink & Paper at rank 15"). The seconds beside the
   clock bar always show ("12 s") and turn red under 5 s.
+- **WP3.** Until Today's five exists (WP10) the Today button drives the stage: "Play stage N",
+  "Continue stage N", and after a finished stage "Play stage N+1"; a new player sees "Play" (the
+  warm-up first) and the line "3 quick games to start". The stage row on Today starts the stage too.
+  The Calendar row and the streak button open the 4.0 five-week calendar in a sheet until the month
+  calendar arrives (WP9). Me has no accent button for a returning player (only a new player's Play),
+  so the "one accent button" check asks for exactly one on Today and Games and at most one elsewhere.
+  Settings' Back returns to Me (Settings is a Me row now). The "no zone, XP, fail" copy check reads
+  every string literal in `www/js` that holds words, plus the text of `index.html`; the What's-new
+  history of earlier versions is skipped. Achievement texts say "boss level" instead of "zone"; the
+  fallback level map and the stage labels outside `journey.js` say "Levels 31 to 40". The rule on
+  percent signs in results moved to WP4 with the results rewrite.

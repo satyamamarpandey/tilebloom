@@ -2,7 +2,7 @@
 // §8.6; DESIGN-v4 §1.4 names). The welcome sheet moved to onboard.e2e.mjs. Run: npm run test:e2e
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, DEVICES, BROWSER, typeLock } from './harness.mjs';
+import { serve, launch, DEVICES, BROWSER, typeLock, openSettings, closeWhatsNew, APP_VERSION } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -14,7 +14,7 @@ const FORBIDDEN = /enjoy|like (the|this) app|rate us/i;
 
 // Open with a given seed (written only when storage is empty, so reloads keep the save).
 // seed === null → empty storage (a fresh install).
-async function openWith(seed, device = 'Pixel 7') {
+async function openWith(seed, device = 'Pixel 7', { keepSheet = false } = {}) {
   const ctx = await browser.newContext({ ...DEVICES[device], ...(BROWSER === 'chromium' ? {} : { isMobile: undefined }) });
   const page = await ctx.newPage();
   page.errors = [];
@@ -23,6 +23,7 @@ async function openWith(seed, device = 'Pixel 7') {
   if (seed) await page.addInitScript(([k, s]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, s); }, [KEY, JSON.stringify(seed)]);
   await page.goto(srv.url);
   await page.waitForSelector('#home:not(.hidden)');
+  if (!keepSheet) await closeWhatsNew(page);
   return page;
 }
 const visible = (page, sel) => page.isVisible(sel);
@@ -185,7 +186,7 @@ test('settings: Rate Thinkbloom opens the listing (never the review API); backup
     window.open = (u) => { window.__opened.push(String(u)); return null; };
     window.__tilebloom.native.requestReview = async () => { window.__reviews++; };
   });
-  await page.click('#btn-settings');
+  await openSettings(page);
   assert.equal((await page.textContent('#btn-rate')).trim(), 'Rate Thinkbloom');
   assert.equal((await page.textContent('#btn-share-app')).trim(), 'Share Thinkbloom');
   await page.click('#btn-rate');
@@ -206,7 +207,7 @@ test('settings: Rate Thinkbloom opens the listing (never the review API); backup
   await page.waitForSelector('#home:not(.hidden)');
   assert.equal(await sumLevel(), 1);
   // import: a damaged code is refused with the reason
-  await page.click('#btn-settings');
+  await openSettings(page);
   await page.click('#btn-import');
   await page.fill('#import-code', code.slice(0, 30) + (code[30] === 'A' ? 'B' : 'A') + code.slice(31));
   await page.click('#import-check');
@@ -234,7 +235,7 @@ test('share: app share copies on the web and toasts "Copied"; result share text'
     Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.__copied.push(t); } }, configurable: true });
   });
-  await page.click('#btn-settings');
+  await openSettings(page);
   await page.click('#btn-share-app');
   await page.waitForFunction(() => window.__copied.length === 1);
   assert.match(await page.evaluate(() => window.__copied[0]), /^Thinkbloom: quick brain games for words, math, memory and logic\. Offline, no ads\.\nhttps:\/\/play\.google\.com\/store\/apps\/details\?id=com\.thinkbloom\.braingames$/);
@@ -307,7 +308,7 @@ test('reminders: offer after the first daily stage; permission only on "Remind m
   assert.match(await page.textContent('#wd-remind'), /Reminder set for 08:15/);
   // settings: the switch reflects it; turning it off cancels 1001–1007
   await page.click('#wd-home');
-  await page.click('#btn-settings');
+  await openSettings(page);
   await page.waitForSelector('#set-remind:not([hidden])');
   assert.equal(await page.isChecked('#remind-on'), true);
   assert.equal(await page.inputValue('#remind-time'), '08:15');
@@ -327,12 +328,12 @@ test('reminders: hidden on the web when unsupported; denied permission turns the
   assert.equal(await visible(page, '#wd-remind'), false);
   assert.equal(await visible(page, '#wd-share'), true);
   await page.click('#wd-home');
-  await page.click('#btn-settings');
+  await openSettings(page);
   await page.waitForTimeout(200);
   assert.equal(await visible(page, '#set-remind'), false);
-  await page.click('#settings [data-home]');
+  await page.click('#settings-back');
   await stubNotifs(page, false);
-  await page.click('#btn-settings');
+  await openSettings(page);
   await page.waitForSelector('#set-remind:not([hidden])');
   assert.equal(await page.isChecked('#remind-on'), false, 'off by default');
   await page.click('#remind-on'); // the switch flips back once the OS denies
@@ -345,33 +346,33 @@ test('reminders: hidden on the web when unsupported; denied permission turns the
 });
 
 // ---------------------------------------------------------------- what's new
-test('what’s new: shown to an updated player, gone after "Got it" and reload; never for fresh saves', async () => {
-  const page = await openWith({ tutorialDone: true, level: 30, xp: 1200, stars: { 1: 3, 2: 3 }, schema: 2 });
-  await page.waitForSelector('#whatsnew:not([hidden])');
-  assert.match(await page.textContent('#whatsnew'), /What’s new in 4\.0\.0/);
-  assert.match(await page.textContent('#whatsnew'), /New name: Thinkbloom/);
-  assert.equal(await page.locator('#whatsnew li').count(), 5);
+test('what’s new: a sheet for an updated player, once, closed with OK; never for fresh saves', async () => {
+  const page = await openWith({ tutorialDone: true, level: 30, xp: 1200, stars: { 1: 3, 2: 3 }, schema: 2 }, 'Pixel 7', { keepSheet: true });
+  await page.waitForSelector('#modal:not(.hidden)');
+  assert.match(await page.textContent('#m-title'), new RegExp(`What’s new in ${APP_VERSION.replace(/\./g, '\\.')}`));
+  assert.ok(await page.locator('#m-body li').count() >= 3);
+  assert.deepEqual(await page.$$eval('#m-actions .btn', (els) => els.map((e) => e.textContent.trim())), ['OK']);
   assert.equal(await visible(page, '#onboard'), false);
-  await page.click('#whatsnew-ok');
-  assert.equal(await visible(page, '#whatsnew'), false);
-  assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.seenVersion), '4.0.0');
+  await page.click('#m-actions .btn');
+  assert.equal(await visible(page, '#modal'), false);
+  assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.seenVersion), APP_VERSION);
   await page.reload();
   await page.waitForSelector('#home:not(.hidden)');
   await page.waitForTimeout(300);
-  assert.equal(await visible(page, '#whatsnew'), false);
+  assert.equal(await visible(page, '#modal'), false);
   // the same content from settings, as a sheet
-  await page.click('#btn-settings');
+  await openSettings(page);
   await page.click('#btn-whatsnew');
   await page.waitForSelector('#modal:not(.hidden)');
-  assert.match(await page.textContent('#m-body'), /Letter Lock: the word game now has a full keyboard/);
+  assert.ok(await page.locator('#m-body li').count() >= 3);
   noErrors(page);
   await page.context().close();
 
   for (const seed of [{ tutorialDone: true }, null]) {
     const p = await openWith(seed);
     await p.waitForTimeout(300);
-    assert.equal(await visible(p, '#whatsnew'), false, JSON.stringify(seed));
-    assert.equal(await p.evaluate(() => window.__tilebloom.data.v3.seenVersion), '4.0.0', 'set silently');
+    assert.equal(await visible(p, '#modal'), false, JSON.stringify(seed));
+    assert.equal(await p.evaluate(() => window.__tilebloom.data.v3.seenVersion), APP_VERSION, 'set silently');
     noErrors(p);
     await p.context().close();
   }

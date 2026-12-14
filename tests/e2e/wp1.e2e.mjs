@@ -1,9 +1,9 @@
-// Shell acceptance (DESIGN-v3 §11 WP1, DESIGN-v4 §3.1): responsive shell, the two-tab bar / rail,
+// Shell acceptance (DESIGN-v3 §11 WP1, DESIGN-v5 §2.6): responsive shell, the three-tab bar,
 // sheet modal, targets, display settings, themes, settings persistence, back navigation and chrome
 // without emoji.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, BROWSER, FRESH, beginGame, passSpin } from './harness.mjs';
+import { serve, launch, BROWSER, FRESH, beginGame, passSpin, openSettings, closeWhatsNew, APP_VERSION } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -11,7 +11,7 @@ after(async () => { await browser.close(); srv.server.close(); });
 
 const VIEWPORTS = [[320, 568], [360, 640], [375, 667], [390, 844], [412, 915], [430, 932], [640, 360], [844, 390], [768, 1024], [1024, 1366]];
 const VETERAN = {
-  tutorialDone: true, level: 37, xp: 5200, v3: { warm: true }, stars: { 1: 3, 2: 2, 3: 3 }, best: { turtle: 300, sprout: 95 },
+  tutorialDone: true, level: 37, xp: 5200, v3: { warm: true, seenVersion: APP_VERSION }, stars: { 1: 3, 2: 2, 3: 3 }, best: { turtle: 300, sprout: 95 },
   stats: { played: 40, won: 36, matches: 2000, streak: 3, lastDaily: null },
   streak: { count: 23, best: 23, last: null, freezes: 1, days: {} }, hunt: { level: 12, best: { 1: 140 } },
   games: { spin: { level: 34, stars: { 1: 3 }, best: {}, plays: 40, top: [] }, glow: { level: 27, stars: {}, best: {}, plays: 30, top: [] } },
@@ -26,6 +26,7 @@ async function open(vp, seed = FRESH) {
   await page.addInitScript((s) => { if (!localStorage.getItem('tilebloom.v1')) localStorage.setItem('tilebloom.v1', JSON.stringify(s)); }, seed);
   await page.goto(srv.url);
   await page.waitForSelector('#home:not(.hidden)');
+  await closeWhatsNew(page);
   return page;
 }
 const noErrors = (page) => assert.deepEqual(page.errors, [], 'no console/page errors');
@@ -99,12 +100,12 @@ for (const vp of VIEWPORTS) {
   });
 }
 
-test('tab bar: two tabs, visible only on Home and Me; switches screens; bar vs rail', async () => {
-  for (const [vp, rail] of [[[390, 844], false], [[844, 390], true], [[1024, 1366], true], [[768, 1024], false]]) {
+test('tab bar: Today, Games, Me at the bottom on every device; only on the tabbed screens', async () => {
+  for (const vp of [[390, 844], [844, 390], [1024, 1366], [768, 1024]]) {
     const page = await open(vp);
-    assert.equal(await page.locator('#tabbar .tab').count(), 2);
-    assert.deepEqual(await page.$$eval('#tabbar .tab-label', (els) => els.map((e) => e.textContent.trim())), ['Play', 'Me']);
-    for (const [btn, screen] of [['#btn-stats', 'stats'], ['#tab-home', 'home']]) {
+    assert.equal(await page.locator('#tabbar .tab').count(), 3);
+    assert.deepEqual(await page.$$eval('#tabbar .tab-label', (els) => els.map((e) => e.textContent.trim())), ['Today', 'Games', 'Me']);
+    for (const [btn, screen] of [['#btn-stats', 'stats'], ['#tab-games', 'games'], ['#tab-home', 'home']]) {
       await page.click(btn);
       assert.ok(await page.isVisible(`#${screen}`), `${btn} shows #${screen}`);
       assert.ok(await page.isVisible('#tabbar'), `tab bar on ${screen}`);
@@ -112,13 +113,14 @@ test('tab bar: two tabs, visible only on Home and Me; switches screens; bar vs r
       assert.equal(await page.locator('#tabbar [aria-current="page"]').count(), 1);
     }
     const box = await page.locator('#tabbar').boundingBox();
-    if (rail) assert.ok(box.height > box.width, `rail at ${vp.join('×')}`);
-    else assert.ok(box.width > box.height, `bar at ${vp.join('×')}`);
-    // content never sits under the bar / rail
+    assert.ok(box.width > box.height, `bar at ${vp.join('×')}`);
+    assert.ok(box.y + box.height >= vp[1] - 1, 'at the bottom');
+    assert.ok(box.height >= 71.5, `72 high (${box.height})`);
+    // content never sits under the bar
     const home = await page.locator('#home').boundingBox();
-    if (rail) assert.ok(home.x >= box.x + box.width - 1); else assert.ok(home.y + home.height <= box.y + 1);
+    assert.ok(home.y + home.height <= box.y + 1);
     for (const go of [
-      () => page.click('#btn-settings'),
+      () => openSettings(page),
       () => page.evaluate(() => window.__tilebloom.show('trophies')),
       () => page.evaluate(() => { window.__tilebloom.startGame('spin', 1); window.__tilebloom.howto.close(true); }),
       () => page.evaluate(() => window.__tilebloom.shell.begin()),
@@ -187,7 +189,7 @@ test('a theme set from Settings survives a reload and a backup restore (theme-la
   await page.reload();
   await page.waitForSelector('#home:not(.hidden)');
   assert.equal(await page.evaluate(() => document.body.className), 'theme-lavender');
-  await page.click('#btn-settings');
+  await openSettings(page);
   await page.click('#btn-export');
   await page.waitForSelector('#backup-code', { state: 'visible' });
   const code = await page.inputValue('#backup-code');
@@ -196,7 +198,7 @@ test('a theme set from Settings survives a reload and a backup restore (theme-la
   await page.locator('#m-actions .btn', { hasText: 'Erase everything' }).click();
   await page.waitForSelector('#home:not(.hidden)');
   assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
-  await page.click('#btn-settings');
+  await openSettings(page);
   await page.click('#btn-import');
   await page.fill('#import-code', code);
   await page.click('#import-check');
@@ -210,12 +212,12 @@ test('a theme set from Settings survives a reload and a backup restore (theme-la
 
 test('settings persist and reset clears progress', async () => {
   const page = await open([390, 844], { ...FRESH, xp: 400, games: { spin: { level: 6, stars: { 1: 3 }, best: {}, plays: 5, top: [] } } });
-  await page.click('#btn-settings');
+  await openSettings(page);
   await page.uncheck('input[data-set=sound]');
   await page.uncheck('input[data-set=adaptive]');
   await page.reload();
   await page.waitForSelector('#home:not(.hidden)');
-  await page.click('#btn-settings');
+  await openSettings(page);
   assert.equal(await page.isChecked('input[data-set=sound]'), false);
   assert.equal(await page.isChecked('input[data-set=adaptive]'), false);
   await page.click('#btn-reset');
@@ -225,7 +227,7 @@ test('settings persist and reset clears progress', async () => {
   const d = await page.evaluate(() => window.__tilebloom.data);
   assert.equal(d.xp || 0, 0);
   assert.equal(d.games.spin.level, 1);
-  await page.click('#btn-settings');
+  await openSettings(page);
   assert.equal(await page.isChecked('input[data-set=sound]'), true);
   assert.equal(await page.isChecked('input[data-set=adaptive]'), true);
   noErrors(page);
@@ -243,6 +245,8 @@ test('back navigation (Android back button / Escape)', async () => {
   await page.click('#stats .to-settings');
   assert.equal(await page.isVisible('#settings'), true);
   await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#stats'), true, 'Settings goes back to Me');
+  await page.keyboard.press('Escape');
   assert.equal(await page.isVisible('#home'), true);
   // an intro goes back Home; play pauses first, then the pause sheet closes
   await page.evaluate(() => { window.__tilebloom.startGame('glow', 1); window.__tilebloom.howto.close(true); });
@@ -257,7 +261,7 @@ test('back navigation (Android back button / Escape)', async () => {
   await page.context().close();
 });
 
-test('chrome uses SVG icons, no emoji: Home, Me, intro, play, results, how-to', async () => {
+test('chrome uses SVG icons, no emoji: Today, Games, Me, intro, play, results, how-to', async () => {
   const page = await open([390, 844]);
   const ascii = /^[\x20-\x7E·’…✓★☆×÷−]*$/;
   const check = async (where, sel) => {
@@ -267,6 +271,8 @@ test('chrome uses SVG icons, no emoji: Home, Me, intro, play, results, how-to', 
   };
   await check('home', '#home button, #tabbar button');
   assert.ok(await page.locator('#home svg.ic, #home .ic-slot svg').count() >= 3);
+  await page.click('#tab-games');
+  await check('games', '#games button');
   await page.click('#btn-stats');
   await check('me', '#stats button');
   await page.evaluate(() => { window.__tilebloom.startGame('spin', 1); window.__tilebloom.howto.close(true); });

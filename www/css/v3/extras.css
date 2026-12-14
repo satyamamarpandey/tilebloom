@@ -3,7 +3,7 @@
    share buttons (§8.3). Tokens from tokens.css (§1.1–1.3) with static fallbacks. */
 
 /* author display rules would otherwise beat the [hidden] attribute */
-#onboard [hidden], #howto [hidden], #whatsnew[hidden], #wd-remind[hidden], #wd-remind [hidden], #backup-panel[hidden], #backup-panel [hidden],
+#onboard [hidden], #howto [hidden], #wd-remind[hidden], #wd-remind [hidden], #backup-panel[hidden], #backup-panel [hidden],
 #set-remind[hidden], #remind-note[hidden], #btn-rate[hidden], #r-share[hidden], #wd-share[hidden] { display: none !important; }
 
 /* ---------------------------------------------------------------- welcome sheet (DESIGN-v4 §4.5) */
@@ -31,13 +31,8 @@
   #onboard .ob-art, #onboard .ob-art img { width: 56px; height: 56px; }
 }
 
-/* ---------------------------------------------------------------- what's new card (hub) */
-#whatsnew { display: flex; flex-direction: column; gap: var(--sp-3, 12px); padding: var(--sp-4, 16px); border-radius: var(--r-lg, 24px);
-  background: var(--glass-1, rgba(6,14,11,.30)); box-shadow: var(--e-1, inset 0 0 0 1px rgba(255,255,255,.14)); }
-#whatsnew .wn-head { display: flex; align-items: center; gap: var(--sp-2, 8px); }
-#whatsnew .wn-ic { color: var(--accent); display: grid; place-items: center; }
-#whatsnew-ok { align-self: flex-start; min-height: 48px; padding: 10px 20px; background: var(--glass-3, rgba(255,255,255,.12)); box-shadow: inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14)); }
-.wn-list { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; font-size: calc(16px * var(--fs)); line-height: 1.35; font-weight: 600; color: var(--muted, rgba(255,255,255,.78)); text-align: left; }
+/* ---------------------------------------------------------------- what's new list (sheet) */
+.wn-list { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; font-size: var(--t-body); line-height: 1.4; font-weight: 600; color: var(--ink); text-align: left; }
 
 /* ---------------------------------------------------------------- reminder offer (#wdone) */
 #wd-remind { display: flex; flex-direction: column; gap: var(--sp-2, 8px); padding: var(--sp-3, 12px); border-radius: var(--r-md, 16px);

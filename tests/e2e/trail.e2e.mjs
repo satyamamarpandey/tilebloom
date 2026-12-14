@@ -4,7 +4,7 @@
 // itself (the pattern of visual-taps.e2e.mjs), so a button hidden under another layer fails the test.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, open, openAt, FRESH, veteranSave, typeLock, setPace } from './harness.mjs';
+import { serve, launch, open, openAt, FRESH, veteranSave, typeLock, setPace, APP_VERSION } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -159,14 +159,16 @@ async function playStage(page, stage, { failFirst = false } = {}) {
 test('new player: Play, three games, Stage 1 complete, Play stage 2 at once; daily bonus once', async () => {
   const page = await open(browser, srv.url, 'Pixel 7', { seed: { ...FRESH, settings: { sound: false, haptics: false } } });
   await T(page, () => { window.__tilebloom.progress.setToday(() => '2026-03-02'); window.__tilebloom.show('home'); });
-  assert.equal((await page.textContent('#bw-l1')).trim(), 'Play');
-  assert.equal((await page.textContent('#bw-l2')).trim(), 'Stage 1 · 3 games');
-  assert.equal((await page.textContent('#wk-stage')).trim(), 'Stage 1');
+  assert.equal((await page.textContent('#bt-label')).trim(), 'Play stage 1');
+  assert.equal((await page.textContent('#sr-title')).trim(), 'Stage 1');
   assert.equal((await page.textContent('#wk-line')).trim(), 'Finish a stage to start a streak');
   // a new player owns the three starters and stage 1 is Spin Hunt, Glow Grid, Letter Lock
   assert.deepEqual(await T(page, () => window.__tilebloom.data.v3.trail.slots.map((x) => x.game)), ['spin', 'glow', 'vine']);
   assert.deepEqual(await T(page, () => window.__tilebloom.data.v3.owned), ['spin', 'glow', 'vine']);
-  assert.match(await page.textContent('#wk-reward'), /Finish this stage to unlock Math Rush/);
+  await T(page, () => window.__tilebloom.show('games'));
+  assert.equal((await page.textContent('#wk-stage')).trim(), 'Stage 1');
+  assert.equal((await page.textContent('#bw-l1')).trim(), 'Play stage 1');
+  assert.match(await page.textContent('#wk-reward'), /Finish this stage to open Math Rush/);
   await tapDrawn(page, '#btn-workout');
   await playStage(page, 1);
   // the reward: Math Rush is unlocked, and the next stage opens with it
@@ -179,7 +181,7 @@ test('new player: Play, three games, Stage 1 complete, Play stage 2 at once; dai
   assert.match(await page.textContent('#wd-title'), /^Stage 1 complete$/);
   const s1 = await T(page, () => ({ wsum: window.__tilebloom.shell.state.wsum, streak: window.__tilebloom.data.streak.count, days: window.__tilebloom.data.streak.days, workouts: window.__tilebloom.data.v3.counters.workouts }));
   assert.deepEqual([s1.wsum.daily, s1.wsum.xp, s1.streak, s1.days['2026-03-02'], s1.workouts], [true, 55, 1, 1, 1]);
-  assert.match(await page.textContent('#wd-xp'), /\+55 XP daily bonus/);
+  assert.match(await page.textContent('#wd-xp'), /\+55 points daily bonus/);
   assert.ok(await page.isVisible('#wd-streak'));
   assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 2: Math Rush');
   assert.match(await page.getAttribute('#wd-continue', 'class'), /\bprimary\b/);
@@ -195,32 +197,32 @@ test('new player: Play, three games, Stage 1 complete, Play stage 2 at once; dai
   assert.match(await page.textContent('#wd-title'), /^Stage 2 complete$/);
   const s2 = await T(page, () => ({ wsum: window.__tilebloom.shell.state.wsum, streak: window.__tilebloom.data.streak.count, workouts: window.__tilebloom.data.v3.counters.workouts }));
   assert.deepEqual([s2.wsum.daily, s2.wsum.xp, s2.wsum.stage, s2.streak, s2.workouts], [false, 15, 2, 1, 1]);
-  assert.match(await page.textContent('#wd-xp'), /\+15 XP stage bonus/);
+  assert.match(await page.textContent('#wd-xp'), /\+15 points stage bonus/);
   assert.equal(await page.isVisible('#wd-streak'), false, 'no streak flame for a later stage');
   // Home: state D, never told to wait
   await tapDrawn(page, '#wd-home');
   await page.waitForSelector('#home:not(.hidden)');
-  assert.equal((await page.textContent('#bw-l1')).trim(), 'Play');
-  assert.equal((await page.textContent('#bw-l2')).trim(), 'Stage 3 · 3 games');
-  assert.equal((await page.textContent('#wk-stage')).trim(), 'Stage 2 ✓');
+  assert.equal((await page.textContent('#bt-label')).trim(), 'Play stage 3');
+  assert.equal((await page.textContent('#sr-title')).trim(), 'Stage 2 done');
   assert.equal((await page.textContent('#wk-line')).trim(), 'Done for today ✓ · 1-day streak. Keep going if you like.');
   assert.doesNotMatch(await page.textContent('#home'), /New workout in|Come back/);
   noErrors(page);
   await page.context().close();
 });
 
-test('daily goal already done: Home still offers a playable Play / Continue button', async () => {
+test('daily goal already done: Today and Games still offer a playable Play / Continue button', async () => {
   const trail = { stage: 4, slots: null, prev: ['spin', 'glow', 'sum'], bonus: false };
   const seed = { ...FRESH, xp: 300, streak: { count: 2, best: 2, last: TODAY, freezes: 0, days: { [TODAY]: 1 } }, v3: { onboarded: true, warm: true, seenVersion: '4.0.0', firstDay: TODAY, sessions: 9, counters: { workouts: 2 }, trail } };
   const page = await open(browser, srv.url, 'Pixel 7', { seed });
-  assert.equal((await page.textContent('#bw-l1')).trim(), 'Play');
-  assert.equal((await page.textContent('#bw-l2')).trim(), 'Stage 4 · 3 games');
+  assert.equal((await page.textContent('#bt-label')).trim(), 'Play stage 4');
   assert.equal((await page.textContent('#wk-line')).trim(), 'Done for today ✓ · 2-day streak. Keep going if you like.');
   // a game of the stage done: Continue, and the tap opens game 2
   await T(page, () => { const T = window.__tilebloom; const t = T.progress.planStage(T.data); t.slots[0].done = true; t.slots[0].stars = 2; T.show('home'); });
-  assert.equal((await page.textContent('#bw-l1')).trim(), 'Continue');
+  assert.equal((await page.textContent('#bt-label')).trim(), 'Continue stage 4');
+  assert.equal((await page.textContent('#sr-sub')).trim(), '1 of 3 done');
+  await T(page, () => window.__tilebloom.show('games'));
   const next = await T(page, () => window.__tilebloom.games.find((g) => g.id === window.__tilebloom.data.v3.trail.slots[1].game).name);
-  assert.equal((await page.textContent('#bw-l2')).trim(), `Next: ${next}`);
+  assert.equal((await page.textContent('#bw-l1')).trim(), `Continue: ${next}`);
   assert.match(await page.getAttribute('#wk-slot-0', 'aria-label'), /, done$/);
   assert.match(await page.getAttribute('#wk-slot-1', 'aria-label'), /, next$/);
   await tapDrawn(page, '#btn-workout');
@@ -244,12 +246,14 @@ test('a 3.1 save that finished today’s workout opens on "Stage 1 ✓ · Play s
   assert.deepEqual(d.streak, seed.streak);
   assert.equal(d.v3.warm, true, 'an existing player gets no warm-up');
   assert.equal(await T(page, () => document.body.className), 'theme-jade');
-  assert.equal((await page.textContent('#wk-stage')).trim(), 'Stage 1 ✓');
-  assert.equal((await page.textContent('#bw-l2')).trim(), 'Stage 2 · 3 games');
-  assert.equal(await page.locator('#workout-card .wk-slot.done').count(), 3);
+  assert.equal((await page.textContent('#bt-label')).trim(), 'Play stage 2');
   assert.equal((await page.textContent('#wk-line')).trim(), 'Done for today ✓ · 1-day streak. Keep going if you like.');
-  // the what's-new card (4.0) shows over it, and the button is still reachable
-  assert.match(await page.textContent('#whatsnew'), /What’s new in 4\.0\.0/);
+  // the what's-new sheet shows once over it; OK closes it and the button is reachable
+  assert.match(await page.textContent('#modal'), new RegExp(`What’s new in ${APP_VERSION.replace(/\./g, '\\.')}`));
+  await tapDrawn(page, '#m-actions .btn');
+  await T(page, () => window.__tilebloom.show('games'));
+  assert.equal((await page.textContent('#wk-stage')).trim(), 'Stage 1 done');
+  assert.equal(await page.locator('#workout-card .wk-slot.done').count(), 3);
   await tapDrawn(page, '#btn-workout');
   await page.waitForSelector('#intro:not(.hidden)');
   assert.match(await page.textContent('#intro-wk'), /Stage 2 · Game 1 of 3/);
@@ -261,22 +265,26 @@ test('a 3.1 save that finished today’s workout opens on "Stage 1 ✓ · Play s
   await page.context().close();
 });
 
-// one filled button on Home; it and the first game cards fit (DESIGN-v4 §3.2)
+// one filled button on each tab; Today's Play fits the first screen (DESIGN-v5 §2.6.1)
 for (const [w, h] of [[320, 568], [360, 800], [390, 844]]) {
-  test(`Home at ${w}×${h}: Play on screen, one primary button, no sideways scroll`, async () => {
+  test(`Today at ${w}×${h}: Play on screen, one primary button per tab, no sideways scroll`, async () => {
     const page = await openAt(browser, srv.url, [w, h], FRESH);
     await page.waitForTimeout(300);
     const s = await page.evaluate(() => {
-      const b = document.querySelector('#btn-workout').getBoundingClientRect();
+      const b = document.querySelector('#btn-today').getBoundingClientRect();
       const tab = document.querySelector('#tabbar').getBoundingClientRect();
-      const home = document.querySelector('#home');
-      return { vw: innerWidth, tabTop: tab.top, play: { top: b.top, bottom: b.bottom, left: b.left, right: b.right }, scroll: home.scrollHeight - home.clientHeight,
+      return { vw: innerWidth, tabTop: tab.top, play: { top: b.top, bottom: b.bottom, left: b.left, right: b.right },
         primaries: [...document.querySelectorAll('#home .btn.primary')].filter((e) => e.getClientRects().length).map((e) => e.id), doc: document.documentElement.scrollWidth > innerWidth + 1 };
     });
     assert.equal(s.doc, false, 'no sideways scroll');
     assert.ok(s.play.top >= 0 && s.play.bottom <= s.tabTop + 0.5 && s.play.left >= 0 && s.play.right <= s.vw, `Play inside the viewport ${JSON.stringify(s.play)}, tab bar at ${s.tabTop}`);
-    assert.deepEqual(s.primaries, ['btn-workout']);
-    for (const id of ['#btn-workout', '.gcard[data-game="spin"]', '#btn-stats']) { const p = await probe(page, id); assert.ok(p.ok, `${id} ${p.why}`); }
+    assert.deepEqual(s.primaries, ['btn-today']);
+    for (const id of ['#btn-today', '#stage-row', '#tab-games', '#btn-stats']) { const p = await probe(page, id); assert.ok(p.ok, `${id} ${p.why}`); }
+    await page.click('#tab-games');
+    const g = await page.evaluate(() => [...document.querySelectorAll('#games .btn.primary')].filter((e) => e.getClientRects().length).map((e) => e.id));
+    assert.deepEqual(g, ['btn-workout']);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+    for (const id of ['#btn-workout', '.gcard[data-game="spin"]']) { const p = await probe(page, id); assert.ok(p.ok, `${id} ${p.why}`); }
     noErrors(page);
     await page.context().close();
   });
@@ -297,16 +305,15 @@ test('4.0: a 3.3 save with Mahjong progress opens cleanly, keeps XP, streak, gam
   for (const id of ['spin', 'glow', 'vine', 'sum', 'ink', 'drift']) assert.ok(d.v3.owned.includes(id), `${id} owned`);
   assert.equal(d.saved, null, 'the Mahjong board in progress is dropped');
   assert.equal(await T(page, () => document.body.className), 'theme-lavender');
-  assert.match(await page.textContent('#whatsnew'), /What’s new in 4\.0\.0/);
-  assert.match(await page.textContent('#whatsnew'), /Mahjong and Zen Hunt have been retired/);
-  // no Mahjong UI anywhere on Home
-  await tapDrawn(page, '#whatsnew-ok');
+  assert.match(await page.textContent('#modal'), new RegExp(`What’s new in ${APP_VERSION.replace(/\./g, '\\.')}`));
+  // no Mahjong UI anywhere on Today
+  await tapDrawn(page, '#m-actions .btn');
   assert.doesNotMatch(await page.textContent('#home'), /Mahjong|Zen Hunt|Daily board/);
   assert.equal(await page.locator('#btn-play, #btn-hunt, #btn-daily, #btn-boards, #tab-journey, #tab-trophies').count(), 0);
   // the earned Mahjong trophy is listed under "Classic"
   await tapDrawn(page, '#btn-stats');
   await page.waitForSelector('#stats:not(.hidden)');
-  await tapDrawn(page, '#me-all-trophies');
+  await tapDrawn(page, '#me-trophies');
   await page.waitForSelector('#trophies:not(.hidden)');
   assert.ok(await page.isVisible('.t-classic'));
   const classic = await page.evaluate(() => { const h = document.querySelector('.t-classic'); const out = []; for (let e = h.nextElementSibling; e; e = e.nextElementSibling) out.push(e.dataset.ach); return out; });

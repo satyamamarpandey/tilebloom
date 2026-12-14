@@ -318,7 +318,7 @@ export function openIntro(id, level, opts = {}) {
   stEl.hidden = state.slot != null; // hidden in a stage run: one meaning of 'stage' per screen
   stEl.innerHTML = state.level > c.total
     ? `<span>Endless · beyond Level ${c.total}</span>`
-    : `<span>Zone ${stage + 1}${sname ? ` · ${esc(sname)}` : ''} · ${inStage} of 10</span>${stageDots(id, state.level, data)}`;
+    : `<span>Level ${state.level} of ${c.total}</span>`;
   const lines = newsLines(g, spec);
   const nw = $('#intro-new');
   nw.hidden = !lines.length;
@@ -466,8 +466,7 @@ function mount() {
   $('#p-timer').classList.remove('warn', 'low', 'flash');
   const ps = $('#pause .pause-sub');
   if (ps) {
-    const stage = Math.floor((state.level - 1) / 10) + 1;
-    ps.textContent = state.mode !== 'level' ? $('#p-title').textContent : `${g.name} · Level ${state.level}${state.level <= (campaigns.CAMPAIGNS[g.id] || 200) ? ` · Zone ${stage}` : ''}`;
+    ps.textContent = state.mode !== 'level' ? $('#p-title').textContent : `${g.name} · Level ${state.level}`;
   }
   env.show('play');
   const api = makeApi(spec);
@@ -714,7 +713,7 @@ function renderResults(r, s, wsum) {
   const from = P.playerLevel(state.xpBefore);
   const to = P.playerLevel(data.xp);
   const lvUp = to.level > from.level ? to.level : 0;
-  $('#r-xp-label').textContent = lvUp ? `+${s.xp} XP · Level up! ${lvUp}` : `+${s.xp} XP · Level ${to.level}`;
+  $('#r-xp-label').textContent = lvUp ? `+${s.xp} points · New rank! ${lvUp}` : `+${s.xp} points · Rank ${to.level}`;
   const chip = $('#r-level');
   chip.hidden = false;
   chip.classList.remove('pop');
@@ -1048,7 +1047,7 @@ function practiceDone(r) {
     helpOf(data).seen[pr.id] = true;
     env.save();
     title.textContent = 'Warm-up done!';
-    sub.innerHTML = `<b>+10 XP</b>`;
+    sub.innerHTML = `<b>+10 points</b>`;
     go2.textContent = 'Start stage 1';
     go2.onclick = () => { box.classList.add('hidden'); startWorkout(); };
     if (!reducedMotion()) env.confetti();
@@ -1125,7 +1124,7 @@ export function showWorkoutDone(wsum) {
   const pre = wsum ? P.playerLevel(state.xpPreBonus || Math.max(0, data.xp - wsum.xp)) : P.playerLevel(data.xp);
   const now = P.playerLevel(data.xp);
   const lvUp = now.level > pre.level ? now.level : 0;
-  $('#wd-xp').textContent = wsum ? `+${wsum.xp} XP ${daily ? 'daily' : 'stage'} bonus${lvUp ? ` · Level up! ${lvUp}` : ''}` : `Level ${now.level}`;
+  $('#wd-xp').textContent = wsum ? `+${wsum.xp} points ${daily ? 'daily' : 'stage'} bonus${lvUp ? ` · New rank! ${lvUp}` : ''}` : `Rank ${now.level}`;
   const xbar = $('#wd-xp-bar');
   if (xbar) setBar(xbar, pre.frac);
   const wchip = $('#wd-level');
@@ -1135,7 +1134,7 @@ export function showWorkoutDone(wsum) {
   dl.textContent = daily ? `Daily goal done · ${count}-day streak` : '';
   const ms = $('#wd-milestone');
   ms.hidden = !(daily && wsum.milestone);
-  if (daily && wsum.milestone) ms.innerHTML = `<span class="ic-wrap">${ICONS.flame}</span>${wsum.milestone}-day streak! <b>+${10 * wsum.milestone} XP</b>`;
+  if (daily && wsum.milestone) ms.innerHTML = `<span class="ic-wrap">${ICONS.flame}</span>${wsum.milestone}-day streak! <b>+${10 * wsum.milestone} points</b>`;
   const rain = $('#wd-rain');
   if (rain) rain.hidden = !(daily && ((data.streak || {}).freezes || 0) > state.freezesBefore);
   const goal = $('#wd-goal');

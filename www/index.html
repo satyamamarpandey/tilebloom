@@ -33,42 +33,68 @@
   <link rel="stylesheet" href="css/v3/howto.css" />
 </head>
 <body class="theme-jade">
-  <!-- PLAY (home, DESIGN-v4 §3.2) -->
+  <!-- TODAY (DESIGN-v5 §2.6.1) -->
   <section id="home" class="screen">
     <div class="hub">
       <header id="hub-head">
-        <div class="h2 hub-title">Thinkbloom</div>
-        <div class="hub-streak" id="hub-streak" aria-label="Streak"><span class="ic-slot" data-icon="flame"></span><b id="hub-streak-n">0</b></div>
-        <button class="bar-btn" id="btn-settings"><span class="ic-slot" data-icon="gear"></span><span>Settings</span></button>
+        <div class="title-block"><h1 class="t-title hub-title">Today</h1><div class="small" id="today-date"></div></div>
+        <button class="bar-btn hub-streak" id="hub-streak"><span class="ic-slot" data-icon="flame"></span><span><b id="hub-streak-n">0</b> <span id="hub-streak-u">days</span></span></button>
       </header>
-
-      <div id="whatsnew" class="card2" hidden></div>
-
-      <div id="workout-card" class="card2 hero">
-        <div class="wk-row">
-          <div class="h1" id="wk-stage">Stage 1</div>
-          <div class="wk-slots"><div class="wk-slot" id="wk-slot-0"></div><div class="wk-slot" id="wk-slot-1"></div><div class="wk-slot" id="wk-slot-2"></div></div>
+      <div class="hub-cols">
+        <div class="hub-col hub-col-a">
+          <div id="goal-row" class="goal-row" hidden></div>
+          <button class="btn primary big" id="btn-today"><span class="ic-slot" data-icon="play"></span><span id="bt-label">Play</span></button>
+          <div class="wk-line" id="wk-line"></div>
         </div>
-        <div class="wk-prog"><div class="wk-bar" id="wk-bar" role="progressbar" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" aria-label="Games done in this stage"><i></i></div><span class="small" id="wk-count">0 of 3</span></div>
-        <button class="btn primary" id="btn-workout"><span class="ic-slot bw-ic" data-icon="play"></span><span class="bw-text"><span class="bw-l1" id="bw-l1">Play</span><span class="bw-l2" id="bw-l2">Stage 1 · 3 games</span></span></button>
-        <div class="small wk-reward" id="wk-reward" hidden></div>
-        <div class="small wk-line" id="wk-line"></div>
+        <div class="hub-col hub-col-b">
+          <button id="btn-word" class="row word-row" hidden><span class="ic-slot wr-ic" data-icon="vine"></span><span class="wr-text"><b>Daily word</b><span class="wr-meta" id="word-meta">New today</span></span><span class="ic-slot wr-end" data-icon="chevronR"></span></button>
+        </div>
       </div>
+      <button class="row stage-row" id="stage-row"><span class="row-ic"><span class="ic-slot" data-icon="path"></span></span><span class="row-text"><span id="sr-title">Stage 1</span><span class="row-sub" id="sr-sub">0 of 3 done</span></span><span class="row-end"><span>Go</span><span class="ic-slot" data-icon="chevronR"></span></span></button>
+    </div>
+  </section>
 
-      <button id="btn-word" class="card2 word-row" hidden><span class="ic-slot wr-ic" data-icon="vine"></span><span class="wr-text"><b>Daily word</b><span class="wr-meta" id="word-meta">New today</span></span><span class="ic-slot wr-end" data-icon="chevronR"></span></button>
+  <!-- GAMES (DESIGN-v5 §2.6.2) -->
+  <section id="games" class="screen hidden">
+    <header class="topbar"><div class="title-block"><h1 class="g-title">Games</h1></div></header>
+    <div class="list games-list">
+      <div id="workout-card" class="card2 hero">
+        <div class="h2" id="wk-stage">Stage 1</div>
+        <ol class="wk-slots"><li class="wk-slot" id="wk-slot-0"></li><li class="wk-slot" id="wk-slot-1"></li><li class="wk-slot" id="wk-slot-2"></li></ol>
+        <div class="wk-prog"><div class="wk-bar" id="wk-bar" role="progressbar" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" aria-label="Games done in this stage"><i></i></div><span class="small" id="wk-count">0 of 3</span></div>
+        <button class="btn primary big" id="btn-workout"><span class="ic-slot" data-icon="play"></span><span id="bw-l1">Play stage 1</span></button>
+        <div class="small wk-reward" id="wk-reward" hidden></div>
+      </div>
+      <h2 class="sec-title">All games</h2>
+      <div id="game-grid" class="game-grid"></div>
+    </div>
+  </section>
 
-      <div class="games-block">
-        <div class="sec-title">Games</div>
-        <div id="game-grid" class="game-grid"></div>
+  <!-- ME (DESIGN-v5 §2.6.3) -->
+  <section id="stats" class="screen hidden">
+    <header class="topbar"><div class="title-block"><h1 class="g-title">Me</h1></div></header>
+    <div class="list">
+      <div id="stats-v2"></div>
+      <div class="me-rows">
+        <button class="row" id="me-calendar"><span class="row-ic"><span class="ic-slot" data-icon="calendar"></span></span><span class="row-text"><span>Calendar</span><span class="row-sub" id="me-cal-sub"></span></span><span class="row-end"><span class="ic-slot" data-icon="chevronR"></span></span></button>
+        <button class="row" id="me-trophies"><span class="row-ic"><span class="ic-slot" data-icon="medal"></span></span><span class="row-text"><span>Trophies</span><span class="row-sub" id="me-trophy-count"></span></span><span class="row-end"><span class="me-dot" id="me-trophy-dot" hidden></span><span class="ic-slot" data-icon="chevronR"></span></span></button>
+        <button class="row" id="me-skills"><span class="row-ic"><span class="ic-slot" data-icon="bolt"></span></span><span class="row-text"><span>My skills</span><span class="row-sub" id="me-fs-sub"></span></span><span class="row-end"><span class="ic-slot" data-icon="chevronR"></span></span></button>
+        <button class="row" id="me-records"><span class="row-ic"><span class="ic-slot" data-icon="star"></span></span><span class="row-text"><span>Records</span><span class="row-sub">Best streak and best scores</span></span><span class="row-end"><span class="ic-slot" data-icon="chevronR"></span></span></button>
+        <button class="row to-settings" id="me-settings"><span class="row-ic"><span class="ic-slot" data-icon="gear"></span></span><span class="row-text"><span>Settings</span><span class="row-sub">Text size, sound, theme</span></span><span class="row-end"><span class="ic-slot" data-icon="chevronR"></span></span></button>
       </div>
     </div>
   </section>
 
-  <!-- ME (stats, DESIGN-v4 §3.4) -->
-  <section id="stats" class="screen hidden">
-    <header class="topbar"><div class="title-block"><div class="g-title">Me</div></div><button class="bar-btn to-settings"><span class="ic-slot" data-icon="gear"></span><span>Settings</span></button></header>
-    <div class="list"><div id="stats-v2"></div><div id="me-trophies" class="card2"></div><div id="records" class="card2" hidden></div><div id="stats-list"></div></div>
-    <div class="small st-caption" id="st-caption" hidden>Reflects your play in Thinkbloom only.</div>
+  <!-- MY SKILLS (DESIGN-v5 §2.6.3) -->
+  <section id="skills" class="screen hidden">
+    <header class="topbar"><button class="bar-btn to-stats" id="skills-back"><span class="ic-slot" data-icon="back"></span><span>Back</span></button><div class="title-block"><div class="g-title">My skills</div></div><span class="bar-btn spacer" aria-hidden="true">Back</span></header>
+    <div class="list"><div class="card2" id="skills-card"></div><p class="small st-cap">Reflects your play in Thinkbloom only.</p></div>
+  </section>
+
+  <!-- RECORDS (DESIGN-v5 §2.6.3) -->
+  <section id="records-screen" class="screen hidden">
+    <header class="topbar"><button class="bar-btn to-stats" id="records-back"><span class="ic-slot" data-icon="back"></span><span>Back</span></button><div class="title-block"><div class="g-title">Records</div></div><span class="bar-btn spacer" aria-hidden="true">Back</span></header>
+    <div class="list"><div id="records" class="card2"></div></div>
   </section>
 
   <!-- TROPHIES (v3) -->
@@ -79,7 +105,7 @@
 
   <!-- SETTINGS (DESIGN-v5 §2.6.7) -->
   <section id="settings" class="screen hidden">
-    <header class="topbar"><button class="bar-btn" data-home id="settings-back"><span class="ic-slot" data-icon="back"></span><span>Back</span></button><div class="title-block"><div class="g-title">Settings</div></div><span class="bar-btn spacer" aria-hidden="true">Back</span></header>
+    <header class="topbar"><button class="bar-btn to-stats" id="settings-back"><span class="ic-slot" data-icon="back"></span><span>Back</span></button><div class="title-block"><div class="g-title">Settings</div></div><span class="bar-btn spacer" aria-hidden="true">Back</span></header>
     <div class="list">
       <div class="set-group" id="set-play"><div class="sec-title">Play</div><div class="set-card">
         <label class="setting"><span class="ic-slot s-ic" data-icon="volume"></span><span class="s-label">Sound</span><input type="checkbox" data-set="sound" /><span class="sw-state" aria-hidden="true"></span></label>
@@ -222,9 +248,10 @@
     <div class="list" id="gmap-list"></div>
   </section>
 
-  <!-- TAB BAR (DESIGN-v4 §3.1): Play and Me -->
+  <!-- TAB BAR (DESIGN-v5 §2.6): Today, Games, Me -->
   <nav id="tabbar" class="no-gap" aria-label="Main">
-    <button class="tab" id="tab-home" data-tab="home" aria-current="page"><span class="ic-slot" data-icon="play"></span><span class="tab-label">Play</span></button>
+    <button class="tab" id="tab-home" data-tab="home" aria-current="page"><span class="ic-slot" data-icon="sun"></span><span class="tab-label">Today</span></button>
+    <button class="tab" id="tab-games" data-tab="games"><span class="ic-slot" data-icon="grid"></span><span class="tab-label">Games</span></button>
     <button class="tab" id="btn-stats" data-tab="stats"><span class="ic-slot" data-icon="medal"></span><span class="tab-label">Me</span><span class="tab-dot" hidden></span></button>
   </nav>
 

@@ -102,22 +102,20 @@ export const WHATS_NEW = {
 export const whatsNewLines = () => (WHATS_NEW[APP_VERSION] || []).slice(0, 5);
 const isFreshSave = (data) => !((data.v3.sessions || 0) > 0 || (+data.xp || 0) > 0);
 
+// After an update, a sheet (#modal) lists the new things once, with one button OK (§2.6.1).
 function renderWhatsNew() {
-  const box = $('#whatsnew');
-  if (!box) return;
   const v3 = env.data.v3;
   if (v3.seenVersion !== APP_VERSION && isFreshSave(env.data)) { v3.seenVersion = APP_VERSION; env.save(); } // e.g. after a reset
-  if (v3.seenVersion === APP_VERSION) { box.hidden = true; box.innerHTML = ''; return; }
-  box.innerHTML = `<div class="wn-head"><span class="wn-ic">${icon('sparkle') || icon('star')}</span><div class="h2">What’s new in ${APP_VERSION}</div></div>
-    <ul class="wn-list">${whatsNewLines().map((l) => `<li>${l}</li>`).join('')}</ul>
-    <button class="btn tonal" id="whatsnew-ok">Got it</button>`;
-  box.hidden = false;
-  $('#whatsnew-ok').onclick = () => {
-    v3.seenVersion = APP_VERSION;
-    env.save();
-    box.hidden = true;
-    box.innerHTML = '';
-  };
+  if (v3.seenVersion === APP_VERSION || !env.modal || opened()) return;
+  if (env.current && env.current() !== 'home') return;
+  if (!$('#modal').classList.contains('hidden')) return;
+  v3.seenVersion = APP_VERSION;
+  env.save();
+  env.modal({
+    title: `What’s new in ${APP_VERSION}`,
+    body: `<ul class="wn-list">${whatsNewLines().map((l) => `<li>${l}</li>`).join('')}</ul>`,
+    actions: [['OK', null, true]],
+  });
 }
 
 // Called at start-up after the hub is shown; shows #onboard when shouldShow(data).

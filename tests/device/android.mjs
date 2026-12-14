@@ -242,21 +242,24 @@ async function debugSuite() {
   await page.tap('#ob-skip');
   await page.waitFor(() => document.querySelector('#onboard').classList.contains('hidden'), 'welcome sheet closed');
   step('welcome sheet shows on a fresh install and Skip closes it');
-  // Home: the Play button, the game grid and the two tabs
-  assert.equal((await page.text('#bw-l1')).trim(), 'Play');
-  assert.equal(await page.eval(() => document.querySelectorAll('#game-grid .gcard').length), 10);
-  assert.equal(await page.eval(() => document.querySelectorAll('#tabbar .tab').length), 2);
+  // Today: the Play button and the three tabs; Games: ten game rows
+  assert.equal((await page.text('#bt-label')).trim(), 'Play stage 1');
+  assert.equal(await page.eval(() => document.querySelectorAll('#tabbar .tab').length), 3);
   shot('02-home');
-  step('Home shows Play, ten game cards and two tabs');
+  await page.tap('#tab-games');
+  await page.waitFor(() => !!document.querySelector('#games:not(.hidden)'), 'Games screen');
+  assert.equal(await page.eval(() => document.querySelectorAll('#game-grid .gcard').length), 10);
+  shot('02b-games');
+  step('Today shows Play stage 1 and three tabs; Games lists ten games');
   await page.tap('#btn-stats');
   await page.waitFor(() => !!document.querySelector('#stats:not(.hidden)'), 'Me screen');
   shot('03-me');
   await page.tap('#tab-home');
-  await page.waitFor(() => !!document.querySelector('#home:not(.hidden)'), 'Home again');
-  step('the Me tab opens and Play returns Home');
+  await page.waitFor(() => !!document.querySelector('#home:not(.hidden)'), 'Today again');
+  step('the Me tab opens and Today returns');
 
   // Stage 1, game 1: Spin Hunt. Its first play opens the how-to sheet over the intro.
-  await page.tap('#btn-workout');
+  await page.tap('#btn-today');
   await page.waitFor(() => !!document.querySelector('#intro:not(.hidden)'), 'intro');
   assert.equal(await page.eval(() => window.__tilebloom.shell.state.gameId), 'spin');
   await page.waitFor(() => !document.querySelector('#howto').classList.contains('hidden'), 'how-to sheet');
@@ -288,8 +291,8 @@ async function debugSuite() {
   shot('07-after-back');
   assert.ok(!page.closed && /thinkbloom/.test(resumed || ''), 'app stays open when back is pressed after a game');
   await page.waitFor(() => !!document.querySelector('#home:not(.hidden)'), 'home after back');
-  assert.equal((await page.text('#bw-l1')).trim(), 'Continue');
-  step('Android back button returns Home, the stage continues');
+  assert.equal((await page.text('#bt-label')).trim(), 'Continue stage 1');
+  step('Android back button returns to Today, the stage continues');
 
   page.close();
   stopApp();
@@ -297,12 +300,12 @@ async function debugSuite() {
   page = await attachWebView();
   const saved = await page.eval(() => ({ level: window.__tilebloom.data.games.spin.level, done: window.__tilebloom.data.v3.trail.slots.filter((s) => s.done).length }));
   assert.deepEqual(saved, { level: 2, done: 1 });
-  assert.equal((await page.text('#bw-l1')).trim(), 'Continue');
+  assert.equal((await page.text('#bt-label')).trim(), 'Continue stage 1');
   shot('08-restarted');
   step('progress survives an app restart');
 
   // the next game of the stage opens from Continue
-  await page.tap('#btn-workout');
+  await page.tap('#btn-today');
   await page.waitFor(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)')?.id), 'game 2');
   assert.equal(await page.eval(() => window.__tilebloom.shell.state.gameId), 'glow');
   step('Continue opens game 2 of the stage (Glow Grid)');
@@ -339,10 +342,16 @@ async function releaseSuite() {
   shot('10-release-welcome');
   adb(`shell input tap ${sk.x} ${sk.y}`);
   step('release build shows the welcome sheet; Skip closes it');
-  const play = await waitFor(/^Play\. Stage 1/, 20000);
-  await waitFor(/^Spin Hunt, Level 1/);
+  await waitFor(/^Play stage 1$/, 20000);
   shot('11-release-home');
-  step('release build shows Home with the Play button and the game grid');
+  const games = await waitFor(/^Games$/);
+  adb(`shell input tap ${games.x} ${games.y}`);
+  await waitFor(/^Spin Hunt, Level 1 of 200/);
+  shot('11b-release-games');
+  const today = await waitFor(/^Today$/);
+  adb(`shell input tap ${today.x} ${today.y}`);
+  const play = await waitFor(/^Play stage 1$/);
+  step('release build shows Today with the Play button, and the Games list');
   adb(`shell input tap ${play.x} ${play.y}`);
   // the first play opens the how-to sheet over the intro
   const close = await waitFor(/^Close$/);
@@ -359,7 +368,7 @@ async function releaseSuite() {
   const quit = await waitFor(/^Quit$/);
   step('release build starts Spin Hunt level 1 (how-to sheet first)');
   adb(`shell input tap ${quit.x} ${quit.y}`);
-  await waitFor(/^Play\. Stage 1/);
+  await waitFor(/^Play stage 1$/);
   shot('14-release-back');
   step('back pauses the game; Quit returns Home');
   assert.ok(adb(`shell pidof ${PKG}`).trim(), 'app still running');

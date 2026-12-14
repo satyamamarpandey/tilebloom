@@ -1,7 +1,7 @@
 // End-to-end tests for the brain games, Home, stages, streak and the Me screen (DESIGN-v4 §8.3).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, open, openAt, DEVICES, FRESH, playLock, unlockAll, levelsFromPause } from './harness.mjs';
+import { serve, launch, open, openAt, DEVICES, FRESH, playLock, unlockAll, levelsFromPause, veteranSave } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -90,33 +90,39 @@ const PLAY = { spin: playSpin, glow: playGlow, sum: playTrials, ink: playTrials,
   vine: playVine, drift: playTrials, stones: playStones, twin: playTrials };
 
 for (const [w, h] of [[320, 568], [360, 800]]) {
-  test(`Home at ${w}×${h}: Play and the first row of game cards in the first viewport`, async () => {
+  test(`Today at ${w}×${h}: one Play button in the first viewport; Games lists every game in one column`, async () => {
     const page = await openAt(browser, srv.url, [w, h], FRESH);
-    const b = await page.locator('#btn-workout').boundingBox();
-    assert.ok(b.y + b.height <= h, `Play bottom ${b.y + b.height}`);
+    const tab = await page.locator('#tabbar').boundingBox();
+    const b = await page.locator('#btn-today').boundingBox();
+    assert.ok(b.y + b.height <= tab.y, `Play bottom ${b.y + b.height}`);
     assert.ok(b.height >= 63.5, `Play height ${b.height}`);
-    assert.equal((await page.textContent('#bw-l1')).trim(), 'Play');
-    const cards = await page.locator('#game-grid .gcard').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; }));
+    assert.equal((await page.textContent('#bt-label')).trim(), 'Play stage 1');
+    for (const id of ['#hub-streak', '#tab-home', '#tab-games', '#btn-stats']) assert.ok(await page.isVisible(id), id);
+    assert.equal(await page.locator('#tabbar .tab').count(), 3);
+    await page.click('#tab-games');
+    await page.waitForSelector('#games:not(.hidden)');
+    const cards = await page.locator('#game-grid .gcard').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { left: r.left, height: r.height }; }));
     assert.equal(cards.length, 10);
-    const row1 = cards.filter((c) => Math.abs(c.top - cards[0].top) < 2);
-    assert.ok(row1.length >= 2 && row1.every((c) => c.bottom <= h - 56 + 1), `first row above the tab bar: ${JSON.stringify(row1)}`);
-    for (const id of ['#hub-streak', '#btn-settings', '#tab-home', '#btn-stats']) assert.ok(await page.isVisible(id), id);
-    assert.equal(await page.locator('#tabbar .tab').count(), 2);
+    assert.ok(cards.every((c) => Math.abs(c.left - cards[0].left) < 1), 'one column');
+    assert.ok(cards.every((c) => c.height >= 79.5), 'rows 80 high');
     noErrors(page);
     await page.context().close();
   });
 }
 
-test('Home: owned games first, locked cards show "Stage N" and explain themselves on tap', async () => {
+test('Games: owned games first, locked rows say when they open and explain themselves on tap', async () => {
   const page = await open(browser, srv.url);
+  await page.click('#tab-games');
   const ids = await page.locator('#game-grid .gcard').evaluateAll((els) => els.map((e) => e.dataset.game));
   assert.deepEqual(ids.slice(0, 3), ['spin', 'glow', 'vine']);
   assert.equal(await page.locator('#game-grid .gcard.locked').count(), 7);
-  assert.match(await page.textContent('.gcard[data-game="sum"]'), /Stage 1/);
-  assert.match(await page.textContent('.gcard[data-game="nextup"]'), /Stage 12/);
+  assert.match(await page.textContent('.gcard[data-game="spin"]'), /Level 1 of 200/);
+  assert.match(await page.textContent('.gcard[data-game="sum"]'), /Opens after stage 1/);
+  assert.match(await page.textContent('.gcard[data-game="nextup"]'), /Opens after stage 12/);
   await page.click('.gcard[data-game="ink"]');
-  await page.waitForFunction(() => /Finish stage 2 to unlock Ink Clash/.test(document.body.innerText));
-  assert.ok(await page.isVisible('#home'), 'stays on Home');
+  await page.waitForFunction(() => /Finish stage 2 to open Ink Clash/.test(document.body.innerText));
+  assert.ok(await page.isVisible('#games'), 'stays on Games');
+  await page.waitForFunction(() => { const r = document.querySelector('#workout-card').getBoundingClientRect(); return r.top >= -1 && r.top < innerHeight; });
   // an owned card opens its game
   await page.click('.gcard[data-game="glow"]');
   await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id));
@@ -124,8 +130,9 @@ test('Home: owned games first, locked cards show "Stage N" and explain themselve
   await page.context().close();
 });
 
-test('Spin Hunt: start from its Home card, a slip costs 2 s, pass unlocks level 2', async () => {
+test('Spin Hunt: start from its Games row, a slip costs 2 s, pass unlocks level 2', async () => {
   const page = await open(browser, srv.url);
+  await page.click('#tab-games');
   await page.click('.gcard[data-game="spin"]');
   await page.waitForSelector('#intro:not(.hidden)');
   await page.evaluate(() => window.__tilebloom.howto.close(true));
@@ -251,8 +258,8 @@ test('Stages: Play, three games, Play stage 2, the streak counts once a day', as
   const page = await open(browser, srv.url);
   await page.evaluate(() => window.__tilebloom.progress.setToday(() => '2026-03-02'));
   await page.evaluate(() => window.__tilebloom.show('home'));
-  assert.equal((await page.textContent('#bw-l1')).trim(), 'Play');
-  await page.click('#btn-workout');
+  assert.equal((await page.textContent('#bt-label')).trim(), 'Play stage 1');
+  await page.click('#btn-today');
   await playStage(page, 1);
   await page.waitForTimeout(500);
   assert.match(await page.textContent('#wd-title'), /Stage 1 complete/);
@@ -268,14 +275,14 @@ test('Stages: Play, three games, Play stage 2, the streak counts once a day', as
   assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.counters.workouts), 1);
   await page.click('#wd-home');
   await page.waitForSelector('#home:not(.hidden)');
-  assert.ok(await page.isVisible('#btn-workout'));
-  assert.equal((await page.textContent('#bw-l2')).trim(), 'Stage 3 · 3 games');
+  assert.ok(await page.isVisible('#btn-today'));
+  assert.equal((await page.textContent('#bt-label')).trim(), 'Play stage 3');
   assert.match(await page.textContent('#wk-line'), /Done for today/);
   // next day: the first stage makes the streak 2
   await page.evaluate(() => { window.__tilebloom.progress.setToday(() => '2026-03-03'); window.__tilebloom.show('home'); });
   assert.equal(await page.textContent('#hub-streak-n'), '1');
   assert.match(await page.textContent('#wk-line'), /keep your 1-day streak/);
-  await page.click('#btn-workout');
+  await page.click('#btn-today');
   await playStage(page, 3);
   assert.equal(await page.evaluate(() => window.__tilebloom.data.streak.count), 2);
   noErrors(page);
@@ -285,11 +292,12 @@ test('Stages: Play, three games, Play stage 2, the streak counts once a day', as
 test('games unlock by finished stages, not by player level (stage 1 → Math Rush, stage 2 → Ink Clash)', async () => {
   const page = await open(browser, srv.url);
   const locked = (id) => page.getAttribute(`.gcard[data-game="${id}"]`, 'class').then((c) => /\blocked\b/.test(c));
+  await page.click('#tab-games');
   for (const id of ['spin', 'glow', 'vine']) assert.equal(await locked(id), false, id);
   assert.equal(await locked('sum'), true);
-  await page.evaluate(() => { window.__tilebloom.data.xp = 50000; window.__tilebloom.show('home'); });
+  await page.evaluate(() => { window.__tilebloom.data.xp = 50000; window.__tilebloom.show('games'); });
   assert.equal(await locked('sum'), true, 'XP alone does not unlock a game');
-  const finish = (n) => page.evaluate((n) => { const T = window.__tilebloom; T.data.v3.trail = { stage: n + 1, slots: null, prev: [], bonus: false }; T.progress.grantUnlocks(T.data); T.show('home'); }, n);
+  const finish = (n) => page.evaluate((n) => { const T = window.__tilebloom; T.data.v3.trail = { stage: n + 1, slots: null, prev: [], bonus: false }; T.progress.grantUnlocks(T.data); T.show('games'); }, n);
   await finish(1);
   assert.equal(await locked('sum'), false, 'one stage finished: Math Rush');
   assert.equal(await locked('ink'), true);
@@ -339,22 +347,48 @@ test('back pauses play and freezes the clock; back again resumes', async () => {
   await page.context().close();
 });
 
-test('Me shows the level ring, streak calendar, skills, trophies and records', async () => {
-  const page = await open(browser, srv.url);
+test('Me: the rank card and five rows; each row opens its screen and Back returns', async () => {
+  const page = await openAt(browser, srv.url, [390, 844], veteranSave());
   await page.click('#btn-stats');
   await page.waitForSelector('#stats:not(.hidden)');
-  assert.ok(await page.isVisible('.st-ring'));
+  assert.match(await page.textContent('#st-rank'), /^Rank 13 · Bud$/);
+  assert.match(await page.textContent('#stats-v2'), /points to rank 14/);
+  assert.deepEqual(await page.$$eval('.me-rows .row', (els) => els.map((e) => e.querySelector('.row-text > span').textContent)), ['Calendar', 'Trophies', 'My skills', 'Records', 'Settings']);
+  assert.match(await page.textContent('#me-cal-sub'), /23 days in a row/);
+  assert.match(await page.textContent('#me-fs-sub'), /^Focus Score \d/);
+  assert.equal(await page.locator('#quests').count(), 0, 'no quests');
+  // the calendar
+  await page.click('#me-calendar');
+  await page.waitForSelector('#modal:not(.hidden)');
+  assert.equal(await page.locator('#modal #streak-cal .day').count(), 35);
+  await page.click('#m-actions .btn');
+  // sub-screens and Back
+  for (const [row, screen, check] of [['#me-skills', 'skills', '.skill-row'], ['#me-records', 'records-screen', '.rec'], ['#me-trophies', 'trophies', '#trophy-grid .trophy']]) {
+    await page.click(row);
+    await page.waitForSelector(`#${screen}:not(.hidden)`);
+    assert.ok(await page.locator(check).count() > 0, check);
+    assert.equal(await page.isVisible('#tabbar'), false, 'sub-screens have no tab bar');
+    await page.click(`#${screen} .topbar .bar-btn:not(.spacer)`);
+    await page.waitForSelector('#stats:not(.hidden)');
+  }
   assert.equal(await page.locator('.skill-row').count(), 6);
-  assert.equal(await page.locator('#streak-cal .day').count(), 35);
-  assert.ok(await page.isVisible('#me-trophies'));
-  assert.ok(await page.isVisible('#stats-list'));
-  assert.equal(await page.locator('#quests').count(), 0, 'no quests in 4.0');
-  assert.match(await page.textContent('#stats'), /Streak/);
-  await page.click('#me-all-trophies');
-  await page.waitForSelector('#trophies:not(.hidden)');
-  assert.ok(await page.locator('#trophy-grid .trophy').count() > 20);
-  await page.click('#trophies-back');
+  // Android back from a sub-screen returns to Me
+  await page.click('#me-records');
+  await page.keyboard.press('Escape');
   await page.waitForSelector('#stats:not(.hidden)');
+  await page.click('#me-settings');
+  await page.waitForSelector('#settings:not(.hidden)');
+  await page.click('#settings-back');
+  await page.waitForSelector('#stats:not(.hidden)');
+  noErrors(page);
+  await page.context().close();
+});
+
+test('Me for a new player: Rank 1 · Seedling and one line', async () => {
+  const page = await open(browser, srv.url);
+  await page.click('#btn-stats');
+  assert.match(await page.textContent('#st-rank'), /^Rank 1 · Seedling$/);
+  assert.match(await page.textContent('#stats-v2'), /Play your first game to start growing\./);
   noErrors(page);
   await page.context().close();
 });

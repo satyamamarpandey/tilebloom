@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import pw from 'playwright';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../www');
+// the app version (a save that has seen it gets no What's-new sheet)
+export const APP_VERSION = fs.readFileSync(path.join(root, 'js/native.js'), 'utf8').match(/APP_VERSION = '([^']+)'/)[1];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 
 export function serve() {
@@ -44,6 +46,9 @@ const watchErrors = (page) => {
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
 };
 const seedScript = (s) => { if (!localStorage.getItem('tilebloom.v1')) localStorage.setItem('tilebloom.v1', JSON.stringify(s)); };
+// A seed with a v3 block and no seenVersion has seen this version (no What's-new sheet over the test);
+// a seed that names an older seenVersion, or has no v3 block (an update from v2), still gets it.
+const seenNow = (s) => (s && s.v3 && !('seenVersion' in s.v3) ? { ...s, v3: { ...s.v3, seenVersion: APP_VERSION } } : s);
 
 // Open the app, failing the test on any page error.
 //   default: the seed FRESH (no welcome sheet, warm-up done, no what's-new card)
@@ -54,7 +59,7 @@ export async function open(browser, url, device = 'Pixel 7', { tutorialDone = tr
   const page = await ctx.newPage();
   watchErrors(page);
   const s = fresh ? null : seed || (tutorialDone ? FRESH : null);
-  if (s) await page.addInitScript(seedScript, s);
+  if (s) await page.addInitScript(seedScript, seenNow(s));
   await page.goto(url);
   await page.waitForSelector('#home:not(.hidden)');
   return page;
@@ -67,7 +72,7 @@ export async function openAt(browser, url, [width, height], seed = FRESH, { text
   watchErrors(page);
   let s = seed;
   if (textSize || highContrast) s = { ...(seed || {}), settings: { ...((seed && seed.settings) || {}), ...(textSize ? { textSize } : {}), ...(highContrast ? { highContrast: true } : {}) } };
-  if (s) await page.addInitScript(seedScript, s);
+  if (s) await page.addInitScript(seedScript, seenNow(s));
   await page.goto(url);
   await page.waitForSelector('#home:not(.hidden)');
   return page;
@@ -76,7 +81,7 @@ export async function openAt(browser, url, [width, height], seed = FRESH, { text
 // ---------------------------------------------------------------- sample saves
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 // a new player past the welcome sheet and warm-up (Play starts stage 1)
-export const FRESH = { tutorialDone: true, v3: { warm: true, coached: true } };
+export const FRESH = { tutorialDone: true, v3: { warm: true, coached: true, seenVersion: APP_VERSION } };
 // A player a few weeks in: player level 13, 23-day streak, games at levels 15–41, Mahjong 37
 // (the audit's "veteran" save; tools/store-assets.mjs uses it too). v3: false = an update from v2.
 export function veteranSave({ v3 = true } = {}) {
@@ -98,7 +103,7 @@ export function veteranSave({ v3 = true } = {}) {
     stats: { played: 40, won: 36, matches: 2000, streak: 3, lastDaily: null },
     streak: { count: 23, best: 23, last: dayKey(last), freezes: 1, days }, hunt: { level: 12, best: { 1: 140 } },
   };
-  if (v3) save.v3 = { onboarded: true, seenVersion: '3.2.0', firstDay: dayKey(new Date(today.getTime() - 30 * 864e5)) };
+  if (v3) save.v3 = { onboarded: true, seenVersion: APP_VERSION, firstDay: dayKey(new Date(today.getTime() - 30 * 864e5)) };
   return save;
 }
 
@@ -120,6 +125,19 @@ export async function openIntro(page, id, level) {
   await unlockAll(page);
   await page.evaluate(([id, level]) => { const T = window.__tilebloom; T.startGame(id, level || T.data.games[id].level); T.howto.close(true); }, [id, level]);
   await page.waitForSelector('#intro:not(.hidden)');
+}
+// Settings is a row on Me (DESIGN-v5 §2.6.3).
+// An older save sees the one-time What's new sheet on Today; close it so a test can carry on.
+export async function closeWhatsNew(page) {
+  if (!(await page.isVisible('#modal'))) return;
+  if (!/What’s new/.test(await page.textContent('#m-title'))) return;
+  await page.click('#m-actions .btn');
+  await page.waitForSelector('#modal', { state: 'hidden' });
+}
+export async function openSettings(page) {
+  await page.click('#btn-stats');
+  await page.click('#me-settings');
+  await page.waitForSelector('#settings:not(.hidden)');
 }
 // The level map opens from the pause sheet (All levels); back from the map returns to the intro.
 export async function levelsFromPause(page) {
@@ -164,11 +182,16 @@ export const skipSequence = (page) => page.evaluate(() => {
 const T = (fn, arg) => (page) => page.evaluate(fn, arg);
 const scrollEnd = (sel) => (page) => page.evaluate((sel) => { for (const el of document.querySelectorAll(sel)) el.scrollTop = el.scrollHeight; }, sel);
 export const STATES = {
-  home: { primary: '#btn-workout', run: T(() => window.__tilebloom.show('home')) },
+  home: { primary: '#btn-today', run: T(() => window.__tilebloom.show('home')) },
+  games: { primary: '#btn-workout', run: (p) => p.click('#tab-games') },
+  'games-bottom': { run: async (p) => { await p.click('#tab-games'); await p.waitForTimeout(250); await scrollEnd('#games, #games .list')(p); } },
+  skills: { run: async (p) => { await p.click('#btn-stats'); await p.click('#me-skills'); await p.waitForSelector('#skills:not(.hidden)'); } },
+  records: { run: async (p) => { await p.click('#btn-stats'); await p.click('#me-records'); await p.waitForSelector('#records-screen:not(.hidden)'); } },
+  calendar: { run: async (p) => { await p.click('#btn-stats'); await p.click('#me-calendar'); await p.waitForSelector('#modal:not(.hidden)'); } },
   'home-bottom': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('home')); await p.waitForTimeout(250); await scrollEnd('#home, #home .hub')(p); } },
   stats: { run: (p) => p.click('#btn-stats') },
   'stats-bottom': { run: async (p) => { await p.click('#btn-stats'); await p.waitForTimeout(250); await scrollEnd('#stats, #stats .list')(p); } },
-  trophies: { run: async (p) => { await p.click('#btn-stats'); await p.waitForTimeout(250); await p.click('#me-all-trophies'); await p.waitForSelector('#trophies:not(.hidden)'); } },
+  trophies: { run: async (p) => { await p.click('#btn-stats'); await p.waitForTimeout(250); await p.click('#me-trophies'); await p.waitForSelector('#trophies:not(.hidden)'); } },
   'trophy-sheet': { run: async (p) => { await STATES.trophies.run(p); await p.waitForTimeout(250); await p.locator('.trophy').first().click(); await p.waitForSelector('#modal:not(.hidden)'); } },
   settings: { run: T(() => window.__tilebloom.show('settings')) },
   'settings-bottom': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.waitForTimeout(250); await scrollEnd('#settings, #settings .list')(p); } },
@@ -317,7 +340,7 @@ export function fontAudit() {
 // QWERTY keys excepted: the player's own choice, with a 56 px preview) and its centre gap to the
 // nearest neighbour leaves ≥ 12 px between their boxes along at least one axis.
 export function targetAudit({ gap = 12, min = 47.5 } = {}) {
-  const overlay = document.querySelector('#onboard:not(.hidden), #howto:not(.hidden)');
+  const overlay = document.querySelector('#onboard:not(.hidden), #howto:not(.hidden), #modal:not(.hidden)'); // an open sheet covers the screen
   const roots = overlay ? [overlay] : [document.querySelector('.screen:not(.hidden)'), document.querySelector('#tabbar:not(.hidden)'), document.querySelector('#modal:not(.hidden)')].filter(Boolean);
   const els = [];
   for (const root of roots) for (const el of root.querySelectorAll('button, a[href], input, select, textarea, [role="button"]')) {

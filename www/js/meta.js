@@ -183,7 +183,7 @@ function stageOutcome(data, ev) {
   const stars = obj(obj(obj(data.games)[id]).stars);
   let earned = 0, perfect = true;
   for (let i = n - STAGE + 1; i <= n; i++) { const s = +stars[i] || 0; earned += s; if (s < 3) perfect = false; }
-  const name = STAGE_NAMES[k] || `Zone ${k + 1}`;
+  const name = STAGE_NAMES[k] || `Levels ${n - STAGE + 1} to ${n}`;
   return {
     game: id, stage: k, number: k + 1, name, first: n - STAGE + 1, last: n, earned, max: 30, perfect,
     stages: CAMPAIGNS[id] / STAGE, endless: n > CAMPAIGNS[id], campaignComplete: n === CAMPAIGNS[id],
@@ -285,7 +285,7 @@ export function weekGoalText(data, day = P.today(), long = false) {
 export function badgeChips(o = outcome) {
   const chips = [];
   for (const b of o.badges) chips.push(`<span class="r-chip r-chip-badge" data-ach="${b.id}">${medal(b.id, true, 22)}<span>Badge · ${esc(b.name)}</span></span>`);
-  if (o.week) chips.push(`<span class="r-chip r-chip-quest">${svg(QI.calendar)}<span>Weekly goal · +${o.week.xp} XP</span></span>`);
+  if (o.week) chips.push(`<span class="r-chip r-chip-quest">${svg(QI.calendar)}<span>Weekly goal · +${o.week.xp} points</span></span>`);
   return chips.join('');
 }
 // ---------------------------------------------------------------- toasts (#toasts, pointer-events: none)
@@ -324,9 +324,9 @@ function announce(out, { silentBadges = false } = {}) {
   const sfx = (env && env.sfx) || {};
   const buzz = (env && env.buzz) || (() => {});
   for (const g of out.grants || []) {
-    const lvl = g.levelUp ? ` · Level up! ${g.levelUp}` : '';
+    const lvl = g.levelUp ? ` · New rank! ${g.levelUp}` : '';
     if (g.source === 'week') {
-      toast(`Weekly goal reached · +${Q.TUNING.weekXp} XP${lvl}`, 'quest', svg(QI.calendar));
+      toast(`Weekly goal reached · +${Q.TUNING.weekXp} points${lvl}`, 'quest', svg(QI.calendar));
       if (sfx.quest) sfx.quest();
     }
     for (const u of g.unlocked || []) toast(`Unlocked: ${u.label}`, 'quest', svg(QI.sparkle));

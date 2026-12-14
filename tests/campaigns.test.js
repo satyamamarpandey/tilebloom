@@ -139,7 +139,7 @@ test('time left and formatLeft boundaries', () => {
 test('labels', () => {
   assert.equal(C.levelLabel('spin', 34), 'Level 34 of 200');
   assert.equal(C.levelLabel('spin', 214), 'Endless · Level 214');
-  assert.equal(C.stageLabel('spin', 34), 'Zone 4 of 20: Leaf');
+  assert.equal(C.stageLabel('spin', 34), 'Levels 31 to 40: Leaf');
   assert.equal(C.stageLabel('spin', 201), '');
 });
 

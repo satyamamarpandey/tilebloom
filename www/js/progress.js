@@ -169,12 +169,12 @@ export function nextGameUnlock(data) {
 export function unlocksBetween(fromL, toL) { return UNLOCKS.filter((u) => u.plv > fromL && u.plv <= toL); }
 export function nextUnlock(L) {
   const u = UNLOCKS.find((x) => x.plv > L);
-  if (u) return { plv: u.plv, label: u.label, text: `Next: ${u.label} at level ${u.plv}` };
+  if (u) return { plv: u.plv, label: u.label, text: `${u.label} at rank ${u.plv}` };
   const nextRank = Math.ceil((L + 1) / 5) * 5;
   const ranks = [5, 10, 15, 25, 40];
   const r = ranks.find((x) => x > L);
-  if (r) return { plv: r, label: rankTitle(r), text: `Next: ${rankTitle(r)} rank at level ${r}` };
-  return { plv: L + 1, label: `Level ${L + 1}`, text: `Next: level ${L + 1}`, nextRank };
+  if (r) return { plv: r, label: rankTitle(r), text: `${rankTitle(r)} at rank ${r}` };
+  return { plv: L + 1, label: `Level ${L + 1}`, text: `Rank ${L + 1}`, nextRank };
 }
 
 // ---------------------------------------------------------------- Focus Score
