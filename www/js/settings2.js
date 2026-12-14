@@ -38,12 +38,15 @@ function remindNote(text) {
 async function renderRemind() {
   const r = env.data.v3.remind;
   $('#remind-on').checked = !!r.on;
-  $('#remind-time').value = remind.timeValue(r);
-  $('#remind-time').disabled = false;
+  const box = $('#remind-picker-box');
+  box.innerHTML = remind.pickerHTML('remind', remind.clampTime(r));
+  remind.wirePicker(box.querySelector('.rm-picker'), r, (t) => remind.setTime(t));
   let perm = 'unsupported';
   try { perm = await native.notifPermission(false); } catch { /* ignore */ }
   $('#set-remind').hidden = perm === 'unsupported';
+  $('#set-remind-test').hidden = !native.isNative;
   if (r.on && perm === 'denied') remindNote(remind.DENIED_LINE);
+  else if (!r.on && r.paused) remindNote(remind.PAUSED_LINE);
   else remindNote('');
 }
 
@@ -169,19 +172,12 @@ export function init(e) {
   env = e;
   $('#remind-on').addEventListener('change', async (ev) => {
     const el = ev.target;
-    const t = remind.parseTime($('#remind-time').value);
     remindNote('');
-    const res = await remind.setOn(el.checked, t);
+    const res = await remind.setOn(el.checked);
     el.checked = res.on;
     if (!res.on && res.perm && res.perm !== 'granted') remindNote(res.perm === 'unsupported' ? 'Reminders are not available on this device.' : remind.DENIED_LINE);
   });
-  $('#remind-time').addEventListener('change', (ev) => {
-    const t = remind.parseTime(ev.target.value);
-    if (!t) return;
-    Object.assign(env.data.v3.remind, t);
-    env.save();
-    remind.sync();
-  });
+  $('#remind-test').onclick = async () => { const ok = await remind.sendTest(); env.toast(ok ? 'A test reminder comes in 5 seconds' : 'Allow notifications first'); };
   $('#btn-export').onclick = openExport;
   $('#btn-import').onclick = openImport;
   // never requestReview() from a button: this only opens the store listing

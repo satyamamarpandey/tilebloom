@@ -34,22 +34,28 @@
 /* ---------------------------------------------------------------- what's new list (sheet) */
 .wn-list { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; font-size: var(--t-body); line-height: 1.4; font-weight: 600; color: var(--ink); text-align: left; }
 
-/* ---------------------------------------------------------------- reminder offer (#wdone) */
-#wd-remind { display: flex; flex-direction: column; gap: var(--sp-2, 8px); padding: var(--sp-3, 12px); border-radius: var(--r-md, 16px);
+/* ---------------------------------------------------------------- reminder offer (goal sheet) and picker (§4.2, §4.3) */
+#wd-remind { display: flex; flex-direction: column; gap: var(--sp-3, 12px); padding: var(--sp-3, 12px); border-radius: var(--r-md, 16px);
   background: var(--glass-2, rgba(6,14,11,.44)); text-align: left; }
 #wd-remind .rm-q { font-weight: 700; font-size: calc(18px * var(--fs)); }
 #wd-remind .rm-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px); }
-#wd-remind .rm-row .btn { min-height: 48px; padding: 10px 16px; font-size: calc(18px * var(--fs)); }
-#wd-remind .btn.tonal { background: var(--glass-3, rgba(255,255,255,.12)); box-shadow: inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14)); }
-#wd-remind .rm-time { display: inline-flex; align-items: center; min-height: 48px; padding: 0 10px; border-radius: var(--r-pill, 999px);
-  background: var(--glass-3, rgba(255,255,255,.12)); box-shadow: inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14)); }
-#wd-remind .rm-time input { min-height: 44px; min-width: 88px; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; color-scheme: dark; }
+#wd-remind .rm-row .btn { flex: 1 1 auto; }
 #wd-remind .rm-note { color: var(--muted, rgba(255,255,255,.78)); }
+.rm-picker { display: flex; flex-direction: column; gap: var(--sp-2, 8px); width: 100%; }
+.rm-seg > button { flex: 1 1 calc(50% - 1px); min-height: 56px; }
+.rm-seg > button:nth-child(odd) { box-shadow: none; }
+.rm-seg > button:nth-child(n+3) { box-shadow: inset 0 1px 0 var(--stroke-strong); }
+.rm-seg > button:nth-child(4) { box-shadow: inset 1px 1px 0 var(--stroke-strong); }
+.rm-fine { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2, 8px); }
+.rm-fine .rm-step { flex: 0 1 auto; min-height: 56px; padding-inline: var(--sp-3, 12px); }
+.rm-fine .rm-step:disabled { opacity: .38; }
+.rm-fine .rm-time { flex: 1 1 auto; text-align: center; font-size: var(--t-h2); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---------------------------------------------------------------- settings rows owned by WP5 */
 #set-remind .set-note { padding: 0 var(--sp-4, 16px); color: var(--muted, rgba(255,255,255,.78)); }
-#remind-time { min-height: 44px; min-width: 96px; padding: 4px 8px; border: 0; border-radius: var(--r-sm, 10px); background: var(--glass-3, rgba(255,255,255,.12)); color: inherit; color-scheme: dark; }
+#remind-picker-box { flex: 1 1 100%; width: 100%; }
+#remind-test { width: 100%; }
 #backup-panel { display: flex; flex-direction: column; gap: var(--sp-3, 12px); padding: var(--sp-4, 16px); border-radius: var(--r-lg, 24px);
   background: #14201b; background: var(--sheet, #14201b); box-shadow: var(--e-3, 0 20px 50px rgba(0,0,0,.45)); color: var(--ink, #fff); }
 #backup-panel .bk-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2, 8px); }

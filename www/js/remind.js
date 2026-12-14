@@ -1,58 +1,130 @@
-// Opt-in daily reminder (local notifications). DESIGN-v3 §8.2. Owner: WP5.
-// Off by default. The OS permission prompt only appears after the player taps "Remind me" (or
-// turns on the switch in Settings). One notification a day at most, no streak-loss wording.
-// plan() is pure; the rest runs in the browser.
+// Opt-in daily reminder (local notifications), DESIGN-v5 §4. Off by default. The OS permission
+// prompt only appears after "Yes, remind me" or the Settings switch. One a day at most, five per
+// plan (days 0, 1, 2, 4, 6), and it pauses itself when the player is away twice for 8 days or more.
+// plan(), the time helpers and noteOpen() are pure; the rest runs in the browser.
 import { api as native } from './native.js';
-import { today as progressToday } from './progress.js';
+import { today as progressToday, daysBetween } from './progress.js';
 
-export const NOTIF_IDS = [1001, 1002, 1003, 1004, 1005, 1006, 1007];
-export const COPY = { title: 'Your next stage is ready', body: 'Three short games, about four minutes.' };
-export const MAX_OFFERS = 2; // #wd-remind (on the goal sheet) is shown at most twice ever
+export const NOTIF_IDS = [1001, 1002, 1003, 1004, 1005];
+export const OLD_IDS = [1006, 1007]; // 4.0 planned seven
+export const TEST_ID = 1009;
+export const OFFSETS = [0, 1, 2, 4, 6];
+export const MAX_OFFERS = 2; // the card on the goal sheet: the first goal day, then once more at streak day 3
+export const CHANNEL = { id: 'daily', name: 'Daily reminder' };
+export const PRESETS = [['Morning', 9, 0], ['Midday', 12, 30], ['Evening', 18, 30], ['Night', 20, 0]];
+export const RANGE = { min: 7 * 60, max: 21 * 60, step: 30 };
 
-// → 7 fire times (Date) at hour:minute on consecutive days, skipping today when the daily goal is
-// done or the time has passed. A player who stops opening the app stops getting reminders.
-export function plan(now, { hour = 19, minute = 0 } = {}, workoutDoneToday = false) {
-  const n = now instanceof Date ? now : new Date(now);
-  const first = new Date(n.getFullYear(), n.getMonth(), n.getDate(), hour, minute, 0, 0);
-  if (workoutDoneToday || first.getTime() <= n.getTime()) first.setDate(first.getDate() + 1);
-  const out = [];
-  for (let i = 0; i < NOTIF_IDS.length; i++) {
-    const d = new Date(first);
-    d.setDate(first.getDate() + i);
-    out.push(d);
-  }
-  return out;
+// §4.5: position in the plan decides the text; the first rotates by dayNum over the eligible ones.
+export const TEXTS = {
+  A1: { title: "Today's five are ready", body: 'Five fresh puzzles, the same for everyone. No rush.' },
+  A2: { title: 'A new daily word is waiting', body: 'Six guesses, no clock. Take your time.' },
+  A3: { title: 'Three games make a day', body: 'A few quiet minutes is all it takes.' },
+  A4: { title: 'Day {n} of your streak', body: 'Play any three games today to keep it going.' },
+  B1: { title: 'Your streak is safe', body: 'A rain check covered yesterday. Fancy a quick game today?' },
+  B2: { title: 'Your puzzles are waiting', body: "Today's five are new. Start with the one you like best." },
+  C: { title: 'A quiet moment for a puzzle?', body: 'Pick up where you left off. Your progress is saved.' },
+  D: { title: 'Still here when you want us', body: 'No hurry. A new daily word is ready whenever you are.' },
+  E: { title: 'Last reminder for now', body: 'We will stop nudging. Come back any time; your games will be here.' },
+};
+export function textFor(pos, ctx = {}) {
+  const streak = ctx.streak || 0;
+  let key;
+  if (pos === 0) {
+    const pool = ['A1', 'A2', 'A3', ...(streak >= 2 ? ['A4'] : [])];
+    key = pool[(((ctx.dayNum || 0) % pool.length) + pool.length) % pool.length];
+  } else if (pos === 1) key = streak >= 2 && (ctx.rainChecks || 0) >= 1 ? 'B1' : 'B2';
+  else key = ['C', 'D', 'E'][pos - 2];
+  const t = TEXTS[key];
+  return { key, title: t.title.replace('{n}', String(streak + 1)), body: t.body };
 }
+
+// → [{ id, at: Date, title, body, key }]: five at hour:minute on days 0, 1, 2, 4 and 6 from the first
+// eligible day (today if the time is still ahead and the goal is not done, else tomorrow).
+// ctx = { goalDoneToday, streak, rainChecks, dayNum }
+export function plan(now, { hour = 19, minute = 0 } = {}, ctx = {}) {
+  const n = now instanceof Date ? now : new Date(now);
+  const t = clampTime({ hour, minute });
+  const first = new Date(n.getFullYear(), n.getMonth(), n.getDate(), t.hour, t.minute, 0, 0);
+  if (ctx.goalDoneToday || first.getTime() <= n.getTime()) first.setDate(first.getDate() + 1);
+  return OFFSETS.map((off, i) => {
+    const at = new Date(first);
+    at.setDate(first.getDate() + off);
+    return { id: NOTIF_IDS[i], at, ...textFor(i, ctx) };
+  });
+}
+
+// ---------------------------------------------------------------- time
 export const pad2 = (x) => String(x).padStart(2, '0');
 export const timeValue = (r) => `${pad2(r.hour)}:${pad2(r.minute)}`;
 export function parseTime(v) {
   const m = /^(\d{1,2}):(\d{2})/.exec(String(v || ''));
   if (!m) return null;
-  const hour = Math.min(23, +m[1]), minute = Math.min(59, +m[2]);
-  return { hour, minute };
+  return { hour: Math.min(23, +m[1]), minute: Math.min(59, +m[2]) };
 }
+const fromMin = (m) => ({ hour: Math.floor(m / 60), minute: m % 60 });
+const toMin = (t) => (t.hour || 0) * 60 + (t.minute || 0);
+// 07:00–21:00: a reminder can never be set for the night
+export const clampTime = (t) => fromMin(Math.max(RANGE.min, Math.min(RANGE.max, toMin(t))));
+export const stepTime = (t, by) => clampTime(fromMin(toMin(t) + by));
+// first offer: now, to the nearest half hour, within 08:00–20:30
+export function defaultTime(now = new Date()) {
+  const m = Math.round((now.getHours() * 60 + now.getMinutes()) / 30) * 30;
+  return fromMin(Math.max(8 * 60, Math.min(20 * 60 + 30, m)));
+}
+// the phone's own 12- or 24-hour style
+export function timeLabel(t, locale) {
+  const d = new Date(2026, 0, 1, t.hour, t.minute);
+  try { return d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' }); } catch { return timeValue(t); }
+}
+
+// On app start: away 8 days or more with reminders on → lapses + 1; at 2 the reminder pauses.
+// → { paused } (true when this start switched it off)
+export function noteOpen(r, day) {
+  let paused = false;
+  if (r.on && r.lastOpen && daysBetween(r.lastOpen, day) >= 8) {
+    r.lapses = (r.lapses || 0) + 1;
+    if (r.lapses >= 2) { r.on = false; r.paused = true; paused = true; }
+  }
+  r.lastOpen = day;
+  return { paused };
+}
+// seven goal days in a row reset the lapses
+export function noteGoal(r, streak) { if (streak >= 7) r.lapses = 0; }
 
 // ---------------------------------------------------------------- runtime
 let env = null;
 const $ = (s) => document.querySelector(s);
-const R = () => env.data.v3.remind;
-function doneToday() {
+export const DEFAULTS = () => ({ on: false, hour: 19, minute: 0, asked: 0, lapses: 0, lastOpen: null, paused: false, timeSet: false });
+const R = () => {
+  const v = env.data.v3;
+  v.remind = { ...DEFAULTS(), ...(v.remind || {}) };
+  return v.remind;
+};
+function ctxNow() {
   const d = env.data, t = progressToday();
-  return !!(d.streak && d.streak.days && d.streak.days[t] === 1);
+  const s = d.streak || {};
+  const alive = !!s.last && daysBetween(s.last, t) - 1 <= (s.freezes || 0);
+  return {
+    goalDoneToday: !!(s.days && s.days[t] === 1),
+    streak: alive ? s.count || 0 : 0,
+    rainChecks: s.freezes || 0,
+    dayNum: Math.round(Date.parse(t + 'T00:00:00Z') / 86400000),
+  };
 }
 
-// cancel NOTIF_IDS and schedule plan() when data.v3.remind.on. Resolves when done.
+// cancel every id (4.0's too) and schedule plan() when data.v3.remind.on. Resolves when done.
 let syncing = Promise.resolve();
 export function sync() {
   syncing = syncing.then(async () => {
     if (!env) return;
-    try { await native.cancelNotifs(NOTIF_IDS); } catch { /* ignore */ }
+    try { await native.cancelNotifs([...NOTIF_IDS, ...OLD_IDS]); } catch { /* ignore */ }
     const r = R();
     if (!r.on) return;
     let perm = 'unsupported';
     try { perm = await native.notifPermission(false); } catch { /* ignore */ }
     if (perm !== 'granted') return;
-    const list = plan(new Date(), r, doneToday()).map((at, i) => ({ id: NOTIF_IDS[i], at, title: COPY.title, body: COPY.body }));
+    try { if (native.createChannel) await native.createChannel(CHANNEL); } catch { /* ignore */ }
+    const list = plan(new Date(), r, ctxNow()).map((n) => ({ ...n, channelId: CHANNEL.id }));
     try { await native.scheduleNotifs(list); } catch { /* ignore */ }
   }).catch(() => {});
   return syncing;
@@ -61,7 +133,8 @@ export function sync() {
 // Turn the reminder on (asks the OS) or off. Resolves to the new state: { on, perm }.
 export async function setOn(on, time) {
   const r = R();
-  if (time) Object.assign(r, time);
+  if (time) { Object.assign(r, clampTime(time)); r.timeSet = true; }
+  r.paused = false;
   if (!on) {
     r.on = false;
     env.save();
@@ -71,18 +144,72 @@ export async function setOn(on, time) {
   let perm = 'unsupported';
   try { perm = await native.requestNotifPermission(); } catch { /* ignore */ }
   r.on = perm === 'granted';
+  if (r.on) r.lapses = 0;
   env.save();
   await sync();
   return { on: r.on, perm };
 }
-export const DENIED_LINE = 'Notifications are off for Thinkbloom. You can allow them in your phone’s settings, then try again.';
+export function setTime(t) {
+  const r = R();
+  Object.assign(r, clampTime(t));
+  r.timeSet = true;
+  env.save();
+  return sync();
+}
+// Settings: "Send a test now" → text A1 five seconds ahead (native only)
+export async function sendTest() {
+  const perm = await native.notifPermission(false).catch(() => 'unsupported');
+  if (perm !== 'granted') return false;
+  try { if (native.createChannel) await native.createChannel(CHANNEL); } catch { /* ignore */ }
+  return native.scheduleNotifs([{ id: TEST_ID, at: new Date(Date.now() + 5000), ...TEXTS.A1, channelId: CHANNEL.id }]);
+}
+export const DENIED_LINE = 'Notifications are off for Thinkbloom. You can allow them in your phone’s settings.';
+export const PAUSED_LINE = 'Reminders were paused while you were away.';
 
-// ---------------------------------------------------------------- #wd-remind offer
+// ---------------------------------------------------------------- the time picker (§4.3)
+// Four preset segments, then [ − 30 min ] time [ + 30 min ]. Used on the goal sheet and in Settings.
+export function pickerHTML(pfx, t, label = 'Reminder time') {
+  const cur = timeValue(t);
+  const seg = PRESETS.map(([name, h, m]) => {
+    const v = timeValue({ hour: h, minute: m });
+    return `<button type="button" role="radio" data-t="${v}" aria-checked="${v === cur}">${name}</button>`;
+  }).join('');
+  return `<div class="rm-picker" id="${pfx}-picker">
+    <div class="seg rm-seg" role="radiogroup" aria-label="${label}">${seg}</div>
+    <div class="rm-fine"><button type="button" class="btn rm-step" data-step="-30" aria-label="30 minutes earlier">− 30 min</button>
+    <b class="rm-time" id="${pfx}-time" data-v="${cur}" aria-live="polite">${timeLabel(t)}</b>
+    <button type="button" class="btn rm-step" data-step="30" aria-label="30 minutes later">+ 30 min</button></div></div>`;
+}
+// wires a picker; onPick(t) gets each new time; returns a getter for the current time
+export function wirePicker(box, t0, onPick) {
+  let t = clampTime(t0);
+  const paint = () => {
+    const v = timeValue(t);
+    box.querySelectorAll('[data-t]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.t === v)));
+    const tl = box.querySelector('.rm-time');
+    tl.textContent = timeLabel(t);
+    tl.dataset.v = v;
+    box.querySelector('[data-step="-30"]').disabled = toMin(t) <= RANGE.min;
+    box.querySelector('[data-step="30"]').disabled = toMin(t) >= RANGE.max;
+  };
+  box.onclick = (ev) => {
+    const p = ev.target.closest('[data-t]'), s = ev.target.closest('[data-step]');
+    if (p) t = parseTime(p.dataset.t);
+    else if (s) t = stepTime(t, +s.dataset.step);
+    else return;
+    paint();
+    if (onPick) onPick(t);
+  };
+  paint();
+  return () => t;
+}
+
+// ---------------------------------------------------------------- the offer on the goal sheet (§4.2)
 function shouldOffer(first) {
   const r = R(), d = env.data;
   if (r.on || (r.asked || 0) >= MAX_OFFERS) return false;
   if (first && !r.asked) return true;
-  // once more after the 3rd streak day, if the first offer was dismissed
+  // once more on the goal sheet of streak day 3, after "Not now"
   return (r.asked || 0) === 1 && (d.streak && d.streak.count) >= 3;
 }
 async function offer(first) {
@@ -99,23 +226,26 @@ async function offer(first) {
   const r = R();
   r.asked = (r.asked || 0) + 1;
   env.save();
-  box.innerHTML = `<div class="rm-q">Want a nudge tomorrow?</div>
+  const t0 = r.timeSet ? { hour: r.hour, minute: r.minute } : defaultTime(new Date());
+  box.innerHTML = `<div class="rm-q">Want a gentle reminder tomorrow?</div>
+    ${pickerHTML('wd-remind', t0)}
     <div class="rm-row">
-      <label class="rm-time chip"><span class="sr-only">Reminder time</span><input type="time" id="wd-remind-time" value="${timeValue(r)}" /></label>
-      <button class="btn tonal" id="wd-remind-yes">Remind me</button>
-      <button class="btn ghost" id="wd-remind-no">No thanks</button>
+      <button class="btn tonal" id="wd-remind-yes">Yes, remind me</button>
+      <button class="btn ghost" id="wd-remind-no">Not now</button>
     </div>
     <div class="small rm-note" id="wd-remind-note" hidden></div>`;
   box.hidden = false;
+  const get = wirePicker(box.querySelector('.rm-picker'), t0);
   $('#wd-remind-no').onclick = () => { box.hidden = true; box.innerHTML = ''; };
   $('#wd-remind-yes').onclick = async () => {
-    const t = parseTime($('#wd-remind-time').value) || { hour: r.hour, minute: r.minute };
+    const t = get();
     const res = await setOn(true, t);
     const note = $('#wd-remind-note');
     if (!note) return;
     if (res.on) {
       box.querySelector('.rm-row').remove();
-      box.querySelector('.rm-q').textContent = `Reminder set for ${timeValue(t)}. You can change it in Settings.`;
+      box.querySelector('.rm-picker').remove();
+      box.querySelector('.rm-q').textContent = `Reminder set for ${timeLabel(t)}. You can change it in Settings.`;
       note.hidden = true;
     } else {
       note.textContent = res.perm === 'unsupported' ? 'Reminders are not available on this device.' : DENIED_LINE;
@@ -124,12 +254,14 @@ async function offer(first) {
   };
 }
 
-// Called at start-up; subscribes to wdone-shown for the #wd-remind offer.
+// Called at start-up: notes the open (lapses), re-plans, and listens for the goal sheet.
 export function init(e) {
   env = e;
-  // offered on the goal sheet (DESIGN-v5 §3.2), the moment today's goal is reached
+  noteOpen(R(), progressToday());
+  env.save();
   e.events.on('goal-shown', (p) => { offer(!!(p && p.first)).catch(() => {}); });
-  e.events.on('workout', () => { sync(); }); // done for today: tomorrow's reminder only
+  e.events.on('workout', (p) => { noteGoal(R(), (p && p.streak) || 0); env.save(); sync(); }); // done for today: tomorrow onwards
+  if (native.onNotifTap) native.onNotifTap(() => { if (env.show) env.show('home'); });
   sync();
 }
 export const _env = () => env;

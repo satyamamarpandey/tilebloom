@@ -83,8 +83,9 @@ function paint() {
   $('#cal-title').textContent = g.title;
   const pv = $('#cal-prev'), nx = $('#cal-next');
   const pm = g.prev || fromIdx(idx(shown) - 1), nm = g.next || fromIdx(idx(shown) + 1);
-  pv.querySelector('.cal-mname').textContent = MONTHS[pm.month];
-  nx.querySelector('.cal-mname').textContent = MONTHS[nm.month];
+  const mn = (m) => `<span class="m-full">${MONTHS[m]}</span><span class="m-short" aria-hidden="true">${MONTHS[m].slice(0, 3)}</span>`;
+  pv.querySelector('.cal-mname').innerHTML = mn(pm.month);
+  nx.querySelector('.cal-mname').innerHTML = mn(nm.month);
   pv.disabled = !g.prev; nx.disabled = !g.next;
   pv.setAttribute('aria-label', `Previous month, ${MONTHS[pm.month]}`);
   nx.setAttribute('aria-label', `Next month, ${MONTHS[nm.month]}`);

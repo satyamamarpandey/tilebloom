@@ -26,7 +26,7 @@ const V3_DEFAULTS = () => ({
   rev: 1, onboarded: false, firstDay: null, seenVersion: null, sessions: 0, playDays: 0, lastPlayDay: null,
   ach: {}, achSeen: {}, counters: { workouts: 0, threeStar: 0, vineIn2: 0 }, records: { starsDay: 0, focusBest: 0, dayKey: null, dayStars: 0 },
   week: { key: null, paid: false }, campaignsDone: {}, rate: { asks: [], lastVersion: null },
-  remind: { on: false, hour: 19, minute: 0, asked: 0 }, coached: false, trail: null, owned: null,
+  remind: { on: false, hour: 19, minute: 0, asked: 0, lapses: 0, lastOpen: null, paused: false, timeSet: false }, coached: false, trail: null, owned: null,
   gen: 3, pace: {}, help: { seen: {}, auto: {} }, feats: {}, word: { day: null, guesses: [], done: false, won: false, n: 0, best: 0 }, warm: false,
   prefs: { clockAsked: false, timedTip: false, patterns: false, keys: null, run: 0 },
   goal: { day: null, n: 0 }, daily: { day: null, slots: {}, log: {}, full: 0 }, rcGift: false,

@@ -1985,3 +1985,15 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   S (stage 1), P (a puzzle), G (play a game), K (keep playing); S/G/K start the stage run.
   "All five solved" uses `daily.full`; the Daily trophies are First Bloom (`day-1`), Seven Blooms
   (`day-7`), Garden of Blooms (`day-30`) and Full Week (`week-7`). `share.js` needed no change.
+- **WP11.** The offer card sits inside the goal sheet (`#wd-remind`); after "Not now" it comes back
+  once, on the first goal sheet with a streak of 3 or more, and never after that. The Android
+  channel (`daily`, "Daily reminder") is created on every `sync()`, which is harmless when it
+  exists. The 07:00–21:00 clamp is applied when a time is picked and again in `plan()`, so an old
+  saved time outside the range is pulled in. `lastOpen` is noted when the app starts (`init`),
+  which is the moment `noteOpen` counts lapses from. The test notification uses id 1009 and fires
+  in about five seconds; it is shown only on a device. Tapping any reminder opens Today. Old 4.0
+  reminder ids 1006–1007 are cancelled on every sync. The time buttons are always laid out two by
+  two, which reads better on both phone and tablet than one row of four.
+  Also fixed here: the goal and calendar sheets keep their last button pinned to the bottom of the
+  sheet when it scrolls (short phones in landscape), and the month buttons use three-letter names on
+  narrow sheets.

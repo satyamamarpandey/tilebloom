@@ -12,7 +12,10 @@
   padding: var(--sp-5) var(--sp-4) var(--sp-4);
 }
 #goal .actions .btn, #calendar .actions .btn { width: 100%; }
-#goal .actions, #calendar .actions { margin-top: var(--sp-2); }
+#goal .actions, #calendar .actions {
+  margin-top: var(--sp-2); position: sticky; bottom: calc(-1 * var(--sp-4)); z-index: 1;
+  background: var(--sheet); padding-block: var(--sp-2) var(--sp-4); margin-bottom: calc(-1 * var(--sp-4));
+}
 
 /* ---------------------------------------------------------------- goal sheet */
 .gs-card { text-align: center; align-items: stretch; }
@@ -42,6 +45,8 @@
 .cal-ic { display: inline-grid; place-items: center; }
 .cal-ic .ic { width: 20px; height: 20px; }
 .cal-mname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-mname .m-short { display: none; }
+@container (max-width: 330px) { .cal-mname .m-full { display: none; } .cal-mname .m-short { display: inline; } }
 .cal-head, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
 .cal-head span { font-size: var(--t-small); font-weight: 700; color: var(--muted); }
 .cal-head i { font-style: normal; }

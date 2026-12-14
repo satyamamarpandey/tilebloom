@@ -1,68 +1,102 @@
-// Daily reminder schedule (DESIGN-v3 §8.2, WP5 acceptance).
+// Daily reminder v2 (DESIGN-v5 §4): five per plan on days 0, 1, 2, 4, 6; texts by position; the
+// time picker's range; pausing after two long absences.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plan, NOTIF_IDS, COPY, parseTime, timeValue } from '../www/js/remind.js';
+import * as R from '../www/js/remind.js';
 
-const H = 3600000;
 const at = (y, m, d, h, min) => new Date(y, m - 1, d, h, min, 0, 0);
+const day = (t) => `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`;
+const ALL_TEXT = Object.values(R.TEXTS);
 
-function check(list, now, hour, minute) {
-  assert.equal(list.length, 7);
-  for (const t of list) {
-    assert.ok(t instanceof Date);
-    assert.equal(t.getHours(), hour);
-    assert.equal(t.getMinutes(), minute);
-    assert.ok(t.getTime() > now.getTime(), 'in the future');
-  }
-  for (let i = 1; i < list.length; i++) {
-    const gap = list[i] - list[i - 1];
-    assert.ok(Math.abs(gap - 24 * H) <= H, `24 h apart (±1 h for DST), got ${gap / H} h`); // exact outside DST changes
+function check(list, hour, minute) {
+  assert.equal(list.length, 5, 'five at most');
+  assert.deepEqual(list.map((n) => n.id), [1001, 1002, 1003, 1004, 1005]);
+  const days = list.map((n) => day(n.at));
+  assert.equal(new Set(days).size, 5, 'never two on one day');
+  for (const n of list) {
+    assert.equal(n.at.getHours(), hour);
+    assert.equal(n.at.getMinutes(), minute);
+    const m = n.at.getHours() * 60 + n.at.getMinutes();
+    assert.ok(m >= 7 * 60 && m <= 21 * 60, 'within 07:00–21:00');
   }
 }
+const offsets = (list) => list.map((n) => Math.round((n.at - list[0].at) / 864e5));
 
-test('ids 1001–1007 and calm copy', () => {
-  assert.deepEqual(NOTIF_IDS, [1001, 1002, 1003, 1004, 1005, 1006, 1007]);
-  assert.equal(COPY.title, 'Your next stage is ready');
-  assert.doesNotMatch(COPY.title + COPY.body, /streak|lose|miss|!/i);
+test('plan: today when the time is ahead and the goal is not done; offsets 0, 1, 2, 4, 6', () => {
+  const list = R.plan(at(2026, 12, 10, 9, 30), { hour: 18, minute: 30 }, { goalDoneToday: false });
+  check(list, 18, 30);
+  assert.equal(list[0].at.getDate(), 10);
+  assert.deepEqual(offsets(list), [0, 1, 2, 4, 6]);
+  assert.equal(list[4].at.getDate(), 16);
 });
 
-test('plan: 7 times at the chosen time, starting today when it is still ahead', () => {
-  const now = at(2026, 12, 10, 9, 30);
-  const list = plan(now, { hour: 19, minute: 0 }, false);
-  check(list, now, 19, 0);
-  assert.equal(list[0].getDate(), 10);
-  assert.equal(list[6].getDate(), 16);
-  for (let i = 1; i < 7; i++) assert.equal(list[i] - list[i - 1], 24 * H);
+test('plan: tomorrow when the goal is done or the time has passed (or is now)', () => {
+  assert.equal(R.plan(at(2026, 12, 10, 9, 30), { hour: 18, minute: 30 }, { goalDoneToday: true })[0].at.getDate(), 11);
+  assert.equal(R.plan(at(2026, 12, 10, 19, 45), { hour: 19, minute: 30 }, {})[0].at.getDate(), 11);
+  assert.equal(R.plan(at(2026, 12, 10, 7, 30), { hour: 7, minute: 30 }, {})[0].at.getDate(), 11);
+  const y = R.plan(at(2026, 12, 29, 22, 0), { hour: 8, minute: 0 }, {});
+  check(y, 8, 0);
+  assert.deepEqual([y[4].at.getFullYear(), y[4].at.getMonth(), y[4].at.getDate()], [2027, 0, 5]);
 });
 
-test('plan: skips today when the workout is done', () => {
-  const now = at(2026, 12, 10, 9, 30);
-  const list = plan(now, { hour: 19, minute: 0 }, true);
-  check(list, now, 19, 0);
-  assert.equal(list[0].getDate(), 11);
+test('plan: a stored time outside the range is clamped', () => {
+  check(R.plan(at(2026, 12, 10, 5, 0), { hour: 23, minute: 30 }, {}), 21, 0);
+  check(R.plan(at(2026, 12, 10, 5, 0), { hour: 5, minute: 0 }, {}), 7, 0);
 });
 
-test('plan: skips today when the time has passed (or is now)', () => {
-  const now = at(2026, 12, 10, 19, 45);
-  const list = plan(now, { hour: 19, minute: 30 }, false);
-  check(list, now, 19, 30);
-  assert.equal(list[0].getDate(), 11);
-  const exact = at(2026, 12, 10, 7, 15);
-  assert.equal(plan(exact, { hour: 7, minute: 15 }, false)[0].getDate(), 11);
+test('texts by position: A rotates (A4 only from streak 2), B1 needs streak 2 and a rain check, then C, D, E', () => {
+  const keys = (ctx) => R.plan(at(2026, 12, 10, 6, 0), { hour: 9, minute: 0 }, ctx).map((n) => n.key);
+  assert.deepEqual(keys({ streak: 0, rainChecks: 0, dayNum: 0 }), ['A1', 'B2', 'C', 'D', 'E']);
+  assert.deepEqual(keys({ streak: 1, rainChecks: 1, dayNum: 1 }), ['A2', 'B2', 'C', 'D', 'E']);
+  assert.deepEqual(keys({ streak: 5, rainChecks: 0, dayNum: 2 }), ['A3', 'B2', 'C', 'D', 'E']);
+  assert.deepEqual(keys({ streak: 5, rainChecks: 1, dayNum: 3 }), ['A4', 'B1', 'C', 'D', 'E']);
+  const firsts = (streak) => new Set(Array.from({ length: 12 }, (_, d) => R.textFor(0, { streak, dayNum: d }).key));
+  assert.deepEqual([...firsts(0)].sort(), ['A1', 'A2', 'A3']);
+  assert.deepEqual([...firsts(1)].sort(), ['A1', 'A2', 'A3']);
+  assert.deepEqual([...firsts(2)].sort(), ['A1', 'A2', 'A3', 'A4']);
+  assert.equal(R.textFor(0, { streak: 5, dayNum: 3 }).title, 'Day 6 of your streak');
 });
 
-test('plan: crosses month and year ends', () => {
-  const now = at(2026, 12, 29, 22, 0);
-  const list = plan(now, { hour: 8, minute: 5 }, false);
-  check(list, now, 8, 5);
-  assert.equal(list[0].getDate(), 30);
-  assert.equal(list[6].getFullYear(), 2027);
-  assert.equal(list[6].getMonth(), 0);
-  assert.equal(list[6].getDate(), 5);
+test('tone rules (§4.5): no exclamation marks, no loss words, short, nothing about health, memory or age', () => {
+  for (const t of ALL_TEXT) {
+    assert.ok(t.title.length <= 40, t.title);
+    assert.ok(t.body.length <= 90, t.body);
+    const s = `${t.title} ${t.body}`;
+    assert.doesNotMatch(s, /!/);
+    assert.doesNotMatch(s, /\b(lose|lost|miss|don't|don’t|hurry up|last chance|streak will)\b/i, s);
+    assert.doesNotMatch(s, /health|memory|brain age|dementia|aging|ageing|years old/i, s);
+  }
 });
 
-test('time helpers', () => {
-  assert.deepEqual(parseTime('07:05'), { hour: 7, minute: 5 });
-  assert.equal(parseTime('nope'), null);
-  assert.equal(timeValue({ hour: 7, minute: 5 }), '07:05');
+test('the time picker: presets, ± 30 min stops at 07:00 and 21:00, first-offer default', () => {
+  assert.deepEqual(R.PRESETS.map(([n, h, m]) => `${n} ${R.timeValue({ hour: h, minute: m })}`), ['Morning 09:00', 'Midday 12:30', 'Evening 18:30', 'Night 20:00']);
+  assert.deepEqual(R.stepTime({ hour: 20, minute: 30 }, 30), { hour: 21, minute: 0 });
+  assert.deepEqual(R.stepTime({ hour: 21, minute: 0 }, 30), { hour: 21, minute: 0 });
+  assert.deepEqual(R.stepTime({ hour: 7, minute: 0 }, -30), { hour: 7, minute: 0 });
+  assert.deepEqual(R.stepTime({ hour: 7, minute: 30 }, -30), { hour: 7, minute: 0 });
+  assert.deepEqual(R.clampTime({ hour: 23, minute: 59 }), { hour: 21, minute: 0 });
+  assert.deepEqual(R.defaultTime(at(2026, 12, 10, 14, 10)), { hour: 14, minute: 0 });
+  assert.deepEqual(R.defaultTime(at(2026, 12, 10, 14, 20)), { hour: 14, minute: 30 });
+  assert.deepEqual(R.defaultTime(at(2026, 12, 10, 6, 0)), { hour: 8, minute: 0 });
+  assert.deepEqual(R.defaultTime(at(2026, 12, 10, 23, 40)), { hour: 20, minute: 30 });
+  assert.deepEqual(R.parseTime('07:05'), { hour: 7, minute: 5 });
+  assert.equal(R.parseTime('nope'), null);
+});
+
+test('lapses: two absences of 8 days or more pause the reminder; seven goal days reset them', () => {
+  const r = { on: true, lastOpen: '2026-11-01', lapses: 0 };
+  assert.deepEqual(R.noteOpen(r, '2026-11-08'), { paused: false }, '7 days: not a lapse');
+  assert.equal(r.lapses, 0);
+  R.noteOpen(r, '2026-11-16');
+  assert.deepEqual([r.lapses, r.on], [1, true]);
+  R.noteGoal(r, 6);
+  assert.equal(r.lapses, 1);
+  assert.deepEqual(R.noteOpen(r, '2026-11-30'), { paused: true });
+  assert.deepEqual([r.lapses, r.on, r.paused, r.lastOpen], [2, false, true, '2026-11-30']);
+  const s = { on: true, lastOpen: '2026-11-01', lapses: 1 };
+  R.noteGoal(s, 7);
+  assert.equal(s.lapses, 0);
+  const off = { on: false, lastOpen: '2026-01-01', lapses: 0 };
+  R.noteOpen(off, '2026-11-30');
+  assert.equal(off.lapses, 0, 'only counts while reminders are on');
 });

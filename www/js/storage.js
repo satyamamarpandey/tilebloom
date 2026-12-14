@@ -31,7 +31,7 @@ const DEFAULTS = {
     rcGift: false,                      // the one-time day-2 rain check gift
     campaignsDone: {},    // campaign id -> day
     rate: { asks: [], lastVersion: null },
-    remind: { on: false, hour: 19, minute: 0, asked: 0 },
+    remind: { on: false, hour: 19, minute: 0, asked: 0, lapses: 0, lastOpen: null, paused: false, timeSet: false },
     coached: false,       // true after the guided first workout or a skip
     trail: null,          // Mind Trail (3.2): { stage, slots, prev, bonus }; null until meta.migrateTrail
     owned: null,          // 3.3: games unlocked (ids); null until meta.migrateUnlocks

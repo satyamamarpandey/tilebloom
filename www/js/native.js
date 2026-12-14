@@ -109,10 +109,24 @@ export async function scheduleNotifs(list) {
         schedule: { at: n.at instanceof Date ? n.at : new Date(n.at) },
         isExactNotification: false,
         autoCancel: true,
+        smallIcon: 'ic_stat_petal',
+        ...(n.channelId ? { channelId: n.channelId } : {}),
       })),
     });
     return true;
   } catch { return false; }
+}
+// Android 8+: the one channel the reminders use (DESIGN-v5 §4.4): default importance and sound.
+export async function createChannel({ id, name }) {
+  const p = plugin('LocalNotifications');
+  if (!p || platform !== 'android' || !p.createChannel) return false;
+  try { await p.createChannel({ id, name, importance: 3, visibility: 1 }); return true; } catch { return false; }
+}
+// a tap on a reminder: fn() (the app opens on Today)
+export function onNotifTap(fn) {
+  const p = plugin('LocalNotifications');
+  if (!p || !p.addListener) return false;
+  try { p.addListener('localNotificationActionPerformed', () => fn()); return true; } catch { return false; }
 }
 export async function cancelNotifs(ids) {
   const p = plugin('LocalNotifications');
@@ -125,5 +139,5 @@ export async function cancelNotifs(ids) {
 export const api = {
   APP_VERSION, APP_STORE_ID, PACKAGE_ID, MARKET_URL, LISTING_URL, isNative, platform,
   plugin, requestReview, openStoreListing, storeListingUrl, share, copyText,
-  notifPermission, requestNotifPermission, scheduleNotifs, cancelNotifs,
+  notifPermission, requestNotifPermission, scheduleNotifs, cancelNotifs, createChannel, onNotifTap,
 };

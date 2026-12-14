@@ -135,8 +135,9 @@
         <div class="set-hint small" id="theme-hint" hidden></div>
       </div></div>
       <div class="set-group" id="set-remind"><div class="sec-title">Reminders</div><div class="set-card">
-        <label class="setting"><span class="ic-slot s-ic" data-icon="bell"></span><span class="s-label">Daily reminder</span><input type="checkbox" id="remind-on" /><span class="sw-state" aria-hidden="true"></span></label>
-        <label class="setting"><span class="ic-slot s-ic" data-icon="clock"></span><span class="s-label">Reminder time</span><input type="time" id="remind-time" value="19:00" /></label>
+        <label class="setting"><span class="ic-slot s-ic" data-icon="bell"></span><span class="s-label">Daily reminder<span class="s-sub">One a day at most. Stops by itself if you are away.</span></span><input type="checkbox" id="remind-on" /><span class="sw-state" aria-hidden="true"></span></label>
+        <div class="setting set-block" id="set-remind-time"><span class="ic-slot s-ic" data-icon="clock"></span><span class="s-label">Reminder time</span><div id="remind-picker-box"></div></div>
+        <div class="setting set-block" id="set-remind-test" hidden><button class="btn ghost" id="remind-test">Send a test now</button></div>
       </div></div>
       <div class="set-group" id="set-data"><div class="sec-title">Your progress</div><div class="set-card">
         <button class="setting set-link" id="btn-export"><span class="ic-slot s-ic" data-icon="download"></span><span class="s-label">Back up</span><span class="ic-slot s-chev" data-icon="chevronR"></span></button>
