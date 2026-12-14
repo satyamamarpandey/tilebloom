@@ -1917,3 +1917,13 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   stars; level-map nodes keep filled and hollow stars, which differ in shape. The cross-mark e2e
   covers the eight games with a single wrong tap; Letter Lock and Letter Drift mark the guess row
   and the word slots through the same call.
+- **WP6.** `prefs.clock` has no default: `migrateV5` step 2 writes it once (Relaxed without plays,
+  Timed with plays), which is how the step checks its own key. `prefs.run` counts 3-star Relaxed
+  passes in a row for the "Try Timed" banner; that banner shows only when no unlock, trophy or rank
+  banner does, and stays due until it can. The Relaxed question follows the What's-new sheet (after
+  OK) or shows on Today by itself. Slips are the hearts a level lost, counted by the shell from the
+  HUD, so games without their own count need no change; Spin Hunt reports its wrong taps. A passed
+  Relaxed level drops the timed tip line. The how-to stars step has `text` (Relaxed) and `textTimed`;
+  Glow Grid, Stepping Stones and Letter Lock say the same in both. The e2e harness seeds play Timed
+  unless a seed names `prefs.clock`. On narrow phones with Large or Extra large text the topbar's
+  invisible twin of Back is dropped so one-word titles do not break.

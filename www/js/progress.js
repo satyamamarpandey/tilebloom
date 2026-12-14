@@ -95,6 +95,19 @@ export function ensureGames(data) {
 
 // ---------------------------------------------------------------- stars, XP, levels
 export function starsFor(passed, q) { return !passed ? 0 : q >= 0.8 ? 3 : q >= 0.5 ? 2 : 1; }
+// Relaxed (DESIGN-v5 §2.8): stars come from slips only, and q stays at or under 0.85, so the fastest
+// pace steps and the top of the Focus Score are reached only on the clock. A fail keeps its q.
+// r: { passed, q, slips, hint }; game: the game id (Letter Lock and Spin Hunt have their own rules).
+export const RELAXED_Q = [0.85, 0.65, 0.4];
+export function relaxedQ(r, game) {
+  if (!r || !r.passed) return (r && r.q) || 0;
+  const slips = Math.max(0, +r.slips || 0);
+  if (game === 'vine') return Math.min(+r.q || 0, RELAXED_Q[0]); // the guess rule, no clock term
+  if (game === 'spin') return slips === 0 ? RELAXED_Q[0] : slips <= 2 ? RELAXED_Q[1] : RELAXED_Q[2];
+  if (slips >= 2) return RELAXED_Q[2];
+  if (slips === 1 || r.hint) return RELAXED_Q[1];
+  return RELAXED_Q[0];
+}
 export const qForStars = (s) => ({ 1: 0.4, 2: 0.7, 3: 1.0 }[s] || 0);
 
 export const xpForLevel = (L) => 20 * (L - 1) * (L + 3);

@@ -31,7 +31,9 @@ export function defaultPad(trial, el, choose) {
 
 // 3 stars needs no slips and a mean answer under this fraction of the deadline (DESIGN-v2 §4).
 export const FAST_FRAC = 0.73;
-export const GOAL = `3 stars: no slips and ${Math.round(100 - FAST_FRAC * 100)}% of the time left.`;
+export const GOAL_TIMED = `3 stars: no slips and ${Math.round(100 - FAST_FRAC * 100)}% of the time left.`;
+// the last how-to step: Relaxed text, and the Timed one (DESIGN-v5 §2.8)
+export const GOAL = '3 stars: no slips.';
 // Practice spec helper (DESIGN-v4 §4.4): a few trials, untimed.
 export const practiceOf = (spec, n = 3) => ({ ...spec, level: 1, boss: false, practice: true, untimed: true, trials: spec.trials.slice(0, n), feats: [] });
 

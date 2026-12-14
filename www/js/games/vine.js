@@ -437,7 +437,7 @@ function mount(stage, spec, api) {
   function end(passed) {
     if (phase === 'done') return;
     const leftMs = passed && !untimed ? timeLeft() : 0;
-    const { q, guessPart } = passed ? quality(spec, used, leftMs) : { q: 0, guessPart: 0 };
+    const { q, guessPart } = passed ? quality(untimed ? { ...spec, timeMs: 0 } : spec, used, leftMs) : { q: 0, guessPart: 0 };
     const score = passed ? scoreOf(spec, guessPart, leftMs) : Math.round(40 * bestLocks * (1 + spec.d));
     api.setScore(score);
     phase = 'done';

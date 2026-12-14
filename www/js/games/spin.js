@@ -239,6 +239,9 @@ function mount(stage, spec, api) {
   // clock M, so a new player sees what the game is about.
   const coach = !!api.coach && (spec.level === 1 || !!spec.practice);
   const untimed = !!spec.untimed;
+  // Relaxed (DESIGN-v5 §2.8): no clock; 5 hearts, a wrong tap costs one (not in practice)
+  const hearts = untimed && !spec.practice;
+  let lives = hearts ? 5 : 0;
   let waiting = coach, tOff = 0;
   const M = () => api.clock.now() / 1000;
   const T = () => {
@@ -339,9 +342,9 @@ function mount(stage, spec, api) {
     const stars = !passed ? 0 : q >= 0.8 ? 3 : q >= 0.5 ? 2 : 1;
     const need = (0.25 * limit).toFixed(1);
     api.finish({
-      passed, q: +q.toFixed(4), score, progress: found / N, count: { done: found, of: N, unit: 'numbers' }, timeUp: !passed,
+      passed, q: +q.toFixed(4), score, progress: found / N, count: { done: found, of: N, unit: 'numbers' }, timeUp: !passed && !hearts, slips: wrong,
       near: passed ? null : `${N - found} ${N - found === 1 ? 'number' : 'numbers'} left`,
-      stats: [['Time left', `${left.toFixed(1)} s`], ['Slips', String(wrong)]],
+      stats: [...(untimed ? [] : [['Time left', `${left.toFixed(1)} s`]]), ['Slips', String(wrong)]],
       tip: stars < 3 ? `3 stars needs about ${need} s left with no slips. You had ${left.toFixed(1)} s.` : null,
     });
   }
@@ -362,6 +365,7 @@ function mount(stage, spec, api) {
     else if (left > 5) lastTick = sec;
     hud();
   }
+  if (hearts) api.setLives(lives);
   api.onFrame(frame);
   api.onStart(() => { started = true; hud(); });
 
@@ -410,7 +414,8 @@ function mount(stage, spec, api) {
       api.feedback('bad', 0, o.g);
       score = scoreOf(spec, found, 0, false, wrong);
       hud();
-      if (timeLeft() <= 0) end(false);
+      if (hearts) { lives--; api.setLives(lives); if (lives <= 0) end(false); }
+      else if (timeLeft() <= 0) end(false);
     }
   }
 
@@ -482,7 +487,7 @@ export default {
     steps: [
       { text: 'Tap 1, 2, 3 … in order.', art: (f) => boardArt(f, false, f ? 2 : 1) },
       { text: 'The board keeps turning. A wrong tap costs 2 seconds.', art: (f) => boardArt(f, true, 1) },
-      { text: '3 stars: no slips and a quarter of the time left.', art: goalArt('No slips, beat the clock') },
+      { text: '3 stars: no wrong taps.', textTimed: '3 stars: no slips and a quarter of the time left.', art: goalArt('No slips, beat the clock') },
     ],
   },
   feats: FEATS,

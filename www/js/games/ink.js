@@ -3,7 +3,7 @@
 import { baseSpec } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
-import { runTrials, GOAL, practiceOf } from './trials.js';
+import { runTrials, GOAL, GOAL_TIMED, practiceOf } from './trials.js';
 import { svg, txt, box, tap, timer, goalArt } from './art.js';
 
 // DESIGN-v5 §2.3.3: five inks that stay apart under the three common colour-vision types, each at
@@ -126,7 +126,7 @@ export default {
         + ['#4db2ff', '#ffa000', '#ff7fc0'].map((c, i) => box(30 + i * 64, 90, 52, 36, c, 10)).join('') + (f ? tap(120, 108) : '')) },
       { text: 'When the card says WORD, tap what it says.', art: (f) => svg(box(84, 22, 72, 24, 'rgba(255,255,255,.16)', 12) + txt(120, 34, f ? 'WORD' : 'INK', 13)
         + txt(120, 66, 'PINK', 24, '#4db2ff', 800) + ['#4db2ff', '#ffa000', '#ff7fc0'].map((c, i) => box(30 + i * 64, 90, 52, 36, c, 10)).join('') + tap(f ? 184 : 56, 108)) },
-      { text: GOAL, art: goalArt('No slips, answer fast') },
+      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No slips, answer fast') },
     ],
   },
   feats: FEATS,

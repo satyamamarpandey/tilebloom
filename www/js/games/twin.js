@@ -4,7 +4,7 @@
 import { baseSpec, firstLevelWith, trend } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
-import { runTrials, GOAL, practiceOf } from './trials.js';
+import { runTrials, GOAL, GOAL_TIMED, practiceOf } from './trials.js';
 import { svg, tap, box, timer, goalArt } from './art.js';
 
 const ID = 'twin';
@@ -242,7 +242,7 @@ export default {
     steps: [
       { text: 'One shape below is the top shape, only turned.', art: (f) => twinArt(f, false) },
       { text: 'Mirror images do not count. Tap the twin.', art: (f) => twinArt(f, true) },
-      { text: GOAL, art: goalArt('No slips, answer fast') },
+      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No slips, answer fast') },
     ],
   },
   feats: FEATS,

@@ -94,6 +94,7 @@ function markOn(el, good) {
 }
 // One polite live region (§2.10). Words said in the same moment are joined, not overwritten.
 let srAt = 0, said10 = false, secsMax = 0;
+let livesTop = null, livesLeft = null; // the hearts a level started with and has left (slips = the difference)
 export function say(text) {
   const el = document.getElementById('sr-live');
   if (!el || !text) return;
@@ -126,8 +127,11 @@ const hud = {
   setLives(n) {
     const el = $('#p-lives');
     el.hidden = false;
-    const prev = el.querySelectorAll('.life').length ? el.querySelectorAll('.life:not(.lost)').length : 3;
-    el.innerHTML = [0, 1, 2].map((i) => `<span class="life${i < n ? '' : ' lost'}${i === n && n < prev ? ' just' : ''}">${ICONS.heart}</span>`).join('') + `<span class="life-n" aria-hidden="true">${n}</span>`;
+    const prev = el.querySelectorAll('.life').length ? el.querySelectorAll('.life:not(.lost)').length : Math.max(3, n);
+    if (livesTop == null) livesTop = Math.max(3, n);
+    livesTop = Math.max(livesTop, n);
+    livesLeft = n;
+    el.innerHTML = Array.from({ length: livesTop }, (_, i) => `<span class="life${i < n ? '' : ' lost'}${i === n && n < prev ? ' just' : ''}">${ICONS.heart}</span>`).join('') + `<span class="life-n" aria-hidden="true">${n}</span>`;
     el.setAttribute('aria-label', `${n} ${n === 1 ? 'heart' : 'hearts'}`);
     if (n < prev) say(`${n} ${n === 1 ? 'heart' : 'hearts'} left.`);
   },
@@ -425,7 +429,7 @@ function buildSpec(g, level) {
   state.paceOn = false;
   state.chip = null;
   if (state.mode === 'practice') return { ...g.practice(), practice: true };
-  if (state.mode === 'daily') { const w = wordOf(data); return { ...g.buildDaily(w.day), prior: w.guesses.slice() }; }
+  if (state.mode === 'daily') { const w = wordOf(data); return { ...g.buildDaily(w.day), prior: w.guesses.slice(), untimed: true }; }
   const on = paceOn(g.id, level, data);
   let p = P.paceOf(data, g.id);
   if (on) {
@@ -434,9 +438,12 @@ function buildSpec(g, level) {
     state.chip = chipFor(p);
   }
   state.paceOn = on;
-  const spec = g.build(level, on ? p.shift : 0);
-  return spec.k > 1 ? P.easeSpec(spec, spec.k) : spec;
+  let spec = g.build(level, on ? p.shift : 0);
+  if (spec.k > 1) spec = P.easeSpec(spec, spec.k);
+  return relaxed(data) ? { ...spec, untimed: true } : spec;
 }
+// Play style (DESIGN-v5 §2.8): 'off' = Relaxed (no clocks), 'on' = Timed
+export const relaxed = (data = env.data) => !(data.v3.prefs && data.v3.prefs.clock === 'on');
 // "New:" lines for a spec: features not yet announced in this game (at most two), plus the lines
 // of a failed first-seen level, repeated (§4.3, §5.4).
 function newsKeys(g, spec, data = env.data) {
@@ -499,6 +506,8 @@ function mount() {
   $('#p-prompt').innerHTML = '';
   $('#p-progress').textContent = '';
   said10 = false; secsMax = 0;
+  livesTop = null; livesLeft = null;
+  $('#play').classList.toggle('untimed', !!spec.untimed);
   setCombo(0);
   hud.setScore(0);
   hud.setTimer(1, 0);
@@ -545,6 +554,8 @@ function ready(resume = false) {
   if (pi) { pi.innerHTML = g.icon; pi.style.color = `var(--sk-${g.skill})`; }
   const pl = $('#p-ready .pr-level');
   if (pl) pl.textContent = state.mode === 'practice' ? 'Practice' : state.mode === 'daily' ? 'Daily word' : `Level ${state.level}`;
+  const pr = $('#p-ready .pr-relaxed');
+  if (pr) pr.hidden = !(state.spec && state.spec.untimed);
   const pc = $('#p-ready .pr-chip');
   if (pc) {
     const c = !resume && env.current() === 'play' ? CHIPS[state.chip] : null;
@@ -607,6 +618,7 @@ export function pause() {
   if (state.phase !== 'play') return;
   paused = true;
   state.phase = 'paused';
+  syncStyleSegs();
   $('#pause').classList.remove('hidden');
 }
 export function resume() {
@@ -628,6 +640,12 @@ function finish(r) {
   if (state.mode === 'practice') { setTimeout(() => practiceDone(r), r.passed ? 450 : 650); return; }
   const result = { game: state.gameId, level: state.level, d: spec.d, boss: spec.boss, mode: state.mode, ...r };
   if (state.mode === 'daily') result.day = spec.day;
+  if (spec.untimed) {
+    if (result.slips == null && livesTop != null) result.slips = Math.max(0, livesTop - livesLeft);
+    result.q = P.relaxedQ(result, state.gameId);
+    if (result.passed) result.tip = null; // the timed tips talk about the clock
+  }
+  result.relaxed = !!spec.untimed;
   state.result = result;
   state.xpBefore = data.xp || 0;
   state.xpFrom = P.playerLevel(state.xpBefore).frac;
@@ -635,6 +653,8 @@ function finish(r) {
   const summary = P.record(data, result);
   summary.score = r.score || 0;
   state.summary = summary;
+  const pf = data.v3.prefs;
+  if (state.mode === 'level' && result.relaxed && !pf.timedTip) pf.run = summary.stars === 3 ? (pf.run || 0) + 1 : 0;
   // adaptive pace and help bookkeeping (§4.3, §5.3)
   const id = state.gameId;
   const h = helpOf(data);
@@ -814,6 +834,14 @@ function renderResults(r, s, wsum) {
     const art = banner.kind === 'game' ? (gameById(banner.id) || {}).icon || '' : banner.kind === 'trophy' ? icon('trophy') : icon('crown');
     ban.dataset.kind = banner.kind;
     ban.innerHTML = `<span class="ic-wrap">${art}</span><span>${esc(banner.text)}</span>`;
+  } else if (r.relaxed && (data.v3.prefs.run || 0) >= 5 && !data.v3.prefs.timedTip) {
+    // after five 3-star Relaxed passes in a row, once ever (§2.8)
+    data.v3.prefs.timedTip = true;
+    env.save();
+    ban.hidden = false;
+    ban.dataset.kind = 'timed';
+    ban.innerHTML = `<span class="ic-wrap">${icon('clock')}</span><span class="grow">You are flying. Want to try it on the clock?</span><button class="btn" id="r-try-timed">Try Timed</button>`;
+    $('#r-try-timed').onclick = () => { setClock('on'); ban.hidden = true; };
   }
   const live = $('#sr-live');
   if (live) live.textContent = r.passed ? `${title} ${s.stars} of 3 stars.` : `${title}. ${progressWords(r) || ''}`.trim();
@@ -1256,6 +1284,9 @@ function structure() {
   if (rn && !$('#p-ready .pr-icon')) {
     rn.before(mk('div', 'pr-icon'));
     rn.after(mk('div', 'pr-level'));
+    const rl = mk('div', 'pr-relaxed', 'No clock. Take your time.');
+    rl.hidden = true;
+    $('#p-ready .display').after(rl);
     const chip = mk('div', 'pr-chip');
     chip.hidden = true;
     rn.before(chip);
@@ -1308,6 +1339,13 @@ export function init(e) {
   $('#intro-back').onclick = () => back();
   $('#p-pause').onclick = () => pause();
   $('#pause-resume').onclick = () => resume();
+  $('#pause-style').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-v]');
+    if (!b || b.dataset.v === (relaxed() ? 'off' : 'on')) return;
+    const restart = () => { setClock(b.dataset.v); $('#pause').classList.add('hidden'); start(); };
+    if (!env.modal) return restart();
+    env.modal({ title: b.dataset.v === 'off' ? 'Play Relaxed?' : 'Play Timed?', body: 'The level starts again.', actions: [['Start again', restart, true], ['Keep playing', null]] });
+  });
   $('#pause-levels').onclick = () => { $('#pause').classList.add('hidden'); teardown(); state.phase = 'idle'; state.from = 'intro'; env.showGmap(state.gameId); };
   $('#pause-restart').onclick = () => { $('#pause').classList.add('hidden'); start(); };
   const quitNow = () => { teardown(); paused = false; state.phase = 'idle'; state.slot = null; state.coach = false; state.mode = 'level'; env.show('home'); };
@@ -1324,3 +1362,21 @@ export function init(e) {
 }
 
 export { GAMES };
+
+// ---------------------------------------------------------------- play style (DESIGN-v5 §2.8)
+// Sets Relaxed ('off') or Timed ('on'), mirrors it on <html data-clock> and in every Play style segment.
+export function setClock(v) {
+  const pf = env.data.v3.prefs;
+  pf.clock = v === 'on' ? 'on' : 'off';
+  pf.run = 0;
+  env.save();
+  if (env.applySettings) env.applySettings();
+  syncStyleSegs();
+}
+export function syncStyleSegs() {
+  const v = relaxed() ? 'off' : 'on';
+  document.querySelectorAll('[data-style-seg] [data-v]').forEach((b) => {
+    b.setAttribute('aria-checked', String(b.dataset.v === v));
+    b.classList.toggle('on', b.dataset.v === v);
+  });
+}

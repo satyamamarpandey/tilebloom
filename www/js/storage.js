@@ -39,7 +39,8 @@ const DEFAULTS = {
     feats: {},            // §5.4: game id -> [feature keys already announced]
     word: { day: null, guesses: [], done: false, won: false, n: 0, best: 0 }, // §6.1 daily word
     // 5.0 (DESIGN-v5 §6.11): play and display preferences; keys null = by device
-    prefs: { clock: 'off', clockAsked: false, timedTip: false, patterns: false, keys: null },
+    // clock ('off' Relaxed | 'on' Timed) is left out: meta.migrateV5 decides it from the save
+    prefs: { clockAsked: false, timedTip: false, patterns: false, keys: null, run: 0 },
     warm: false,          // §4.5: warm-up round finished or skipped
   },
 };

@@ -48,7 +48,9 @@ function draw() {
   if (reduced()) art.innerHTML = `<div class="ht-frame on">${st.art(1)}</div>`;
   else art.innerHTML = `<div class="ht-frame f0">${st.art(0)}</div><div class="ht-frame f1">${st.art(1)}</div>`;
   art.classList.toggle('still', reduced());
-  $('#ht-step').innerHTML = `<b class="ht-n">${S.step + 1}</b><span>${esc(st.text)}</span>`;
+  const timed = !!(env && env.data && env.data.v3.prefs && env.data.v3.prefs.clock === 'on');
+  const text = timed && st.textTimed ? st.textTimed : st.text;
+  $('#ht-step').innerHTML = `<b class="ht-n">${S.step + 1}</b><span>${esc(text)}</span>`;
 }
 // "Try a practice round" is on the last page always, except while a level is under way
 const canPractice = () => !!(env && env.startPractice && !(env.busy && env.busy()));

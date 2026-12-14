@@ -513,3 +513,32 @@ test('record in daily mode: 30 XP for a solve, 5 for a miss, no level change', (
   assert.equal(e.v3.word.n, 0);
   assert.equal(e.v3.word.won, false);
 });
+
+test('relaxedQ (DESIGN-v5 §2.8): stars from slips only; q never above 0.85', () => {
+  const R = (r, g = 'glow') => P.relaxedQ({ passed: true, ...r }, g);
+  assert.equal(R({ slips: 0 }), 0.85);
+  assert.equal(R({ slips: 1 }), 0.65);
+  assert.equal(R({ slips: 0, hint: true }), 0.65);
+  assert.equal(R({ slips: 2 }), 0.4);
+  assert.equal(R({ slips: 3, hint: true }), 0.4);
+  assert.deepEqual([R({ slips: 0 }), R({ slips: 1 }), R({ slips: 2 })].map((q) => P.starsFor(true, q)), [3, 2, 1]);
+  // Spin Hunt: 0 wrong taps = 3 stars, 1-2 = 2, 3-4 = 1
+  assert.deepEqual([0, 1, 2, 3, 4].map((w) => P.starsFor(true, R({ slips: w }, 'spin'))), [3, 2, 2, 1, 1]);
+  // Letter Lock keeps its guess rule, capped
+  assert.equal(R({ q: 1 }, 'vine'), 0.85);
+  assert.equal(R({ q: 0.6 }, 'vine'), 0.6);
+  // a fail keeps its q
+  assert.equal(P.relaxedQ({ passed: false, q: 0.3, slips: 3 }, 'glow'), 0.3);
+  for (const g of ['glow', 'spin', 'vine', 'sum']) for (const slips of [0, 1, 2, 5]) assert.ok(R({ slips, q: 1 }, g) <= 0.85);
+});
+
+test('nextPace never takes the q >= 0.95 step from a Relaxed result', () => {
+  for (const slips of [0, 1, 2]) {
+    const q = P.relaxedQ({ passed: true, slips }, 'sum');
+    const stars = P.starsFor(true, q);
+    const fast = P.nextPace(P.freshPace(), { passed: true, stars, q: 0.99, progress: 1 }, 40, '2026-03-02');
+    const relaxed = P.nextPace(P.freshPace(), { passed: true, stars, q, progress: 1 }, 40, '2026-03-02');
+    if (stars === 3) assert.ok(relaxed.shift <= fast.shift, `relaxed ${relaxed.shift} vs timed ${fast.shift}`);
+    assert.ok(q < 0.95);
+  }
+});

@@ -194,3 +194,6 @@ html[data-text="xl"] .theme-swatches { grid-template-columns: repeat(3, minmax(0
 
 /* 5.0 (DESIGN-v5 R7): the settings sub-line sits under its label */
 .s-sub { display: block; font-size: calc(16px * var(--fs)); line-height: 1.38; font-weight: 600; color: var(--muted); margin-top: 2px; }
+/* narrow phones with Large or Extra large text: the invisible twin of Back gives its room to the title,
+   so a one-word title ("Settings") never breaks inside the word */
+@media (max-width: 419px) { html[data-text="l"] span.bar-btn.spacer, html[data-text="xl"] span.bar-btn.spacer { display: none; } }

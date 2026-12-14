@@ -3,7 +3,7 @@
 import { baseSpec } from '../progress.js';
 import { mulberry32, hashString } from '../rng.js';
 import { ICONS } from '../icons.js';
-import { runTrials, GOAL, practiceOf } from './trials.js';
+import { runTrials, GOAL, GOAL_TIMED, practiceOf } from './trials.js';
 import { svg, tap, timer, goalArt } from './art.js';
 
 export const T_NOISE = 0.50;
@@ -195,7 +195,7 @@ export default {
     steps: [
       { text: 'All the blooms match, except one.', art: (f) => artGrid(f ? 5 : 5, 0) },
       { text: 'Tap the odd one out before the bar runs out.', art: (f) => artGrid(7, f, true) },
-      { text: GOAL, art: goalArt('No slips, answer fast') },
+      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No slips, answer fast') },
     ],
   },
   feats: FEATS,

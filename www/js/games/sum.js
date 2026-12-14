@@ -5,7 +5,7 @@
 import { baseSpec, clamp, curve, trend, timeScale } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
-import { runTrials, GOAL } from './trials.js';
+import { runTrials, GOAL, GOAL_TIMED } from './trials.js';
 import { renderNumpad } from './numpad.js';
 import { svg, txt, box, tap, timer, goalArt } from './art.js';
 
@@ -262,7 +262,7 @@ export default {
     steps: [
       { text: 'Solve the problem: + − × and ÷.', art: sumArt('14 − 6 = ?', [7, 8, 9, 20], 8) },
       { text: 'Tap the answer, or type it, before the bar runs out.', art: sumArt('4 × 5 = ?', [9, 20, 25, 15], 20) },
-      { text: GOAL, art: goalArt('No slips, answer fast') },
+      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No slips, answer fast') },
     ],
   },
   feats: FEATS,

@@ -6,7 +6,7 @@ import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { isWord, validOf } from '../words/valid.js';
 import { answersOf } from '../words/answers.js';
-import { runTrials, GOAL, practiceOf } from './trials.js';
+import { runTrials, GOAL, GOAL_TIMED, practiceOf } from './trials.js';
 import { svg, txt, disc, tap, timer, goalArt } from './art.js';
 
 const ID = 'drift';
@@ -328,7 +328,7 @@ export default {
     steps: [
       { text: 'Letters float on the water.', art: (f) => driftArt(['T', 'A', 'C', 'O'], [], f) },
       { text: 'Tap them in order to make a real word.', art: (f) => driftArt(['C', 'A', 'T', 'S'], f ? [0, 1] : [0], f) },
-      { text: GOAL, art: goalArt('No slips, answer fast') },
+      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No slips, answer fast') },
     ],
   },
   feats: FEATS,

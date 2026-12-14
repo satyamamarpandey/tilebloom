@@ -322,10 +322,23 @@ test('migrateV5 (WP5): prefs are created with their defaults and keep a choice a
   const M = await import('../www/js/meta.js');
   const d = { v3: {} };
   M.migrateV5(d);
-  assert.deepEqual(d.v3.prefs, { clock: 'off', clockAsked: false, timedTip: false, patterns: false, keys: null });
+  assert.deepEqual(d.v3.prefs, { clock: 'off', clockAsked: false, timedTip: false, patterns: false, keys: null, run: 0 });
   const e = { v3: { prefs: { patterns: true } } };
   M.migrateV5(e);
   M.migrateV5(e);
   assert.equal(e.v3.prefs.patterns, true, 'idempotent, choice kept');
   assert.notEqual(e.v3.gen, 5, 'gen is written only by the last step (WP17)');
+});
+
+test('migrateV5 step 2 (WP6): Relaxed for a fresh save, Timed for a save with plays; a choice is never overwritten', async () => {
+  const M = await import('../www/js/meta.js');
+  const fresh = { v3: {}, games: {} };
+  M.migrateV5(fresh);
+  assert.equal(fresh.v3.prefs.clock, 'off');
+  const vet = { v3: {}, games: { spin: { level: 9, plays: 12 } } };
+  M.migrateV5(vet);
+  assert.deepEqual([vet.v3.prefs.clock, vet.v3.prefs.clockAsked], ['on', false]);
+  vet.v3.prefs.clock = 'off'; // the player chose Relaxed
+  M.migrateV5(vet);
+  assert.equal(vet.v3.prefs.clock, 'off', 'the next load keeps the choice');
 });

@@ -127,6 +127,7 @@ function applySettings() {
   document.documentElement.dataset.contrast = s.highContrast ? 'high' : 'normal';
   // patterns on colours (§2.3.3): the player's choice, always on in high contrast
   document.documentElement.dataset.patterns = s.highContrast || (data.v3.prefs && data.v3.prefs.patterns) ? 'on' : 'off';
+  document.documentElement.dataset.clock = data.v3.prefs && data.v3.prefs.clock === 'on' ? 'on' : 'off';
   setSound(s.sound);
   setHaptics(s.haptics);
 }
@@ -167,10 +168,17 @@ function renderSettings() {
   syncSegs();
 }
 function syncPrefs() {
+  shell.syncStyleSegs();
   const pat = $('[data-pref="patterns"]');
   pat.checked = !!data.settings.highContrast || !!data.v3.prefs.patterns;
   pat.disabled = !!data.settings.highContrast; // high contrast always shows the patterns
 }
+$('#set-style .seg').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-v]');
+  if (!b) return;
+  shell.setClock(b.dataset.v);
+  sfx.tap(); buzz();
+});
 $('[data-pref="patterns"]').addEventListener('change', (e) => {
   data.v3.prefs.patterns = e.target.checked;
   save();
@@ -268,6 +276,7 @@ hub.init({ data, save, show, toast, modal, openIntro: shell.openIntro, playGame:
 const v3env = {
   data, save, show, toast, modal, confetti, sfx, buzz, events, current: () => current,
   openIntro: shell.openIntro, startWorkout: shell.startWorkout, startPractice: shell.startPractice, applySettings,
+  setClock: shell.setClock,
 };
 journey.init(v3env);
 trophies.init(v3env);

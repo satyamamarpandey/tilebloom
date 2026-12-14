@@ -302,3 +302,11 @@ html[data-text="xl"] .r-pair { flex-direction: column; }
 #wdone .wd-extra { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .wd-reward.r-banner { flex-direction: row; }
 .wd-slot-stars { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-small); font-weight: 700; }
+/* Relaxed and Timed (DESIGN-v5 §2.8): no clock row in Relaxed; the Ready line; the play style segments */
+#play.untimed .p-clock { display: none !important; }
+#play.untimed .small-row { justify-content: space-between; }
+.pr-relaxed { font-size: var(--t-body); font-weight: 700; color: var(--ink); margin-top: 8px; }
+.pr-relaxed[hidden] { display: none; }
+.pause-style { align-self: stretch; }
+.r-banner[data-kind="timed"] { flex-wrap: wrap; }
+.r-banner[data-kind="timed"] .btn { flex: 1 1 100%; min-height: calc(56px * var(--ui)); }
