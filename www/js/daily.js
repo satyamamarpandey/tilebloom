@@ -129,7 +129,7 @@ export function shareText(data, dayKey, streak = 0, have = shipped) {
     if (!r.won) return `${SHORT[r.slot]} ✕`;
     return `${SHORT[r.slot]} ${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}${r.second ? '↻' : ''}`;
   };
-  const lines = [`Thinkbloom Daily · ${dt.getUTCDate()} ${MON[dt.getUTCMonth()]}`, `${solved} of 5 solved · ${stars} star${stars === 1 ? '' : 's'}`, rows.map(cell).join(' · ')];
+  const lines = [`Brain Games Daily · ${dt.getUTCDate()} ${MON[dt.getUTCMonth()]}`, `${solved} of 5 solved · ${stars} star${stars === 1 ? '' : 's'}`, rows.map(cell).join(' · ')];
   if (streak >= 2) lines.push(`${streak} days in a row`);
   return lines.join('\n');
 }

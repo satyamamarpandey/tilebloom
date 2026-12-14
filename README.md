@@ -1,4 +1,4 @@
-# Thinkbloom: Brain Games
+# Brain Games
 
 Short, original brain games for **Android, iOS and the web**: word puzzles, mental math, memory and
 logic, played as three-game stages. **3,000 levels in 300 zones** across fifteen games, then endless

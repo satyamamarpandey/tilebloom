@@ -48,7 +48,7 @@ const splashSvg = (w, h) => {
   <defs><radialGradient id="sg" cx="50%" cy="30%" r="80%"><stop offset="0" stop-color="${GREEN2}"/><stop offset="1" stop-color="${GREEN}"/></radialGradient></defs>
   <rect width="${w}" height="${h}" fill="url(#sg)"/>
   <svg x="${(w - ic) / 2}" y="${top}" width="${ic}" height="${ic}" viewBox="0 0 512 512">${BG}<rect width="512" height="512" rx="112" fill="url(#bg)"/>${petals()}</svg>
-  <text x="${w / 2}" y="${top + ic + 120 * u}" text-anchor="middle" font-family="system-ui, Roboto, sans-serif" font-weight="800" font-size="${96 * u}" fill="#fff">Thinkbloom</text>
+  <text x="${w / 2}" y="${top + ic + 120 * u}" text-anchor="middle" font-family="system-ui, Roboto, sans-serif" font-weight="800" font-size="${96 * u}" fill="#fff">Brain Games</text>
 </svg>`;
 };
 

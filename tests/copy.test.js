@@ -49,13 +49,13 @@ test('the icon is the thinking bloom: six petals in the skill colours, no Mahjon
   assert.match(read('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml'), /<monochrome android:drawable="@mipmap\/ic_launcher_monochrome"\/>/);
 });
 
-test('the listing and the app are called Thinkbloom', () => {
-  assert.equal(read(`${META}/title.txt`).trim(), 'Brain Games: Thinkbloom');
-  assert.match(read('www/index.html'), /<title>Thinkbloom[^<]*<\/title>/);
-  assert.match(read('www/manifest.webmanifest'), /"name": "Thinkbloom/);
-  assert.equal(JSON.parse(read('capacitor.config.json')).appName, 'Thinkbloom');
-  assert.match(read('android/app/src/main/res/values/strings.xml'), /<string name="app_name">Thinkbloom<\/string>/);
-  assert.match(read('ios/App/App/Info.plist'), /<key>CFBundleDisplayName<\/key>\s*<string>Thinkbloom<\/string>/);
+test('the listing and the app are called Brain Games', () => {
+  assert.equal(read(`${META}/title.txt`).trim(), 'Brain Games');
+  assert.match(read('www/index.html'), /<title>Brain Games[^<]*<\/title>/);
+  assert.match(read('www/manifest.webmanifest'), /"name": "Brain Games/);
+  assert.equal(JSON.parse(read('capacitor.config.json')).appName, 'Brain Games');
+  assert.match(read('android/app/src/main/res/values/strings.xml'), /<string name="app_name">Brain Games<\/string>/);
+  assert.match(read('ios/App/App/Info.plist'), /<key>CFBundleDisplayName<\/key>\s*<string>Brain Games<\/string>/);
   // no player-facing Tilebloom left (the save key, cache name and keystore file keep the old name)
   for (const f of ['www/index.html', 'www/privacy.html', 'www/licenses.html', 'www/manifest.webmanifest', ...walk('fastlane/metadata', ['.txt'])]) {
     assert.doesNotMatch(read(f), /Tilebloom/, f);
@@ -89,16 +89,16 @@ test('Play Store text limits: title ≤ 30, short ≤ 80, full ≤ 4,000, releas
 });
 
 test('the disclaimer and the Focus Score caption stay', () => {
-  assert.match(read(`${META}/full_description.txt`), /Thinkbloom is for practice and fun\. It is not a medical product\./);
-  assert.match(read('www/index.html'), /Thinkbloom is for practice and fun\. It is not a medical product\./);
-  assert.match(read('www/index.html'), /Reflects your play in Thinkbloom only\./);
+  assert.match(read(`${META}/full_description.txt`), /Brain Games is for practice and fun\. It is not a medical product\./);
+  assert.match(read('www/index.html'), /Brain Games is for practice and fun\. It is not a medical product\./);
+  assert.match(read('www/index.html'), /Reflects your play in Brain Games only\./);
 });
 
 test('no rating pre-prompt anywhere in the app (in-app review policy)', () => {
   // comment lines are skipped (rate.js documents the rule by quoting the forbidden question)
   for (const f of ['www/index.html', ...walk('www/js', ['.js'])]) {
     const code = read(f).split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l)).join('\n');
-    assert.doesNotMatch(code, /enjoying (tilebloom|thinkbloom)|like (the|this) app|rate us/i, f);
+    assert.doesNotMatch(code, /enjoying (tilebloom|thinkbloom|brain games)|like (the|this) app|rate us/i, f);
   }
 });
 

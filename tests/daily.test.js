@@ -106,6 +106,6 @@ test('shareText: per-slot marks, no streak line under 2', () => {
   D.finish(d, MON, 'forge', { passed: true, stars: 3 });
   D.finish(d, MON, 'mix', { passed: false });
   D.finish(d, MON, 'mix', { passed: false });
-  assert.equal(D.shareText(d, MON, 24), 'Thinkbloom Daily · 14 Dec\n4 of 5 solved · 10 stars\nWord 4/6 · Grid ★★★ · Path ★★☆↻ · Forge ★★★ · Mix ✕\n24 days in a row');
-  assert.equal(D.shareText(fresh(), MON, 1), 'Thinkbloom Daily · 14 Dec\n0 of 5 solved · 0 stars\nWord – · Grid – · Path – · Forge – · Mix –');
+  assert.equal(D.shareText(d, MON, 24), 'Brain Games Daily · 14 Dec\n4 of 5 solved · 10 stars\nWord 4/6 · Grid ★★★ · Path ★★☆↻ · Forge ★★★ · Mix ✕\n24 days in a row');
+  assert.equal(D.shareText(fresh(), MON, 1), 'Brain Games Daily · 14 Dec\n0 of 5 solved · 0 stars\nWord – · Grid – · Path – · Forge – · Mix –');
 });

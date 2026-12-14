@@ -40,7 +40,7 @@ for (const size of [[320, 568], [390, 844]]) {
     const taps = { n: 0 };
     await page.waitForSelector('#onboard:not(.hidden)');
     assert.equal(await page.getAttribute('#onboard', 'role'), 'dialog');
-    assert.match(await page.textContent('#onboard'), /Thinkbloom/);
+    assert.match(await page.textContent('#onboard'), /Brain Games/);
     await noScroll(page, 'welcome sheet');
     await tapDrawn(page, '#ob-start', taps);
     await page.waitForFunction(() => window.__tilebloom.shell.state.mode === 'practice' && window.__tilebloom.shell.state.phase === 'play', null, { timeout: 5000 });

@@ -1,5 +1,5 @@
 // Share cards (DESIGN-v5 §6.8): a 1080×1080 PNG with the theme's deep background, the app icon, one
-// big line, one small line, "Brain Games: Thinkbloom" and "Free on Google Play". No QR code and no
+// big line, one small line, "Brain Games" and "Free on Google Play". No QR code and no
 // personal data. layout() is pure (unit-tested); draw() and make() need a document.
 export const SIZE = 1080;
 export const MIN_TEXT = 44;
@@ -37,16 +37,16 @@ export function layout(kind, info = {}) {
       boxes.push(line(`${r.label} ${mark}`, 256 + i * 92, 84, 64, r.won ? 'accent' : 'ink'));
     });
     const dt = new Date(`${info.day || '2026-01-01'}T12:00:00Z`);
-    boxes.push(line(`Thinkbloom Daily · ${dt.getUTCDate()} ${MON[dt.getUTCMonth()]} · ${info.solved || 0} of 5`, 728, 68, 48, 'muted', 700));
+    boxes.push(line(`Brain Games Daily · ${dt.getUTCDate()} ${MON[dt.getUTCMonth()]} · ${info.solved || 0} of 5`, 728, 68, 48, 'muted', 700));
   } else {
     let big, small;
-    if (kind === 'session') { big = `${stars(info.stars)} ${fmtN(info.score)}`; small = `${info.name || 'Thinkbloom'} · level ${fmtN(info.level || 1)}`; }
+    if (kind === 'session') { big = `${stars(info.stars)} ${fmtN(info.score)}`; small = `${info.name || 'Brain Games'} · level ${fmtN(info.level || 1)}`; }
     else if (kind === 'stage') { big = `Stage ${fmtN(info.stage || 1)} done`; small = info.streak >= 2 ? `${fmtN(info.streak)} days in a row` : 'Three games, every day'; }
     else { big = `${fmtN(info.streak || 1)} days in a row`; small = 'Today’s goal done'; }
     boxes.push(line(big, 340, 190, 150, 'accent', 900));
     boxes.push(line(small, 580, 84, 64, 'ink', 700));
   }
-  boxes.push(line('Brain Games: Thinkbloom', 852, 76, 60, 'ink', 800));
+  boxes.push(line('Brain Games', 852, 76, 60, 'ink', 800));
   boxes.push(line('Free on Google Play', 944, 64, 48, 'muted', 700));
   return { w: SIZE, h: SIZE, kind, boxes };
 }

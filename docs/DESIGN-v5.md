@@ -2129,3 +2129,15 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   Hint bar did not fit one row at 320 px and its second row shrank the board under the §6 sizes. The
   bar's text now steps down to at most 80% of its size (not under 16 px) before it wraps
   (`fitBar` in `games/art.js`); with XL text it still wraps as before.
+- **New name: Brain Games (owner's request after WP21).** Every place a player or store visitor sees
+  the name now says "Brain Games" in place of "Thinkbloom": the launcher label (`app_name`,
+  `title_activity_main`, `appName`, `CFBundleDisplayName`), the page title and web manifest, the
+  welcome sheet, Settings (Share / Rate Brain Games, About), the skills caption, backup errors, the
+  reminder note, share texts and cards ("Brain Games Daily · 14 Dec"), the challenge page, privacy and
+  credits pages, the splash screens, the feature graphic and the listing (title "Brain Games"). Where
+  this spec writes "Thinkbloom" in a user-facing string, read "Brain Games"; where it wrote
+  "Thinkbloom: brain games for …" the text is now "Brain Games: puzzles for …" so the words do not
+  repeat. Unchanged on purpose, so saves and installs carry over: the application id
+  `com.thinkbloom.braingames`, `window.__tilebloom`, the storage keys, the service-worker cache name,
+  file names (`thinkbloom-backup.txt`, the share PNG, the build outputs) and the challenge host
+  placeholder. Older design docs keep the old name as history.

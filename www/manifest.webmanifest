@@ -1,6 +1,6 @@
 {
-  "name": "Thinkbloom: Brain Games",
-  "short_name": "Thinkbloom",
+  "name": "Brain Games",
+  "short_name": "Brain Games",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait",

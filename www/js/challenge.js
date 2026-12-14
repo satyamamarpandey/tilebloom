@@ -21,7 +21,7 @@ export function url({ game, level, score, mode }, site = SITE) {
 
 // "I scored 2,340 in Math Rush level 12. Can you beat it? <link>"
 export function text(c, site = SITE) {
-  const name = (gameMeta(c.game) || {}).name || 'Thinkbloom';
+  const name = (gameMeta(c.game) || {}).name || 'Brain Games';
   return `I scored ${fmtN(c.score)} in ${name} level ${fmtN(c.level)}. Can you beat it? ${url(c, site) || LISTING_URL}`;
 }
 

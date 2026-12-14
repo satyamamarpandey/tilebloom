@@ -2,7 +2,7 @@
   "name": "tilebloom",
   "version": "5.0.0",
   "private": true,
-  "description": "Thinkbloom: short, ad-free brain games for Android, iOS and the web.",
+  "description": "Brain Games: short, ad-free puzzles for Android, iOS and the web.",
   "license": "MIT",
   "type": "module",
   "scripts": {

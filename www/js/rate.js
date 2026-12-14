@@ -1,5 +1,5 @@
 // In-app review eligibility and prompt. DESIGN-v3 §8.1. Owner: WP5.
-// Google Play policy: no pre-prompt of any kind ("Enjoying Thinkbloom?"), no incentive, no own
+// Google Play policy: no pre-prompt of any kind ("Enjoying Brain Games?"), no incentive, no own
 // star widget, never from a button. The native review sheet is the only thing the player sees,
 // and we never assume it appeared. eligible() and recordAsk() are pure.
 import { api as native, APP_VERSION } from './native.js';

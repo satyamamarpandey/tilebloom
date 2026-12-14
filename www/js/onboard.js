@@ -77,7 +77,7 @@ export const WHATS_NEW = {
     'Hints, and a gentler game when a level will not give',
   ],
   '4.0.0': [
-    'New name: Thinkbloom, now all about brain games',
+    'New name: Brain Games',
     'Letter Lock: the word game now has a full keyboard and a daily word',
     'Math Rush has + − × ÷, and Spin Hunt and Glow Grid are tougher',
     'Levels adapt to you, and every game has an ⓘ how-to',

@@ -67,7 +67,7 @@ test('daily word: New today → Guess 2 of 6 after a reload → Solved; XP once;
   await page.waitForFunction(() => window.__copied.length === 1);
   const text = await T(page, () => window.__copied[0]);
   const lines = text.split('\n');
-  assert.match(lines[0], /^Thinkbloom daily word · \d{1,2} [A-Z][a-z]{2} · 2\/6$/);
+  assert.match(lines[0], /^Brain Games daily word · \d{1,2} [A-Z][a-z]{2} · 2\/6$/);
   assert.equal(lines.length, 4, JSON.stringify(text));
   for (const row of lines.slice(1, 3)) assert.equal([...row].length, 5, `mark row ${row}`);
   assert.match(lines[3], /^https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.thinkbloom\.braingames$/);

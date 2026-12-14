@@ -167,8 +167,8 @@ const icon = fs.readFileSync(path.join(root, 'www/icons/icon.svg'), 'utf8');
 const fg = await browser.newPage({ viewport: { width: 1024, height: 500 } });
 await fg.setContent(`<body style="margin:0;width:1024px;height:500px;overflow:hidden;background:radial-gradient(120% 120% at 70% 0%,#2a8a62,#0f3d2e);font-family:system-ui,-apple-system,Roboto,sans-serif;color:#fff;position:relative">
   <div style="position:absolute;left:70px;top:120px;width:260px;height:260px">${icon.replace('<svg ', '<svg width="260" height="260" ')}</div>
-  <div style="position:absolute;left:380px;top:135px;font-weight:900;font-size:96px;letter-spacing:-2px;text-shadow:0 5px 0 rgba(0,0,0,.2)">Thinkbloom</div>
-  <div style="position:absolute;left:386px;top:262px;font-size:34px;opacity:.92;white-space:nowrap">Brain games: words, math, memory, logic</div>
+  <div style="position:absolute;left:380px;top:135px;font-weight:900;font-size:96px;letter-spacing:-2px;text-shadow:0 5px 0 rgba(0,0,0,.2)">Brain Games</div>
+  <div style="position:absolute;left:386px;top:262px;font-size:34px;opacity:.92;white-space:nowrap">Words, math, memory and logic</div>
   <div style="position:absolute;left:386px;top:314px;font-size:26px;color:#f2b544;font-weight:800;white-space:nowrap">3,000 levels · Offline · No ads</div>
 </body>`);
 await fg.screenshot({ path: path.join(OUT, 'featureGraphic.png') });

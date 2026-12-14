@@ -37,13 +37,13 @@ test('every box inside the card, none overlapping, every text at least 44 px and
 
 test('the lines of each kind (§6.8 table), the name and the listing lines; no personal data', () => {
   const texts = (k, i) => S.layout(k, i).boxes.filter((b) => b.type === 'text').map((b) => b.text);
-  assert.deepEqual(texts('session', { name: 'Math Rush', level: 12, stars: 3, score: 2340 }), ['★★★ 2,340', 'Math Rush · level 12', 'Brain Games: Thinkbloom', 'Free on Google Play']);
+  assert.deepEqual(texts('session', { name: 'Math Rush', level: 12, stars: 3, score: 2340 }), ['★★★ 2,340', 'Math Rush · level 12', 'Brain Games', 'Free on Google Play']);
   assert.deepEqual(texts('stage', { stage: 9, streak: 24 }).slice(0, 2), ['Stage 9 done', '24 days in a row']);
   assert.deepEqual(texts('streak', { streak: 30 }).slice(0, 1), ['30 days in a row']);
   const d = texts('daily', { rows: rows(4), day: '2026-12-14', solved: 4 });
   assert.equal(d.length, 8);
   assert.deepEqual(d.slice(0, 5), ['Word ★★★', 'Grid ★★☆', 'Path ★☆☆', 'Forge ★★★', 'Mix –']);
-  assert.equal(d[5], 'Thinkbloom Daily · 14 Dec · 4 of 5');
+  assert.equal(d[5], 'Brain Games Daily · 14 Dec · 4 of 5');
   for (const [k, i] of CASES) for (const t of texts(k, i)) assert.doesNotMatch(t, /\bIQ\b|smarter|health|@|https?:/i, t);
 });
 
