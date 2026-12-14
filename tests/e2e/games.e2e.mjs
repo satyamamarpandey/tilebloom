@@ -346,7 +346,7 @@ test('Stages: Play, three games, Play stage 2, the streak counts once a day', as
   await page.context().close();
 });
 
-test('games unlock by finished stages, not by player level (stage 1 → Math Rush, stage 2 → Mini Sudoku and Ink Clash)', async () => {
+test('games unlock by finished stages, not by player level (stage 1 → Math Rush, 2 → Mini Sudoku, 3 → Letter Drift, 4 → Ink Clash)', async () => {
   const page = await open(browser, srv.url);
   const locked = (id) => page.getAttribute(`.gcard[data-game="${id}"]`, 'class').then((c) => /\blocked\b/.test(c));
   await page.click('#tab-games');
@@ -360,9 +360,15 @@ test('games unlock by finished stages, not by player level (stage 1 → Math Rus
   assert.equal(await locked('ink'), true);
   assert.equal(await locked('sudoku'), true);
   await finish(2);
-  assert.equal(await locked('ink'), false, 'two stages finished: Ink Clash');
   assert.equal(await locked('sudoku'), false, 'two stages finished: Mini Sudoku');
   assert.equal(await locked('drift'), true);
+  assert.equal(await locked('ink'), true);
+  await finish(3);
+  assert.equal(await locked('drift'), false, 'three stages finished: Letter Drift');
+  assert.equal(await locked('ink'), true);
+  await finish(4);
+  assert.equal(await locked('ink'), false, 'four stages finished: Ink Clash');
+  assert.equal(await locked('path'), true);
   noErrors(page);
   await page.context().close();
 });
