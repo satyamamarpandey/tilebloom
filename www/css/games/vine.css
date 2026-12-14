@@ -113,3 +113,5 @@ body.reduce-motion .lock-key.lock-press::after { display: none; }
 @media (max-width: 359px) { .lock-kb[data-layout="az"] .lock-key { height: 48px; } }
 @media (max-height: 500px) { .lock-kb[data-layout="az"] .lock-key { height: 40px; } }
 @media (min-width: 600px) and (min-height: 700px) { .lock-key { height: calc(56px * var(--dev)); } .lock-kb[data-layout="az"] .lock-key { height: calc(56px * var(--dev)); } }
+/* a short stage: the keys give up some height (set by layout(), never under 36 px) */
+.lock-root.lock-tight .lock-kb .lock-key { height: var(--kh, 40px); }

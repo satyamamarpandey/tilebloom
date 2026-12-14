@@ -33,3 +33,5 @@
 /* Hit areas (DESIGN-v5 §2.7) */
 .tw-opt { position: relative; }
 .tw-opt::before { content: ''; position: absolute; inset: -6px; }
+/* a wrong option taken away by the hint (DESIGN-v5 §5.5) */
+.tw-pad .tw-opt.tw-gone { visibility: hidden; }

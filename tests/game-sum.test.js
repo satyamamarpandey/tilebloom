@@ -58,8 +58,9 @@ test('sum: every trial 1..200 at shifts −5, 0, 5 is right by the independent e
         assert.ok(Number.isInteger(tr.answer) && tr.answer >= 0, `${where}: whole and ≥ 0`);
         assert.ok(!/[*/]|(\d) - /.test(tr.text), `real glyphs: ${tr.text}`);
         if (tr.typed) { typed++; assert.equal(tr.options, null, `${where}: typed has no options`); continue; }
-        assert.equal(tr.options.length, 4);
-        assert.equal(new Set(tr.options).size, 4, `${where}: distinct ${tr.options}`);
+        const nOpt = build(n, sh).below >= 4 ? 3 : 4; // 5.0: 3 buttons from below 4 (§5.2)
+        assert.equal(tr.options.length, nOpt);
+        assert.equal(new Set(tr.options).size, nOpt, `${where}: distinct ${tr.options}`);
         assert.equal(tr.options.filter((v) => v === tr.answer).length, 1);
         assert.ok(tr.options.every((v) => Number.isInteger(v) && v >= 0));
         // order of operations: the left-to-right result is one of the options

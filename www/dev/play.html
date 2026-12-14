@@ -7,7 +7,9 @@
 <body class="theme-jade"><div id="hud"></div><div id="bar"></div><div id="stage"></div>
 <script type="module">
 const q = new URLSearchParams(location.search);
-const id = q.get('game') || 'spin', level = +(q.get('level') || 1), shift = +(q.get('shift') || 0);
+const id = q.get('game') || 'spin', level = +(q.get('level') || 1);
+// ?below=b plays level 1 at b levels under effective level 1 (DESIGN-v5 §5.2); it wins over ?shift
+const shift = q.get('below') != null ? -Math.max(0, Math.min(7, +q.get('below'))) - (level - 1) : +(q.get('shift') || 0);
 const mod = (await import(`../js/games/${id}.js`)).default;
 for (const g of [id, 'trials', 'numpad']) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `../css/games/${g}.css`; document.head.appendChild(l); }
 const spec = mod.build(level, shift); // ?shift=-4 plays the level at an adaptive-pace shift (DESIGN-v4 §5)
@@ -20,6 +22,8 @@ const api = {
   setPrompt: (h) => { hud.prompt = h; }, setScore: (n) => { hud.score = n; }, floater: (txt) => console.log('floater', txt),
   feedback: (k) => console.log('feedback', k), sound: (n) => {}, reducedMotion: q.get('rm') === '1',
   finish: (r) => { hud.result = r; playing = false; window.result = r; draw(); },
+  hint: (cfg) => { window.useHint = () => cfg.onUse(); return { enable: (on) => console.log('hint enabled', on) }; },
+  hintUsed: () => 0,
 };
 window.spec = spec; window.api = api;
 window.pause = (p) => { paused = p; };

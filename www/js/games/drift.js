@@ -144,13 +144,16 @@ export function build(level, shift = 0) {
   const spec = baseSpec(ID, level, shift);
   const tier = tierFor(spec.t);
   const pTop = topShare(spec.eff, tier);
-  const n = spec.boss ? 8 : 6;
+  // below level 1 (DESIGN-v5 §5.2): 3 letters only from 1, 5 words from 3, first letter placed from 4
+  const bl = spec.below || 0;
+  const n = bl >= 3 ? 5 : spec.boss ? 8 : 6;
   const perLetterMs = perLetterFor(spec);
   const used = new Set();
   const trials = [];
-  for (let i = 0; i < n; i++) trials.push(makeTrial(rand, KINDS[tier][rand() < pTop ? 0 : 1], used, perLetterMs));
+  for (let i = 0; i < n; i++) trials.push(makeTrial(rand, bl >= 1 ? K(3) : KINDS[tier][rand() < pTop ? 0 : 1], used, perLetterMs));
   return {
     ...spec,
+    placed: bl >= 4 ? 1 : 0,
     feats: featsFor(tier),
     tier,
     pTop,
@@ -199,12 +202,41 @@ function mount(stage, spec, api) {
   }
 
   function tapSlot(k) {
-    if (!cur || backAt || cur.slots[k] < 0) return;
+    if (!cur || backAt || cur.slots[k] < 0 || k < cur.fixed) return;
     // the tile goes home; later letters close the gap
     cur.slots.splice(k, 1);
     cur.slots.push(-1);
     paintSlots();
   }
+
+  // Put the answer's next letter in place and keep it there (placed letters and hints): letters after
+  // the right start go home first.
+  function placeNext() {
+    const { trial } = cur;
+    const w = word();
+    let keep = 0;
+    while (keep < w.length && w[keep] === trial.answer[keep]) keep++;
+    cur.slots = cur.slots.map((x, k) => (k < keep ? x : -1));
+    if (keep >= trial.len) return;
+    const i = trial.letters.findIndex((c, j) => c === trial.answer[keep] && !cur.slots.includes(j));
+    if (i < 0) return;
+    cur.slots[keep] = i;
+    cur.fixed = keep + 1;
+  }
+  // Hint (DESIGN-v5 §5.5): places the next correct letter; 1 per word, 2 per level
+  let hintsLeft = spec.practice ? 0 : 2;
+  const hint = api.hint && !spec.practice ? api.hint({
+    label: 'Hint',
+    onUse() {
+      if (!cur || backAt || cur.hinted || hintsLeft <= 0) return false;
+      cur.hinted = true; hintsLeft--;
+      placeNext();
+      paintSlots();
+      hint.enable(false);
+      if (filled() === cur.trial.len) cur.choose(word(), cur.slotsEl);
+      return true;
+    },
+  }) : null;
 
   function say(text, ms = 1100) {
     if (!cur) return;
@@ -245,7 +277,7 @@ function mount(stage, spec, api) {
         <div class="drift-msg" role="status" aria-live="polite"></div></div>`;
       const slotsEl = el.querySelector('.drift-slots');
       slotsEl.onclick = (e) => { const b = e.target.closest('.drift-slot'); if (b) tapSlot(+b.dataset.s); };
-      cur = { trial, slots: Array(trial.len).fill(-1), slotsEl, msgEl: el.querySelector('.drift-msg'), tilesEl: null, choose: null };
+      cur = { trial, slots: Array(trial.len).fill(-1), slotsEl, msgEl: el.querySelector('.drift-msg'), tilesEl: null, choose: null, fixed: 0, hinted: false };
     },
     renderPad(trial, el, choose) {
       el.classList.add('drift-pad');
@@ -267,8 +299,11 @@ function mount(stage, spec, api) {
       cur.tilesEl.onclick = (e) => { const b = e.target.closest('.drift-tile'); if (b) tapTile(+b.dataset.i); };
       el.querySelector('.drift-shuffle').onclick = shuffleTiles;
       // take every placed letter back (a placed letter alone goes back with a tap on its slot)
-      el.querySelector('.drift-clear').onclick = () => { if (!cur || backAt) return; cur.slots = cur.slots.map(() => -1); paintSlots(); };
+      el.querySelector('.drift-clear').onclick = () => { if (!cur || backAt) return; cur.slots = cur.slots.map((x, k) => (k < cur.fixed ? x : -1)); paintSlots(); };
+      // below level 4 the first letter is already in place (DESIGN-v5 §5.2)
+      if (spec.placed) placeNext();
       paintSlots();
+      if (hint) hint.enable(hintsLeft > 0);
     },
     softMiss(trial, value) {
       say('Not a word: try another order');

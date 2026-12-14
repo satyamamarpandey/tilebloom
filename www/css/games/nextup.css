@@ -26,3 +26,7 @@
   .nextup-chips { max-width: calc(3 * 76px + 2 * 8px); }
   .nextup-chips.n4 { max-width: none; }
 }
+/* the hint: the steps between neighbours (DESIGN-v5 §5.5) */
+.nextup-q { display: flex; flex-direction: column; align-items: center; }
+.nextup-steps { margin-top: var(--sp-3, 12px); text-align: center; font: 800 calc(20px * var(--fs)) / 1.3 system-ui, sans-serif; color: var(--accent, #ffd166); }
+.nextup-steps[hidden] { display: none; }

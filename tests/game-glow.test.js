@@ -22,7 +22,7 @@ test('determinism and JSON round-trip', () => {
       assert.deepEqual(s, build(n, sh), `level ${n}`);
       assert.deepEqual(JSON.parse(JSON.stringify(s)), s, `level ${n} JSON`);
       assert.equal(s.level, n);
-      assert.equal(s.rounds.length, n % 10 === 0 ? 7 : 5);
+      assert.equal(s.rounds.length, s.below >= 4 ? 4 : n % 10 === 0 ? 7 : 5); // 5.0: 4 rounds from below 4
     }
   }
 });

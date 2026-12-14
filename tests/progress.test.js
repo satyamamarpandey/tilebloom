@@ -542,3 +542,55 @@ test('nextPace never takes the q >= 0.95 step from a Relaxed result', () => {
     assert.ok(q < 0.95);
   }
 });
+
+// ---------------------------------------------------------------- 5.0: the safety ladder (DESIGN-v5 §5.3)
+test('ladder: extra hearts 0, 0, 0, 1, 2, 2…; a free hint at 2 misses; practice from 4', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 9].map(P.heartBonus), [0, 0, 0, 1, 2, 2, 2]);
+  assert.deepEqual([0, 1, 2, 3, 4].map(P.freeHint), [false, false, true, false, false]);
+  assert.deepEqual([0, 1, 2, 3, 4, 8].map(P.offerPractice), [false, false, false, false, true, true]);
+  assert.equal(P.hintCap(0.85, true), 0.65);
+  assert.equal(P.hintCap(1, false), 0.79);
+  assert.equal(P.starsFor(true, P.hintCap(1, false)), 2);
+  assert.equal(P.starsFor(true, P.hintCap(0.85, true)), 2);
+});
+
+test('ladder: five misses in a row from any level ≤ 10 reach the floor with two extra hearts', () => {
+  for (let level = 1; level <= 10; level++) {
+    for (const start of [-3, 0, 2]) {
+      let pace = { ...P.freshPace(), shift: Math.max(P.shiftBounds(level)[0], Math.min(P.shiftBounds(level)[1], start)) };
+      for (let k = 0; k < 5; k++) pace = P.nextPace(pace, { passed: false, progress: 0 }, level);
+      assert.equal(pace.fr, 5);
+      assert.equal(P.belowOf(level, pace.shift), 7, `level ${level} from ${start}: below ${P.belowOf(level, pace.shift)}`);
+      assert.equal(P.heartBonus(pace.fr), 2);
+    }
+  }
+});
+
+test('ladder: below never exceeds 7, and a pass never makes the next try harder than the pace table allows', () => {
+  const rnd = rng(55);
+  for (let run = 0; run < 300; run++) {
+    let pace = P.freshPace(), level = 1 + Math.floor(rnd() * 30);
+    for (let k = 0; k < 40; k++) {
+      const passed = rnd() < 0.5;
+      const stars = passed ? 1 + Math.floor(rnd() * 3) : 0;
+      const next = P.nextPace(pace, { passed, stars, q: stars === 3 ? 0.9 + rnd() * 0.1 : 0.6, progress: rnd() }, level);
+      assert.ok(P.belowOf(level, next.shift) <= 7);
+      if (passed) assert.ok(next.shift - pace.shift <= 3, `a pass moves the shift by ${next.shift - pace.shift}`);
+      if (passed) level++;
+      pace = next;
+    }
+  }
+});
+
+test('startShift: the rounded mean shift of games with 3+ plays, within ±6; 0 with fewer than two', () => {
+  const d = (games) => ({ games: Object.fromEntries(Object.entries(games).map(([id, [plays]]) => [id, { plays }])),
+    v3: { pace: Object.fromEntries(Object.entries(games).map(([id, [, shift]]) => [id, { shift }])) } });
+  assert.equal(P.startShift({}), 0);
+  assert.equal(P.startShift(d({ spin: [5, -4] })), 0, 'one game is not enough');
+  assert.equal(P.startShift(d({ spin: [5, -4], glow: [3, -2] })), -3);
+  assert.equal(P.startShift(d({ spin: [5, -4], glow: [2, -20], vine: [9, -2] })), -3, 'games under 3 plays do not count');
+  assert.equal(P.startShift(d({ spin: [5, -20], glow: [3, -14] })), -6);
+  assert.equal(P.startShift(d({ spin: [5, 9], glow: [3, 12] })), 6);
+  assert.equal(P.startShift(d({ spin: [5, 1], glow: [3, 2] })), 2, 'rounds 1.5 up');
+  assert.equal(Object.is(P.startShift(d({ spin: [5, -1], glow: [3, 0] })), -0), false, 'never −0');
+});

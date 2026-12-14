@@ -18,7 +18,7 @@ export default {
 Also export any pure helpers the unit tests need (e.g. `positions` in spin, `fits` in nextup) as named exports.
 No `window`/`document` access at module top level (node --test imports these files).
 
-`spec` must start from `baseSpec(id, level, shift)` = `{ id, level, shift, eff, d, t, ts, boss, tag, k }` and add
+`spec` must start from `baseSpec(id, level, shift)` = `{ id, level, shift, eff, below, d, t, ts, boss, tag, k }` and add
 `feats` (the feature keys active at this level). Content is seeded by the real `level`; every difficulty knob reads
 `eff`, `d`, `t`, `ts` (the effective level = level + shift, DESIGN-v4 §5.3). `boss` and `tag` follow the real level.
 With no shift, `build(level)` is the plain curve the difficulty test checks; its measure must also be
@@ -36,6 +36,8 @@ non-decreasing in `shift`.
 | `feedback('good' \| 'bad' \| 'soft', combo)` | sound + haptic for a correct/wrong action; `'soft'` is a miss that costs nothing (no combo reset, no flash). |
 | `sound(name, arg)` | extra sfx: 'tick', 'switch', 'go'. |
 | `reducedMotion` | boolean. |
+| `hint({ label, icon, onUse })` | (5.0) registers the one bar button under the board, "Hint" or "Show again". `onUse()` returns false when it did nothing. The shell disables the button after each use; the game calls `.enable(true)` on the returned object to offer it again. A hinted pass earns at most 2 stars (DESIGN-v5 §5.5). |
+| `hintUsed()` | how many hints this level used. |
 | `finish({ passed, q, score, progress, stats: [[label, value]…], tip, near })` | end of session; call once. `near` (fail only): what was missing, e.g. "1 round to go"; shown as the "So close" line when progress ≥ 0.75. |
 
 The game owns everything inside `stage` (a positioned, sized element; read its size with getBoundingClientRect
@@ -55,7 +57,13 @@ The shell keeps `data.v3.pace[id] = { shift, fr, wr, last }` (progress.js `nextP
 `build(level, shift)`. Below effective level 1 (`spec.k > 1`) it scales every clock with `easeSpec(spec, k)`;
 games never do that themselves. Second wind and per-game `ease` were removed in 4.0.
 
+## Below level 1 and the safety ladder (5.0)
+`spec.below` (0..7) is how far the position is under effective level 1; each game simplifies its content by it
+(DESIGN-v5 §5.2, unit-tested in `tests/floor.test.js`). The shell adds `spec.bonus` (0, 1 or 2 extra hearts after
+3 or 4+ misses in a row) and `spec.lives = 3 + bonus`; games with hearts start with `spec.lives` and compute their
+quality from slips, so the extra hearts never raise the stars.
+
 ## Dev harness
-`www/dev/play.html?game=<id>&level=<n>[&shift=<s>]` mounts a game with a stub api (serve `www/` with any static server,
+`www/dev/play.html?game=<id>&level=<n>[&shift=<s>][&below=<b>]` mounts a game with a stub api (serve `www/` with any static server,
 e.g. `npx http-server www -p 8080` or `python3 -m http.server -d www`). It shows HUD values as text and the
 finish() result. Debug surface: `window.handle.debug`.

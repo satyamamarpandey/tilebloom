@@ -169,3 +169,14 @@ test('keysFor: the player choice wins, else A to Z on phones and QWERTY on table
   assert.equal(keysFor('qwerty', 360), 'qwerty');
   assert.equal(keysFor('az', 800), 'az');
 });
+
+// DESIGN-v5 §5.5: the hint locks the first letter no guess has locked yet
+import { hintLetter } from '../www/js/games/vine.js';
+test('hintLetter: first place from the left not locked by a guess and not shown', () => {
+  assert.equal(hintLetter('crane', []), 0);
+  assert.equal(hintLetter('crane', [], [0]), 1);
+  assert.equal(hintLetter('crane', [{ word: 'cheap' }]), 1, 'C is locked by the guess');
+  assert.equal(hintLetter('crane', [{ word: 'brine' }], [0]), 2, 'R is locked by the guess');
+  assert.equal(hintLetter('crane', [{ word: 'crane' }]), -1);
+  assert.equal(hintLetter('crane', [{ word: 'trace' }, { word: 'crank' }], [3]), -1);
+});

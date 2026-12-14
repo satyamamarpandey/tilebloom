@@ -109,6 +109,13 @@ button:focus-visible, [role="button"]:focus-visible { outline: 3px solid var(--a
 
 #p-stage { position: relative; flex: 1; min-height: 0; margin: var(--sp-1) var(--gutter) var(--sp-3); background: var(--glass-1); border-radius: var(--r-lg); }
 #p-stage.stage-spin { margin: 4px 10px 10px; } /* keeps token spacing ≥ 40 px (27 units) at 320 px */
+/* Hint / Show again (DESIGN-v5 §5.5): one secondary button under the board */
+.p-tools { flex: none; display: flex; justify-content: center; margin: 0 var(--gutter) var(--sp-3); }
+.p-tools[hidden] { display: none; }
+.p-tools .hint-btn { min-height: calc(48px * var(--ui, 1)); padding: 0 20px; gap: 8px; }
+.p-tools .hint-btn:disabled { opacity: .45; }
+#p-hint.in-game { flex: none; min-height: 48px; padding: 0 14px; gap: 6px; border-radius: var(--r-pill, 999px); }
+#p-hint.in-game:disabled { opacity: .45; }
 
 /* coach bubble (§7.3): never takes layout space, never takes taps */
 #coach { position: absolute; z-index: 15; left: var(--coach-x, 50%); top: var(--coach-top, 96px); transform: translateX(-50%);
@@ -144,6 +151,7 @@ button:focus-visible, [role="button"]:focus-visible { outline: 3px solid var(--a
   .small-row { flex-wrap: wrap; row-gap: 8px; }
   .p-clock { flex: 0 0 100%; order: 3; }
   #p-stage, #p-stage.stage-spin { grid-row: 1; grid-column: 2; margin: 6px; }
+  .p-tools { grid-row: 1; grid-column: 1; align-self: end; justify-content: flex-start; margin: 0 6px 8px 10px; z-index: 2; }
   #coach { left: 84px; top: auto; bottom: 12px; max-width: 152px; font-size: calc(16px * var(--fs)); padding: 8px 10px; }
   #coach::before { display: none; }
 }

@@ -101,6 +101,8 @@ export function fits(shownTerms, gapIndex) {
 const run = (n, x0, step) => { const s = [x0]; for (let i = 1; i < n; i++) s.push(step(s[i - 1], i)); return s; };
 
 const GEN = {
+  // below level 1 (DESIGN-v5 §5.2): counting by 1, 2, 5 or 10 from a multiple of the step
+  count: (r) => { const k = pick(r, [1, 2, 5, 10]); return ['add', run(4, k * ri(r, 0, 5), (x) => x + k)]; },
   add1: (r) => { const k = ri(r, 1, 5); return ['add', run(4, ri(r, 0, 20), (x) => x + k)]; },
   add2: (r) => { const k = ri(r, 2, 12); return ['add', run(4, ri(r, 0, 40), (x) => x + k)]; },
   sub2: (r) => { const k = ri(r, 1, 9); return ['sub', run(4, 3 * k + ri(r, 0, 40), (x) => x - k)]; },
@@ -169,8 +171,19 @@ function distractors(rand, terms, gapIndex, answer) {
   return out;
 }
 
-function makeTrial(rand, tier) {
-  const form = pick(rand, TIERS[tier]);
+// Hint (DESIGN-v5 §5.5): the step between each pair of shown neighbours, e.g. "+3, +3, +3"
+export function steps(terms) {
+  const out = [];
+  for (let i = 1; i < terms.length; i++) {
+    if (terms[i] == null || terms[i - 1] == null) continue;
+    const d = terms[i] - terms[i - 1];
+    out.push(`${d >= 0 ? '+' : '−'}${Math.abs(d)}`);
+  }
+  return out.join(', ');
+}
+
+function makeTrial(rand, tier, nOpt = 4) {
+  const form = tier === 0 ? 'count' : pick(rand, TIERS[tier]);
   for (;;) {
     const { family, seq, gapIndex } = roll(rand, form);
     if (!seq.every((v) => Number.isInteger(v) && v >= 0 && v <= 999)) continue;
@@ -178,7 +191,7 @@ function makeTrial(rand, tier) {
     const terms = seq.map((v, i) => (i === gapIndex ? null : v));
     const f = fits(terms, gapIndex);
     if (f.length !== 1 || f[0] !== answer) continue;
-    const options = shuffle([answer, ...distractors(rand, seq, gapIndex, answer)], rand);
+    const options = shuffle([answer, ...distractors(rand, seq, gapIndex, answer).slice(0, nOpt - 1)], rand);
     return { terms, gapIndex, answer, options, family };
   }
 }
@@ -202,10 +215,12 @@ export default {
     const spec = baseSpec(ID, level, shift);
     const tier = tierFor(spec.t);
     const prev = Math.max(1, tier - 1);
-    const n = spec.boss ? 12 : 10;
+    // below level 1 (DESIGN-v5 §5.2): counting by 1, 2, 5 or 10 from 1; 3 options and 8 questions from 3
+    const bl = spec.below || 0;
+    const n = bl >= 3 ? 8 : spec.boss ? 12 : 10;
     const trials = [];
     const pTop = topShare(spec.eff, tier);
-    for (let i = 0; i < n; i++) trials.push(makeTrial(rand, rand() < pTop ? tier : prev));
+    for (let i = 0; i < n; i++) trials.push(bl >= 1 ? makeTrial(rand, 0, bl >= 3 ? 3 : 4) : makeTrial(rand, rand() < pTop ? tier : prev));
     return {
       ...spec,
       // 3.3.0: level 1 already sits in tier 2 (with 40% tier-1 trials); nothing is new on the first level
@@ -223,8 +238,16 @@ export default {
         const chips = trial.terms.map((v) => (v === null
           ? '<span class="nextup-chip is-gap" aria-label="missing number">?</span>'
           : `<span class="nextup-chip">${v}</span>`)).join('');
-        el.innerHTML = `<div class="nextup-chips n${trial.terms.length}">${chips}</div>`;
+        el.innerHTML = `<div class="nextup-q"><div class="nextup-chips n${trial.terms.length}">${chips}</div><div class="nextup-steps" hidden></div></div>`;
       },
+      // the steps between neighbours, under the numbers
+      hint: { use(trial, root) {
+        const st = root.querySelector('.nextup-steps');
+        if (!st) return false;
+        st.textContent = `Steps: ${steps(trial.terms)}`;
+        st.hidden = false;
+        return true;
+      } },
     });
   },
 };

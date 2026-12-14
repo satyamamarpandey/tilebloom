@@ -91,7 +91,7 @@ async function beginFree(page, id, level) {
 const today = () => new Date().toISOString().slice(0, 10);
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 // sessions/playDays are kept high enough that meta's own session counting cannot change the outcome
-const eligibleV3 = (o = {}) => ({ rev: 1, onboarded: true, firstDay: daysAgo(10), seenVersion: '3.2.0', sessions: 20, playDays: 5, lastPlayDay: daysAgo(1), rate: { asks: [], lastVersion: null }, ...o });
+const eligibleV3 = (o = {}) => ({ rev: 1, onboarded: true, firstDay: daysAgo(10), seenVersion: '3.2.0', sessions: 20, playDays: 5, lastPlayDay: daysAgo(1), rate: { asks: [], lastVersion: null }, prefs: { clock: 'on', clockAsked: true }, ...o }); // 5.0: plays Timed
 async function stubReview(page) {
   await page.evaluate(() => {
     const T = window.__tilebloom;

@@ -72,7 +72,8 @@ export function runTrials(stage, spec, api, opts) {
   const stimEl = root.querySelector('.stim');
   const padEl = root.querySelector('.pad');
 
-  let index = 0, lives = 3, combo = 0, score = 0, correct = 0;
+  let index = 0, lives = spec.lives || 3, combo = 0, score = 0, correct = 0;
+  const lives0 = spec.lives || 3; // 3, plus the safety ladder's extra hearts (DESIGN-v5 §5.3)
   const rts = [];
   let phase = 'wait'; // wait | answer | feedback | done
   let trialStart = 0, feedbackUntil = 0;
@@ -85,6 +86,13 @@ export function runTrials(stage, spec, api, opts) {
   const accept = opts.accept || ((tr, value) => String(value) === String(tr.answer));
   const answerEl = () => (opts.answerEl ? opts.answerEl(trials[index], root)
     : root.querySelector(`[data-v="${CSS.escape(String(trials[index].answer))}"]`));
+
+  // Hint (DESIGN-v5 §5.5): opts.hint = { label?, use(trial, root) → false when nothing was done }; one per
+  // level, on the question in front of the player
+  const hint = opts.hint && api.hint && !spec.practice ? api.hint({
+    label: opts.hint.label || 'Hint',
+    onUse: () => (phase === 'answer' ? opts.hint.use(trials[index], root) : false),
+  }) : null;
 
   function show() {
     const tr = trials[index];
@@ -153,10 +161,10 @@ export function runTrials(stage, spec, api, opts) {
     const meanFrac = fracs.length ? fracs.reduce((a, b) => a + b, 0) / fracs.length : 1;
     const meanD = meanFrac > 0 && rts.length ? meanRT / meanFrac : D;
     const speedPart = Math.max(0, Math.min(1, (1 - meanFrac) / 0.45));
-    const q = 0.5 * Math.max(0, lives) / 3 + 0.5 * speedPart;
+    const q = 0.5 * Math.max(0, 3 - (lives0 - lives)) / 3 + 0.5 * speedPart;
     let tip = null;
     if (passed && q < 0.8) {
-      tip = lives < 3 ? '3 stars needs a clean run.'
+      tip = lives < lives0 ? '3 stars needs a clean run.'
         : `3 stars needs answers about ${Math.max(0.1, (meanRT - FAST_FRAC * meanD * 0.999) / 1000).toFixed(1)} s faster.`;
     }
     api.finish({

@@ -54,6 +54,11 @@ const noBorrow = (a, b) => a % 10 >= b % 10;
 function gcd(a, b) { return b ? gcd(b, a % b) : a; }
 
 const FORMS = {
+  // below level 1 (DESIGN-v5 §5.2): + and − within 10
+  0: [
+    (r) => { const a = ri(r, 1, 8), b = ri(r, 1, 10 - a); return add(a, b); },
+    (r) => { const a = ri(r, 3, 10), b = ri(r, 1, a - 1); return sub(a, b); },
+  ],
   1: [
     (r) => { const a = ri(r, 1, 12), b = ri(r, 1, 20 - a); return add(a, b); },
     (r) => { const a = ri(r, 5, 20), b = ri(r, 1, a); return sub(a, b); },
@@ -146,14 +151,23 @@ export function build(level, shift = 0) {
   const spec = { ...b0, d: curve(e + OFFSET), t: trend(e + OFFSET), ts: timeScale(e + OFFSET) };
   const tier = tierFor(e);
   const prev = Math.max(1, tier - 1);
-  const n = spec.boss ? 25 : 20;
+  // below level 1 (DESIGN-v5 §5.2): tier 1 only from 1, 16 questions from 2, within 10 from 3,
+  // 3 buttons from 4, 12 questions from 5
+  const bl = b0.below || 0;
+  const n = bl >= 5 ? 12 : bl >= 2 ? 16 : spec.boss ? 25 : 20;
   const pTop = topShare(e, tier);
   const typedFrom = tier >= 9 ? Math.floor(n / 2) : tier >= 8 ? n - 5 : n;
   const trials = [];
   for (let i = 0; i < n; i++) {
-    const tt = rand() < pTop ? tier : prev;
+    const tt = bl >= 3 ? 0 : bl >= 1 ? 1 : rand() < pTop ? tier : prev;
     let tr = makeTrial(rand, tt, i >= typedFrom);
     while (tr.sign && i >= typedFrom) tr = makeTrial(rand, tt, true); // a typed slot never asks for a sign
+    if (bl >= 4 && tr.options) {
+      // 3 buttons: the answer, the plausible neighbour (alt) when offered, and one more
+      const wrong = tr.options.filter((v) => v !== tr.answer);
+      const keep = new Set([tr.answer, ...(wrong.includes(tr.alt) ? [tr.alt] : []), ...wrong.filter((v) => v !== tr.alt)].slice(0, 3));
+      tr.options = tr.options.filter((v) => keep.has(v));
+    }
     trials.push(tr);
   }
   const base = baseDeadline(spec);

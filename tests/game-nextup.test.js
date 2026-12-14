@@ -46,3 +46,12 @@ test('nextup: tier rises and deadline falls on average', () => {
   assert.ok(tier[0] < tier[1] && tier[1] < tier[2], `tier ${tier}`);
   assert.ok(dl[0] > dl[1] && dl[1] > dl[2], `deadline ${dl}`);
 });
+
+// DESIGN-v5 §5.5: the hint shows the step between each pair of shown neighbours
+import { steps as nextupSteps } from '../www/js/games/nextup.js';
+test('steps: "+3, +3, +3", skipping the gap', () => {
+  assert.equal(nextupSteps([2, 5, 8, 11, null]), '+3, +3, +3');
+  assert.equal(nextupSteps([9, 8, 7, null]), '−1, −1');
+  assert.equal(nextupSteps([4, 9, null, 19]), '+5');
+  assert.equal(nextupSteps([1, 3, 2, 4, null]), '+2, −1, +2');
+});

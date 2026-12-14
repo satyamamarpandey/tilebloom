@@ -83,6 +83,7 @@ function makePair(kind, rand) {
   const angle = () => int(0, 23) * 15;
   const sign = () => (rand() < 0.5 ? -1 : 1);
   switch (kind) {
+    case 'petal+3': { const n = int(4, 5), dot = rand() < 0.5; return [petal(n, dot), petal(n + 3, dot)]; }
     case 'petal+2': { const n = int(4, 6), dot = rand() < 0.5; return [petal(n, dot), petal(n + 2, dot)]; }
     case 'petal+1': { const n = int(5, 7), dot = rand() < 0.5; return [petal(n, dot), petal(n + 1, dot)]; }
     case 'petal+1hi': { const n = int(7, 9), dot = rand() < 0.5; return [petal(n, dot), petal(n + 1, dot)]; }
@@ -114,16 +115,20 @@ export function build(level, shift = 0) {
   const rand = mulberry32(hashString('odd-' + level));
   const tier = tierFor(t);
   const rows = tier.size, cols = tier.size, cells = rows * cols;
-  const count = spec.boss ? 15 : 12;
+  // below level 1 (DESIGN-v5 §5.2): 3 more petals from 2, 10 boards from 3, the odd one 15% bigger
+  // from 4, 8 boards from 6
+  const bl = spec.below || 0;
+  const count = bl >= 6 ? 8 : bl >= 3 ? 10 : spec.boss ? 15 : 12;
   const trials = [];
   for (let i = 0; i < count; i++) {
-    const kind = tier.kinds[Math.floor(rand() * tier.kinds.length)];
+    const kind = bl >= 2 ? 'petal+3' : tier.kinds[Math.floor(rand() * tier.kinds.length)];
     const [base, odd] = makePair(kind, rand);
     const oddIndex = Math.floor(rand() * cells);
     const noise = [];
     for (let c = 0; c < cells; c++) {
       noise.push(t >= T_NOISE ? { s: r2(0.9 + 0.2 * rand()), tint: Math.floor(rand() * 3) } : { s: 1, tint: 0 });
     }
+    if (bl >= 4) noise[oddIndex] = { ...noise[oddIndex], s: 1.15 };
     trials.push({ rows, cols, kind, base, odd, oddIndex, noise, answer: oddIndex });
   }
   return { ...spec, feats: featsFor(t), rotate: t >= T_ROTATE, deadlineMs: deadlineFor(spec), trials };

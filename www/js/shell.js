@@ -95,6 +95,8 @@ function markOn(el, good) {
 // One polite live region (§2.10). Words said in the same moment are joined, not overwritten.
 let srAt = 0, said10 = false, secsMax = 0;
 let livesTop = null, livesLeft = null; // the hearts a level started with and has left (slips = the difference)
+// Hints and Show again (DESIGN-v5 §5.5): one bar button under the board, registered by the game
+let hintCfg = null, hintsUsed = 0, hintCapped = false, hintFree = false;
 export function say(text) {
   const el = document.getElementById('sr-live');
   if (!el || !text) return;
@@ -220,9 +222,32 @@ function makeApi(spec) {
       w.day = spec.day; w.guesses = all.slice();
       env.save();
     } : null,
+    // Hint / Show again (§5.5): cfg { label, icon, onUse() → false when nothing was done }.
+    // Returns { enable(on) }. The button is disabled after each use; the game re-enables it.
+    hint(cfg) {
+      hintCfg = { label: 'Hint', icon: 'bulb', ...cfg };
+      const tools = $('#p-tools'), b = $('#p-hint');
+      if (!tools || !b) return { enable() {} };
+      b.innerHTML = `<span class="ic-wrap">${icon(hintCfg.icon)}</span><span>${hintCfg.label}</span>`;
+      b.disabled = false;
+      // cfg.host: a place inside the game's own bar (Letter Lock), else the row under the board
+      if (cfg.host) { cfg.host.appendChild(b); b.classList.add('in-game'); } else tools.hidden = false;
+      const mine = hintCfg;
+      return { enable(on) { if (hintCfg === mine) b.disabled = !on; } };
+    },
+    hintUsed: () => hintsUsed,
     finish: (r) => finish(r),
     spec,
   };
+}
+function useHint() {
+  const b = $('#p-hint');
+  if (!hintCfg || state.phase !== 'play' || !b || b.disabled) return;
+  if (hintCfg.onUse() === false) return;
+  hintsUsed++;
+  if (!(hintFree && hintsUsed === 1)) hintCapped = true;
+  b.disabled = true;
+  say(hintCfg.label === 'Hint' ? 'Hint used.' : 'Showing it again.');
 }
 
 // ---------------------------------------------------------------- results sequencer
@@ -436,12 +461,20 @@ function buildSpec(g, level) {
   let p = P.paceOf(data, g.id);
   if (on) {
     data.v3.pace = data.v3.pace || {};
+    // a sensible start for a game never played (§5.4)
+    if (!data.v3.pace[g.id] && !((data.games[g.id] || {}).plays > 0)) {
+      const [lo, hi] = P.shiftBounds(level);
+      p = { ...p, shift: Math.max(lo, Math.min(hi, P.startShift(data))) };
+    }
     p = data.v3.pace[g.id] = P.rested(p, level, P.today());
     state.chip = chipFor(p);
   }
   state.paceOn = on;
   let spec = g.build(level, on ? p.shift : 0);
   if (spec.k > 1) spec = P.easeSpec(spec, spec.k);
+  // the safety ladder (§5.3): extra hearts after 3 and 4+ misses in a row
+  const bonus = state.mode === 'level' ? P.heartBonus(p.fr || 0) : 0;
+  spec = { ...spec, bonus, lives: 3 + bonus };
   return relaxed(data) ? { ...spec, untimed: true } : spec;
 }
 // Play style (DESIGN-v5 §2.8): 'off' = Relaxed (no clocks), 'on' = Timed
@@ -482,6 +515,9 @@ export function autoHelpDue(id, data = env.data) {
 
 // ---------------------------------------------------------------- play
 function teardown() {
+  // the Hint button may sit inside a game's bar: bring it home before the stage is emptied
+  const hb = $('#p-hint'), tl = $('#p-tools');
+  if (hb && tl && hb.parentElement !== tl) { tl.appendChild(hb); hb.classList.remove('in-game'); }
   if (state.handle) { try { state.handle.destroy(); } catch (e) { console.error(e); } }
   state.handle = null;
   frames = []; starts = [];
@@ -509,6 +545,10 @@ function mount() {
   $('#p-progress').textContent = '';
   said10 = false; secsMax = 0;
   livesTop = null; livesLeft = null;
+  hintCfg = null; hintsUsed = 0; hintCapped = false;
+  hintFree = state.mode === 'level' && P.freeHint(P.paceOf(env.data, g.id).fr || 0);
+  const tools = $('#p-tools');
+  if (tools) tools.hidden = true;
   $('#play').classList.toggle('untimed', !!spec.untimed);
   setCombo(0);
   hud.setScore(0);
@@ -525,6 +565,8 @@ function mount() {
   $('#play').classList.toggle('spin-on', g.id === 'spin');
   $('#play').style.setProperty('--skc', `var(--sk-${g.skill})`);
   state.handle = g.mount(stage, spec, api);
+  // a Hint / Show again button under the board makes the stage shorter: let the game measure again
+  if (tools && !tools.hidden) window.dispatchEvent(new Event('resize'));
   return api;
 }
 
@@ -648,6 +690,9 @@ function finish(r) {
     if (result.passed) result.tip = null; // the timed tips talk about the clock
   }
   result.relaxed = !!spec.untimed;
+  // a hinted pass earns at most 2 stars, except with the free hint of the ladder's second rung (§5.5)
+  if (hintsUsed) result.hints = hintsUsed;
+  if (hintCapped && result.passed) { result.q = P.hintCap(result.q || 0, result.relaxed); result.hint = true; }
   state.result = result;
   state.xpBefore = data.xp || 0;
   state.xpFrom = P.playerLevel(state.xpBefore).frac;
@@ -852,6 +897,12 @@ function renderResults(r, s, wsum) {
   // #r-share / #wd-share are wired by settings2.js on results-shown / wdone-shown
   const next = $('#r-next'), retry = $('#r-retry'), home = $('#r-home'), help = $('#r-help'), skip = $('#r-skip');
   retry.hidden = !r.passed; home.hidden = false; help.hidden = !!r.passed || state.mode === 'daily'; skip.hidden = true;
+  // four misses in a row and more: offer a practice round (§5.3)
+  const prac = $('#r-practice');
+  if (prac) {
+    prac.hidden = !!r.passed || state.mode !== 'level' || !P.offerPractice(P.paceOf(data, r.game).fr || 0);
+    prac.onclick = () => { seqStop(); startPractice(r.game, { then: { id: r.game, level: r.level, slot: state.slot } }); };
+  }
   help.onclick = () => howto.open(r.game);
   const tr = P.ensureTrail(data);
   const inRun = state.slot != null && !!tr.slots;
@@ -1336,6 +1387,8 @@ export function init(e) {
   $('#intro-start').onclick = () => start();
   $('#intro-help').onclick = () => howto.open(state.gameId);
   $('#p-help').onclick = () => helpDuringPlay();
+  const hb = $('#p-hint');
+  if (hb) hb.onclick = useHint;
   $('#pause-help').onclick = () => helpDuringPlay();
   $('#pd-home').onclick = () => { $('#pdone').classList.add('hidden'); state.phase = 'idle'; env.show('home'); };
   $('#intro-back').onclick = () => back();

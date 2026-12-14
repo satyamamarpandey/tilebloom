@@ -28,11 +28,14 @@ export function firstLevelWith(th) {
 // Common fields every game spec starts with (DESIGN-v4 §5.3). Difficulty knobs read eff / d / t / ts
 // (the effective level = level + shift); content stays seeded by the real level; boss and tag follow
 // the real level; k is the clock scale for shifts below effective level 1 (the shell applies it).
+// below (DESIGN-v5 §5.2): how far under effective level 1 the position is (0..7); each game
+// simplifies its content by it.
 export function baseSpec(id, level, shift = 0) {
   const eff = Math.max(1, level + (shift || 0));
-  return { id, level, shift: shift || 0, eff, d: curve(eff), t: trend(eff), ts: timeScale(eff),
+  return { id, level, shift: shift || 0, eff, below: belowOf(level, shift || 0), d: curve(eff), t: trend(eff), ts: timeScale(eff),
     boss: level % 10 === 0, tag: levelTag(level), k: clockScale(level, shift || 0) };
 }
+export const belowOf = (level, shift = 0) => Math.max(0, Math.min(7, 1 - (level + (shift || 0))));
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Every clock in the spec is scaled by k (top-level deadlineMs, limit, timeMs, perLetterMs, recallMs,
 // and recallMs / deadlineMs inside rounds and trials). build() stays pure; the shell applies this
@@ -504,6 +507,23 @@ export function rested(pace, level, day) {
   const p = { ...freshPace(), ...(pace || {}) };
   if (p.last && day && daysBetween(p.last, day) >= PACE.rustDays) return { ...p, shift: clampShift(p.shift - PACE.rust, level), last: day };
   return p;
+}
+// The safety ladder (DESIGN-v5 §5.3), read from misses in a row (pace.fr):
+// extra hearts 0 / 1 (3 misses) / 2 (4 and more); a free first hint at 2; a practice offer from 4.
+export const heartBonus = (fr = 0) => (fr >= 4 ? 2 : fr === 3 ? 1 : 0);
+export const freeHint = (fr = 0) => fr === 2;
+export const offerPractice = (fr = 0) => fr >= 4;
+// Stars with a hint (§5.5): at most 2, unless the hint was the free one.
+export const HINT_Q = { relaxed: 0.65, timed: 0.79 };
+export const hintCap = (q, relaxed) => Math.min(q, relaxed ? HINT_Q.relaxed : HINT_Q.timed);
+// A sensible start for a game never played (§5.4): the rounded mean shift of the games with at least
+// three plays, within ±6; 0 when fewer than two such games.
+export function startShift(data) {
+  const games = (data && data.games) || {};
+  const pace = (data && data.v3 && data.v3.pace) || {};
+  const xs = Object.keys(games).filter((id) => (games[id].plays || 0) >= 3).map((id) => (pace[id] && pace[id].shift) || 0);
+  if (xs.length < 2) return 0;
+  return clamp(Math.round(xs.reduce((a, b) => a + b, 0) / xs.length), -6, 6) + 0;
 }
 export function paceOf(data, id) {
   const v = (data && data.v3) || {};

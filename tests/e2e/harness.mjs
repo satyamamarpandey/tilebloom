@@ -138,10 +138,21 @@ export async function openIntro(page, id, level) {
 }
 // Settings is a row on Me (DESIGN-v5 §2.6.3).
 // An older save sees the one-time What's new sheet on Today; close it so a test can carry on.
+// Also answers the one-time Relaxed question of a save with plays (DESIGN-v5 §2.8) with "Keep the clock",
+// so such a save keeps playing Timed as before.
 export async function closeWhatsNew(page) {
   if (!(await page.isVisible('#modal'))) return;
-  if (!/What’s new/.test(await page.textContent('#m-title'))) return;
-  await page.click('#m-actions .btn');
+  if (/What’s new/.test(await page.textContent('#m-title'))) {
+    await page.click('#m-actions .btn');
+    await page.waitForSelector('#modal', { state: 'hidden' });
+    await page.waitForTimeout(50);
+  }
+  await keepClock(page);
+}
+export async function keepClock(page) {
+  if (!(await page.isVisible('#modal'))) return;
+  if (!/Relaxed mode/.test(await page.textContent('#m-title'))) return;
+  await page.click('#m-actions .btn:has-text("Keep the clock")');
   await page.waitForSelector('#modal', { state: 'hidden' });
 }
 export async function openSettings(page) {

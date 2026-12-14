@@ -63,19 +63,23 @@ export function build(level, shift = 0) {
   const e = base.eff, b = e + OFFSET;
   const spec = { ...base, d: curve(b), t: trend(b), ts: timeScale(b) };
   const { d, ts } = spec;
-  const g = gridFor(e);
-  const counts = roundCounts(d, e, g, spec.boss ? 7 : 5);
+  // below level 1 (DESIGN-v5 §5.2): fewer tiles, a longer look, 4 rounds from 4, a 3 × 3 grid from 5
+  const bl = base.below || 0;
+  const g = bl >= 5 ? 3 : gridFor(e);
+  const full = roundCounts(d, e, gridFor(e), bl >= 4 ? 4 : spec.boss ? 7 : 5);
+  const counts = bl ? full.map((n) => clamp(n - Math.ceil(bl / 2), 3, capFor(g))) : full;
+  const showOf = (i) => (bl ? Math.round(showMsFor(full[i], d) * (1 + 0.2 * bl)) : showMsFor(counts[i], d));
   const k = counts[Math.floor(counts.length / 2)];
   const nDecoy = decoysFor(e), nRings = ringsFor(d, e);
   const turn = e >= E.turn, mirror = e >= E.mirror, both = e >= E.both, split = e >= E.split;
   const all = Array.from({ length: g * g }, (_, i) => i);
-  const rounds = counts.map((n) => {
+  const rounds = counts.map((n, ri) => {
     const order = shuffle(all.slice(), rand);
     const cells = order.slice(0, n).sort((a, b) => a - b);
     const rest = order.slice(n);
     const rings = rest.slice(0, Math.min(nRings, rest.length - nDecoy)).sort((a, b) => a - b);
     const flicker = rest.slice(rings.length, rings.length + nDecoy).sort((a, b) => a - b);
-    const round = { cells, rings, flicker, showMs: showMsFor(n, d), recallMs: recallMsFor(n, ts), turn: 0, mirror: false, halves: null };
+    const round = { cells, rings, flicker, showMs: showOf(ri), recallMs: recallMsFor(n, ts), turn: 0, mirror: false, halves: null };
     if (turn) {
       const kind = both ? ['turn', 'mirror', 'both'][Math.floor(rand() * 3)] : mirror ? (rand() < 0.5 ? 'turn' : 'mirror') : 'turn';
       const dir = rand() < 0.5 ? 1 : -1;
@@ -147,7 +151,8 @@ function mount(stage, spec, api) {
   const cells = [...grid.children];
 
   let phase = 'wait'; // wait | ready | show | flicker | turn | recall | feedback | done
-  let index = 0, lives = 3, score = 0, perfect = 0, slips = 0;
+  let index = 0, lives = spec.lives || 3, score = 0, perfect = 0, slips = 0;
+  const lives0 = spec.lives || 3; // 3, plus the safety ladder's extra hearts (DESIGN-v5 §5.3)
   let phaseStart = 0, phaseLen = 0;
   let pattern = [];         // current round's cells, in current on-screen index terms
   let found = new Set();
@@ -289,6 +294,8 @@ function mount(stage, spec, api) {
     }
   }
 
+  // Show again (DESIGN-v5 §5.5): once per level during recall, the round starts over; no heart lost
+  if (api.hint && !spec.practice) api.hint({ label: 'Show again', icon: 'eye', onUse() { if (phase !== 'recall' || destroyed) return false; startRound(); return true; } });
   pressable(grid);
   grid.addEventListener('click', (e) => {
     const b = e.target.closest('.glow-cell');
@@ -300,7 +307,7 @@ function mount(stage, spec, api) {
     root.dataset.phase = 'done';
     api.setTimer(0, 0);
     const passed = lives > 0;
-    const q = 0.5 * Math.max(0, lives) / 3 + 0.5 * perfect / total;
+    const q = 0.5 * Math.max(0, 3 - (lives0 - lives)) / 3 + 0.5 * perfect / total;
     const stars = starsFor(passed, q);
     let tip = null;
     if (stars < 3) {

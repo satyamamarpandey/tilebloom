@@ -41,7 +41,9 @@ export function build(level, shift = 0) {
   const rand = mulberry32(hashString(ID + '-' + level));
   const spec = baseSpec(ID, level, shift);
   const { d, t, ts } = spec;
-  const N = stonesFor(t);
+  // below level 1 (DESIGN-v5 §5.2): 5 stones from 2, 4 from 5; paths of 2 from 4; slower steps
+  const bl = spec.below || 0;
+  const N = bl >= 5 ? 4 : bl >= 2 ? 5 : stonesFor(t);
   const R = spec.boss ? 7 : 5;
   const reverse = t >= REVERSE_T, ripples = t >= RIPPLE_T, drifting = t >= DRIFT_T;
   // Drifting levels place the stones in a 3 × 4 window so the whole pond can shift one cell.
@@ -49,7 +51,7 @@ export function build(level, shift = 0) {
   const cells = shuffle(Array.from({ length: wc * wr }, (_, i) => i), rand).slice(0, N).sort((a, b) => a - b);
   const j = () => +((rand() * 2 - 1) * JITTER).toFixed(3) + 0; // + 0 turns -0 into 0 (JSON)
   const stones = cells.map((i) => ({ c: i % wc, r: Math.floor(i / wc), jx: j(), jy: j() }));
-  const lens = pathLengths(d, R);
+  const lens = bl >= 4 ? Array(R).fill(2) : pathLengths(d, R);
   const share = 0.2 + 0.4 * d;
   let offset = drifting ? [Math.floor(rand() * 2), Math.floor(rand() * 2)] : [0, 0];
   const rounds = lens.map((k) => {
@@ -80,7 +82,7 @@ export function build(level, shift = 0) {
     ...spec,
     feats: featsFor(t),
     N, stones, rounds,
-    stepMs: stepFor(d),
+    stepMs: bl ? +(stepFor(d) * (1 + 0.15 * bl)).toFixed(3) : stepFor(d),
     reverse, ripples, drifting,
   };
 }
@@ -144,7 +146,8 @@ function mount(stage, spec, api) {
   });
 
   let phase = 'wait'; // wait | ready | show | drift | recall | replay | feedback | done
-  let index = 0, lives = 3, score = 0, perfect = 0, slips = 0;
+  let index = 0, lives = spec.lives || 3, score = 0, perfect = 0, slips = 0;
+  const lives0 = spec.lives || 3; // 3, plus the safety ladder's extra hearts (DESIGN-v5 §5.3)
   let phaseStart = 0, phaseLen = 0;
   let step = 0, lit = false;      // show / replay progress
   let want = [], pos = 0;         // recall
@@ -255,6 +258,8 @@ function mount(stage, spec, api) {
     } else slip(el);
   }
   pressable(pond);
+  // Show again (DESIGN-v5 §5.5): once per level during recall, the round starts over; no heart lost
+  if (api.hint && !spec.practice) api.hint({ label: 'Show again', icon: 'eye', onUse() { if (phase !== 'recall' || destroyed) return false; startRound(); return true; } });
   pond.addEventListener('click', (e) => { const b = e.target.closest('.stone'); if (b) tap(+b.dataset.i); });
 
   function finish() {
@@ -262,7 +267,7 @@ function mount(stage, spec, api) {
     root.dataset.phase = 'done';
     api.setTimer(0, 0);
     const passed = lives > 0;
-    const q = 0.5 * Math.max(0, lives) / 3 + 0.5 * perfect / total;
+    const q = 0.5 * Math.max(0, 3 - (lives0 - lives)) / 3 + 0.5 * perfect / total;
     const stars = starsFor(passed, q);
     let tip = null;
     if (stars < 3) {

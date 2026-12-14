@@ -7,7 +7,8 @@ let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
 after(async () => { await browser.close(); srv.server.close(); });
 
-const FRESH = { tutorialDone: true, settings: { sound: false, haptics: false, theme: 'jade' }, v3: { warm: true, coached: true } };
+// 5.0: these checks play Timed (DESIGN-v5 §2.8); a new save would be Relaxed
+const FRESH = { tutorialDone: true, settings: { sound: false, haptics: false, theme: 'jade' }, v3: { warm: true, coached: true, prefs: { clock: 'on', clockAsked: true, keys: 'qwerty' } } };
 
 async function openAt(w, h, seed = FRESH, { reduce = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, reducedMotion: reduce ? 'reduce' : 'no-preference' });
@@ -30,7 +31,7 @@ const inside = async (page, sel, w, h) => {
 
 async function passSum(page, level) {
   await page.evaluate((l) => { const T = window.__tilebloom; T.data.v3.trail = { stage: 2, slots: null, prev: [], bonus: false }; T.progress.grantUnlocks(T.data); T.startGame('sum', l); T.howto.close(true); T.shell.begin(); }, level);
-  for (let g = 0; g < 200; g++) {
+  for (let g = 0; g < 1000; g++) { // 5.0: each question waits out its 350 ms guard
     if ((await page.evaluate(() => window.__tilebloom.shell.state.phase)) !== 'play') break;
     await page.evaluate(() => { const el = window.__tilebloom.shell.state.handle?.debug.answerEl(); if (el) el.click(); });
     await page.waitForTimeout(40);

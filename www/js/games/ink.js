@@ -44,8 +44,10 @@ export function build(level, shift = 0) {
   const names = COLOURS.slice(0, colourCount(t)).map((c) => c.name);
   const pick = (arr) => arr[Math.floor(rand() * arr.length)];
   const fixed = shuffle(names.slice(), rand);
-  const count = spec.boss ? 25 : 20;
-  const pIncon = 0.5 + 0.4 * d;
+  // below level 1 (DESIGN-v5 §5.2): half the cards match from 2, three in four from 5; 14 cards from 3
+  const bl = spec.below || 0;
+  const count = bl >= 3 ? 14 : spec.boss ? 25 : 20;
+  const pIncon = bl >= 5 ? 0.25 : bl >= 2 ? 0.5 : 0.5 + 0.4 * d;
   const pSwitch = 0.15 + 0.35 * d;
   const trials = [];
   let rule = 'ink';
@@ -56,7 +58,7 @@ export function build(level, shift = 0) {
     const buttons = t >= T_SHUFFLE ? shuffle(names.slice(), rand) : fixed.slice();
     trials.push({ word, ink, rule, buttons, answer: rule === 'ink' ? ink : word });
   }
-  return { ...spec, feats: featsFor(t), colours: names.length, deadlineMs: deadlineFor(spec), trials };
+  return { ...spec, feats: featsFor(t), colours: names.length, match: +(1 - pIncon).toFixed(3), deadlineMs: deadlineFor(spec), trials };
 }
 
 const RULE_HTML = {

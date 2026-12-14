@@ -76,9 +76,14 @@ export function build(level, shift = 0) {
   f.step = e >= TWISTS.step && level % 5 === 1;
   f.swap = e >= TWISTS.swap;
   f.blink = e >= TWISTS.blink;
-  const N = targetCount(d, boss, e);
+  // below level 1 (DESIGN-v5 §5.2): fewer numbers, then upright, one colour, one direction, slower
+  const bl = base.below || 0;
+  if (bl >= 2) f.tumble = false;
+  if (bl >= 3) f.colors = false;
+  if (bl >= 4) { f.counter = false; f.speeds = false; }
+  const N = bl ? Math.max(6, targetCount(d, boss, e) - bl) : targetCount(d, boss, e);
   const G = f.ghosts || e >= 40 ? ghostCount(t, e, N) : 0;
-  const omega = omegaFor(d, e);
+  const omega = omegaFor(d, e) * (1 - 0.08 * bl);
   const dir = level % 2 === 1 ? 1 : -1;
   // signed speed multiplier per ring (centre never moves)
   const mul = f.speeds ? [0, 1.3, -1, 0.7] : f.counter ? [0, 1, -1, 1] : [0, 1, 1, 1];
@@ -254,7 +259,7 @@ function mount(stage, spec, api) {
   const untimed = !!spec.untimed;
   // Relaxed (DESIGN-v5 §2.8): no clock; 5 hearts, a wrong tap costs one (not in practice)
   const hearts = untimed && !spec.practice;
-  let lives = hearts ? 5 : 0;
+  let lives = hearts ? 2 + (spec.lives || 3) : 0; // 5, plus the safety ladder's extra hearts
   let waiting = coach, tOff = 0;
   const M = () => api.clock.now() / 1000;
   const T = () => {

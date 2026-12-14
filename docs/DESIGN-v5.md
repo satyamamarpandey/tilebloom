@@ -1936,3 +1936,18 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   answer clock starts after that guard. The board is centred in the space above the keys (dials stay
   capped at 72 px, also on tablets). The ABC / QWERTY button is 48 px high. The e2e harness seeds
   keep the QWERTY keys unless a seed names `prefs.keys`, so the 4.0 keyboard tests keep their meaning.
+- **WP8.** `below` is in `baseSpec`; the ten games read it as in §5.6, and Ink Clash exposes
+  `match` and Letter Drift `placed` so the floor test can check them. Inside a level the ladder is
+  read from `pace.fr` at mount: the shell sets `spec.bonus` and `spec.lives`; Relaxed Spin Hunt
+  starts with `2 + spec.lives` hearts (5, 6, 7). Games compute quality from slips, so extra hearts
+  never raise the stars. The free hint of rung 2 is the first hint of that try. The ladder's extra
+  Letter Lock letter and the hint letter stay in place on every row (the level's own first-letter
+  hint still applies to the first row only, as in 4.0). Show again restarts the current round
+  (taps in it are cleared). One hint per level everywhere except Letter Drift (one per word, two per
+  level). Letter Lock puts its Hint button in its own bar next to ABC / QWERTY, and its keys give
+  up height (down to 36 px) when the stage is too short for a row of dials. "Try a practice round"
+  shows on a failed result once `fr` ≥ 4 (after the miss is counted). The start shift applies when a
+  game has no pace entry and no plays. Math Rush below 4 keeps the plausible neighbour answer
+  among its 3 buttons. Twin Turn's "other shapes" are moved-cell shapes that are neither the shape
+  nor its mirror image, turned. The difficulty test's below measures are content measures (counts,
+  options, tiers), not the timed measures.

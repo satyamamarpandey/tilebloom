@@ -11,7 +11,7 @@ after(async () => { await browser.close(); srv.server.close(); });
 
 const VIEWPORTS = [[320, 568], [360, 640], [375, 667], [390, 844], [412, 915], [430, 932], [640, 360], [844, 390], [768, 1024], [1024, 1366]];
 const VETERAN = {
-  tutorialDone: true, level: 37, xp: 5200, v3: { warm: true, seenVersion: APP_VERSION }, stars: { 1: 3, 2: 2, 3: 3 }, best: { turtle: 300, sprout: 95 },
+  tutorialDone: true, level: 37, xp: 5200, v3: { warm: true, seenVersion: APP_VERSION, prefs: { clock: 'on', clockAsked: true } }, stars: { 1: 3, 2: 2, 3: 3 }, best: { turtle: 300, sprout: 95 },
   stats: { played: 40, won: 36, matches: 2000, streak: 3, lastDaily: null },
   streak: { count: 23, best: 23, last: null, freezes: 1, days: {} }, hunt: { level: 12, best: { 1: 140 } },
   games: { spin: { level: 34, stars: { 1: 3 }, best: {}, plays: 40, top: [] }, glow: { level: 27, stars: {}, best: {}, plays: 30, top: [] } },

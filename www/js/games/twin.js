@@ -140,8 +140,12 @@ function wrongShape(rand, kind, cells, g) {
   return null;
 }
 
-function makeTrial(rand, tier) {
+// below level 1 (DESIGN-v5 §5.2): below.n options (3 from below 2); below.other: wrong options are other
+// shapes, never mirror images (from below 4)
+function makeTrial(rand, tier, below = {}) {
   const T = TIERS[tier];
+  const nOpt = below.n || 4;
+  const wrongKinds = T.wrong.slice(0, nOpt - 1).map((k) => (below.other ? 'moved' : k));
   for (;;) {
     const n = T.cells[0] + Math.floor(rand() * (T.cells[1] - T.cells[0] + 1));
     let cells = grow(rand, n, T.g);
@@ -154,10 +158,11 @@ function makeTrial(rand, tier) {
     const target = canon(cells);
     const shapes = [cells];
     const seen = new Set([target]);
+    if (below.other) seen.add(canon(mirror(cells)));
     let ok = true;
-    for (const kind of T.wrong) {
+    for (const kind of wrongKinds) {
       const w = wrongShape(rand, kind, cells, T.g);
-      if (!w || seen.has(canon(w))) { ok = false; break; }
+      if (!w || seen.has(canon(w)) || (below.other && seen.has(canon(mirror(w))))) { ok = false; break; }
       seen.add(canon(w));
       shapes.push(normalise(w));
     }
@@ -170,7 +175,7 @@ function makeTrial(rand, tier) {
       cells: s,
       angle: i === 0 ? twinAngles[Math.floor(rand() * twinAngles.length)] : angles[Math.floor(rand() * angles.length)],
     }));
-    const order = shuffle([0, 1, 2, 3], rand);
+    const order = shuffle(shapes.map((_, i) => i), rand);
     return {
       tier,
       cells,
@@ -187,9 +192,11 @@ export function build(level, shift = 0) {
   const tier = tierFor(spec.t);
   const prev = Math.max(1, tier - 1);
   const pTop = topShare(spec.eff, tier);
-  const n = spec.boss ? 12 : 10;
+  const bl = spec.below || 0;
+  const n = bl >= 3 ? 8 : spec.boss ? 12 : 10;
+  const opts = { n: bl >= 2 ? 3 : 4, other: bl >= 4 };
   const trials = [];
-  for (let i = 0; i < n; i++) trials.push(makeTrial(rand, rand() < pTop ? tier : prev));
+  for (let i = 0; i < n; i++) trials.push(makeTrial(rand, rand() < pTop ? tier : prev, opts));
   return {
     ...spec,
     feats: featsFor(tier),
@@ -260,8 +267,17 @@ export default {
       renderPad(trial, el, choose) {
         el.classList.add('pad-grid', 'tw-pad');
         el.innerHTML = trial.options.map((o, i) => `<button class="tw-opt" data-v="${i}" aria-label="option ${i + 1}">${shapeSvg(o.cells, o.angle, R)}</button>`).join('');
-        el.onclick = (e) => { const b = e.target.closest('.tw-opt'); if (b) choose(+b.dataset.v, b); };
+        el.onclick = (e) => { const b = e.target.closest('.tw-opt'); if (b && !b.disabled) choose(+b.dataset.v, b); };
       },
+      // removes one wrong option (§5.5)
+      hint: { use(trial, root) {
+        const b = [...root.querySelectorAll('.tw-opt')].find((x) => +x.dataset.v !== trial.answer && !x.disabled);
+        if (!b) return false;
+        b.disabled = true;
+        b.classList.add('tw-gone');
+        b.setAttribute('aria-label', 'removed');
+        return true;
+      } },
     });
   },
 };

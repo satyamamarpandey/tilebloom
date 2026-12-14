@@ -94,6 +94,16 @@ export function markCode(g, a) {
   return code;
 }
 // "Keep your locks": a guess must reuse every locked letter in its place.
+// Hint (DESIGN-v5 §5.5): the first place, from the left, whose letter no guess has locked yet and that
+// is not shown already; -1 when there is none.
+export function hintLetter(answer, history = [], shown = []) {
+  for (let i = 0; i < answer.length; i++) {
+    if (shown.includes(i)) continue;
+    if (history.some((h) => h.word[i] === answer[i])) continue;
+    return i;
+  }
+  return -1;
+}
 export function keepsLocks(word, history) {
   for (const h of history) for (let i = 0; i < h.word.length; i++) if (h.marks[i] === 'lock' && word[i] !== h.word[i]) return false;
   return true;
@@ -162,11 +172,16 @@ export function answerFor(level, rules) {
 // ---------------------------------------------------------------- build
 export function build(level, shift = 0) {
   const spec = baseSpec(ID, level, shift);
-  const r = rulesFor(level, spec.eff, spec.boss);
+  const bl = spec.below || 0;
+  let r = rulesFor(level, spec.eff, spec.boss);
+  // below level 1 (DESIGN-v5 §5.2): first letter given from 1, first and last from 3, everyday words
+  // from 5, four letters at 7
+  if (bl) r = { ...r, hint: 1, tierB: false, repeats: bl >= 5 ? false : r.repeats, len: bl >= 7 ? 4 : r.len };
   const answer = answerFor(level, r);
   const timeMs = r.clock ? Math.round(r.clock * spec.ts) * 1000 : null;
+  const hints = !r.hint ? [] : bl >= 3 ? [0, answer.length - 1] : [0];
   return {
-    ...spec, feats: featsOf(spec.eff, r), len: answer.length, hints: r.hint ? [0] : [], guesses: r.guesses,
+    ...spec, feats: featsOf(spec.eff, r), len: answer.length, hints, guesses: r.guesses,
     repeats: r.repeats, strict: true, keep: r.keep, tierB: r.tierB, timeMs, answer,
   };
 }
@@ -329,6 +344,26 @@ function mount(stage, spec, api) {
   const timeLeft = () => (untimed ? Infinity : Math.max(0, timeMs - elapsed()));
 
   for (const i of spec.hints) { row[i] = answer[i]; given[i] = true; }
+  // letters that stay in place on every row: the ladder's extra letter (3 misses in a row, §5.3) and
+  // the hint (§5.5)
+  const kept = [];
+  const keep = (i) => { if (i < 0 || kept.includes(i)) return; kept.push(i); row[i] = answer[i]; given[i] = true; };
+  if ((spec.bonus || 0) >= 1 && !spec.daily) keep(hintLetter(answer, [], spec.hints));
+  let hintLeft = spec.practice ? 0 : 1;
+  const hint = api.hint && !spec.practice ? api.hint({
+    label: 'Hint',
+    host: root.querySelector('.lock-bar'),
+    onUse() {
+      if (phase !== 'play' || hintLeft <= 0) return false;
+      const i = hintLetter(answer, history, [...kept, ...spec.hints.filter(() => used === 0)]);
+      if (i < 0) return false;
+      hintLeft--;
+      keep(i);
+      paintActive();
+      say(`Letter ${i + 1} is ${answer[i].toUpperCase()}`, 2200);
+      return true;
+    },
+  }) : null;
 
   const dialsOf = (r) => [...rowsEl[r].querySelectorAll('.lock-dial')];
   function paintActive() {
@@ -445,6 +480,7 @@ function mount(stage, spec, api) {
     if (used >= G) return lose();
     row = Array(len).fill('');
     given = Array(len).fill(false);
+    for (const i of kept) { row[i] = answer[i]; given[i] = true; }
     paintActive();
     hud();
     scrollActive();
@@ -488,9 +524,21 @@ function mount(stage, spec, api) {
   function layout() {
     if (destroyed) return;
     const W = stage.clientWidth, H = stage.clientHeight;
-    const kbH = root.querySelector('.lock-kb').getBoundingClientRect().height || 156;
+    const kbEl = root.querySelector('.lock-kb');
+    root.classList.remove('lock-tight');
+    let kbH = kbEl.getBoundingClientRect().height || 156;
     const barH = root.querySelector('.lock-bar').getBoundingClientRect().height || 34;
-    const avail = H - kbH - barH - 16;
+    let avail = H - kbH - barH - 16;
+    // a short stage (Extra large text on a small phone): the keys give up some height, never below
+    // 36 px, so at least one row of dials stays in view
+    if (avail < 44) {
+      const k0 = (kbEl.querySelector('.lock-key') || kbEl).getBoundingClientRect().height;
+      const n = kbEl.querySelectorAll('.lock-krow').length || 3;
+      root.style.setProperty('--kh', Math.max(36, Math.floor(k0 - (44 - avail) / n)) + 'px');
+      root.classList.add('lock-tight');
+      kbH = kbEl.getBoundingClientRect().height || kbH;
+      avail = H - kbH - barH - 16;
+    }
     const byW = Math.floor((Math.min(W, 640) - 24 - (len - 1) * 6) / len);
     let byH = Math.floor((avail - (G - 1) * 4) / G);
     const hidden = Math.max(0, Math.min(used, G - 1) - 3);

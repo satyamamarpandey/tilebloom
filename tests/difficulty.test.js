@@ -126,3 +126,33 @@ test('ink: the deadline softens instead of hitting a 1.3 s wall', () => {
   assert.ok(inkBuild(200).deadlineMs >= 1650, `level 200: ${inkBuild(200).deadlineMs} ms`);
   assert.ok(inkBuild(1).deadlineMs > 2700); // 3.3.0 curve: level 1 starts higher
 });
+
+// 5.0 (DESIGN-v5 §5.7): below level 1 every game simplifies its content, so a content measure never
+// rises as `below` goes from 0 to 7 (for levels 1, 2, 3, 5 and 9 pushed down by their shift).
+const BELOW = {
+  spin: (s) => s.N * s.omega * (1 + (s.f.tumble ? 1 : 0) + (s.f.colors ? 1 : 0) + (s.mul.some((m) => m < 0) ? 1 : 0)),
+  glow: (s) => (s.g * s.g * s.rounds.reduce((a, r) => a + r.cells.length, 0)) / (s.rounds.reduce((a, r) => a + r.showMs, 0) / s.rounds.length),
+  vine: (s) => s.len - s.hints.length + (s.tierB ? 1 : 0) + (7 - s.guesses),
+  sum: (s) => s.trials.reduce((a, tr) => a + (tr.options ? tr.options.length : 4) * (tr.tier === 0 ? 10 : 20 * tr.tier), 0), // tier 0: within 10
+  ink: (s) => s.trials.length * s.colours * (1 - s.match),
+  drift: (s) => s.trials.reduce((a, tr) => a + tr.len, 0) - s.placed * s.trials.length,
+  stones: (s) => (s.N * s.rounds.reduce((a, r) => a + r.path.length, 0)) / s.stepMs,
+  odd: (s) => s.trials.reduce((a, tr) => a + (tr.rows * tr.cols) / (tr.kind === 'petal+3' ? 3 : 2) / tr.noise[tr.oddIndex].s, 0),
+  twin: (s) => s.trials.reduce((a, tr) => a + tr.options.length * tr.tier, 0),
+  nextup: (s) => s.trials.reduce((a, tr) => a + tr.options.length * (tr.family === 'add' ? 1 : 2), 0),
+};
+for (const [id, m] of Object.entries(BELOW)) {
+  test(`${id}: content never gets harder as below goes 0 → 7`, () => {
+    for (const level of [1, 2, 3, 5, 9]) {
+      let prev = Infinity;
+      for (let b = 0; b <= 7; b++) {
+        const s = GAMES[id].build(level, -(level - 1) - b);
+        assert.equal(s.below, b);
+        const v = m(s);
+        assert.ok(v <= prev + 1e-9, `${id} level ${level}: below ${b} (${v}) is harder than below ${b - 1} (${prev})`);
+        prev = v;
+      }
+      assert.ok(m(GAMES[id].build(level, -(level - 1) - 7)) < m(GAMES[id].build(level, -(level - 1))), `${id} level ${level}: the floor is easier`);
+    }
+  });
+}

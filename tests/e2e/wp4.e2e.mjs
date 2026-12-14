@@ -2,7 +2,7 @@
 // retired trophies under Classic; quests are gone).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, open } from './harness.mjs';
+import { serve, launch, open, keepClock } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -137,8 +137,10 @@ test('veteran save: silent badges on migration (no toasts), Me dot shown; record
   assert.equal(v3.ach['mj-20'], undefined, 'retired trophies are never granted');
   assert.equal(await page.locator('#toasts > *').count(), 0, 'no toasts for retroactive badges');
   assert.ok(await page.isVisible('#tabbar .tab-dot'));
-  // the update's What's-new sheet comes first
+  // the update's What's-new sheet comes first, then the one-time Relaxed question (5.0)
   await page.click('#m-actions .btn');
+  await page.waitForSelector('#m-title:has-text("Relaxed mode")');
+  await keepClock(page);
   await page.click('#btn-stats');
   await page.waitForSelector('#stats:not(.hidden)');
   await page.click('#me-records');

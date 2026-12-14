@@ -4,7 +4,7 @@
 // itself (the pattern of visual-taps.e2e.mjs), so a button hidden under another layer fails the test.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, open, openAt, FRESH, veteranSave, typeLock, setPace, APP_VERSION } from './harness.mjs';
+import { serve, launch, open, openAt, FRESH, veteranSave, typeLock, setPace, unlockAll, APP_VERSION } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -440,6 +440,113 @@ test('near miss: a fail past 75% says "So close!" and what was missing', async (
   assert.equal((await page.textContent('#r-title')).trim(), 'So close!');
   assert.match(await page.textContent('#r-line'), /^(One more round to go\. Try once more\?|The next try will be a little gentler\.)$/);
   assert.match(await page.textContent('#r-prog-words'), /^\d+ of \d+ rounds done$/);
+  noErrors(page);
+  await page.context().close();
+});
+
+// ---------------------------------------------------------------- 5.0: the safety ladder and hints (DESIGN-v5 §5.3, §5.5)
+const glowSeed = () => ({ ...FRESH, settings: { sound: false, haptics: false }, games: { glow: { level: 3, stars: {}, best: {}, plays: 6, top: [] } }, v3: { warm: true, coached: true, help: { seen: { glow: true, vine: true, nextup: true }, auto: {}, repeat: {} } } });
+const beginGlow = (page) => T(page, () => { const T = window.__tilebloom; T.startGame('glow', 3); T.howto.close(true); T.shell.begin(); });
+// tap wrong tiles at their drawn centres until the level ends
+async function failGlow(page) {
+  await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
+  for (let guard = 0; guard < 400 && (await phase(page)) === 'play'; guard++) {
+    const ok = await markDebug(page, `d.phase() === 'recall' ? d.cellEl([...Array(64).keys()].find((i) => d.cellEl(i) && !d.pattern().includes(i) && !d.rings().includes(i) && !d.cellEl(i).classList.contains('glow-bad'))) : null`);
+    if (!ok) { await page.waitForTimeout(60); continue; }
+    await tapDrawn(page, '[data-e2e]');
+    await page.waitForTimeout(80);
+  }
+  await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
+  assert.equal(await T(page, () => window.__tilebloom.shell.state.result.passed), false);
+}
+const hearts = (page) => page.locator('#p-lives .life:not(.lost)').count();
+const dbgT = (page, expr) => page.evaluate((e) => new Function('d', `return (${e})`)(window.__tilebloom.shell.state.handle.debug), expr);
+
+test('ladder: 2 misses reopen the how-to, 3 give 4 hearts, 4 give 5 hearts and a practice offer; below grows', async () => {
+  const page = await open(browser, srv.url, 'Pixel 7', { seed: glowSeed() });
+  await beginGlow(page);
+  assert.equal(await T(page, () => window.__tilebloom.shell.state.spec.lives), 3);
+  await failGlow(page);
+  await beginGlow(page);
+  await failGlow(page);
+  assert.equal(await T(page, () => window.__tilebloom.pace('glow').fr), 2);
+  // try 3: the how-to opens by itself first
+  await tapDrawn(page, '#r-next');
+  await page.waitForSelector('#howto:not(.hidden)');
+  assert.ok(await page.isVisible('#ht-again'));
+  await tapDrawn(page, '#ht-close');
+  await page.waitForFunction(() => ['ready', 'play'].includes(window.__tilebloom.shell.state.phase));
+  await T(page, () => window.__tilebloom.shell.begin());
+  let s = await T(page, () => window.__tilebloom.shell.state.spec);
+  assert.equal(s.lives, 3, 'no extra heart after 2 misses');
+  const below2 = s.below;
+  await failGlow(page);
+  assert.equal(await page.isVisible('#r-practice'), false);
+  // try 4: one extra heart
+  await beginGlow(page);
+  await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
+  s = await T(page, () => window.__tilebloom.shell.state.spec);
+  assert.equal(s.lives, 4);
+  assert.equal(await hearts(page), 4);
+  assert.ok(s.below >= below2, `below ${s.below} after 3 misses, ${below2} after 2`);
+  await failGlow(page);
+  // after 4 misses: the practice offer, then two extra hearts
+  assert.ok(await page.isVisible('#r-practice'));
+  assert.equal((await page.textContent('#r-practice')).trim(), 'Try a practice round');
+  await beginGlow(page);
+  await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
+  s = await T(page, () => window.__tilebloom.shell.state.spec);
+  assert.equal(s.lives, 5);
+  assert.equal(await hearts(page), 5);
+  assert.ok(s.below > 0, `below ${s.below}`);
+  noErrors(page);
+  await page.context().close();
+});
+
+test('Show again in Glow Grid replays the round and costs no heart; the pass is capped at 2 stars', async () => {
+  const page = await open(browser, srv.url, 'Pixel 7', { seed: glowSeed() });
+  await beginGlow(page);
+  await page.waitForFunction(() => window.__tilebloom.shell.state.handle?.debug.phase() === 'recall', null, { timeout: 10000 });
+  assert.equal((await page.textContent('#p-hint')).trim(), 'Show again');
+  await tapDrawn(page, '#p-hint');
+  assert.notEqual(await dbgT(page, 'd.phase()'), 'recall', 'the round starts over');
+  assert.equal(await dbgT(page, 'd.lives()'), 3);
+  assert.equal(await page.isDisabled('#p-hint'), true, 'once per level');
+  // play it clean
+  for (let guard = 0; guard < 600 && (await phase(page)) === 'play'; guard++) {
+    const ok = await markDebug(page, `d.phase() === 'recall' && d.pattern().length ? d.cellEl(d.pattern()[0]) : null`);
+    if (!ok) { await page.waitForTimeout(50); continue; }
+    await tapDrawn(page, '[data-e2e]');
+    await page.waitForTimeout(40);
+  }
+  await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
+  const r = await T(page, () => ({ passed: window.__tilebloom.shell.state.result.passed, stars: window.__tilebloom.shell.state.summary.stars }));
+  assert.deepEqual(r, { passed: true, stars: 2 });
+  assert.match(await page.textContent('#r-line'), /hint: 2 stars at most/);
+  noErrors(page);
+  await page.context().close();
+});
+
+test('hints: Letter Lock locks a letter; Next Up shows the steps', async () => {
+  const page = await open(browser, srv.url, 'Pixel 7', { seed: { ...glowSeed(), games: { vine: { level: 8, stars: {}, best: {}, plays: 7, top: [] }, nextup: { level: 4, stars: {}, best: {}, plays: 3, top: [] } } } });
+  await unlockAll(page);
+  await T(page, () => { const T = window.__tilebloom; T.startGame('vine', 8); T.howto.close(true); T.shell.begin(); });
+  await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
+  const ans = await dbgT(page, 'd.answer()');
+  await tapDrawn(page, '#p-hint');
+  const dial = await dbgT(page, 'd.dialEl(0, 0).textContent.trim()');
+  assert.equal(dial, ans[0].toUpperCase(), 'the first letter is locked in place');
+  assert.match(await page.textContent('#p-stage .lock-msg'), new RegExp(`Letter 1 is ${ans[0].toUpperCase()}`));
+  assert.equal(await page.isDisabled('#p-hint'), true);
+  await typeLock(page, ans);
+  await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
+  assert.ok((await T(page, () => window.__tilebloom.shell.state.summary.stars)) <= 2);
+
+  await T(page, () => { const T = window.__tilebloom; T.startGame('nextup', 4); T.howto.close(true); T.shell.begin(); });
+  await page.waitForFunction(() => window.__tilebloom.shell.state.handle?.debug.phase() === 'answer', null, { timeout: 10000 });
+  assert.equal(await page.isVisible('#p-stage .nextup-steps'), false);
+  await tapDrawn(page, '#p-hint');
+  assert.match(await page.textContent('#p-stage .nextup-steps'), /^Steps: [+−]\d+(, [+−]\d+)+$/);
   noErrors(page);
   await page.context().close();
 });
