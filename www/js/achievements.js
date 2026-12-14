@@ -3,7 +3,7 @@
 // Entries: { id, name, desc, tier: 1|2|3, group, target, value: (data) => number }
 // `value(data)` reads only saved data, so badges are granted retroactively and the module works
 // on partial saves (e.g. `{ tutorialDone: true }` before storage defaults are merged).
-import { playerLevel, focus, GAME_META, today as todayKey } from './progress.js';
+import { playerLevel, focus, GAME_META, today as todayKey, daysBetween } from './progress.js';
 import { CAMPAIGNS, STAGE } from './campaigns.js';
 
 export const FOCUS_IDS = GAME_META.map((g) => g.id); // the ten brain games (3.3)
@@ -79,10 +79,21 @@ const series = (group, ids, names, targets, desc, value) => ids.map((id, i) =>
   A(group, id, names[i], targets[i], i === 0 ? 1 : i === ids.length - 1 ? 3 : 2, desc(targets[i]), value));
 const fmt = (n) => n.toLocaleString('en-US');
 
-export const GROUPS = ['First steps', 'Words', 'Stars', 'Streak', 'Daily goal', 'Stages', 'Bosses', 'Campaigns', 'Level', 'Focus'];
+export const GROUPS = ['First steps', 'Words', 'Daily', 'Stars', 'Streak', 'Daily goal', 'Stages', 'Bosses', 'Campaigns', 'Level', 'Focus'];
 // retired groups (4.0): listed under "Classic" only when earned
 export const RETIRED_GROUPS = ['Mahjong', 'Zen', 'Quests'];
 const word = (data) => obj(v3(data).word);
+// the longest run of goal days in a row (rain-check days do not count as goal days), DESIGN-v5 §3.1
+export function goalRun(data) {
+  const keys = Object.keys(obj(obj(data.streak).days)).filter((k) => obj(data.streak).days[k] === 1).sort();
+  let best = 0, run = 0, prev = null;
+  for (const k of keys) {
+    run = prev != null && daysBetween(prev, k) === 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = k;
+  }
+  return best;
+}
 
 export const ACHIEVEMENTS = [
   A('First steps', 'first-clear', 'First Bloom', 1, 1, 'Clear your first level in any game.', levelsCleared),
@@ -96,6 +107,7 @@ export const ACHIEVEMENTS = [
   A('Words', 'dw-7', 'Word Week', 7, 2, 'Solve 7 daily words.', (d) => num(word(d).n)),
   A('Words', 'dw-30', 'Word Month', 30, 3, 'Solve 30 daily words.', (d) => num(word(d).n)),
   A('Words', 'dw-2', 'Two and Through', 1, 1, 'Solve a daily word in two guesses.', (d) => (num(word(d).best) > 0 && num(word(d).best) <= 2 ? 1 : 0)),
+  A('Daily', 'week-7', 'Full Week', 7, 2, 'Reach the day\'s goal seven days in a row.', goalRun),
   ...series('Stars', ['stars-50', 'stars-250', 'stars-1000'], ['Star Gatherer I', 'Star Gatherer II', 'Star Gatherer III'],
     [50, 250, 1000], (t) => `Earn ${fmt(t)} stars across all games.`, totalStars),
   ...series('Streak', ['streak-3', 'streak-7', 'streak-30', 'streak-100'], ['Steady', 'One Week', 'One Month', 'Evergreen'],

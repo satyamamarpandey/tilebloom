@@ -151,21 +151,17 @@ test('reduced motion: results are final immediately', async () => {
   noErrors(page); await close(page);
 });
 
-test('stage complete shows week strip and final streak when the daily goal was reached, not after', async () => {
+test('stage complete: stars, the stage bonus and Play stage N+1; no flame, week strip or daily lines (5.0: the goal sheet has them)', async () => {
   const page = await openAt(390, 844);
-  await page.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ stage: 1, daily: true, streak: 4, milestone: 0, xp: 120, levelUp: 0, unlocked: [] }));
+  await page.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ stage: 1, daily: false, streak: 4, milestone: 0, xp: 15, levelUp: 0, unlocked: [] }));
   await page.waitForTimeout(1500);
-  assert.equal(await page.locator('#wd-week .day').count(), 7);
-  assert.match(await page.textContent('#wd-streak'), /^\s*\d+\s*$/);
-  assert.ok(await page.isVisible('#wd-streak'));
-  assert.match(await page.textContent('#wd-xp'), /daily bonus/);
+  for (const gone of ['#wd-week', '#wd-streak', '#wd-daily', '#wd-goal', '#wd-tomorrow', '#wd-milestone', '#wd-rain']) assert.equal(await page.locator(gone).count(), 0, gone);
+  assert.match(await page.textContent('#wd-xp'), /\+15 points stage bonus/);
   assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 2');
   await page.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ stage: 2, daily: false, streak: 4, milestone: 0, xp: 15, levelUp: 0, unlocked: [] }));
   await page.waitForTimeout(1500);
-  assert.equal(await page.isVisible('#wd-week'), false);
-  assert.equal(await page.isVisible('#wd-streak'), false);
   assert.match(await page.textContent('#wd-title'), /^Stage 2 done!$/);
-  assert.match(await page.textContent('#wd-xp'), /\+15 points stage bonus/);
+  assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 3');
   noErrors(page); await close(page);
 });
 

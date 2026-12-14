@@ -42,10 +42,11 @@ test('Me: no quests; the calendar row opens the calendar; the trophies row has t
   assert.equal(await page.locator('#quests, .quest').count(), 0);
   assert.match(await page.textContent('#me-cal-sub'), /No streak yet/);
   await page.click('#me-calendar');
-  assert.equal(await page.locator('#modal #st-streak #streak-cal .day').count(), 35);
-  await page.click('#m-actions .btn');
+  await page.waitForSelector('#calendar:not(.hidden)');
+  assert.match(await page.textContent('#cal-streak'), /No streak yet/);
+  await page.click('#cal-close');
   assert.ok(await page.isVisible('#me-trophies'));
-  assert.equal((await page.textContent('#me-trophy-count')).trim(), '0 of 36');
+  assert.equal((await page.textContent('#me-trophy-count')).trim(), '0 of 37');
   assert.ok(await page.isHidden('#tabbar .tab-dot'));
   noErrors(page);
   await page.context().close();
@@ -78,7 +79,7 @@ test('a 3-star Math Rush pass shows the trophy as a banner, lists it in Details,
   await page.context().close();
 });
 
-test('trophies: first pass earns first-clear, 36 tiles, Me dot before the visit and not after', async () => {
+test('trophies: first pass earns first-clear, 37 tiles, Me dot before the visit and not after', async () => {
   const page = await open(browser, srv.url);
   await passSum(page);
   await page.click('#r-home');
@@ -91,12 +92,12 @@ test('trophies: first pass earns first-clear, 36 tiles, Me dot before the visit 
   assert.ok(await page.isVisible('#me-trophy-dot'), 'the row shows a dot for a new trophy');
   await page.click('#me-trophies');
   await page.waitForSelector('#trophies:not(.hidden)');
-  assert.equal(await page.locator('#trophy-grid .trophy').count(), 36);
+  assert.equal(await page.locator('#trophy-grid .trophy').count(), 37);
   assert.equal(await page.locator('.t-classic').count(), 0, 'no Classic section without retired trophies');
   assert.match(await page.getAttribute('.trophy[data-ach="first-clear"]', 'class'), /\bearned\b/);
   assert.match(await page.getAttribute('.trophy[data-ach="streak-3"]', 'class'), /\blocked\b/);
   assert.match(await page.textContent('.trophy[data-ach="stars-50"]'), /3 \/ 50/);
-  assert.match(await page.textContent('#trophy-count'), /^\d+ of 36$/);
+  assert.match(await page.textContent('#trophy-count'), /^\d+ of 37$/);
   assert.ok(await page.isHidden('#tabbar .tab-dot'), 'dot cleared after the visit');
   // the tile opens a sheet with the description
   await page.click('.trophy[data-ach="streak-7"]');

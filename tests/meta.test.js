@@ -90,19 +90,15 @@ test('session: sessions, playDays once per day, starsDay, badges (no quests in 4
   } finally { P.setToday(() => D); }
 });
 
-test('weekly goal pays 150 XP once per week', () => {
+test('5.0: no weekly goal; a goal day counts as a workout and pays nothing extra here', () => {
   const d = base(); M.migrate(d);
-  for (const k of ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10']) d.streak.days[k] = 1;
-  let o = M.handleWorkout(d, { streak: 4 }, D);
+  for (const k of ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11']) d.streak.days[k] = 1;
+  const xp0 = d.xp, w0 = d.v3.counters.workouts;
+  const o = M.handleWorkout(d, { streak: 5 }, '2026-12-11');
   assert.equal(o.week, null);
-  d.streak.days['2026-12-11'] = 1;
-  const xp0 = d.xp;
-  o = M.handleWorkout(d, { streak: 5 }, '2026-12-11');
-  assert.equal(o.week.xp, 150);
-  assert.ok(d.xp - xp0 >= 150);
-  assert.deepEqual(d.v3.week, { key: '2026-12-07', paid: true });
-  o = M.handleSession(d, sess({ passed: false, stars: 0, firstClear: false }), '2026-12-12');
-  assert.equal(o.week, null);
+  assert.equal(d.xp, xp0, 'the week strip and its XP are gone (DESIGN-v5 §3.2)');
+  assert.equal(d.v3.counters.workouts, w0 + 1);
+  assert.equal(typeof M.weekDotsHtml, 'undefined');
 });
 
 test('stage and campaign outcome', () => {
@@ -192,13 +188,17 @@ test('migrateTrail: no workout, an old workout, today partly done, today complet
 
 test('the workout counter rises once per day across several stages', () => {
   const d = base(); M.migrate(d); M.migrateTrail(d, D);
+  // 5.0 (DESIGN-v5 §3.2): every finished game ticks the goal; the third one of a day makes the day
   const runStage = (day) => {
     const t = P.planStage(d);
-    let sum = null;
-    t.slots.forEach((_, i) => { sum = P.tickStage(d, i, { stars: 1 }, day) || sum; });
-    if (sum.daily) M.handleWorkout(d, { streak: sum.streak, milestone: sum.milestone, xp: sum.xp }, day);
+    let reached = false;
+    t.slots.forEach((_, i) => {
+      P.tickStage(d, i, { stars: 1 }, day);
+      const g = P.tickGoal(d, day);
+      if (g.reached) { reached = true; M.handleWorkout(d, { streak: g.streak, milestone: g.milestone, xp: g.xp }, day); }
+    });
     P.advanceStage(d);
-    return sum;
+    return { daily: reached };
   };
   assert.equal(runStage(D).daily, true);
   assert.equal(runStage(D).daily, false);
@@ -341,4 +341,23 @@ test('migrateV5 step 2 (WP6): Relaxed for a fresh save, Timed for a save with pl
   vet.v3.prefs.clock = 'off'; // the player chose Relaxed
   M.migrateV5(vet);
   assert.equal(vet.v3.prefs.clock, 'off', 'the next load keeps the choice');
+});
+
+test('migrateV5 steps 3-5 (WP9): goal and daily exist, today\'s 4.0 word and goal carry over, the rain-check gift is not paid twice', async () => {
+  const M = await import('../www/js/meta.js');
+  const d = { v3: { word: { day: D, done: true, won: true, guesses: ['crane', 'slate', 'plant'] } },
+    streak: { count: 4, best: 6, last: D, freezes: 1, days: { [D]: 1 } }, games: {} };
+  M.migrateV5(d, D);
+  assert.deepEqual(d.v3.goal, { day: D, n: 3 }, 'a day done in 4.0 is the goal done (no second sheet)');
+  assert.equal(d.v3.daily.slots.word.won, true);
+  assert.equal(d.v3.daily.slots.word.guesses, 3);
+  assert.equal(d.v3.rcGift, true, 'best ≥ 2: the day-2 gift was already had');
+  assert.ok(d.v3.week, 'v3.week is left in place');
+  const fresh = { v3: {}, games: {} };
+  M.migrateV5(fresh, D);
+  assert.deepEqual(fresh.v3.goal, { day: null, n: 0 });
+  assert.deepEqual(fresh.v3.daily, { day: null, slots: {}, log: {}, full: 0 });
+  assert.equal(fresh.v3.rcGift, false);
+  M.migrateV5(d, D);
+  assert.deepEqual(d.v3.goal, { day: D, n: 3 }, 'idempotent');
 });

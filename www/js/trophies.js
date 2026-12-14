@@ -29,6 +29,7 @@ const GLYPH = {
   Stars: '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>',
   Streak: '<path d="M12 21.5a7 7 0 0 0 7-7c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-3 3-5 5-5 8a7 7 0 0 0 7 7z"/>',
   'Daily goal': '<path d="M13 2.5L4.5 14H11l-1 7.5L18.5 10H12z"/>',
+  Daily: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/>',
   Stages: '<path d="M6 21V3.5"/><path d="M6 4h11l-2.5 4 2.5 4H6"/>',
   Bosses: '<path d="M4 18.5h16"/><path d="M4.5 18.5L3.5 8l5 4 3.5-7 3.5 7 5-4-1 10.5"/>',
   Campaigns: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3.5 4"/><path d="M16 6h3a3 3 0 0 1-3.5 4"/><path d="M12 13v4"/><path d="M8 20.5h8"/>',
@@ -42,7 +43,7 @@ const GLYPH = {
 // ribbon colours per group (skill tokens with fallbacks)
 const RIBBON = {
   'First steps': 'var(--sk-logic, #5fe3ab)', Stars: 'var(--star, #ffd76a)', Streak: 'var(--sk-speed, #ffc266)',
-  'Daily goal': 'var(--sk-attention, #6fd3ff)', Stages: 'var(--sk-logic, #5fe3ab)', Bosses: 'var(--sk-flex, #ff9cc7)',
+  'Daily goal': 'var(--sk-attention, #6fd3ff)', Daily: 'var(--sk-words, #ffd36f)', Stages: 'var(--sk-logic, #5fe3ab)', Bosses: 'var(--sk-flex, #ff9cc7)',
   Campaigns: 'var(--sk-memory, #c4a5ff)', Mahjong: 'var(--sk-attention, #6fd3ff)', Zen: 'var(--sk-logic, #5fe3ab)',
   Level: 'var(--sk-memory, #c4a5ff)', Words: 'var(--sk-words, #9fd86b)', Focus: 'var(--sk-attention, #6fd3ff)', Quests: 'var(--sk-flex, #ff9cc7)',
 };

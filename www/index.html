@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="css/v3/meta.css" />
   <link rel="stylesheet" href="css/v3/extras.css" />
   <link rel="stylesheet" href="css/v3/howto.css" />
+  <link rel="stylesheet" href="css/v3/calendar.css" />
 </head>
 <body class="theme-jade">
   <!-- TODAY (DESIGN-v5 §2.6.1) -->
@@ -249,14 +250,7 @@
       <div id="wd-reward" class="wd-reward r-banner" hidden></div>
       <div class="actions"><button class="btn primary big" id="wd-continue">Play stage 2</button><button class="btn" id="wd-share" hidden><span class="ic-slot" data-icon="share"></span><span>Share</span></button><button class="btn ghost" id="wd-home">Home</button></div>
       <div class="wd-extra">
-        <div class="wd-flame"><span class="ic-slot wd-ic-flame" data-icon="flame"></span><span class="ic-slot wd-ic-check" data-icon="check"></span><b id="wd-streak">1</b></div>
-        <div id="wd-milestone" class="reward" hidden></div>
         <div class="r-xp"><div class="r-xp-label" id="wd-xp"></div></div>
-        <div class="small wd-daily" id="wd-daily" hidden></div>
-        <div id="wd-week" class="wd-week" hidden></div>
-        <div class="small" id="wd-goal" hidden></div>
-        <div id="wd-remind" class="wd-remind" hidden></div>
-        <div class="small wd-tomorrow" id="wd-tomorrow" hidden>Finish a stage tomorrow for day 2.</div>
         <div class="small wd-break" id="wd-break" hidden>Five stages in a row. Good place for a break.</div>
       </div>
     </div></div>
@@ -274,6 +268,36 @@
     <button class="tab" id="tab-games" data-tab="games"><span class="ic-slot" data-icon="grid"></span><span class="tab-label">Games</span></button>
     <button class="tab" id="btn-stats" data-tab="stats"><span class="ic-slot" data-icon="medal"></span><span class="tab-label">Me</span><span class="tab-dot" hidden></span></button>
   </nav>
+
+  <!-- GOAL SHEET (DESIGN-v5 §3.2): once a day, over the results, when the third game ends -->
+  <div id="goal" class="modal goal-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="gs-title">
+    <div class="card2 sheet gs-card">
+      <div class="gs-flame"><span class="ic-slot" data-icon="flame"></span><b id="gs-count">1</b></div>
+      <h2 class="h1" id="gs-title">Today's goal done</h2>
+      <p class="t-body" id="gs-line">Day 1. See you tomorrow?</p>
+      <div class="small gs-xp" id="gs-xp"></div>
+      <div id="gs-milestone" class="r-banner gs-banner" hidden></div>
+      <div id="gs-rain" class="r-banner gs-banner" hidden><span class="ic-slot" data-icon="drop"></span><span>You earned a rain check</span></div>
+      <div id="wd-remind" class="wd-remind" hidden></div>
+      <div class="actions"><button class="btn primary big" id="gs-continue">Continue</button></div>
+    </div>
+  </div>
+
+  <!-- MONTH CALENDAR (DESIGN-v5 §3.4) -->
+  <div id="calendar" class="modal cal-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="cal-title">
+    <div class="card2 sheet cal-card">
+      <div class="cal-bar">
+        <button class="bar-btn" id="cal-prev"><span class="cal-ic"></span><span class="cal-mname">Previous</span></button>
+        <h2 class="h2" id="cal-title">Calendar</h2>
+        <button class="bar-btn" id="cal-next"><span class="cal-mname">Next</span><span class="cal-ic"></span></button>
+      </div>
+      <div id="cal-body"></div>
+      <div class="cal-legend"><span><span class="lg lg-goal"></span>Goal done</span><span><span class="lg lg-flower"></span>All five solved</span><span><span class="lg lg-rain"></span>Rain check</span><span><span class="lg lg-today"></span>Today</span></div>
+      <p class="t-body cal-streak" id="cal-streak"></p>
+      <p class="small cal-rain" id="cal-rain"><span class="ic-wrap"></span><span id="cal-rain-t"></span></p>
+      <div class="actions"><button class="btn big" id="cal-close">Close</button></div>
+    </div>
+  </div>
 
   <!-- MODAL -->
   <div id="modal" class="modal hidden" role="dialog" aria-modal="true">

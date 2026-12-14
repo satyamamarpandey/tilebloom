@@ -5,7 +5,7 @@ import * as P from './progress.js';
 import { GAMES, gameById } from './games/index.js';
 import { ICONS } from './icons.js';
 import * as campaigns from './campaigns.js';
-import * as quests from './quests.js';
+import * as calendar from './calendar.js';
 import * as meta from './meta.js';
 import { hasNew, earnedCount, totalCount } from './trophies.js';
 
@@ -45,42 +45,31 @@ export function campInfo(data, id) {
   return { cur, total, cp, si, endless: cur > total || !!si.endless };
 }
 
-// ---------------------------------------------------------------- week strip (shared with shell.js)
-const dowOf = (k) => (new Date(k + 'T00:00:00Z').getUTCDay() + 6) % 7; // Monday = 0
-export function weekDays(day) {
-  let ds = null;
-  try { ds = quests.weekDays(day); } catch { ds = null; }
-  if (ds && ds.length === 7) return ds;
-  const mon = P.addDays(day, -dowOf(day));
-  return Array.from({ length: 7 }, (_, i) => P.addDays(mon, i));
-}
-export function weekGoal(data, day = P.today()) {
-  let wp = null;
-  try { wp = quests.weekKey(day) ? quests.weekProgress(data, day) : null; } catch { wp = null; }
-  if (wp) return wp;
-  const days = (data.streak || {}).days || {};
-  return { done: weekDays(day).filter((k) => days[k] === 1).length, target: 5, paid: false };
-}
-const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-export function weekStripHTML(data, { popToday = false } = {}) {
-  const today = P.today();
-  const days = (data.streak || {}).days || {};
-  return weekDays(today).map((k, i) => {
-    const v = days[k];
-    const cls = v === 1 ? 'done' : v === 2 ? 'rain' : '';
-    const label = `${DOW[i]}${v === 1 ? ', daily goal done' : v === 2 ? ', rain check' : k === today ? ', today' : ''}`;
-    return `<span class="day dmini ${cls}${k === today ? ' today' : ''}${k > today ? ' future' : ''}${popToday && k === today && v === 1 ? ' pop' : ''}" data-day="${k}" role="img" aria-label="${label}">${v === 1 ? ICONS.check : v === 2 ? ICONS.snow : `<i>${DOW[i]}</i>`}</span>`;
-  }).join('');
-}
-
 // ---------------------------------------------------------------- Today (DESIGN-v5 §2.6.1)
 // #wk-line: the daily goal, independent of the stage row. Facts only, no waiting, no countdown.
+// The table of §3.2: what today's goal means for the streak.
 export function dailyLine(data, D = P.today()) {
   const s = P.shownStreak(data, D);
-  if (P.dailyDone(data, D)) return `Done for today ✓ · ${s}-day streak. Keep going if you like.`;
-  if (s > 0) return `Play a stage today to keep your ${s}-day streak`;
-  if (P.streakBroken(data, D)) return 'Welcome back. A stage today starts a new streak';
-  return 'Finish a stage to start a streak';
+  if (P.dailyDone(data, D)) return `Today's goal done. ${daysWord(s)} in a row.`;
+  const left = Math.max(1, P.GOAL - P.goalOf(data, D));
+  const games = `${left} more game${left === 1 ? '' : 's'} today`;
+  if (s > 0) {
+    const st = data.streak || {};
+    const missed = Math.max(0, P.daysBetween(st.last, D) - 1);
+    const covered = (st.freezes || 0) - missed >= 1;
+    return `${games} make${left === 1 ? 's' : ''} day ${s + 1}.${covered ? ' A rain check has you covered if not.' : ''}`;
+  }
+  if (P.streakBroken(data, D)) return `Welcome back. ${P.GOAL} games today start a new run.`;
+  return `Play ${P.GOAL} games today to start a streak.`;
+}
+// The goal row on Today: a ring and words ("2 of 3 games today"), then a tick and "Today's goal done".
+export function goalRowHTML(data, D = P.today()) {
+  const done = P.dailyDone(data, D);
+  const n = done ? P.GOAL : Math.min(P.GOAL, P.goalOf(data, D));
+  const c = 2 * Math.PI * 18;
+  const ring = `<svg class="pring gr-ring" viewBox="0 0 44 44" width="40" height="40" aria-hidden="true"><circle class="ring-bg" cx="22" cy="22" r="18"/><circle class="ring-fg" cx="22" cy="22" r="18" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - n / P.GOAL)).toFixed(1)}"/></svg>`;
+  if (done) return `<span class="gr-mark done">${ICONS.check}</span><span class="gr-text">Today's goal done</span>`;
+  return `<span class="gr-mark">${ring}<b>${n}</b></span><span class="gr-text">${n} of ${P.GOAL} games today</span>`;
 }
 export const isNewPlayer = (data) => {
   const v3 = data.v3 || {};
@@ -143,6 +132,12 @@ export function render() {
   btn.dataset.state = hc.state;
   $('#wk-line').textContent = hc.line;
   const fresh = hc.state === 'A';
+  const gr = $('#goal-row');
+  gr.hidden = fresh;
+  if (!fresh) {
+    gr.innerHTML = goalRowHTML(data);
+    gr.classList.toggle('done', P.dailyDone(data));
+  }
 
   // daily word row: once Letter Lock has been played
   const word = $('#btn-word');
@@ -285,26 +280,7 @@ function recordsHTML(data) {
     <h2 class="sec-title rec-title">Best score per game</h2><div class="rec-scores">${scores}</div>`;
 }
 export const trophyCount = (data) => ({ earned: earnedCount(data), total: totalCount(data) });
-// The last five weeks, Monday first. The month calendar sheet replaces this in WP9.
-export function calendarHTML(data) {
-  const today = P.today();
-  const dow = (new Date().getDay() + 6) % 7;
-  const startDay = P.addDays(today, -(dow + 28));
-  let cal = '';
-  for (let i = 0; i < 35; i++) {
-    const k = P.addDays(startDay, i);
-    const v = (data.streak.days || {})[k];
-    const cls = v === 1 ? 'done' : v === 2 ? 'rain' : '';
-    const label = `${k}${v === 1 ? ', goal done' : v === 2 ? ', rain check' : k === today ? ', today' : ''}`;
-    cal += `<span class="day ${cls}${k === today ? ' today' : ''}${k > today ? ' future' : ''}" data-day="${k}" role="img" aria-label="${label}">${v === 1 ? ICONS.check : v === 2 ? ICONS.snow : ''}</span>`;
-  }
-  return `<div id="st-streak"><div class="cal-head">${DOW.map((d) => `<span>${d}</span>`).join('')}</div><div id="streak-cal">${cal}</div>
-    <div class="cal-legend"><span><span class="day dmini done">${ICONS.check}</span>Done</span><span><span class="day dmini rain">${ICONS.snow}</span>Rain check</span><span><span class="day dmini today"></span>Today</span></div>
-    <p class="small">${daysWord(P.shownStreak(data))} in a row · best ${data.streak.best || 0} · rain checks ${data.streak.freezes || 0}</p></div>`;
-}
-export function openCalendar() {
-  env.modal({ title: 'Calendar', body: calendarHTML(env.data), actions: [['Close', null, true]] });
-}
+export function openCalendar() { calendar.open(); }
 
 export function renderStats() {
   const data = env.data;
@@ -336,6 +312,7 @@ export function renderRecords() { $('#records').innerHTML = recordsHTML(env.data
 export function init(e) {
   env = e;
   fillIcons();
+  calendar.init(e);
   // state A (a new player): Play starts the 20-second warm-up, then stage 1 (§2.6.1)
   $('#btn-today').onclick = () => {
     if (heroCopy(env.data).state === 'A' && env.startPractice) env.startPractice('spin', { warm: true });

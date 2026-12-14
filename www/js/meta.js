@@ -1,9 +1,8 @@
-// Meta progress: migrations, event subscriber (sessions, weekly goal, zones, badges), records and
+// Meta progress: migrations, event subscriber (sessions, zones, badges), records and
 // #toasts; helpers for the week, badges and records. DESIGN-v3 §6, §9.2, §9.3; DESIGN-v4 §2.3.
 // Nothing touches window/document at import time, so the pure parts (migrate*, handleSession,
 // handleWorkout, records) run under node --test.
 import * as P from './progress.js';
-import * as Q from './quests.js';
 import * as ACH from './achievements.js';
 import { CAMPAIGNS, STAGE, STAGE_NAMES } from './campaigns.js';
 import { APP_VERSION } from './native.js';
@@ -30,6 +29,7 @@ const V3_DEFAULTS = () => ({
   remind: { on: false, hour: 19, minute: 0, asked: 0 }, coached: false, trail: null, owned: null,
   gen: 3, pace: {}, help: { seen: {}, auto: {} }, feats: {}, word: { day: null, guesses: [], done: false, won: false, n: 0, best: 0 }, warm: false,
   prefs: { clockAsked: false, timedTip: false, patterns: false, keys: null, run: 0 },
+  goal: { day: null, n: 0 }, daily: { day: null, slots: {}, log: {}, full: 0 }, rcGift: false,
 });
 // Fills missing v3 keys (storage.js does the same on load; this keeps raw test fixtures safe).
 export function ensureV3(data) {
@@ -146,7 +146,7 @@ export function migrateV4(data, day = P.today()) {
 // 5.0 (DESIGN-v5 §6.11): runs after migrateV4 while v3.gen !== 5. It grows package by package, so
 // until the last step lands it does not write gen = 5 and every step checks its own key first.
 export const PREFS_DEFAULTS = () => ({ clockAsked: false, timedTip: false, patterns: false, keys: null, run: 0 });
-export function migrateV5(data) {
+export function migrateV5(data, day = P.today()) {
   const v = ensureV3(data);
   if (v.gen === 5) return false;
   // prefs (WP5): the object and its keys, keeping any value already chosen
@@ -158,6 +158,17 @@ export function migrateV5(data) {
     v.prefs.clock = played ? 'on' : 'off';
     v.prefs.clockAsked = false;
   }
+  // 3 (WP9): goal and daily exist (ensureV3); today's 4.0 daily word carries over
+  const w = obj(v.word);
+  if (w.day === day && w.done && !obj(v.daily.slots).word) {
+    v.daily = { ...v.daily, day, slots: { ...obj(v.daily.slots), word: { tries: 1, won: !!w.won, guesses: (w.guesses || []).length } } };
+  }
+  // 4: a day already done in 4.0 counts as the goal reached (the goal sheet is not shown again)
+  const days = obj(obj(data.streak).days);
+  if (days[day] === 1 && v.goal.day !== day) v.goal = { day, n: P.GOAL };
+  // 5: no late day-2 gift for a player who already had a streak; rain checks kept
+  if (!v.rcGift && (obj(data.streak).best || 0) >= 2) v.rcGift = true;
+  // 7: v3.week is left in place and ignored
   return true;
 }
 
@@ -172,17 +183,6 @@ function addGrant(data, out, amount, source) {
   const grant = { amount, source, levelUp: g.levelUp, unlocked: g.unlocked || [] };
   (out.grants = out.grants || []).push(grant);
   return grant;
-}
-function checkWeek(data, out, day) {
-  const v = data.v3;
-  const key = Q.weekKey(day);
-  if (v.week.key !== key) v.week = { key, paid: false };
-  const wp = Q.weekProgress(data, day);
-  if (wp.done >= wp.target && !v.week.paid) {
-    v.week.paid = true;
-    addGrant(data, out, Q.TUNING.weekXp, 'week');
-    out.week = { xp: Q.TUNING.weekXp, done: wp.done, target: wp.target };
-  }
 }
 function updateRecords(data, ev = null, day = P.today()) {
   const v = data.v3;
@@ -209,7 +209,7 @@ function stageOutcome(data, ev) {
   };
 }
 
-// `session` handler. Order per §9.3: counters/playDays/records, weekly goal, zone/campaign, badges.
+// `session` handler. Order per §9.3: counters/playDays/records, zone/campaign, badges (5.0: no weekly goal).
 export function handleSession(data, ev, day = P.today()) {
   const v = ensureV3(data);
   const out = emptyOutcome(ev);
@@ -218,7 +218,6 @@ export function handleSession(data, ev, day = P.today()) {
   if (ev.passed && +ev.stars === 3) v.counters.threeStar = (v.counters.threeStar || 0) + 1;
   if (ev.game === 'vine' && ev.passed && ev.guesses != null && +ev.guesses <= 2) v.counters.vineIn2 = (v.counters.vineIn2 || 0) + 1;
   updateRecords(data, ev, day);
-  checkWeek(data, out, day);
   out.stage = stageOutcome(data, ev);
   const id = ev.game;
   if (id in CAMPAIGNS && ACH.nextLevel(data, id) > CAMPAIGNS[id] && !v.campaignsDone[id]) {
@@ -235,7 +234,6 @@ export function handleWorkout(data, ev, day = P.today(), into = null) {
   v.counters.workouts = (v.counters.workouts || 0) + 1;
   updateRecords(data, null, day);
   const q0 = out.quests.length, b0 = out.badges.length;
-  checkWeek(data, out, day);
   out.badges.push(...ACH.grant(data, day).map(badgeInfo));
   out.workout = { streak: ev && ev.streak, newQuests: out.quests.length - q0, newBadges: out.badges.length - b0 };
   return out;
@@ -284,27 +282,10 @@ const QI = {
 };
 
 // ---------------------------------------------------------------- views
-// Seven day dots, Monday to Sunday (check = daily goal done, snowflake = rain check, ring = today).
-export function weekDotsHtml(data, day = P.today()) {
-  const L = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-  const NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-  return Q.weekDots(data, day).map((d, i) => {
-    const icon = d.state === 'done' ? svg(QI.check) : d.state === 'rain' ? svg(QI.snow) : '';
-    const what = d.state === 'done' ? 'daily goal done' : d.state === 'rain' ? 'rain check' : d.today ? 'today' : d.state === 'future' ? 'coming up' : 'no stage';
-    return `<span class="wk-d"><span class="day ${d.state}${d.today ? ' today' : ''}" role="img" aria-label="${NAMES[i]}: ${what}">${icon}</span><span class="wk-l" aria-hidden="true">${L[i]}</span></span>`;
-  }).join('');
-}
-export function weekGoalText(data, day = P.today(), long = false) {
-  const wp = Q.weekProgress(data, day);
-  const n = Math.min(wp.done, wp.target);
-  if (long) return wp.done >= wp.target ? `Weekly goal reached: ${wp.done} of ${wp.target} days this week` : `${wp.done} of ${wp.target} days this week`;
-  return wp.done >= wp.target ? `Weekly goal ${n} / ${wp.target} · done` : `Weekly goal ${n} / ${wp.target}`;
-}
 // Chips for #r-badges (shell.renderResults owns the element and calls this).
 export function badgeChips(o = outcome) {
   const chips = [];
   for (const b of o.badges) chips.push(`<span class="r-chip r-chip-badge" data-ach="${b.id}">${medal(b.id, true, 22)}<span>Badge · ${esc(b.name)}</span></span>`);
-  if (o.week) chips.push(`<span class="r-chip r-chip-quest">${svg(QI.calendar)}<span>Weekly goal · +${o.week.xp} points</span></span>`);
   return chips.join('');
 }
 // ---------------------------------------------------------------- toasts (#toasts, pointer-events: none)
@@ -344,10 +325,6 @@ function announce(out, { silentBadges = false } = {}) {
   const buzz = (env && env.buzz) || (() => {});
   for (const g of out.grants || []) {
     const lvl = g.levelUp ? ` · New rank! ${g.levelUp}` : '';
-    if (g.source === 'week') {
-      toast(`Weekly goal reached · +${Q.TUNING.weekXp} points${lvl}`, 'quest', svg(QI.calendar));
-      if (sfx.quest) sfx.quest();
-    }
     for (const u of g.unlocked || []) toast(`Unlocked: ${u.label}`, 'quest', svg(QI.sparkle));
     if (env && env.events) env.events.emit('xp', { amount: g.amount, levelUp: g.levelUp, unlocked: g.unlocked, source: g.source });
   }

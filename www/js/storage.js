@@ -25,7 +25,10 @@ const DEFAULTS = {
     achSeen: {},          // id -> true once viewed in Trophies
     counters: { workouts: 0, threeStar: 0, vineIn2: 0 },
     records: { starsDay: 0, focusBest: 0, dayKey: null, dayStars: 0 },
-    week: { key: null, paid: false },
+    week: { key: null, paid: false },   // 4.x weekly goal; unused from 5.0
+    goal: { day: null, n: 0 },          // 5.0 daily goal: finished games today
+    daily: { day: null, slots: {}, log: {}, full: 0 },
+    rcGift: false,                      // the one-time day-2 rain check gift
     campaignsDone: {},    // campaign id -> day
     rate: { asks: [], lastVersion: null },
     remind: { on: false, hour: 19, minute: 0, asked: 0 },

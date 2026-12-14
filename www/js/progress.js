@@ -241,11 +241,14 @@ export function addDays(k, n) {
 }
 export function freshStreak() { return { count: 0, best: 0, last: null, freezes: 0, days: {} }; }
 
-// Returns { count, milestone } after marking day D as done.
+// Rain checks (DESIGN-v5 §3.3): a gift at day 2 (once ever), then one every 5th day; at most 3, and
+// they cover up to 3 missed days in a row. Days are kept for 400 days (the calendar shows a year).
+export const RAIN = { gift: 2, every: 5, cap: 3, keepDays: 400 };
+// Returns { count, milestone, changed, rain } after marking day D as done (rain: a rain check earned).
 export function completeWorkoutDay(data, D = today()) {
   const s = (data.streak = { ...freshStreak(), ...(data.streak || {}) });
   s.days = { ...(s.days || {}) };
-  if (s.last === D) return { count: s.count, milestone: 0, changed: false };
+  if (s.last === D) return { count: s.count, milestone: 0, changed: false, rain: false };
   let gap = daysBetween(s.last, D);
   if (gap <= 0) gap = 1;
   if (gap === 1) s.count += 1;
@@ -257,11 +260,34 @@ export function completeWorkoutDay(data, D = today()) {
   s.last = D;
   s.days[D] = 1;
   s.best = Math.max(s.best, s.count);
-  if (s.count % 7 === 0) s.freezes = Math.min(2, s.freezes + 1);
-  // prune to 120 days
-  for (const k of Object.keys(s.days)) if (daysBetween(k, D) > 120) delete s.days[k];
+  const had = s.freezes;
+  const v3 = (data.v3 = data.v3 || {});
+  if (s.count >= RAIN.gift && !v3.rcGift) { v3.rcGift = true; s.freezes = Math.min(RAIN.cap, s.freezes + 1); }
+  if (s.count % RAIN.every === 0) s.freezes = Math.min(RAIN.cap, s.freezes + 1);
+  for (const k of Object.keys(s.days)) if (daysBetween(k, D) > RAIN.keepDays) delete s.days[k];
   const milestone = [3, 7, 14, 30, 60, 100].includes(s.count) ? s.count : 0;
-  return { count: s.count, milestone, changed: true };
+  return { count: s.count, milestone, changed: true, rain: s.freezes > had };
+}
+
+// ---------------------------------------------------------------- the day's goal (DESIGN-v5 §3.2)
+// "Play 3 games a day": any finished round counts (stage, Games list, daily puzzle; win or miss),
+// practice and the warm-up do not (the caller does not tick for those).
+export const GOAL = 3;
+export const goalOf = (data, D = today()) => { const g = ((data && data.v3) || {}).goal; return g && g.day === D ? g.n || 0 : 0; };
+export const goalBonus = (count, milestone) => 50 + 5 * Math.min(count, 10) + 10 * milestone;
+// → { n, reached, streak, milestone, rain, xp, levelUp, unlocked }; reached is true exactly once a day
+export function tickGoal(data, D = today()) {
+  const v3 = (data.v3 = data.v3 || {});
+  const g = (v3.goal = { day: null, n: 0, ...(v3.goal || {}) });
+  if (g.day !== D) { g.day = D; g.n = 0; }
+  g.n += 1;
+  if (g.n !== GOAL || dailyDone(data, D)) return { n: g.n, reached: false, streak: shownStreak(data, D) };
+  const st = completeWorkoutDay(data, D);
+  const xp = goalBonus(st.count, st.milestone);
+  const lv = addXp(data, xp);
+  logFocus(data, D);
+  return { n: g.n, reached: true, streak: st.count, milestone: st.milestone, rain: st.rain, xp,
+    levelUp: lv.after > lv.before ? lv.after : 0, unlocked: lv.unlocked };
 }
 export function shownStreak(data, D = today()) {
   const s = data.streak;
@@ -416,19 +442,8 @@ export function tickStage(data, i, summary = {}, D = today()) {
   s.score = Math.max(s.score || 0, summary.score || 0);
   if (!stageComplete(trail) || trail.bonus) return null;
   trail.bonus = true;
-  let daily, streak, milestone, xp;
-  if (!dailyDone(data, D)) {
-    const st = completeWorkoutDay(data, D);
-    daily = true;
-    streak = st.count;
-    milestone = st.milestone;
-    xp = 50 + 5 * Math.min(st.count, 10) + 10 * st.milestone;
-  } else {
-    daily = false;
-    streak = shownStreak(data, D);
-    milestone = 0;
-    xp = 15;
-  }
+  // 5.0 (§3.2): the stage no longer makes the day itself; its three games tick the goal like any other
+  const daily = false, streak = shownStreak(data, D), milestone = 0, xp = 15;
   const lv = addXp(data, xp);
   const games = grantUnlocks(data);
   logFocus(data, D);

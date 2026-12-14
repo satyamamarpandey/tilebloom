@@ -1951,3 +1951,21 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   among its 3 buttons. Twin Turn's "other shapes" are moved-cell shapes that are neither the shape
   nor its mirror image, turned. The difficulty test's below measures are content measures (counts,
   options, tiers), not the timed measures.
+- **WP9.** `tickGoal` is called in `finish` for every round except practice and the warm-up: Games
+  list, stage, daily word; win or miss. It pays the old daily bonus (50 + 5 per day up to 10 + 10
+  per milestone) once, when the third game ends; a stage now pays only its 15 points, so a stage
+  that holds the day's first three games gives the same total as in 4.0. The goal sheet is its own
+  dialog (`#goal`) over the results; while it is open the automatic move to the stage-complete
+  screen waits and runs on Continue (Back also closes the sheet). It shows the points earned under
+  its line. The reminder offer (`#wd-remind`, same id) moved into it; `remind.js` listens to a new
+  `goal-shown` event. The stage-complete screen keeps the slots, stars, the new game, the stage
+  bonus and the break line; its Share button shows when today's goal is done. `#wk-line`'s
+  "covered if not" sentence shows when the rain checks left after covering already missed days are
+  at least one. The calendar shows the current month and the 11 before it, back to the month of
+  `v3.firstDay` or of the oldest marked day, whichever is earlier (older saves have streak days
+  from before `firstDay`). Future days have a plain label; past days with no mark say "not
+  played". A flower day takes precedence over a goal mark. Narrow sheets and large text use
+  two-letter weekday heads. The weekly strip, `quests.js` and its test are gone; `v3.week` stays
+  in saves and is ignored. The `week-7` trophy (Full Week) opens the new Daily trophy group; it counts
+  goal days in a row, so a day covered by a rain check breaks the run (WP10 adds the `day-*` ones). The goal sheet and calendar styles share `css/v3/calendar.css`. migrateV5 step 3
+  copies a finished 4.0 daily word into `daily.slots.word` as `{ tries: 1, won, guesses }`.

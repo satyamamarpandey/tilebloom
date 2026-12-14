@@ -14,7 +14,7 @@ import * as campaigns from './campaigns.js';
 import * as journey from './journey.js';
 import * as meta from './meta.js';
 import * as achievements from './achievements.js';
-import * as quests from './quests.js';
+import * as calendar from './calendar.js';
 import * as trophies from './trophies.js';
 import * as onboard from './onboard.js';
 import * as rate from './rate.js';
@@ -254,6 +254,7 @@ $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal' && !g
 function goBack() {
   if (howto.isOpen()) return howto.close();
   if (onboard.opened()) return onboard.back();
+  if (calendar.isOpen()) return calendar.close();
   if (modalOpen()) return closeModal();
   if (shell.back()) return;
   if (ME_SUB.has(current) || current === 'settings') return show('stats');
@@ -304,7 +305,7 @@ window.__tilebloom = {
   startWorkout: () => shell.startWorkout(),
   pace: (id) => (data.v3.pace || {})[id] || null,
   show,
-  events, campaigns, meta, achievements, quests, rate, remind, backup, native, onboard,
+  events, campaigns, meta, achievements, calendar, rate, remind, backup, native, onboard,
   journey, trophies, share, settings2,
 };
 // the mutable facade, so tests can stub requestReview / share / notifPermission (WP5)

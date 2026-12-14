@@ -5,10 +5,10 @@ import * as P from '../www/js/progress.js';
 
 const fresh = () => { const d = { xp: 0, level: 1, stars: {}, hunt: { level: 1, best: {} }, streak: P.freshStreak(), v3: { ach: {}, counters: {} } }; P.ensureGames(d); return d; };
 
-test('44 trophies: 36 active in 4.0, the Mahjong / Zen / Quests ones retired', () => {
-  assert.equal(ACH.ACHIEVEMENTS.length, 44);
-  assert.equal(ACH.ACTIVE.length, 36);
-  assert.equal(new Set(ACH.ACHIEVEMENTS.map((a) => a.id)).size, 44);
+test('45 trophies: 37 active (36 of 4.0 and Full Week), the Mahjong / Zen / Quests ones retired', () => {
+  assert.equal(ACH.ACHIEVEMENTS.length, 45);
+  assert.equal(ACH.ACTIVE.length, 37);
+  assert.equal(new Set(ACH.ACHIEVEMENTS.map((a) => a.id)).size, 45);
   for (const a of ACH.ACHIEVEMENTS) {
     assert.ok([1, 2, 3].includes(a.tier), a.id);
     assert.ok(ACH.GROUPS.includes(a.group) || ACH.RETIRED_GROUPS.includes(a.group), a.id);
@@ -35,7 +35,7 @@ test('retired trophies are never granted but stay shown when earned', () => {
   d.v3.ach['mj-20'] = '2025-03-01';
   const s = ACH.shown(d).map((a) => a.id);
   assert.ok(s.includes('mj-20') && !s.includes('mj-100'));
-  assert.equal(s.length, 37);
+  assert.equal(s.length, 38);
 });
 
 test('daily word trophies read data.v3.word', () => {
@@ -122,4 +122,19 @@ test('3.3 trophies: all-six still earned by a 3.2 save; all-ten, Word Gardener, 
   const f = ACH.evaluate(old);
   for (const id of ['all-ten', 'vine-10', 'vine-2']) assert.ok(f.includes(id), id);
   assert.equal(ACH.FOCUS_IDS.length, 10);
+});
+
+test('week-7 Full Week: seven goal days in a row; a rain-check day breaks the run', () => {
+  const d = fresh();
+  const days = {};
+  for (let i = 1; i <= 6; i++) days[`2026-12-0${i}`] = 1;
+  d.streak = { ...P.freshStreak(), count: 6, best: 6, days };
+  assert.equal(ACH.goalRun(d), 6);
+  assert.ok(!ACH.grant(d, '2026-12-06').includes('week-7'));
+  d.streak.days['2026-12-07'] = 2; d.streak.days['2026-12-08'] = 1;
+  assert.equal(ACH.goalRun(d), 6, 'covered, not met');
+  d.streak.days['2026-12-07'] = 1;
+  assert.equal(ACH.goalRun(d), 8);
+  assert.ok(ACH.grant(d, '2026-12-08').includes('week-7'));
+  assert.equal(ACH.byId('week-7').group, 'Daily');
 });

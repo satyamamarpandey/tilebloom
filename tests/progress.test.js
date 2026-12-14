@@ -152,22 +152,82 @@ test('streak transitions with rain checks', () => {
   assert.equal(P.completeWorkoutDay(d, '2026-01-01').changed, false);
   assert.equal(P.completeWorkoutDay(d, '2026-01-02').count, 2);
   assert.equal(P.completeWorkoutDay(d, '2026-01-05').count, 1, 'gap not covered');
-  for (let i = 6; i <= 11; i++) P.completeWorkoutDay(d, `2026-01-${String(i).padStart(2, '0')}`);
-  assert.equal(d.streak.count, 7);
-  assert.equal(d.streak.freezes, 1, '7th day earns a rain check');
-  assert.equal(P.completeWorkoutDay(d, '2026-01-13').count, 8, 'one missed day covered');
+  // 5.0 (DESIGN-v5 §3.3): the day-2 gift was used up by the first run (day 2 on 01-02)
+  assert.equal(d.streak.freezes, 1, 'the gift at day 2');
+  assert.equal(d.v3.rcGift, true);
+  for (let i = 6; i <= 9; i++) P.completeWorkoutDay(d, `2026-01-${String(i).padStart(2, '0')}`);
+  assert.equal(d.streak.count, 5);
+  assert.equal(d.streak.freezes, 2, 'the 5th day earns one; no second gift');
+  assert.equal(P.completeWorkoutDay(d, '2026-01-12').count, 6, 'two missed days covered');
   assert.equal(d.streak.freezes, 0);
-  assert.equal(d.streak.days['2026-01-12'], 2);
-  assert.equal(P.shownStreak(d, '2026-01-14'), 8);
-  assert.equal(P.shownStreak(d, '2026-01-15'), 0);
-  assert.equal(P.completeWorkoutDay(d, '2026-01-10').count, 9, 'clock moved back counts as next day');
+  assert.deepEqual([d.streak.days['2026-01-10'], d.streak.days['2026-01-11']], [2, 2]);
+  assert.equal(P.shownStreak(d, '2026-01-13'), 6);
+  assert.equal(P.shownStreak(d, '2026-01-14'), 0);
+  assert.equal(P.completeWorkoutDay(d, '2026-01-10').count, 7, 'clock moved back counts as next day');
   const m = fresh();
   ['2026-02-01', '2026-02-02'].forEach((k) => P.completeWorkoutDay(m, k));
-  assert.equal(P.completeWorkoutDay(m, '2026-02-03').milestone, 3);
-  // cap 2 rain checks
+  const r3 = P.completeWorkoutDay(m, '2026-02-03');
+  assert.equal(r3.milestone, 3);
+  assert.equal(r3.rain, false);
+  // cap 3 rain checks, and they cover 3 missed days in a row
   const c = fresh();
   for (let i = 0; i < 28; i++) P.completeWorkoutDay(c, P.addDays('2026-03-01', i));
-  assert.equal(c.streak.freezes, 2);
+  assert.equal(c.streak.freezes, 3);
+  assert.equal(P.completeWorkoutDay(c, P.addDays('2026-03-28', 4)).count, 29, 'three missed days covered');
+  assert.equal(c.streak.freezes, 0);
+  const g = fresh();
+  for (let i = 0; i < 8; i++) P.completeWorkoutDay(g, P.addDays('2026-05-01', i));
+  assert.equal(P.completeWorkoutDay(g, P.addDays('2026-05-08', 5)).count, 1, 'four missed days are too many');
+});
+
+test('rain checks: gift at day 2 once, +1 every 5th day, the rain flag says when one was earned', () => {
+  const d = fresh();
+  const r = [];
+  for (let i = 0; i < 10; i++) r.push(P.completeWorkoutDay(d, P.addDays('2026-06-01', i)).rain);
+  assert.deepEqual(r, [false, true, false, false, true, false, false, false, false, true]);
+  assert.equal(d.streak.freezes, 3);
+  // a new run after a break: no second gift
+  P.completeWorkoutDay(d, P.addDays('2026-06-10', 9));
+  assert.equal(P.completeWorkoutDay(d, P.addDays('2026-06-10', 10)).rain, false);
+  // a save that already had the gift (a veteran, migrateV5 step 5)
+  const v = fresh(); v.v3 = { rcGift: true };
+  P.completeWorkoutDay(v, '2026-06-01');
+  assert.equal(P.completeWorkoutDay(v, '2026-06-02').rain, false);
+});
+
+test('days are kept for 400 days', () => {
+  const d = fresh();
+  P.completeWorkoutDay(d, '2025-01-01');
+  P.completeWorkoutDay(d, P.addDays('2025-01-01', 399));
+  assert.equal(d.streak.days['2025-01-01'], 1);
+  P.completeWorkoutDay(d, P.addDays('2025-01-01', 401));
+  assert.equal(d.streak.days['2025-01-01'], undefined);
+});
+
+test('tickGoal: 3 finished games make the day, once; a new day starts at 0', () => {
+  const d = fresh(); d.v3 = {};
+  const D = '2026-08-03';
+  assert.equal(P.goalOf(d, D), 0);
+  assert.deepEqual([P.tickGoal(d, D).reached, P.tickGoal(d, D).reached], [false, false]);
+  assert.equal(P.goalOf(d, D), 2);
+  const xp0 = d.xp || 0;
+  const t = P.tickGoal(d, D);
+  assert.equal(t.reached, true);
+  assert.equal(t.n, 3);
+  assert.equal(t.streak, 1);
+  assert.equal(t.xp, 55);
+  assert.equal((d.xp || 0) - xp0, 55);
+  assert.ok(P.dailyDone(d, D));
+  const t4 = P.tickGoal(d, D);
+  assert.equal(t4.reached, false, 'reached exactly once');
+  assert.equal(t4.n, 4);
+  assert.equal(P.goalOf(d, P.addDays(D, 1)), 0);
+  P.tickGoal(d, P.addDays(D, 1));
+  assert.deepEqual(d.v3.goal, { day: P.addDays(D, 1), n: 1 });
+  // a day already marked done (migrated from 4.0) is not paid again
+  const m = fresh(); m.v3 = {};
+  P.completeWorkoutDay(m, D);
+  for (let i = 0; i < 3; i++) assert.equal(P.tickGoal(m, D).reached, false);
 });
 
 test('backfill credits earlier play', () => {
@@ -273,7 +333,7 @@ test('planStage: weakest skill first', () => {
   assert.equal(P.planStage(d).slots[0].game, 'sum');
 });
 
-test('tickStage: daily bonus and streak once per day, 15 XP after, no double pay', () => {
+test('tickStage: 15 XP per stage, no double pay (5.0: the goal makes the day)', () => {
   const D = '2026-07-01';
   const d = trailData(0);
   P.planStage(d);
@@ -284,9 +344,10 @@ test('tickStage: daily bonus and streak once per day, 15 XP after, no double pay
   assert.equal(P.stageDone(d.v3.trail), 2);
   const xp0 = d.xp;
   const s1 = P.tickStage(d, 2, { stars: 3 }, D);
-  assert.deepEqual({ ...s1, unlocked: null, levelUp: null }, { stage: 1, daily: true, streak: 1, milestone: 0, xp: 55, unlocked: null, levelUp: null, games: [{ kind: 'game', id: 'sum', label: 'Math Rush' }] });
-  assert.equal(d.xp - xp0, 55);
-  assert.ok(P.dailyDone(d, D));
+  // 5.0 (§3.2): a stage pays its flat bonus; the day's goal is ticked by the games themselves
+  assert.deepEqual({ ...s1, unlocked: null, levelUp: null }, { stage: 1, daily: false, streak: 0, milestone: 0, xp: 15, unlocked: null, levelUp: null, games: [{ kind: 'game', id: 'sum', label: 'Math Rush' }] });
+  assert.equal(d.xp - xp0, 15);
+  assert.equal(P.dailyDone(d, D), false);
   assert.ok(P.stageComplete(d.v3.trail));
   assert.equal(P.tickStage(d, 2, { stars: 3 }, D), null, 'a completed stage pays once');
   // stage 2, same day: flat 15 XP, streak unchanged
@@ -297,16 +358,13 @@ test('tickStage: daily bonus and streak once per day, 15 XP after, no double pay
   const s2 = finishStage(d, D);
   assert.equal(s2.daily, false);
   assert.equal(s2.xp, 15);
-  assert.equal(s2.streak, 1);
   assert.equal(s2.stage, 2);
-  assert.equal(d.streak.count, 1);
   assert.ok(d.xp - xp1 >= 15);
-  // next day: the first stage pays the daily bonus again and extends the streak
+  // the next day's stage pays the same flat bonus
   P.advanceStage(d);
   const s3 = finishStage(d, '2026-07-02');
-  assert.equal(s3.daily, true);
-  assert.equal(s3.streak, 2);
-  assert.equal(s3.xp, 60);
+  assert.equal(s3.daily, false);
+  assert.equal(s3.xp, 15);
 });
 
 test('advanceStage only when complete; a stage survives a day change', () => {

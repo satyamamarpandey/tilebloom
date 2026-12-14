@@ -7,7 +7,7 @@ import { today as progressToday } from './progress.js';
 
 export const NOTIF_IDS = [1001, 1002, 1003, 1004, 1005, 1006, 1007];
 export const COPY = { title: 'Your next stage is ready', body: 'Three short games, about four minutes.' };
-export const MAX_OFFERS = 2; // #wd-remind is shown at most twice ever
+export const MAX_OFFERS = 2; // #wd-remind (on the goal sheet) is shown at most twice ever
 
 // → 7 fire times (Date) at hour:minute on consecutive days, skipping today when the daily goal is
 // done or the time has passed. A player who stops opening the app stops getting reminders.
@@ -94,7 +94,8 @@ async function offer(first) {
   let perm = 'unsupported';
   try { perm = await native.notifPermission(false); } catch { /* ignore */ }
   if (perm !== 'prompt' && perm !== 'granted') return; // hidden on the web / when blocked
-  if (!env.current || env.current() !== 'wdone') return;
+  const sheet = $('#goal');
+  if (!sheet || sheet.classList.contains('hidden')) return; // the goal sheet was closed meanwhile
   const r = R();
   r.asked = (r.asked || 0) + 1;
   env.save();
@@ -126,8 +127,8 @@ async function offer(first) {
 // Called at start-up; subscribes to wdone-shown for the #wd-remind offer.
 export function init(e) {
   env = e;
-  // offered on the stage-complete screen only when that stage reached today's daily goal
-  e.events.on('wdone-shown', (p) => { if (!p || p.daily !== false) offer(!!(p && p.first)).catch(() => {}); });
+  // offered on the goal sheet (DESIGN-v5 §3.2), the moment today's goal is reached
+  e.events.on('goal-shown', (p) => { offer(!!(p && p.first)).catch(() => {}); });
   e.events.on('workout', () => { sync(); }); // done for today: tomorrow's reminder only
   sync();
 }

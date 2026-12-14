@@ -243,16 +243,22 @@ test('Glow Grid: recalling every pattern gives 3 stars', async () => {
 // stage of a day extends the streak, later ones do not.
 const screenId = (page) => page.evaluate(() => document.querySelector('.screen:not(.hidden)').id);
 async function playStage(page, stage) {
+  let sheets = 0;
   for (let s = 0; s < 3; s++) {
     await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id));
     if ((await screenId(page)) === 'intro') assert.match(await page.textContent('#intro-wk'), new RegExp(`Stage ${stage} · Game ${s + 1} of 3`));
     assert.equal(await page.evaluate(() => window.__tilebloom.shell.state.slot), s);
     const id = await page.evaluate(() => { const T = window.__tilebloom; T.howto.close(true); T.shell.begin(); return T.shell.state.gameId; });
     await PLAY[id](page);
-    assert.match(await page.textContent('#r-next'), s < 2 ? /^Next: / : /^Continue$/);
-    await page.click('#r-next');
+    // the third game of the day: the goal sheet over the results (DESIGN-v5 §3.2)
+    if (await page.isVisible('#goal')) { sheets++; await page.click('#gs-continue'); await page.waitForSelector('#goal', { state: 'hidden' }); }
+    if (await page.isVisible('#results')) {
+      assert.match(await page.textContent('#r-next'), s < 2 ? /^Next: / : /^Continue$/);
+      await page.click('#r-next');
+    }
   }
   await page.waitForSelector('#wdone:not(.hidden)');
+  return sheets;
 }
 test('Stages: Play, three games, Play stage 2, the streak counts once a day', async () => {
   const page = await open(browser, srv.url);
@@ -260,16 +266,15 @@ test('Stages: Play, three games, Play stage 2, the streak counts once a day', as
   await page.evaluate(() => window.__tilebloom.show('home'));
   assert.equal((await page.textContent('#bt-label')).trim(), 'Play stage 1');
   await page.click('#btn-today');
-  await playStage(page, 1);
+  assert.equal(await playStage(page, 1), 1, 'the goal sheet once');
   await page.waitForTimeout(500);
   assert.match(await page.textContent('#wd-title'), /^Stage 1 done!$/);
-  assert.equal(await page.textContent('#wd-streak'), '1');
   assert.equal(await page.evaluate(() => window.__tilebloom.data.streak.count), 1);
   assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 2');
   assert.equal((await page.textContent('#wd-reward')).trim(), 'New game: Math Rush', 'stage 1 unlocks Math Rush: one banner');
   // Play stage 2: straight in, no waiting
   await page.click('#wd-continue');
-  await playStage(page, 2);
+  assert.equal(await playStage(page, 2), 0, 'not twice a day');
   assert.equal(await page.evaluate(() => window.__tilebloom.data.streak.count), 1, 'same day: streak unchanged');
   assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.trail.stage), 2);
   assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.counters.workouts), 1);
@@ -277,13 +282,13 @@ test('Stages: Play, three games, Play stage 2, the streak counts once a day', as
   await page.waitForSelector('#home:not(.hidden)');
   assert.ok(await page.isVisible('#btn-today'));
   assert.equal((await page.textContent('#bt-label')).trim(), 'Play stage 3');
-  assert.match(await page.textContent('#wk-line'), /Done for today/);
+  assert.match(await page.textContent('#wk-line'), /^Today's goal done\. 1 day in a row\.$/);
   // next day: the first stage makes the streak 2
   await page.evaluate(() => { window.__tilebloom.progress.setToday(() => '2026-03-03'); window.__tilebloom.show('home'); });
   assert.equal(await page.textContent('#hub-streak-n'), '1');
-  assert.match(await page.textContent('#wk-line'), /keep your 1-day streak/);
+  assert.match(await page.textContent('#wk-line'), /^3 more games today make day 2\.( A rain check has you covered if not\.)?$/);
   await page.click('#btn-today');
-  await playStage(page, 3);
+  assert.equal(await playStage(page, 3), 1, 'a new day: the sheet again');
   assert.equal(await page.evaluate(() => window.__tilebloom.data.streak.count), 2);
   noErrors(page);
   await page.context().close();
@@ -374,9 +379,10 @@ test('Me: the rank card and five rows; each row opens its screen and Back return
   assert.equal(await page.locator('#quests').count(), 0, 'no quests');
   // the calendar
   await page.click('#me-calendar');
-  await page.waitForSelector('#modal:not(.hidden)');
-  assert.equal(await page.locator('#modal #streak-cal .day').count(), 35);
-  await page.click('#m-actions .btn');
+  await page.waitForSelector('#calendar:not(.hidden)');
+  assert.ok(await page.locator('#cal-grid .cal-cell:not(.pad)').count() >= 28);
+  await page.click('#cal-close');
+  await page.waitForSelector('#calendar', { state: 'hidden' });
   // sub-screens and Back
   for (const [row, screen, check] of [['#me-skills', 'skills', '.skill-row'], ['#me-records', 'records-screen', '.rec'], ['#me-trophies', 'trophies', '#trophy-grid .trophy']]) {
     await page.click(row);

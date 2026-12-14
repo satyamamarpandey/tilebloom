@@ -252,10 +252,11 @@ test('share: app share copies on the web and toasts "Copied"; result share text'
 
 // ---------------------------------------------------------------- reminders
 async function finishWorkoutQuick(page) {
-  // mark two slots done, then play the last one for real
+  // mark two slots done (two games of today's goal), then play the last one for real: the goal sheet
   await page.evaluate(() => {
     const T = window.__tilebloom;
     T.data.xp = Math.max(T.data.xp, 2000);
+    T.data.v3.goal = { day: T.progress.today(), n: 2 };
     T.show('home');
     const t = T.progress.planStage(T.data);
     t.slots.slice(0, 2).forEach((s) => { s.done = true; s.stars = 2; s.score = 100; });
@@ -266,7 +267,13 @@ async function finishWorkoutQuick(page) {
   await page.evaluate(() => window.__tilebloom.shell.begin());
   await PLAY[id](page);
   assert.equal((await page.textContent('#r-next')).trim(), 'Continue');
-  await page.click('#r-next');
+  await page.waitForSelector('#goal:not(.hidden)');
+}
+// Continue on the goal sheet, then on to the stage-complete screen
+async function leaveGoal(page) {
+  await page.click('#gs-continue');
+  await page.waitForSelector('#goal', { state: 'hidden' });
+  if (await visible(page, '#results')) await page.click('#r-next');
   await page.waitForSelector('#wdone:not(.hidden)');
 }
 async function stubNotifs(page, granted = true) {
@@ -283,7 +290,7 @@ async function stubNotifs(page, granted = true) {
   }, granted);
 }
 
-test('reminders: offer after the first daily stage; permission only on "Remind me"; 7 notifications 1001–1007', async () => {
+test('reminders: offer on the goal sheet; permission only on "Remind me"; 7 notifications 1001–1007', async () => {
   const page = await openWith({ tutorialDone: true });
   await stubNotifs(page);
   await finishWorkoutQuick(page);
@@ -306,6 +313,7 @@ test('reminders: offer after the first daily stage; permission only on "Remind m
   assert.equal(first.getHours(), 8); assert.equal(first.getMinutes(), 15);
   assert.ok(first.toDateString() !== new Date().toDateString(), 'daily goal done today: first reminder tomorrow');
   assert.match(await page.textContent('#wd-remind'), /Reminder set for 08:15/);
+  await leaveGoal(page);
   // settings: the switch reflects it; turning it off cancels 1001–1007
   await page.click('#wd-home');
   await openSettings(page);
@@ -326,6 +334,7 @@ test('reminders: hidden on the web when unsupported; denied permission turns the
   await finishWorkoutQuick(page); // real native module on the web: 'unsupported'
   await page.waitForTimeout(400);
   assert.equal(await visible(page, '#wd-remind'), false);
+  await leaveGoal(page);
   assert.equal(await visible(page, '#wd-share'), true);
   await page.click('#wd-home');
   await openSettings(page);
