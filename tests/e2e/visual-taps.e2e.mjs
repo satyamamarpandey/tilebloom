@@ -631,7 +631,7 @@ test('new games fail cleanly: Letter Lock time out, Letter Drift three timeouts,
   const failed = async (what) => {
     await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
     assert.equal((await page.textContent('#r-next')).trim(), 'Try again', `${what} failed`);
-    assert.ok((await page.textContent('#r-tip')).trim().length > 0, `${what}: the results tip line`);
+    assert.ok((await page.textContent('#r-line')).trim().length > 0, `${what}: the results line`);
   };
   await beginGame(page, 'vine', 26);
   await dbg(page, 'd.setTimeLeft(50)');

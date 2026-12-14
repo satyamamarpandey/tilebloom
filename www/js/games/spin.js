@@ -339,7 +339,7 @@ function mount(stage, spec, api) {
     const stars = !passed ? 0 : q >= 0.8 ? 3 : q >= 0.5 ? 2 : 1;
     const need = (0.25 * limit).toFixed(1);
     api.finish({
-      passed, q: +q.toFixed(4), score, progress: found / N,
+      passed, q: +q.toFixed(4), score, progress: found / N, count: { done: found, of: N, unit: 'numbers' }, timeUp: !passed,
       near: passed ? null : `${N - found} ${N - found === 1 ? 'number' : 'numbers'} left`,
       stats: [['Time left', `${left.toFixed(1)} s`], ['Slips', String(wrong)]],
       tip: stars < 3 ? `3 stars needs about ${need} s left with no slips. You had ${left.toFixed(1)} s.` : null,

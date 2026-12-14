@@ -47,3 +47,11 @@ test('practice() returns an untimed practice spec for every game', () => {
     assert.deepEqual(JSON.parse(JSON.stringify(p)), p, `${g.id}: JSON`);
   }
 });
+
+test('pages = steps, plus one "Twists so far" page when the player has met any (DESIGN-v5 §2.6.8)', async () => {
+  const { pageCount } = await import('../www/js/howto.js');
+  assert.equal(pageCount([1, 2, 3], []), 3);
+  assert.equal(pageCount([1, 2, 3], ['Tokens now spin faster']), 4);
+  assert.equal(pageCount([1], null), 1);
+  assert.equal(pageCount([1, 2], ['a', 'b', 'c']), 3, 'all twists share one page');
+});

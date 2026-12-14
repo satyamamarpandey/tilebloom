@@ -1,10 +1,10 @@
-// How-to sheet (DESIGN-v4 §4.2): up to three illustrated steps per game, plus the lines of the
-// features the player has already met in that game (§5.4). Opened by the "i" buttons and, by the
+// How-to sheet (DESIGN-v4 §4.2, DESIGN-v5 §2.6.8): up to three illustrated steps per game, then a page
+// "Twists so far" with the features the player has already met in that game. Opened by the "i" buttons and, by the
 // shell, on a first play and after repeated fails (§4.3).
 import { gameById } from './games/index.js';
 
 let env = null;
-const S = { id: null, step: 0, steps: [], onClose: null, onShow: null, prevFocus: null, open: false, auto: false };
+const S = { id: null, step: 0, steps: [], feats: [], onClose: null, onShow: null, prevFocus: null, open: false, auto: false };
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -23,24 +23,38 @@ export function featLines(id, data = env && env.data) {
   return seen.filter((k) => g.feats[k]).map((k) => g.feats[k]);
 }
 
+// Pages (DESIGN-v5 §2.6.8): the steps, plus a last page "Twists so far" when the player has met any.
+export const pageCount = (steps, feats) => (steps ? steps.length : 0) + (feats && feats.length ? 1 : 0);
+
 function draw() {
+  const n = pageCount(S.steps, S.feats);
+  const twists = S.step >= S.steps.length;
+  const fl = $('#ht-feats');
+  const art = $('#ht-art');
+  art.hidden = twists;
+  fl.hidden = !twists;
+  $('#ht-dots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i === S.step ? 'on' : ''}"></i>`).join('');
+  $('#ht-prev').disabled = S.step === 0;
+  const last = S.step >= n - 1;
+  $('#ht-next').textContent = last ? 'Got it' : 'Next';
+  $('#ht-show').hidden = !(last && (S.onShow || canPractice()));
+  if (twists) {
+    $('#ht-step').innerHTML = '<b class="ht-twists">Twists so far</b>';
+    fl.innerHTML = S.feats.map((t) => `<li>${esc(t)}</li>`).join('');
+    return;
+  }
   const st = S.steps[S.step];
   if (!st) return;
-  const art = $('#ht-art');
   if (reduced()) art.innerHTML = `<div class="ht-frame on">${st.art(1)}</div>`;
   else art.innerHTML = `<div class="ht-frame f0">${st.art(0)}</div><div class="ht-frame f1">${st.art(1)}</div>`;
   art.classList.toggle('still', reduced());
   $('#ht-step').innerHTML = `<b class="ht-n">${S.step + 1}</b><span>${esc(st.text)}</span>`;
-  const n = S.steps.length;
-  $('#ht-dots').innerHTML = S.steps.map((_, i) => `<i class="${i === S.step ? 'on' : ''}"></i>`).join('');
-  $('#ht-prev').disabled = S.step === 0;
-  const last = S.step >= n - 1;
-  $('#ht-next').textContent = last ? 'Got it' : 'Next';
-  $('#ht-show').hidden = !(last && S.onShow);
 }
+// "Try a practice round" is on the last page always, except while a level is under way
+const canPractice = () => !!(env && env.startPractice && !(env.busy && env.busy()));
 
 function go(i) {
-  S.step = Math.max(0, Math.min(S.steps.length - 1, i));
+  S.step = Math.max(0, Math.min(pageCount(S.steps, S.feats) - 1, i));
   draw();
 }
 
@@ -58,10 +72,7 @@ export function open(id, opts = {}) {
   S.prevFocus = document.activeElement;
   $('#ht-title').textContent = g.name;
   $('#ht-again').hidden = !opts.again;
-  const feats = featLines(id);
-  const fl = $('#ht-feats');
-  fl.hidden = !feats.length;
-  fl.innerHTML = feats.map((t) => `<li>${esc(t)}</li>`).join('');
+  S.feats = featLines(id);
   const box = $('#howto');
   box.dataset.game = id;
   box.classList.remove('hidden');
@@ -98,7 +109,7 @@ export function init(e) {
   $('#ht-close').onclick = () => close(false);
   $('#ht-prev').onclick = () => go(S.step - 1);
   $('#ht-next').onclick = () => {
-    if (S.step < S.steps.length - 1) go(S.step + 1);
+    if (S.step < pageCount(S.steps, S.feats) - 1) go(S.step + 1);
     else close(true);
   };
   $('#ht-show').onclick = () => {
@@ -107,8 +118,10 @@ export function init(e) {
     // "Show me" also counts as having read the steps
     const cb = S.onClose;
     S.onClose = null;
+    const id = S.id;
     close(true);
     if (fn) fn();
+    else if (canPractice()) env.startPractice(id);
     else if (cb) cb(true);
   };
   const box = $('#howto');

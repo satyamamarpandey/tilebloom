@@ -154,13 +154,14 @@
     <div class="scroll"><div class="card2 intro-card">
       <div class="intro-wk small" id="intro-wk" hidden></div>
       <div class="intro-icon" id="intro-icon"></div>
-      <div class="small skill-tag" id="intro-skill"></div>
-      <div class="h1" id="intro-level">Level 1</div>
+      <div class="h1 intro-name" id="intro-name">Game</div>
+      <div class="h2" id="intro-level">Level 1</div>
       <div class="small" id="intro-stage" hidden></div>
       <div class="intro-new" id="intro-new" hidden></div>
       <div class="intro-ease" id="intro-ease" hidden></div>
-      <div class="small" id="intro-best"></div>
-      <div class="small" id="intro-goal"></div>
+      <div class="small" id="intro-best" hidden></div>
+      <div class="small" id="intro-goal" hidden></div>
+      <div class="small skill-tag" id="intro-skill" hidden></div>
       <button class="btn primary big" id="intro-start">Start</button>
     </div></div>
   </section>
@@ -184,7 +185,7 @@
     </div>
     <div id="coach" class="coach" hidden></div>
     <div id="p-stage"></div>
-    <div id="p-ready" class="p-ready hidden"><div><div class="h1" id="p-ready-name"></div><div class="display">Ready</div></div></div>
+    <div id="p-ready" class="p-ready hidden" role="button" aria-label="Ready. Tap to start"><div><div class="h2" id="p-ready-name"></div><div class="display">Ready</div></div></div>
     <div id="pause" class="pause hidden"><div class="card2 sheet pause-card"><div class="h1">Paused</div>
       <button class="btn primary big" id="pause-resume">Resume</button>
       <button class="btn" id="pause-help"><span class="ic-slot" data-icon="info"></span><span>How to play</span></button>
@@ -200,24 +201,33 @@
   <!-- FOCUS GAME: RESULTS -->
   <section id="results" class="screen hidden">
     <div class="scroll"><div class="card2 results-card">
-      <h2 id="r-title" class="h1">Level complete</h2>
-      <div id="r-stars" class="stars"></div>
-      <div id="r-progress" class="r-progress" hidden></div>
-      <div class="display" id="r-score">0</div>
-      <div class="badge-new" id="r-best" hidden>New best</div>
-      <div id="r-stats" class="r-stats"></div>
-      <div id="r-xp" class="r-xp"><div class="r-xp-label" id="r-xp-label"></div><div class="r-level" id="r-level" hidden></div><div class="bar"><i id="r-xp-bar"></i></div></div>
-      <div class="small" id="r-focus" hidden></div>
-      <div id="r-unlock" class="small"></div>
-      <div id="r-badges" class="r-badges" hidden></div>
-      <div id="r-stage" class="r-stage" hidden></div>
-      <div id="r-tip" class="r-tip" hidden></div>
-      <button class="link-btn" id="r-help" hidden><span class="ic-slot" data-icon="info"></span><span>How to play</span></button>
+      <h2 id="r-title" class="h1">Level 1 done!</h2>
+      <div id="r-stars" class="stars" role="img"></div>
+      <div class="small r-stars-n" id="r-stars-n"></div>
+      <div id="r-progress" class="r-progress" hidden><div class="rp-bar" aria-hidden="true"><i></i></div><span class="rp-words" id="r-prog-words"></span></div>
+      <p id="r-line" class="r-line"></p>
+      <div id="r-banner" class="r-banner" hidden></div>
       <div class="actions">
         <button class="btn primary big" id="r-next">Next level</button>
-        <button class="btn" id="r-retry">Play again</button>
+        <div class="r-pair">
+          <button class="btn" id="r-retry">Play again</button>
+          <button class="btn" id="r-help" hidden><span class="ic-slot" data-icon="info"></span><span>How to play</span></button>
+          <button class="btn" id="r-skip" hidden>Skip this one</button>
+          <button class="btn" id="r-share" hidden><span class="ic-slot" data-icon="share"></span><span>Share</span></button>
+        </div>
         <button class="btn ghost" id="r-home">Home</button>
-        <button class="btn" id="r-share" hidden><span class="ic-slot" data-icon="share"></span><span>Share</span></button>
+      </div>
+      <button class="link-btn r-more" id="r-more" aria-expanded="false" aria-controls="r-details"><span>Details</span><span class="ic-slot" data-icon="chevronD"></span></button>
+      <div id="r-details" class="r-details" hidden>
+        <div class="r-score-line"><span>Score</span> <b id="r-score">0</b> <span class="badge-new" id="r-best" hidden>New best</span></div>
+        <div id="r-stats" class="r-stats"></div>
+        <div id="r-tip" class="r-tip small" hidden></div>
+        <div id="r-xp" class="r-xp"><div class="r-xp-label" id="r-xp-label"></div><div class="r-level" id="r-level" hidden></div><div class="bar"><i id="r-xp-bar"></i></div></div>
+        <div class="small" id="r-focus" hidden></div>
+        <div id="r-unlock" class="small"></div>
+        <div id="r-badges" class="r-badges" hidden></div>
+        <div id="r-stage" class="r-stage" hidden></div>
+        <button class="btn" id="r-levels"><span class="ic-slot" data-icon="map"></span><span>All levels</span></button>
       </div>
     </div></div>
   </section>
@@ -225,20 +235,22 @@
   <!-- STAGE COMPLETE -->
   <section id="wdone" class="screen hidden">
     <div class="scroll"><div class="card2 results-card">
-      <div class="wd-flame"><span class="ic-slot wd-ic-flame" data-icon="flame"></span><span class="ic-slot wd-ic-check" data-icon="check"></span><b id="wd-streak">1</b></div>
-      <h2 class="h1" id="wd-title">Stage 1 complete</h2>
+      <h2 class="h1" id="wd-title">Stage 1 done!</h2>
       <div id="wd-slots" class="wd-slots"></div>
       <div class="small wd-stars" id="wd-stars"></div>
-      <div id="wd-reward" class="wd-reward" hidden></div>
-      <div id="wd-milestone" class="reward" hidden></div>
-      <div class="r-xp"><div class="r-xp-label" id="wd-xp"></div></div>
-      <div class="small wd-daily" id="wd-daily" hidden></div>
-      <div id="wd-week" class="wd-week" hidden></div>
-      <div class="small" id="wd-goal" hidden></div>
-      <div id="wd-remind" class="wd-remind" hidden></div>
-      <div class="small wd-tomorrow" id="wd-tomorrow" hidden>Finish a stage tomorrow for day 2.</div>
-      <div class="small wd-break" id="wd-break" hidden>Five stages in a row. Good place for a break.</div>
-      <div class="actions"><button class="btn primary big" id="wd-continue">Play stage 2</button><button class="btn ghost" id="wd-home">Home</button><button class="btn" id="wd-share" hidden><span class="ic-slot" data-icon="share"></span><span>Share</span></button></div>
+      <div id="wd-reward" class="wd-reward r-banner" hidden></div>
+      <div class="actions"><button class="btn primary big" id="wd-continue">Play stage 2</button><button class="btn" id="wd-share" hidden><span class="ic-slot" data-icon="share"></span><span>Share</span></button><button class="btn ghost" id="wd-home">Home</button></div>
+      <div class="wd-extra">
+        <div class="wd-flame"><span class="ic-slot wd-ic-flame" data-icon="flame"></span><span class="ic-slot wd-ic-check" data-icon="check"></span><b id="wd-streak">1</b></div>
+        <div id="wd-milestone" class="reward" hidden></div>
+        <div class="r-xp"><div class="r-xp-label" id="wd-xp"></div></div>
+        <div class="small wd-daily" id="wd-daily" hidden></div>
+        <div id="wd-week" class="wd-week" hidden></div>
+        <div class="small" id="wd-goal" hidden></div>
+        <div id="wd-remind" class="wd-remind" hidden></div>
+        <div class="small wd-tomorrow" id="wd-tomorrow" hidden>Finish a stage tomorrow for day 2.</div>
+        <div class="small wd-break" id="wd-break" hidden>Five stages in a row. Good place for a break.</div>
+      </div>
     </div></div>
   </section>
 
@@ -267,6 +279,7 @@
   <div id="confetti"></div>
   <div id="toast" class="toast"></div>
   <div id="toasts" aria-live="polite"></div>
+  <div id="sr-live" class="vh" aria-live="polite" role="status"></div>
 
   <!-- HOW TO PLAY (DESIGN-v4 §4.2) -->
   <div id="howto" class="howto hidden" role="dialog" aria-modal="true" aria-labelledby="ht-title">

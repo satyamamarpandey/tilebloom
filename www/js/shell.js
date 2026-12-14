@@ -9,6 +9,7 @@ import * as campaigns from './campaigns.js';
 import * as meta from './meta.js';
 import * as achievements from './achievements.js';
 import * as howto from './howto.js';
+import { resultTitle, resultLine, bannerFor, progressWords } from './flowcopy.js';
 import { weekStripHTML, weekGoal, campInfo } from './hub.js';
 
 const $ = (s) => document.querySelector(s);
@@ -77,6 +78,15 @@ function loop(ts) {
 
 // ---------------------------------------------------------------- HUD (§3.5)
 let streakRun = 0, lastScore = 0;
+// One polite live region (§2.10). Words said in the same moment are joined, not overwritten.
+let srAt = 0, said10 = false, secsMax = 0;
+export function say(text) {
+  const el = document.getElementById('sr-live');
+  if (!el || !text) return;
+  const now = Date.now();
+  el.textContent = now - srAt < 80 && el.textContent ? `${el.textContent} ${text}` : text;
+  srAt = now;
+}
 const hud = {
   setTimer(frac, secs) {
     const f = Math.max(0, Math.min(1, frac));
@@ -90,6 +100,9 @@ const hud = {
     // under 5 s the seconds also show as a number (the bar is never the only cue)
     // the seconds always show as words beside the bar (the bar is never the only cue)
     const sx = $('#p-timer-secs');
+    // a whole-level clock (20 s or more) is said once at 10 s; short per-answer clocks are not
+    secsMax = Math.max(secsMax, +secs || 0);
+    if (secsMax >= 20 && secs > 0 && secs <= 10 && !said10) { said10 = true; say('10 seconds left.'); }
     if (sx) {
       const show = secs > 0;
       sx.textContent = show ? `${Math.ceil(secs)} s` : '';
@@ -101,9 +114,15 @@ const hud = {
     el.hidden = false;
     const prev = el.querySelectorAll('.life').length ? el.querySelectorAll('.life:not(.lost)').length : 3;
     el.innerHTML = [0, 1, 2].map((i) => `<span class="life${i < n ? '' : ' lost'}${i === n && n < prev ? ' just' : ''}">${ICONS.heart}</span>`).join('') + `<span class="life-n" aria-hidden="true">${n}</span>`;
-    el.setAttribute('aria-label', `${n} lives`);
+    el.setAttribute('aria-label', `${n} ${n === 1 ? 'heart' : 'hearts'}`);
+    if (n < prev) say(`${n} ${n === 1 ? 'heart' : 'hearts'} left.`);
   },
-  setProgress(a, b) { $('#p-progress').textContent = `${a} of ${b}`; },
+  setProgress(a, b) {
+    const el = $('#p-progress');
+    const t = `${a} of ${b}`;
+    if (el.textContent !== t) say(`Round ${a} of ${b}.`);
+    el.textContent = t;
+  },
   setPrompt(html) { $('#p-prompt').innerHTML = html; },
   setScore(n) {
     $('#p-score').textContent = fmtN(n);
@@ -161,10 +180,10 @@ function makeApi(spec) {
     onStart: (fn) => starts.push(fn),
     ...hud,
     feedback(kind, combo = 0) {
-      if (kind === 'good') { env.sfx.good(combo); env.buzz('light'); setCombo(++streakRun); }
+      if (kind === 'good') { env.sfx.good(combo); env.buzz('light'); setCombo(++streakRun); say('Correct.'); }
       else if (kind === 'soft') { env.sfx.bad(); env.buzz('light'); } // not counted: no slip, the run goes on
       else {
-        env.sfx.bad(); env.buzz('error'); streakRun = 0; setCombo(0);
+        env.sfx.bad(); env.buzz('error'); streakRun = 0; setCombo(0); say('Not quite.');
         const b = $('#p-timer'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash');
       }
     },
@@ -299,6 +318,7 @@ export function openIntro(id, level, opts = {}) {
   const spec = state.spec;
   const sk = skillOf(g.skill);
   $('#intro-title').textContent = g.name;
+  $('#intro-name').textContent = g.name;
   const ic = $('#intro-icon');
   ic.innerHTML = g.icon;
   ic.style.setProperty('--skc', `var(--sk-${g.skill})`);
@@ -307,22 +327,24 @@ export function openIntro(id, level, opts = {}) {
   const skel = $('#intro-skill');
   skel.innerHTML = `<span class="ic-wrap" style="color:var(--sk-${g.skill})">${ICONS[sk.icon] || ''}</span>${esc(sk.name)}`;
   skel.style.color = '';
-  $('#intro-level').innerHTML = `Level ${state.level}${spec.tag ? ` <span class="badge ${spec.tag.toLowerCase()}">${spec.tag}</span>` : ''}`;
   const c = campInfo(data, id);
+  $('#intro-level').innerHTML = (state.level > c.total ? `Endless · level ${state.level}` : `Level ${state.level} of ${c.total}`)
+    + (spec.tag ? ` <span class="badge ${spec.tag.toLowerCase()}">${spec.tag}</span>` : '');
   let si = null;
   try { si = campaigns.stageInfo(id, state.level); } catch { si = null; }
   const stage = si && si.stages ? si.stage : Math.floor((state.level - 1) / 10);
   const sname = (si && si.name) || campaigns.STAGE_NAMES[stage] || '';
   const inStage = ((state.level - 1) % 10) + 1;
   const stEl = $('#intro-stage');
-  stEl.hidden = state.slot != null; // hidden in a stage run: one meaning of 'stage' per screen
+  stEl.hidden = true; // 5.0: the level line says it (§2.6.5)
   stEl.innerHTML = state.level > c.total
     ? `<span>Endless · beyond Level ${c.total}</span>`
     : `<span>Level ${state.level} of ${c.total}</span>`;
   const lines = newsLines(g, spec);
   const nw = $('#intro-new');
   nw.hidden = !lines.length;
-  nw.innerHTML = lines.map((l) => `<span class="ic-wrap">${icon('sparkle')}</span><span><b>New:</b> ${esc(l)}</span>`).join('<br>');
+  // at most one "New:" line (§2.6.5); every twist is on the how-to sheet's last page
+  nw.innerHTML = lines.slice(0, 1).map((l) => `<span class="ic-wrap">${icon('sparkle')}</span><span><b>New:</b> ${esc(l)}</span>`).join('');
   const best = data.games[id].best[state.level], stars = data.games[id].stars[state.level] || 0;
   $('#intro-best').innerHTML = best != null
     ? `<span class="ic-wrap">${ICONS.star}</span><span><span class="cell-l">Best</span> <b>${fmtN(best)}</b> <span class="stars-sm">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span></span>`
@@ -342,7 +364,7 @@ export function openIntro(id, level, opts = {}) {
     const c = CHIPS[state.chip];
     ez.hidden = !c;
     ez.dataset.chip = state.chip || '';
-    ez.innerHTML = c ? `<span class="ic-wrap">${icon(c.icon, 'clock')}</span><span><b>${c.title}</b> <span class="ez-sub">${c.sub}</span></span>` : '';
+    ez.innerHTML = c ? `<span class="ic-wrap">${icon(c.icon, 'clock')}</span><span><b>${c.title}.</b> <span class="ez-sub">${c.sub}</span></span>` : '';
   }
   const co = $('#intro-coach');
   if (co) co.hidden = !state.coach;
@@ -357,8 +379,8 @@ export function openIntro(id, level, opts = {}) {
 
 // ---------------------------------------------------------------- adaptive pace (DESIGN-v4 §5)
 const CHIPS = {
-  slower: { icon: 'clock', title: 'Taking it slower', sub: 'A bit more room on this level. Your level number stays.' },
-  up: { icon: 'bolt', title: 'Stepping it up', sub: 'You’re on a roll, so this one is a notch harder.' },
+  slower: { icon: 'clock', title: 'Taking it slower', sub: 'A bit more room this time.' },
+  up: { icon: 'bolt', title: 'Stepping it up', sub: 'This one is a notch harder.' },
 };
 function helpOf(data) {
   data.v3 = data.v3 || {};
@@ -460,6 +482,7 @@ function mount() {
   $('#p-lives').innerHTML = '';
   $('#p-prompt').innerHTML = '';
   $('#p-progress').textContent = '';
+  said10 = false; secsMax = 0;
   setCombo(0);
   hud.setScore(0);
   hud.setTimer(1, 0);
@@ -516,12 +539,19 @@ function ready(resume = false) {
   rd.classList.remove('hidden', 'go');
   void rd.offsetWidth;
   rd.classList.add('go');
-  setTimeout(() => {
+  const done = () => {
+    clearTimeout(readyTimer);
+    rd.onclick = null;
     if (state.phase !== 'ready') return;
-    $('#p-ready').classList.add('hidden');
+    rd.classList.add('hidden');
     if (resume) { paused = false; state.phase = 'play'; ensureLoop(); } else go();
-  }, 1000);
+  };
+  clearTimeout(readyTimer);
+  readyTimer = setTimeout(done, READY_MS);
+  rd.onclick = done; // a tap starts at once
 }
+const READY_MS = 1500;
+let readyTimer = 0;
 // "i" during play: freeze the clock, open the sheet; closing it shows Ready, then play resumes (§4.1)
 export function helpDuringPlay() {
   if (state.phase !== 'play' && state.phase !== 'paused' && state.phase !== 'ready') return;
@@ -596,7 +626,8 @@ function finish(r) {
     const day = P.today();
     const prev = data.v3.pace[id] || P.freshPace();
     data.v3.pace[id] = { ...P.nextPace(prev, { passed: !!result.passed, stars: summary.stars, q: result.q || 0, progress: result.progress || 0 }, state.level, day), last: day };
-  }
+    state.eased = !result.passed && (data.v3.pace[id].shift || 0) < (prev.shift || 0);
+  } else state.eased = false;
   if (state.mode === 'level') {
     if (result.passed) { delete h.auto[id]; delete h.repeat[id]; }
     else if (state.news.length) h.repeat[id] = state.news.slice();
@@ -669,6 +700,8 @@ function unlockHTML(list) {
 
 
 let coachTipShown = false;
+// Results (DESIGN-v5 §2.6.6): title, stars (or a progress bar with words), one sentence, at most one
+// banner, one accent button; the numbers live under Details, closed by default.
 function renderResults(r, s, wsum) {
   seqStop();
   const g = gameById(r.game);
@@ -680,51 +713,47 @@ function renderResults(r, s, wsum) {
   card.classList.toggle('passed', !!r.passed);
   card.classList.remove('skip');
   card.querySelectorAll('.rv').forEach((e) => e.classList.remove('in'));
-  const nearMiss = !r.passed && (r.progress || 0) >= 0.75 && !!r.near;
-  const title = state.mode === 'daily' ? (r.passed ? `Solved in ${r.guesses}` : 'Not this time')
-    : r.passed ? (boss ? 'Boss cleared!' : `Level ${r.level} complete`)
-    : nearMiss ? 'So close' : (r.title || (g.id === 'spin' ? 'Time’s up' : 'Out of lives'));
+  const timed = !(state.spec && state.spec.untimed);
+  const title = resultTitle({ ...r, boss, mode: state.mode }, { timed });
   $('#r-title').textContent = title;
 
-  // stars (pass) or progress ring (fail)
+  // stars (pass) or a progress bar with words (fail)
   const starsEl = $('#r-stars');
   starsEl.hidden = !r.passed;
-  starsEl.innerHTML = r.passed ? [1, 2, 3].map((i) => `<span class="${i <= s.stars ? 'st' : 'off'}">${ICONS.star}</span>`).join('') : '';
+  starsEl.innerHTML = r.passed ? [1, 2, 3].map((i) => `<span class="${i <= s.stars ? 'st' : 'off'}">${i <= s.stars ? ICONS.star : ICONS.starOutline || ICONS.star}</span>`).join('') : '';
   starsEl.setAttribute('aria-label', `${s.stars} of 3 stars`);
+  const sn = $('#r-stars-n');
+  sn.hidden = !r.passed || state.mode === 'daily';
+  sn.textContent = `${s.stars} of 3 stars`;
   const prEl = $('#r-progress');
   const pr = Math.max(0, Math.min(1, r.progress || 0));
   prEl.hidden = !!r.passed;
   if (!r.passed) {
-    const C = 2 * Math.PI * 52;
-    prEl.innerHTML = `<div class="rp-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="ring-bg"/><circle cx="60" cy="60" r="52" class="ring-fg" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${C.toFixed(1)}"/></svg><div class="rp-in"><b class="rp-pct">0%</b><span>of the way</span></div></div><div class="small rp-score">Score ${fmtN(r.score || 0)}</div>`;
+    prEl.querySelector('.rp-bar i').style.width = `${(pr * 100).toFixed(1)}%`;
+    $('#r-prog-words').textContent = progressWords(r) || (pr >= 0.75 ? 'Nearly there' : 'Part of the way');
   }
+  $('#r-line').textContent = state.mode === 'daily' ? (r.passed ? 'See you tomorrow for a new word.' : 'A new word comes tomorrow.') : resultLine(r, { ...s, eased: !!state.eased });
+
+  // Details: score, the game's stats, points, rank bar, next unlock, Focus Score, All levels
   const scoreEl = $('#r-score');
-  scoreEl.hidden = !r.passed;
-  scoreEl.textContent = rm ? fmtN(r.score || 0) : '0';
+  scoreEl.textContent = fmtN(r.score || 0);
   $('#r-best').hidden = !s.newBest;
   $('#r-stats').innerHTML = (r.stats || []).map(([k, v], i) => `<div class="well" style="--i:${i}"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
-  const tipC = $('#r-coach-tip');
-  if (tipC) {
-    tipC.hidden = !(state.coach && r.passed && !coachTipShown);
-    if (!tipC.hidden) coachTipShown = true;
-  }
-
-  // XP: from the fraction before this session to now (includes workout bonus and quest XP)
+  const tip = $('#r-tip');
+  tip.hidden = !(r.tip && (!r.passed || s.stars < 3));
+  tip.textContent = r.tip || '';
   const from = P.playerLevel(state.xpBefore);
   const to = P.playerLevel(data.xp);
   const lvUp = to.level > from.level ? to.level : 0;
   $('#r-xp-label').textContent = lvUp ? `+${s.xp} points · New rank! ${lvUp}` : `+${s.xp} points · Rank ${to.level}`;
   const chip = $('#r-level');
-  chip.hidden = false;
-  chip.classList.remove('pop');
-  chip.innerHTML = `Level <b>${rm ? to.level : from.level}</b>`;
+  chip.hidden = true;
   const bar = $('#r-xp-bar');
-  bar.parentElement.classList.remove('flash');
-  setBar(bar, state.xpFrom);
+  setBar(bar, to.frac);
   const fu = $('#r-focus');
   const fDelta = s.focusAfter - s.focusBefore;
   fu.hidden = fDelta <= 0;
-  fu.innerHTML = `Focus Score <b>${s.focusAfter}</b> <span class="up">▲ <span class="fd">${rm ? fDelta : 0}</span></span>`;
+  fu.innerHTML = `Focus Score <b>${s.focusAfter}</b> <span class="up">▲ <span class="fd">${fDelta}</span></span>`;
   const un = P.unlocksBetween(from.level, to.level);
   const unEl = $('#r-unlock');
   const ng = P.nextGameUnlock(data);
@@ -745,7 +774,6 @@ function renderResults(r, s, wsum) {
   const bh = badgesHTML(out);
   bEl.innerHTML = bh;
   bEl.hidden = !bh;
-  // stage / campaign moment: the first clear of a boss, or of the campaign's last level
   const total = campaigns.CAMPAIGNS[r.game] || 200;
   const campaignDone = !!r.passed && (out.campaign === r.game || (!!s.firstClear && r.level === total));
   const stageIdx = out.stage && out.stage.stage != null ? out.stage.stage : (r.passed && boss && s.firstClear && r.level <= total ? Math.floor((r.level - 1) / 10) : -1);
@@ -753,26 +781,32 @@ function renderResults(r, s, wsum) {
   sEl.hidden = !(campaignDone || stageIdx >= 0);
   sEl.classList.toggle('campaign', campaignDone);
   if (!sEl.hidden) sEl.innerHTML = stageHTML(r.game, r.level, stageIdx, campaignDone, data);
-  const tip = $('#r-tip');
-  if (!r.passed) {
-    tip.hidden = false;
-    tip.textContent = nearMiss ? `${r.near.charAt(0).toUpperCase()}${r.near.slice(1)}. One more go?`
-      : pr >= 0.9 ? 'So close. One more go?' : `You got ${Math.round(pr * 100)}% of the way through. One more go?`;
-    tip.classList.toggle('r-near', nearMiss);
-  } else {
-    tip.hidden = !(r.tip && s.stars < 3);
-    tip.textContent = r.tip || '';
-  }
-  const live = $('#r-live');
-  if (live) live.textContent = r.passed ? `Level ${r.level} complete, ${s.stars} star${s.stars === 1 ? '' : 's'}, score ${fmtN(r.score || 0)}` : `${title}. ${Math.round(pr * 100)}% of the way through.`;
+  const det = $('#r-details'), more = $('#r-more');
+  det.hidden = true;
+  more.setAttribute('aria-expanded', 'false');
+  more.hidden = state.mode === 'daily' && !(r.stats || []).length;
+  more.onclick = () => { const open = det.hidden; det.hidden = !open; more.setAttribute('aria-expanded', String(open)); };
+  $('#r-levels').hidden = state.mode !== 'level';
+  $('#r-levels').onclick = () => { seqStop(); state.phase = 'idle'; state.from = 'intro'; state.level = data.games[r.game].level; env.showGmap(r.game); };
 
-  // actions (DESIGN-v4 §3.5 table)
+  // one banner: a new game, a trophy or a rank (in that order); the others are in Details
+  const games = ((wsum && wsum.games) || []).map((u) => ({ id: u.id, name: u.label || (gameById(u.id) || {}).name }));
+  const banner = bannerFor({ games, badges: out.badges || [], rankUp: lvUp });
+  const ban = $('#r-banner');
+  ban.hidden = !banner;
+  if (banner) {
+    const art = banner.kind === 'game' ? (gameById(banner.id) || {}).icon || '' : banner.kind === 'trophy' ? icon('trophy') : icon('crown');
+    ban.dataset.kind = banner.kind;
+    ban.innerHTML = `<span class="ic-wrap">${art}</span><span>${esc(banner.text)}</span>`;
+  }
+  const live = $('#sr-live');
+  if (live) live.textContent = r.passed ? `${title} ${s.stars} of 3 stars.` : `${title}. ${progressWords(r) || ''}`.trim();
+
+  // actions
   // #r-share / #wd-share are wired by settings2.js on results-shown / wdone-shown
-  const next = $('#r-next'), retry = $('#r-retry'), home = $('#r-home');
-  retry.hidden = false; home.hidden = false;
-  retry.classList.remove('ghost');
-  const rh = $('#r-help');
-  if (rh) { rh.hidden = !!r.passed || state.mode === 'daily'; rh.onclick = () => howto.open(r.game); }
+  const next = $('#r-next'), retry = $('#r-retry'), home = $('#r-home'), help = $('#r-help'), skip = $('#r-skip');
+  retry.hidden = !r.passed; home.hidden = false; help.hidden = !!r.passed || state.mode === 'daily'; skip.hidden = true;
+  help.onclick = () => howto.open(r.game);
   const tr = P.ensureTrail(data);
   const inRun = state.slot != null && !!tr.slots;
   const again = () => { seqStop(); state.level = r.level; start(); }; // keeps state.slot: the run goes on
@@ -785,19 +819,24 @@ function renderResults(r, s, wsum) {
     const nextSlot = tr.slots.findIndex((x) => !x.done);
     if (nextSlot < 0) {
       // last game of the stage: Continue → stage complete (also automatic after the sequence)
-      next.textContent = 'Continue';
-      next.onclick = () => { seqStop(); showWorkoutDone(state.wsum); };
-      retry.hidden = true; home.hidden = true;
-      state.autoNext = () => showWorkoutDone(state.wsum);
+      next.textContent = r.passed ? 'Continue' : 'Try again';
+      if (r.passed) {
+        next.onclick = () => { seqStop(); showWorkoutDone(state.wsum); };
+        retry.hidden = true;
+        state.autoNext = () => showWorkoutDone(state.wsum);
+      } else {
+        next.onclick = again;
+        skip.hidden = false; skip.onclick = () => { seqStop(); showWorkoutDone(state.wsum); };
+      }
     } else {
-      const ng = gameById(tr.slots[nextSlot].game);
+      const ng2 = gameById(tr.slots[nextSlot].game);
       const onward = () => { seqStop(); startSlot(nextSlot, { instant: true }); };
       if (r.passed) {
-        next.textContent = `Next: ${ng.name}`; next.onclick = onward;
-        retry.hidden = true;
+        next.textContent = `Next: ${ng2.name}`; next.onclick = onward;
+        retry.textContent = 'Play again'; retry.onclick = again;
       } else {
         next.textContent = 'Try again'; next.onclick = again;
-        retry.textContent = `Next: ${ng.name}`; retry.onclick = onward; retry.classList.add('ghost');
+        skip.hidden = false; skip.onclick = onward;
       }
     }
   } else if (r.passed) {
@@ -812,18 +851,16 @@ function renderResults(r, s, wsum) {
   } else {
     next.textContent = 'Try again';
     next.onclick = () => { seqStop(); state.slot = null; state.coach = false; start(); };
-    retry.hidden = true;
   }
   home.onclick = () => { seqStop(); state.phase = 'idle'; env.show('home'); };
   unEl.onclick = (e) => {
-    const tr = e.target.closest('[data-try]');
-    if (tr) { seqStop(); state.slot = null; state.coach = false; return openIntro(tr.dataset.try, data.games[tr.dataset.try].level); }
+    const t2 = e.target.closest('[data-try]');
+    if (t2) { seqStop(); state.slot = null; state.coach = false; return openIntro(t2.dataset.try, data.games[t2.dataset.try].level); }
     const th = e.target.closest('[data-theme]');
     if (th) {
       data.settings.theme = th.dataset.theme;
       env.save();
       if (env.applySettings) env.applySettings();
-      else document.body.className = `theme-${data.settings.theme}${data.settings.reduceMotion ? ' reduce-motion' : ''}`;
       th.textContent = 'In use';
       th.disabled = true;
     }
@@ -833,7 +870,7 @@ function renderResults(r, s, wsum) {
   const body = card.querySelector('.rc-body');
   if (body) body.scrollTop = 0;
 
-  // the sequence (§3.6)
+  // the sequence (§3.6): title, stars one by one, the line and the banner
   const $rv = (sel) => card.querySelector(sel);
   const steps = [{ at: 0, fn: (i) => reveal($rv('#r-title'), i) }];
   if (r.passed) {
@@ -848,59 +885,16 @@ function renderResults(r, s, wsum) {
       } });
     });
     if (s.stars === 3 || boss) steps.push({ at: 800, fn: (i) => { if (!i) confettiOnce(); } });
-    steps.push({ at: 900, fn: (i) => {
-      reveal(tipC, i); reveal(scoreEl, i);
-      if (!i) countUp(scoreEl, 0, r.score || 0, 500, fmtN, 8); else scoreEl.textContent = fmtN(r.score || 0);
-    } });
-    steps.push({ at: 1400, fn: (i) => {
-      reveal($rv('#r-best'), i); reveal($rv('#r-stats'), i); reveal(tip, i);
-      if (!i && s.newBest) { later(150, () => burst($('#r-best'))); confettiOnce(); }
-    } });
   } else {
     env.sfx.fail();
-    steps.push({ at: 150, fn: (i) => {
-      reveal(prEl, i);
-      const fg = prEl.querySelector('.ring-fg'), pct = prEl.querySelector('.rp-pct');
-      if (!fg) return;
-      const C = 2 * Math.PI * 52;
-      fg.style.transition = i ? 'none' : 'stroke-dashoffset 600ms var(--ease, ease-out)';
-      void fg.getBoundingClientRect();
-      fg.style.strokeDashoffset = (C * (1 - pr)).toFixed(1);
-      if (i) pct.textContent = `${Math.round(pr * 100)}%`;
-      else countUp(pct, 0, pr * 100, 600, (v) => `${Math.round(v)}%`);
-    } });
-    steps.push({ at: 600, fn: (i) => { reveal($rv('#r-stats'), i); reveal(tip, i); } });
   }
-  const xpAt = r.passed ? 1600 : 900;
-  steps.push({ at: xpAt, fn: (i) => { reveal($rv('#r-xp'), i); xpFill(bar, chip, from, to, i); } });
-  steps.push({ at: xpAt + 600, fn: (i) => {
-    reveal(fu, i);
-    if (fDelta > 0 && !i) countUp(fu.querySelector('.fd'), 0, fDelta, 400, fmtN);
-    else fu.querySelector('.fd').textContent = fDelta;
-  } });
-  steps.push({ at: xpAt + 800, fn: (i) => {
-    reveal(unEl, i);
-    if (!i && un.length) { burst(unEl.querySelector('.ut-ic')); env.sfx.badge(); confettiOnce(); }
-  } });
-  steps.push({ at: xpAt + 1000, fn: (i) => {
-    reveal(bEl, i);
-    if (!i && bh) {
-      [...bEl.children].forEach((c2, k) => later(k * 120, () => { c2.classList.add('pop'); burst(c2, 10); }));
-      if ((out.badges || []).length) env.sfx.badge(); else env.sfx.quest();
-      env.buzz('success');
-    }
-  } });
-  steps.push({ at: xpAt + 1200, fn: (i) => {
-    reveal(sEl, i);
-    if (!i && !sEl.hidden) {
-      if (campaignDone) { env.sfx.campaign(); confettiOnce(); } else env.sfx.stage();
-      env.buzz('success');
-      burst(sEl.querySelector('.rs-crown, .rs-nodes'));
-    }
+  steps.push({ at: r.passed ? 900 : 300, fn: (i) => {
+    reveal(ban, i);
+    if (!i && banner) { env.sfx.badge(); env.buzz('success'); burst(ban.querySelector('.ic-wrap')); }
   } });
   if (state.autoNext) {
     const go2 = state.autoNext;
-    steps.push({ at: xpAt + 3200, fn: (i) => { if (!i && env.current() === 'results' && state.autoNext === go2) { state.autoNext = null; seqStop(); go2(); } } });
+    steps.push({ at: 3200, fn: (i) => { if (!i && env.current() === 'results' && state.autoNext === go2) { state.autoNext = null; seqStop(); go2(); } } });
   }
   seqStart(card, steps, rm);
   events.emit('results-shown', { passed: !!r.passed, stars: s.stars, inWorkout: inRun, lastSlot: inRun && P.stageComplete(tr) });
@@ -1091,7 +1085,7 @@ export function showWorkoutDone(wsum) {
   el.classList.remove('bump');
   el.textContent = String(rm ? count : old);
   $('#wdone .wd-badge').setAttribute('aria-label', daily ? `${count}-day streak` : 'Stage complete');
-  $('#wd-title').textContent = `Stage ${fmtN((wsum && wsum.stage) || tr.stage)} complete`;
+  $('#wd-title').textContent = `Stage ${fmtN((wsum && wsum.stage) || tr.stage)} done!`;
   const week = $('#wd-week');
   week.hidden = !daily;
   week.innerHTML = daily ? weekStripHTML(data, { popToday: !rm }) : '';
@@ -1105,16 +1099,17 @@ export function showWorkoutDone(wsum) {
   const won = (wsum && wsum.games) || [];
   const rw = $('#wd-reward');
   rw.hidden = !won.length;
-  rw.innerHTML = won.map((u) => {
+  // one banner: the game this stage opened (§2.6.6)
+  rw.innerHTML = won.slice(0, 1).map((u) => {
     const g = gameById(u.id);
-    return `<div class="unlock-tile wd-reward-tile"><span class="ut-ic" style="color:var(--sk-${g.skill})">${g.icon}</span><div class="grow"><div class="sec-title">New game</div><div class="ut-name"><b>${esc(g.name)}</b> unlocked</div></div></div>`;
+    return `<span class="ic-wrap ut-ic" style="color:var(--sk-${g.skill})">${g.icon}</span><span>New game: ${esc(g.name)}</span>`;
   }).join('');
   const contBtn = $('#wd-continue');
   // the next stage opens with the earliest unlocked game never played (progress.planStage)
   const inStage = (tr.slots || []).map((x) => x.game);
   const nextNew = P.GAME_META.find((m) => P.isUnlocked(m.id, data) && !(data.games[m.id] || {}).plays && !inStage.includes(m.id));
   const nst = ((wsum && wsum.stage) || tr.stage) + 1;
-  if (contBtn) contBtn.textContent = won.length ? `Play stage ${nst}: ${gameById(won[0].id).name}` : `Play stage ${nst}`;
+  if (contBtn) contBtn.textContent = `Play stage ${fmtN(nst)}`;
   sittingStages++;
   const brk = $('#wd-break');
   if (brk) brk.hidden = sittingStages < 5;
@@ -1172,13 +1167,14 @@ export function showWorkoutDone(wsum) {
 }
 
 // ---------------------------------------------------------------- navigation
+let askLeave = () => {};
 export function back() {
   const cur = env.current();
   if (cur === 'play') {
     const pd = $('#pdone');
     if (pd && !pd.classList.contains('hidden')) { pd.classList.add('hidden'); state.phase = 'idle'; env.show('home'); return true; }
     if (state.phase === 'paused') resume();
-    else if (state.phase === 'play' || state.phase === 'ready') { if (state.phase === 'ready') go(); pause(); }
+    else if (state.phase === 'play' || state.phase === 'ready') { if (state.phase === 'ready') go(); pause(); askLeave(true); }
     return true;
   }
   if (cur === 'gmap') { if (state.from === 'intro') openIntro(state.gameId, state.level, { slot: state.slot, coach: state.coach }); else env.show('home'); return true; }
@@ -1208,11 +1204,8 @@ function structure() {
   // intro: head (badge, level, stage) · body (new, rules, best/goal) · sticky actions
   const ic = $('.intro-card');
   if (ic && !ic.querySelector('.intro-body')) {
-    const head = wrap('intro-head', ['#intro-wk', '#intro-icon', '#intro-skill', '#intro-level', '#intro-stage'].map($));
-    $('#intro-best').classList.add('well');
-    $('#intro-goal').classList.add('well');
-    const cells = wrap('intro-cells', [$('#intro-best'), $('#intro-goal')]);
-    const body = wrap('intro-body', [$('#intro-new'), $('#intro-ease'), cells]);
+    const head = wrap('intro-head', ['#intro-wk', '#intro-icon', '#intro-name', '#intro-level', '#intro-stage', '#intro-skill'].map($));
+    const body = wrap('intro-body', [$('#intro-new'), $('#intro-ease'), $('#intro-best'), $('#intro-goal')]);
     head.after(body);
     const coach = mk('div', 'intro-coach', `<span class="ic-wrap">${icon('sparkle')}</span>No rush. The first round waits for you.`, { id: 'intro-coach' });
     coach.hidden = true;
@@ -1259,14 +1252,9 @@ function structure() {
   if (rc && !rc.querySelector('.rc-body')) {
     const xp = $('#r-xp');
     xp.prepend(wrap('r-xp-head', [$('#r-xp-label'), $('#r-level')]));
-    const tip = mk('div', 'r-coach-tip', 'Stars reward clean, quick runs. One star is enough to move on.', { id: 'r-coach-tip' });
-    tip.hidden = true;
-    $('#r-stars').after(tip);
-    const body = wrap('rc-body', [...rc.children].filter((c) => !c.classList.contains('actions')));
-    body.appendChild(mk('div', 'sr-only', '', { id: 'r-live', 'aria-live': 'polite' }));
-    for (const id of ['#r-title', '#r-progress', '#r-score', '#r-best', '#r-stats', '#r-xp', '#r-focus', '#r-unlock', '#r-badges', '#r-stage', '#r-tip', '#r-coach-tip']) $(id).classList.add('rv');
+    wrap('rc-body', [...rc.children].filter((c) => !c.classList.contains('actions')));
+    for (const id of ['#r-title', '#r-banner']) $(id).classList.add('rv');
     const sb = $('#r-share');
-    if (!sb.firstChild) sb.innerHTML = icon('share', 'turn');
     rc.addEventListener('click', (e) => { if (!e.target.closest('button')) seqSkip(); });
   }
   // stage complete
@@ -1306,7 +1294,13 @@ export function init(e) {
   $('#pause-resume').onclick = () => resume();
   $('#pause-levels').onclick = () => { $('#pause').classList.add('hidden'); teardown(); state.phase = 'idle'; state.from = 'intro'; env.showGmap(state.gameId); };
   $('#pause-restart').onclick = () => { $('#pause').classList.add('hidden'); start(); };
-  $('#pause-quit').onclick = () => { teardown(); state.phase = 'idle'; state.slot = null; state.coach = false; state.mode = 'level'; env.show('home'); };
+  const quitNow = () => { teardown(); paused = false; state.phase = 'idle'; state.slot = null; state.coach = false; state.mode = 'level'; env.show('home'); };
+  $('#pause-quit').onclick = () => askLeave(false);
+  // Quit asks first (§2.6.4). From Back during play, "Keep playing" resumes at once.
+  askLeave = (resumeOnStay) => {
+    if (!env.modal) return quitNow();
+    env.modal({ title: 'Leave this level?', body: 'This try will not count.', actions: [['Keep playing', resumeOnStay ? () => { if (state.phase === 'paused') resume(); } : null, true], ['Leave', quitNow]] });
+  };
   $('#wd-home').onclick = () => { seqStop(); env.show('home'); };
   $('#wd-continue').onclick = () => { seqStop(); nextStage(); };
   $('#gmap-back').onclick = () => back();

@@ -95,8 +95,6 @@ body.reduce-motion .rv { transform: none; }
 @keyframes fadeK { to { opacity: 1; } }
 body.reduce-motion #r-stars span.pop { animation-name: fadeK; }
 @media (prefers-reduced-motion: reduce) { #r-stars span.pop { animation-name: fadeK; } }
-#r-score { font-size: calc(48px * var(--fs)); }
-#r-score::before { content: "Score"; display: block; font-size: calc(16px * var(--fs)); font-weight: 800;  color: var(--muted); margin-bottom: 2px; }
 .badge-new { padding: 4px 12px; border-radius: var(--r-pill); background: var(--good); color: #053; font-size: calc(16px * var(--fs)); font-weight: 900;  box-shadow: 0 0 18px color-mix(in srgb, var(--good) 45%, transparent); }
 #r-best.rv { transform: translateX(-16px) scale(.9); }
 #r-best.rv.in { transform: none; }
@@ -258,8 +256,48 @@ body.reduce-motion #r-stars span.pop { animation-name: fadeK; }
 .wd-reward { align-self: stretch; display: flex; flex-direction: column; gap: 8px; }
 .wd-tomorrow { color: var(--ink); }
 
-/* results: "How to play" link under a fail (DESIGN-v4 §4.1) */
-#r-help { display: inline-flex; align-items: center; justify-content: center; gap: 6px; align-self: center; min-height: 56px; padding: 0 14px;
-  border: 0; border-radius: var(--r-pill); background: none; color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
-#r-help[hidden] { display: none; }
-#r-help .ic { width: 18px; height: 18px; }
+/* ---------------------------------------------------------------- 5.0 play flow (DESIGN-v5 §2.6.4–2.6.6) */
+/* intro: icon, name, "Level 34 of 200", at most two lines, Start */
+.intro-name { font-size: var(--t-title); line-height: 1.2; font-weight: 800; }
+#intro-level { font-size: var(--t-h2); font-weight: 800; color: var(--ink); }
+.intro-body { text-align: center; align-items: center; }
+.intro-body:not(:has(> :not([hidden]))) { display: none; }
+.intro-ease, .intro-new { font-size: var(--t-body); text-align: left; }
+/* results: title, stars, one sentence, one banner, the buttons; Details closed */
+#r-title { font-size: var(--t-title); }
+.r-stars-n { font-size: var(--t-small); color: var(--ink); font-weight: 700; margin-top: -4px; }
+.r-progress { align-self: stretch; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.rp-bar { height: 14px; border-radius: 7px; background: var(--stroke-strong); overflow: hidden; }
+.rp-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.rp-words { font-size: var(--t-body); font-weight: 700; color: var(--ink); text-align: center; }
+.r-line { margin: 0; font-size: var(--t-body); line-height: 1.45; color: var(--ink); text-wrap: balance; }
+.r-banner { align-self: stretch; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r-md); text-align: left;
+  font-size: var(--t-body); font-weight: 800; color: var(--ink); background: var(--glass-2); background: color-mix(in srgb, var(--accent) 16%, var(--glass-2));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
+.r-banner .ic-wrap { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--glass-2); }
+.r-banner .ic { width: 26px; height: 26px; }
+.r-banner[data-kind="trophy"] .ic, .r-banner[data-kind="rank"] .ic { color: var(--star); }
+.r-more { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: calc(56px * var(--ui)); padding: 0 16px;
+  border: 0; border-radius: var(--r-pill); background: none; color: var(--ink); font: inherit; font-size: var(--t-body); font-weight: 800; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+.r-more .ic { width: 20px; height: 20px; transition: transform var(--t-fast); }
+.r-more[aria-expanded="true"] .ic { transform: rotate(180deg); }
+.r-details { align-self: stretch; display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.r-score-line { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; font-size: var(--t-body); font-weight: 700; }
+.r-score-line b { font-size: var(--t-h2); font-variant-numeric: tabular-nums; }
+#r-levels { align-self: center; display: inline-flex; align-items: center; gap: 8px; }
+#r-levels .ic { width: 22px; height: 22px; }
+/* actions: one accent button, then a pair of plain ones, then Home */
+.results-card .actions { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; }
+.r-pair { display: flex; gap: 12px; }
+.r-pair > .btn { flex: 1 1 0; min-width: 0; min-height: calc(56px * var(--ui)); display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px; white-space: normal; }
+.r-pair > .btn .ic { width: 22px; height: 22px; }
+.r-pair > #r-share { flex: 1 1 0; }
+.rc-body > .r-banner, .rc-body > .r-details, .rc-body > .r-progress { justify-self: stretch; }
+.r-pair:not(:has(> :not([hidden]))) { display: none; }
+#r-next, #wd-continue { flex: none; }
+#r-home.ghost, #wd-home { flex: none; align-self: center; min-height: calc(56px * var(--ui)); padding: 8px 24px; }
+#r-share, #wd-share { width: auto; height: auto; border-radius: var(--r-md); display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+html[data-text="xl"] .r-pair { flex-direction: column; }
+/* stage complete: title, the three games, one banner, Play stage N; the rest waits for the goal sheet (WP9) */
+#wdone .wd-extra { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.wd-reward.r-banner { flex-direction: row; }

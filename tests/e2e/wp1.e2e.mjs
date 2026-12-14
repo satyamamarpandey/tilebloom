@@ -64,7 +64,7 @@ function audit() {
   return { off, small, doc: document.documentElement.scrollWidth > vw + 1 };
 }
 
-const quit = (p) => p.evaluate(() => { const T = window.__tilebloom; if (T.shell.state.phase === 'play') { T.shell.pause(); document.querySelector('#pause-quit').click(); } T.howto.close(); T.show('home'); });
+const quit = (p) => p.evaluate(() => { const T = window.__tilebloom; if (T.shell.state.phase === 'play') { T.shell.pause(); document.querySelector('#pause-quit').click(); document.querySelector('#m-actions .btn:last-child').click(); } T.howto.close(); T.show('home'); });
 const SCREENS = {
   home: (p) => p.evaluate(() => window.__tilebloom.show('home')),
   stats: (p) => p.click('#btn-stats'),
@@ -248,12 +248,16 @@ test('back navigation (Android back button / Escape)', async () => {
   assert.equal(await page.isVisible('#stats'), true, 'Settings goes back to Me');
   await page.keyboard.press('Escape');
   assert.equal(await page.isVisible('#home'), true);
-  // an intro goes back Home; play pauses first, then the pause sheet closes
+  // an intro goes back Home; play pauses and asks to leave, back closes the question, then the sheet
   await page.evaluate(() => { window.__tilebloom.startGame('glow', 1); window.__tilebloom.howto.close(true); });
   await page.keyboard.press('Escape');
   assert.equal(await page.isVisible('#home'), true);
   await beginGame(page, 'glow', 1);
   await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#pause'), true, 'back during play pauses');
+  assert.equal((await page.textContent('#m-title')).trim(), 'Leave this level?', 'and asks first');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#modal'), false);
   assert.equal(await page.isVisible('#pause'), true);
   await page.keyboard.press('Escape');
   assert.equal(await page.isVisible('#pause'), false);

@@ -446,7 +446,7 @@ function mount(stage, spec, api) {
     let tip = null;
     if (passed && stars < 3) tip = used >= G ? '3 stars needs guesses to spare: try words that test new letters.' : '3 stars needs a quicker solve with a guess to spare.';
     api.finish({
-      passed, q: +q.toFixed(4), score, progress: passed ? 1 : bestLocks / len, guesses: used,
+      passed, q: +q.toFixed(4), score, progress: passed ? 1 : bestLocks / len, guesses: used, count: passed ? null : { done: bestLocks, of: len, unit: 'letters' }, timeUp: !passed && !untimed && elapsed() >= timeMs,
       near: passed ? null : `${bestLocks} of ${len} letters locked`,
       stats: [['Guesses', `${used}/${G}`], ...(untimed ? [] : [['Time', `${Math.round(Math.min(timeMs, elapsed()) / 1000)} s`]]), ...(passed ? [] : [['The word', answer.toUpperCase()]])],
       tip,

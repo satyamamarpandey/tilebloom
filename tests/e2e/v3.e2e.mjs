@@ -81,13 +81,13 @@ test('XL text: Home, intro, results, how-to and Letter Lock have no clipped text
   await page.evaluate(() => window.__tilebloom.howto.close());
   for (const level of [1, 120]) {
     await STATES['play-vine'].run(page);
-    await page.evaluate((level) => { const T = window.__tilebloom; T.shell.pause(); document.querySelector('#pause-quit').click(); T.startGame('vine', level); T.howto.close(true); T.shell.begin(); }, level);
+    await page.evaluate((level) => { const T = window.__tilebloom; T.shell.pause(); document.querySelector('#pause-quit').click(); document.querySelector('#m-actions .btn:last-child').click(); T.startGame('vine', level); T.howto.close(true); T.shell.begin(); }, level);
     await page.waitForTimeout(300);
     assert.deepEqual(await clipped(), [], `Letter Lock level ${level}`);
     const a = await page.evaluate(auditPage, null);
     assert.deepEqual([a.off, a.small, a.doc], [[], [], false], `Letter Lock level ${level} audit`);
   }
-  await page.evaluate(() => { const T = window.__tilebloom; T.shell.pause(); document.querySelector('#pause-quit').click(); });
+  await page.evaluate(() => { const T = window.__tilebloom; T.shell.pause(); document.querySelector('#pause-quit').click(); document.querySelector('#m-actions .btn:last-child').click(); });
   await STATES['results-pass'].run(page); await page.waitForTimeout(300);
   assert.deepEqual(await clipped(), [], 'results');
   assert.deepEqual(page.errors, []);

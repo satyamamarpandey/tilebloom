@@ -306,7 +306,7 @@ function mount(stage, spec, api) {
         : 'Picture the lit tiles as one shape, then tap that shape.';
     }
     api.finish({
-      passed, q, score, progress: passed ? 1 : index / total,
+      passed, q, score, progress: passed ? 1 : index / total, count: { done: passed ? total : index, of: total, unit: 'rounds' },
       near: passed ? null : `${total - index} ${total - index === 1 ? 'round' : 'rounds'} to go`,
       stats: [['Perfect rounds', `${perfect}/${total}`], ['Slips', String(slips)]],
       tip,

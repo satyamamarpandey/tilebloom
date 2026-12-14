@@ -1896,3 +1896,15 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   history of earlier versions is skipped. Achievement texts say "boss level" instead of "zone"; the
   fallback level map and the stage labels outside `journey.js` say "Levels 31 to 40". The rule on
   percent signs in results moved to WP4 with the results rewrite.
+- **WP4.** The three-row HUD shipped in WP2 (see above). The results words live in
+  `www/js/flowcopy.js` (pure, so node tests import them); games report `count: { done, of, unit }`
+  for "4 of 5 rounds done". In a phone-sized card the Details link sits under the banner, above the
+  sticky button row, so the accent button never needs a scroll; Details opens in place. Banners follow
+  the order game, trophy, rank; the rank also shows in Details as "+16 points · New rank! 14". Toasts
+  are cleared when results or stage complete open, and the trophy toast says "New trophy: …". Stage
+  complete keeps its flame, week strip, points line and reminder offer under the button row until
+  the goal sheet arrives in WP9. Back during play pauses and asks "Leave this level?" (**Keep
+  playing** resumes, **Leave** goes home); Quit on the pause sheet asks the same. "Try a practice
+  round" sits on the how-to sheet's last page except while a level is under way (a practice round
+  would end it). The intro shows one "New:" line; other twists are on the how-to page "Twists so far".
+  The pace chip keeps a short second line. `#sr-live` announces the results title and stars.

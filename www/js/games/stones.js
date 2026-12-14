@@ -269,7 +269,7 @@ function mount(stage, spec, api) {
     }
     const left = total - index;
     api.finish({
-      passed, q, score, progress: passed ? 1 : index / total,
+      passed, q, score, progress: passed ? 1 : index / total, count: { done: passed ? total : index, of: total, unit: 'rounds' },
       near: passed ? null : `${left} ${left === 1 ? 'round' : 'rounds'} to go`,
       stats: [['Perfect rounds', `${perfect}/${total}`], ['Longest path', String(Math.max(...rounds.map((r) => r.path.length)))]],
       tip,

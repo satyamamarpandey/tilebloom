@@ -334,7 +334,7 @@ function announce(out, { silentBadges = false } = {}) {
   }
   out.grants = [];
   if (!silentBadges && out.badges.length) {
-    for (const b of out.badges.slice(-3)) toast(`Badge earned · ${b.name}`, 'badge', medal(b.id, true, 26));
+    for (const b of out.badges.slice(-3)) toast(`New trophy: ${b.name}`, 'badge', medal(b.id, true, 26));
     if (sfx.badge) sfx.badge();
     buzz('success');
   }

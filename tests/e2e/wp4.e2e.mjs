@@ -51,16 +51,18 @@ test('Me: no quests; the calendar row opens the calendar; the trophies row has t
   await page.context().close();
 });
 
-test('a 3-star Math Rush pass shows the badge chip; toasts never block #r-next', async () => {
+test('a 3-star Math Rush pass shows the trophy as a banner, lists it in Details, and no toast covers results', async () => {
   const page = await open(browser, srv.url);
   await passSum(page);
   const r = await page.evaluate(() => window.__tilebloom.shell.state.summary);
   assert.equal(r.stars, 3, 'played for 3 stars');
+  await page.waitForSelector('#r-banner:not([hidden])');
+  assert.equal((await page.textContent('#r-banner')).trim(), 'New trophy: First Bloom');
+  await page.click('#r-more');
   assert.match(await page.textContent('#r-badges'), /First Bloom/);
   assert.doesNotMatch(await page.textContent('#r-badges'), /Quest/);
   assert.ok(await page.isVisible('#r-badges'));
-  assert.ok(await page.locator('#toasts .toast-badge').count() >= 1);
-  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#toasts')).pointerEvents), 'none');
+  assert.equal(await page.locator('#toasts > *').count(), 0, 'no toast on results (§2.6.6)');
   const hit = await page.evaluate(() => {
     const b = document.querySelector('#r-next').getBoundingClientRect();
     const el = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);

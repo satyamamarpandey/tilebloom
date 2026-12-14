@@ -364,13 +364,14 @@ async function releaseSuite() {
   // game) is static and readable.
   await sleep(3000);
   shot('13-release-game');
-  pressBack(); // pauses
-  const quit = await waitFor(/^Quit$/);
+  pressBack(); // pauses and asks "Leave this level?"
+  const leave = await waitFor(/^Leave$/);
+  await waitFor(/^Keep playing$/);
   step('release build starts Spin Hunt level 1 (how-to sheet first)');
-  adb(`shell input tap ${quit.x} ${quit.y}`);
+  adb(`shell input tap ${leave.x} ${leave.y}`);
   await waitFor(/^Play stage 1$/);
   shot('14-release-back');
-  step('back pauses the game; Quit returns Home');
+  step('back pauses the game and asks first; Leave returns Home');
   assert.ok(adb(`shell pidof ${PKG}`).trim(), 'app still running');
   checkLogcat();
   step('no crashes or JavaScript errors in logcat');

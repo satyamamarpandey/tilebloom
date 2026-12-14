@@ -58,6 +58,7 @@ function show(id) {
   current = id;
   // the visible screen, for CSS that depends on it (toast position); body.className stays theme-<id>
   document.documentElement.dataset.screen = id;
+  if (id === 'results' || id === 'wdone') $('#toasts').replaceChildren(); // the card shows a banner instead (§2.6.6)
   $('#tabbar').classList.toggle('hidden', !TABBED.has(id));
   $$('#tabbar [data-tab]').forEach((b) => { if (b.dataset.tab === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (id === 'home') hub.render();
@@ -245,8 +246,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Ca
 fillIcons(document);
 migrateAll();
 save();
-shell.init({ data, save, show, confetti, toast, sfx, buzz, current: () => current, showGmap, applySettings });
-howto.init({ data, save, buzz, sfx });
+shell.init({ data, save, show, confetti, toast, modal, sfx, buzz, current: () => current, showGmap, applySettings });
+howto.init({ data, save, buzz, sfx, startPractice: shell.startPractice, busy: () => ['play', 'paused', 'ready'].includes(shell.state.phase) });
 hub.init({ data, save, show, toast, modal, openIntro: shell.openIntro, playGame: shell.playGame, startWorkout: shell.startWorkout, startPractice: shell.startPractice, openDaily: shell.openDaily });
 // shared env for the feature modules (they talk to each other through events.js)
 const v3env = {

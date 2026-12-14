@@ -208,7 +208,7 @@ for (const id of ['sum', 'ink', 'nextup', 'odd']) {
     const page = await open(browser, srv.url);
     await begin(page, id, 1);
     await playTrials(page);
-    assert.match(await page.textContent('#r-title'), /complete/);
+    assert.match(await page.textContent('#r-title'), /^Level 1 done!$/);
     assert.equal(await page.evaluate((id) => window.__tilebloom.data.games[id].level, id), 2);
     noErrors(page);
     await page.context().close();
@@ -224,7 +224,7 @@ test('trial games: three wrong answers end the level', async () => {
     await page.click(`.ans:not([data-v="${ans}"])`);
   }
   await waitResults(page);
-  assert.match(await page.textContent('#r-title'), /Out of lives/);
+  assert.match(await page.textContent('#r-title'), /^(Not this time|So close!)$/);
   assert.equal((await page.textContent('#r-next')).trim(), 'Try again');
   noErrors(page);
   await page.context().close();
@@ -262,11 +262,11 @@ test('Stages: Play, three games, Play stage 2, the streak counts once a day', as
   await page.click('#btn-today');
   await playStage(page, 1);
   await page.waitForTimeout(500);
-  assert.match(await page.textContent('#wd-title'), /Stage 1 complete/);
+  assert.match(await page.textContent('#wd-title'), /^Stage 1 done!$/);
   assert.equal(await page.textContent('#wd-streak'), '1');
   assert.equal(await page.evaluate(() => window.__tilebloom.data.streak.count), 1);
-  assert.match(await page.textContent('#wd-continue'), /^Play stage 2/);
-  assert.match(await page.textContent('#wd-reward'), /Math Rush/, 'stage 1 unlocks Math Rush');
+  assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 2');
+  assert.equal((await page.textContent('#wd-reward')).trim(), 'New game: Math Rush', 'stage 1 unlocks Math Rush: one banner');
   // Play stage 2: straight in, no waiting
   await page.click('#wd-continue');
   await playStage(page, 2);
@@ -327,21 +327,36 @@ test('per-game level map shows stars, the current level and a locked zone', asyn
   await page.context().close();
 });
 
-test('back pauses play and freezes the clock; back again resumes', async () => {
+test('back during play pauses and asks to leave; Keep playing resumes; Leave goes home (DESIGN-v5 §2.6.4)', async () => {
   const page = await open(browser, srv.url);
   await begin(page, 'sum', 1);
   await page.waitForTimeout(200);
   await page.keyboard.press('Escape');
   assert.ok(await page.isVisible('#pause'));
+  assert.ok(await page.isVisible('#modal'));
+  assert.equal((await page.textContent('#m-title')).trim(), 'Leave this level?');
+  assert.deepEqual(await page.$$eval('#m-actions .btn', (bs) => bs.map((b) => b.textContent.trim())), ['Keep playing', 'Leave']);
   const t1 = await page.evaluate(() => window.__tilebloom.shell.clockNow());
   await page.waitForTimeout(400);
-  assert.equal(await page.evaluate(() => window.__tilebloom.shell.clockNow()), t1);
-  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => window.__tilebloom.shell.clockNow()), t1, 'the clock is frozen');
+  await page.click('#m-actions .btn:first-child'); // Keep playing
+  await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
   assert.equal(await page.isVisible('#pause'), false);
+  assert.equal(await page.isVisible('#modal'), false);
   await page.waitForTimeout(200);
   assert.ok(await page.evaluate(() => window.__tilebloom.shell.clockNow()) > t1);
+  // back again: the question; back closes it and leaves the pause sheet; back once more resumes
   await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#modal'), false);
+  assert.ok(await page.isVisible('#pause'));
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#pause'), false);
+  // Quit on the pause sheet asks too; Leave goes home
+  await page.evaluate(() => window.__tilebloom.shell.pause());
   await page.click('#pause-quit');
+  await page.click('#m-actions .btn:last-child');
+  await page.waitForSelector('#home:not(.hidden)');
   assert.ok(await page.isVisible('#home'));
   noErrors(page);
   await page.context().close();
@@ -444,6 +459,7 @@ for (const device of Object.keys(DEVICES)) {
       if (id === 'spin') { const u = await dbg(page, 'd.unitPx()'); assert.ok(u * 27 >= 40, `spin spacing ${(u * 27).toFixed(1)}px on ${device}`); }
       await page.evaluate(() => { window.__tilebloom.shell.pause(); });
       await page.click('#pause-quit');
+      await page.click('#m-actions .btn:last-child');
     }
     noErrors(page);
     await page.context().close();
@@ -482,6 +498,7 @@ test('Letter Lock fits at 320×568 for lengths 4, 5, 6 and 7 with 6 rows', async
     assert.ok(r.keyH >= 43.5 && r.keyW >= 25.5, `length ${len}: keys ${r.keyW}×${r.keyH}`);
     await page.evaluate(() => { window.__tilebloom.shell.pause(); });
     await page.click('#pause-quit');
+    await page.click('#m-actions .btn:last-child');
   }
   noErrors(page);
   await page.context().close();
@@ -491,7 +508,7 @@ test('Letter Lock: a level is won by typing on the drawn keyboard', async () => 
   const page = await open(browser, srv.url);
   await begin(page, 'vine', 3);
   await playVine(page);
-  assert.match(await page.textContent('#r-title'), /complete|unlocked/i);
+  assert.match(await page.textContent('#r-title'), /^Level \d+ done!$/);
   assert.equal(await page.evaluate(() => window.__tilebloom.data.games.vine.level), 4);
   noErrors(page);
   await page.context().close();

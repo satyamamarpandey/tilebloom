@@ -147,7 +147,7 @@ export function runTrials(stage, spec, api, opts) {
         : `3 stars needs answers about ${Math.max(0.1, (meanRT - FAST_FRAC * meanD * 0.999) / 1000).toFixed(1)} s faster.`;
     }
     api.finish({
-      passed, q, score, progress: passed ? 1 : index / total,
+      passed, q, score, progress: passed ? 1 : index / total, count: { done: passed ? total : index, of: total, unit: 'answers' },
       stats: [['Correct', `${correct}/${total}`], ['Average answer', `${(meanRT / 1000).toFixed(1)} s`]],
       tip,
       near: passed ? null : nearTrials(total - index),

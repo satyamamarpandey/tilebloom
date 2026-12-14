@@ -100,26 +100,26 @@ test('tablet: Math Rush answers and Spin board are centred in the stage', async 
   }
 });
 
-test('results: Next clickable at once, XP bar starts at pre-session fraction, level-up and unlock appear', async () => {
+test('results: Next clickable at once; one banner in the card; the new rank sits under Details', async () => {
   const page = await openAt(390, 844);
   await page.evaluate(() => { window.__tilebloom.data.xp = 95; });
   await passSum(page, 1);
-  const first = await page.evaluate(() => {
-    const bar = document.querySelector('#r-xp-bar');
-    const w = parseFloat(bar.style.width) / 100;
+  const hit = await page.evaluate(() => {
     const n = document.querySelector('#r-next').getBoundingClientRect();
     const top = document.elementsFromPoint(n.x + n.width / 2, n.y + n.height / 2)[0];
-    return { w, from: window.__tilebloom.shell.state.xpFrom, hit: !!top.closest('#r-next') };
+    return !!top.closest('#r-next');
   });
-  assert.ok(first.hit, 'nothing covers #r-next');
-  assert.ok(Math.abs(first.w - first.from) < 0.02, `first-frame bar ${first.w} vs ${first.from}`);
-  await page.waitForTimeout(3000);
-  assert.match(await page.textContent('#r-xp-label'), /New rank!/);
-  assert.equal(await page.isVisible('#r-level'), true);
+  assert.ok(hit, 'nothing covers #r-next');
+  await page.waitForSelector('#r-banner:not([hidden])');
+  // one banner, in the order game, trophy, rank: a first clear also earns a trophy, so that shows
+  assert.match(await page.textContent('#r-banner'), /^New (trophy: .+|rank! Rank \d+)$/);
+  assert.equal(await page.isVisible('#r-xp-label'), false, 'Details are closed');
+  await page.click('#r-more');
+  assert.match(await page.textContent('#r-xp-label'), /^\+\d+ points · New rank! \d+$/);
   noErrors(page); await close(page);
 });
 
-test('fail state shows progress ring and Try again', async () => {
+test('fail state shows a progress bar with words and Try again', async () => {
   const page = await openAt(390, 844);
   await page.evaluate(() => { const T = window.__tilebloom; T.startGame('spin', 3); T.howto.close(true); T.shell.begin(); });
   await page.waitForTimeout(300);
@@ -127,6 +127,8 @@ test('fail state shows progress ring and Try again', async () => {
   await page.waitForSelector('#results:not(.hidden)');
   assert.equal(await page.isVisible('#r-progress'), true);
   assert.equal(await page.isVisible('#r-stars'), false);
+  assert.match(await page.textContent('#r-prog-words'), /^\d+ of \d+ numbers done$/);
+  assert.equal((await page.textContent('#r-title')).trim(), 'Time ran out');
   assert.match(await page.textContent('#r-next'), /Try again/);
   noErrors(page); await close(page);
 });
@@ -161,7 +163,7 @@ test('stage complete shows week strip and final streak when the daily goal was r
   await page.waitForTimeout(1500);
   assert.equal(await page.isVisible('#wd-week'), false);
   assert.equal(await page.isVisible('#wd-streak'), false);
-  assert.match(await page.textContent('#wd-title'), /Stage 2 complete/);
+  assert.match(await page.textContent('#wd-title'), /^Stage 2 done!$/);
   assert.match(await page.textContent('#wd-xp'), /\+15 points stage bonus/);
   noErrors(page); await close(page);
 });
@@ -206,7 +208,7 @@ test('instant next: Ready without #intro when nothing is new; #intro when a how-
   assert.equal(await page.isVisible('#intro'), false, 'no intro: straight to Ready');
   assert.equal(await page.evaluate(() => window.__tilebloom.shell.state.gameId), 'glow');
   // Letter Lock's how-to is unseen: its intro (with the sheet) comes back
-  await page.evaluate(() => { const T = window.__tilebloom; T.data.v3.trail.slots[1].done = true; T.shell.pause(); document.querySelector('#pause-quit').click(); T.startWorkout(); });
+  await page.evaluate(() => { const T = window.__tilebloom; T.data.v3.trail.slots[1].done = true; T.shell.pause(); document.querySelector('#pause-quit').click(); document.querySelector('#m-actions .btn:last-child').click(); T.startWorkout(); });
   await page.waitForSelector('#intro:not(.hidden)');
   assert.equal(await page.evaluate(() => window.__tilebloom.shell.state.gameId), 'vine');
   assert.equal(await page.isVisible('#howto'), true);
