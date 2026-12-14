@@ -64,6 +64,9 @@ Missing Piece (`piece.js`) is a trial game: each trial is `{ cells, hole, option
 Number Chain (`chain.js`) has its own loop: `spec.rounds[]` holds `{ start, steps, totals, answer, options, look,
 chains, ask }`; `run(start, steps)` gives the running totals. Its handle offers `replay()` (Help during the show) and
 debug `phase()`, `round()`, `step()`, `answer()`, `answerEl()`, `type(n)`, `cardEl(c)` and `lives()`.
+Number Forge (`forge.js`): `spec.boards[]` holds `{ tiles, target, sol: [[i, op, j], …], useAll }`; `join(tiles, i,
+op, j)` returns the new tiles (j becomes the result, i leaves) or null; `reachable` and `solve` search. Debug:
+`sol(i)`, `solution()`, `tiles()`, `target()`, `tileEl(i)`, `opEl(op)`, `board()`, `msg()`, `setTimeLeft(s)`.
 
 ## Adaptive pace (4.0)
 The shell keeps `data.v3.pace[id] = { shift, fr, wr, last }` (progress.js `nextPace`, `rested`) and builds

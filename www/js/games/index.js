@@ -13,8 +13,9 @@ import sudoku from './sudoku.js';
 import path from './path.js';
 import piece from './piece.js';
 import chain from './chain.js';
+import forge from './forge.js';
 import { GAME_META, gameMeta } from '../progress.js';
 
-const MODULES = { spin, glow, vine, sum, ink, drift, stones, odd, twin, nextup, sudoku, path, piece, chain };
+const MODULES = { spin, glow, vine, sum, ink, drift, stones, odd, twin, nextup, sudoku, path, piece, chain, forge };
 export const GAMES = GAME_META.map((m) => ({ ...gameMeta(m.id), ...MODULES[m.id], stage: m.stage }));
 export const gameById = (id) => GAMES.find((g) => g.id === id);

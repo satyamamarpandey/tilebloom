@@ -126,8 +126,19 @@ async function playChain(page) {
   }
   await waitResults(page);
 }
+// Number Forge through its debug hooks: tile, sign, tile for each stored join
+async function playForge(page) {
+  for (let guard = 0; guard < 6 && (await phase(page)) === 'play'; guard++) {
+    await page.evaluate(() => {
+      const d = window.__tilebloom.shell.state.handle.debug;
+      for (const [i, op, j] of d.solution()) { const a = d.tileEl(i), b = d.tileEl(j); a.click(); d.opEl(op).click(); b.click(); }
+    });
+    await page.waitForTimeout(900);
+  }
+  await waitResults(page);
+}
 const PLAY = { spin: playSpin, glow: playGlow, sum: playTrials, ink: playTrials, odd: playTrials, nextup: playTrials,
-  vine: playVine, drift: playTrials, stones: playStones, twin: playTrials, sudoku: playSudoku, path: playPath, piece: playTrials, chain: playChain };
+  vine: playVine, drift: playTrials, stones: playStones, twin: playTrials, sudoku: playSudoku, path: playPath, piece: playTrials, chain: playChain, forge: playForge };
 
 for (const [w, h] of [[320, 568], [360, 800]]) {
   test(`Today at ${w}×${h}: one Play button in the first viewport; Games lists every game in one column`, async () => {
@@ -483,14 +494,14 @@ for (const device of Object.keys(DEVICES)) {
   test(`focus games fit on ${device}`, async () => {
     const page = await open(browser, srv.url, device);
     const vp = page.viewportSize();
-    for (const id of ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'vine', 'drift', 'stones', 'twin', 'sudoku', 'path', 'piece', 'chain']) {
+    for (const id of ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'vine', 'drift', 'stones', 'twin', 'sudoku', 'path', 'piece', 'chain', 'forge']) {
       await begin(page, id, id === 'odd' ? 60 : 30);
       // let the screen-enter slide finish before measuring (slow CI machines lag behind timers)
       await page.evaluate(() => Promise.all(document.querySelector('#play').getAnimations().map((x) => x.finished)));
       await page.waitForTimeout(250);
       const r = await page.evaluate(() => {
         const st = document.querySelector('#p-stage').getBoundingClientRect();
-        const targets = [...document.querySelectorAll('#p-stage .ans, #p-stage .cell, #p-stage .glyph:not(g), #p-stage .lock-enter, #p-stage .lock-del, #p-stage .np-key, #p-stage .drift-tile, #p-stage .drift-slot, #p-stage .drift-shuffle, #p-stage .stone, #p-stage .tw-opt, #p-stage .sdk-cell, #p-stage .sdk-key, #p-stage .sdk-notes, #p-stage .path-cell, #p-stage .path-bar .btn, #p-stage .pc-opt')].map((e) => e.getBoundingClientRect());
+        const targets = [...document.querySelectorAll('#p-stage .ans, #p-stage .cell, #p-stage .glyph:not(g), #p-stage .lock-enter, #p-stage .lock-del, #p-stage .np-key, #p-stage .drift-tile, #p-stage .drift-slot, #p-stage .drift-shuffle, #p-stage .stone, #p-stage .tw-opt, #p-stage .sdk-cell, #p-stage .sdk-key, #p-stage .sdk-notes, #p-stage .path-cell, #p-stage .path-bar .btn, #p-stage .pc-opt, #p-stage .fg-tile:not([hidden]), #p-stage .fg-op, #p-stage .fg-bar .btn')].map((e) => e.getBoundingClientRect());
         // the Letter Lock keyboard is the one exception: keys ≥ 26 × 44 (DESIGN-v4 §6.1)
         const keys = [...document.querySelectorAll('#p-stage .lock-key')].map((e) => e.getBoundingClientRect());
         const se = document.scrollingElement;
@@ -831,6 +842,82 @@ test('Number Chain: Show again replays the round without losing a heart; Help du
   await page.waitForFunction(() => window.__tilebloom.shell.state.handle.debug.phase() === 'replay', null, { timeout: 3000 });
   assert.equal(await dbg(page, 'd.lives()'), lives - 1);
   await page.waitForFunction(() => /^= \d+$/.test(document.querySelector('.chain-sub.chain-tot')?.textContent || ''), null, { timeout: 3000 });
+  noErrors(page);
+  await page.context().close();
+});
+
+// ---------------------------------------------------------------- Number Forge (DESIGN-v5 §6.5)
+async function forgeTap(page, what) {
+  await page.evaluate((w) => {
+    document.querySelectorAll('[data-e2e-t]').forEach((x) => x.removeAttribute('data-e2e-t'));
+    const d = window.__tilebloom.shell.state.handle.debug;
+    (w.op ? d.opEl(w.op) : d.tileEl(w.i)).setAttribute('data-e2e-t', '1');
+  }, what);
+  await tapEl(page, '[data-e2e-t]');
+}
+test('Number Forge at 320×568: tiles ≥ 96×72, levels 1 and 110 solved by tapping the stored joins', async () => {
+  const page = await openAt(browser, srv.url, [320, 568], FRESH);
+  for (const level of [1, 110]) {
+    await begin(page, 'forge', level);
+    const r = await page.evaluate(() => {
+      const st = document.querySelector('#p-stage').getBoundingClientRect();
+      const b = (s) => [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect());
+      const tiles = b('#p-stage .fg-tile'), ops = b('#p-stage .fg-op'), all = [...tiles, ...ops, ...b('#p-stage .fg-bar .btn'), ...b('#p-stage .fg-target')];
+      return { tw: Math.min(...tiles.map((x) => x.width)), th: Math.min(...tiles.map((x) => x.height)), ow: Math.min(...ops.map((x) => x.width)), oh: Math.min(...ops.map((x) => x.height)),
+        inside: all.every((x) => x.top >= st.top - 1 && x.bottom <= st.bottom + 1 && x.left >= st.left - 1 && x.right <= st.right + 1),
+        tnum: parseFloat(getComputedStyle(document.querySelector('.fg-tnum')).fontSize) };
+    });
+    assert.ok(r.tw >= 95.5 && r.th >= 71.5, `level ${level}: tiles ${r.tw}×${r.th}`);
+    assert.ok(r.ow >= 63.5 && r.oh >= 63.5, `level ${level}: signs ${r.ow}×${r.oh}`);
+    assert.ok(r.tnum >= 48, `target ${r.tnum}px`);
+    assert.ok(r.inside, `level ${level}: everything inside the stage`);
+    const boards = await page.evaluate(() => window.__tilebloom.shell.state.spec.boards.length);
+    for (let k = 0; k < boards; k++) {
+      await page.waitForFunction((k) => window.__tilebloom.shell.state.handle.debug.board() === k && !document.querySelector('.fg-solved'), k);
+      for (const [i, op, j] of await dbg(page, 'd.solution()')) {
+        await forgeTap(page, { i });
+        await forgeTap(page, { op });
+        await forgeTap(page, { i: j });
+      }
+    }
+    await waitResults(page);
+    assert.match(await page.textContent('#r-title'), new RegExp(`^(Level ${level} done!|Boss beaten!)$`));
+    await page.evaluate(() => window.__tilebloom.show('home'));
+  }
+  noErrors(page);
+  await page.context().close();
+});
+
+test('Number Forge: an illegal join says why and changes nothing; Undo restores; the hint rings two tiles and a sign', async () => {
+  const page = await openAt(browser, srv.url, [360, 800], FRESH);
+  await begin(page, 'forge', 30);
+  const tiles = await dbg(page, 'd.tiles()');
+  // a − that goes below 1: the smallest tile minus the largest
+  const lo = tiles.indexOf(Math.min(...tiles)), hi = tiles.indexOf(Math.max(...tiles));
+  await forgeTap(page, { i: lo });
+  await forgeTap(page, { op: '−' });
+  await forgeTap(page, { i: hi });
+  assert.deepEqual(await dbg(page, 'd.tiles()'), tiles, 'nothing changed');
+  assert.equal(await dbg(page, 'd.msg()'), 'That would go below 1');
+  // a good join, then Undo
+  const [i, op, j] = await dbg(page, 'd.sol(0)');
+  await forgeTap(page, { i });
+  await forgeTap(page, { op });
+  await forgeTap(page, { i: j });
+  assert.equal((await dbg(page, 'd.tiles()')).length, tiles.length - 1);
+  await page.click('.fg-undo');
+  assert.deepEqual(await dbg(page, 'd.tiles()'), tiles, 'Undo restores the tiles');
+  // the hint rings two tiles and one sign
+  await page.click('#p-hint');
+  assert.equal(await page.locator('.fg-tile.fg-hint').count(), 2);
+  assert.equal(await page.locator('.fg-op.fg-hint').count(), 1);
+  assert.equal(await page.locator(`.fg-op.fg-hint[data-op="${op}"]`).count(), 1);
+  // Give up ends the level as a miss
+  await page.evaluate(() => window.__tilebloom.shell.pause());
+  assert.ok(await page.isVisible('#pause-giveup'));
+  await page.click('#pause-giveup');
+  await waitResults(page);
+  assert.equal((await page.textContent('#r-next')).trim(), 'Try again');
   noErrors(page);
   await page.context().close();
 });

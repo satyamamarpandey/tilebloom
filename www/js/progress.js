@@ -72,6 +72,7 @@ export const GAME_META = [
   { id: 'drift', name: 'Letter Drift', skill: 'words', stage: 3 },
   { id: 'path', name: 'One Path', skill: 'logic', stage: 5, long: true },
   { id: 'stones', name: 'Stepping Stones', skill: 'memory', stage: 5 },
+  { id: 'forge', name: 'Number Forge', skill: 'logic', stage: 6, long: true },
   { id: 'odd', name: 'Odd Bloom', skill: 'attention', stage: 7, plv: 3 },
   { id: 'piece', name: 'Missing Piece', skill: 'logic', stage: 9 },
   { id: 'twin', name: 'Twin Turn', skill: 'logic', stage: 9 },

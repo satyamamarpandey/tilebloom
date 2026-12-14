@@ -2053,3 +2053,16 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   renumbers the roster, Number Chain opens with Next Up after stage 12.
   The Games-list tests now count rows from the registry instead of a fixed 11, and the target audit
   treats a row that scrolls under the fixed tab bar as cut by its edge (as it does for scrollers).
+- **WP16.** Each generated join uses the tile the join before it made, so the target needs the whole
+  run; × 1 and ÷ 1 are never part of a stored solution. "Joins needed 2–3" (and 3–4, 4–5) step up
+  half way through the band. Bosses (the table has none) get one more join where the tiles allow it,
+  else a 10% shorter clock; "every tile" levels are those ending in 5 from e 150, with tiles − 1
+  joins. Only the band's signs are shown as keys. Tapping a second number before a sign moves the
+  ring to it; a sign with no number picked says "Tap a number first". A join that is not allowed
+  clears the sign and keeps the number. The hint follows the stored solution while the board matches
+  one of its steps, else it searches from the tiles on the board; when no way is left it says "Undo
+  once, then try this" and is not used up. Relaxed stars count Start again as one undo (3 stars: no
+  hint and at most 2). On a small phone with large text the tiles and sign keys shrink (to 48 px at
+  the least) until the screen fits; at Normal text a 320×568 phone keeps 96×72 tiles and 64 px keys.
+  The Daily Forge slot now plays Number Forge. Number Forge sits after Stepping Stones with stage 6.
+  `AVG_SECONDS.forge` is 105 (time-estimate tool, about 9 s a join).

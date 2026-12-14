@@ -22,6 +22,7 @@ import { build as sudokuBuild } from '../www/js/games/sudoku.js';
 import { build as pathBuild } from '../www/js/games/path.js';
 import { build as pieceBuild } from '../www/js/games/piece.js';
 import { build as chainBuild } from '../www/js/games/chain.js';
+import { build as forgeBuild } from '../www/js/games/forge.js';
 
 // measure(level) -> number; higher = harder. Each one combines how much there is to do with how
 // little time there is to do it.
@@ -65,9 +66,15 @@ const GAMES = {
   // Missing Piece (§6.3): (tier + pTop) · options / 4; tier 1 (levels 1–7) is one flat band
   piece: { build: pieceBuild, m: (s) => ((s.tier + s.pTop) * s.nOpt) / 4, every: 8 },
   // Number Chain (§6.4): k · opsWeight · 1000 / stepMs · (typed ? 1.3 : 1), per round (bosses have 8)
+  // Number Forge (§6.5): tiles · joins · signs / 4, weighted by the size of the target, plus a little
+  // for a shorter clock (the clock steps back up at e 50 and 150, where the targets grow)
+  forge: { build: forgeBuild, m: (s) => forgeContent(s) * (1 + Math.log10(s.targetHi) / 4) * (s.useAll ? 1.1 : 1) + 20000 / s.timeMs, every: 8,
+    // like bosses, the "every tile" levels (ending in 5 from 150) stand above their neighbours
+    special: (n) => n % 10 === 0 || (n >= 150 && n % 10 === 5) },
   chain: { build: chainBuild, m: (s) => chainM(s) * s.rounds.length / 6, every: 4 },
 };
 function chainM(s) { return s.nSteps * s.opsWeight * 1000 / s.stepMs * (s.typed ? 1.3 : 1); }
+const forgeContent = (s) => (s.nTiles * s.steps * s.signs.length / 4) * (1 + 0.1 * (s.boards.length - 1));
 const pathContent = (s) => s.g ** 2 * (s.g ** 2 / s.nDots) * (1 + s.nWalls / 10);
 function sudokuContent(s) {
   const w = s.allow.pairs ? 2 : s.minHidden ? 1.75 : s.allow.hidden ? 1.5 : 1;
@@ -93,7 +100,7 @@ for (const [id, g] of Object.entries(GAMES)) {
   test(`${id}: difficulty never drops and keeps rising over levels 1..200`, () => {
     const cache = new Map();
     const m = (n) => { if (!cache.has(n)) cache.set(n, g.m(g.build(n))); return cache.get(n); };
-    checkMonotone(id, m, 1, 200, g.every);
+    checkMonotone(id, m, 1, 200, g.every, g.special);
     assert.ok(m(200) > 2 * m(1), `${id}: level 200 is much harder than level 1 (${m(1)} -> ${m(200)})`);
   });
 }
@@ -161,6 +168,7 @@ const BELOW = {
   nextup: (s) => s.trials.reduce((a, tr) => a + tr.options.length * (tr.family === 'add' ? 1 : 2), 0),
   sudoku: (s) => sudokuContent(s),
   path: (s) => pathContent(s),
+  forge: (s) => forgeContent(s),
   chain: (s) => chainM(s) * s.rounds.length * (s.keepFirst ? 0.8 : 1),
   piece: (s) => s.trials.reduce((a, tr) => a + tr.options.length, 0) + (s.trials.every((tr) => tr.rules.every((r) => r.kind === 'same')) ? 0 : s.trials.length),
 };

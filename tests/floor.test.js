@@ -177,3 +177,14 @@ test('Number Chain floor: 5 rounds of 2 steps, ± 1–5 only, cards 2.05× as lo
     assert.ok(r.steps.every((st) => (st.op === '+' || st.op === '−') && st.n <= 5));
   }
 });
+
+test('Number Forge floor: 2 boards of 3 tiles, one + or − makes the target', async () => {
+  const { build } = await import('../www/js/games/forge.js');
+  const s = build(1, -7);
+  assert.equal(s.boards.length, 2);
+  for (const b of s.boards) {
+    assert.equal(b.tiles.length, 3);
+    assert.equal(b.sol.length, 1);
+    assert.ok(['+', '−'].includes(b.sol[0][1]));
+  }
+});
