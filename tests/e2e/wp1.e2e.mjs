@@ -248,7 +248,7 @@ test('back navigation (Android back button / Escape)', async () => {
   assert.equal(await page.isVisible('#stats'), true, 'Settings goes back to Me');
   await page.keyboard.press('Escape');
   assert.equal(await page.isVisible('#home'), true);
-  // an intro goes back Home; play pauses and asks to leave, back closes the question, then the sheet
+  // an intro goes back Home; play pauses and asks to leave, back again leaves
   await page.evaluate(() => { window.__tilebloom.startGame('glow', 1); window.__tilebloom.howto.close(true); });
   await page.keyboard.press('Escape');
   assert.equal(await page.isVisible('#home'), true);
@@ -256,10 +256,9 @@ test('back navigation (Android back button / Escape)', async () => {
   await page.keyboard.press('Escape');
   assert.equal(await page.isVisible('#pause'), true, 'back during play pauses');
   assert.equal((await page.textContent('#m-title')).trim(), 'Leave this level?', 'and asks first');
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape'); // Back on the question leaves
+  await page.waitForSelector('#home:not(.hidden)');
   assert.equal(await page.isVisible('#modal'), false);
-  assert.equal(await page.isVisible('#pause'), true);
-  await page.keyboard.press('Escape');
   assert.equal(await page.isVisible('#pause'), false);
   noErrors(page);
   await page.context().close();
