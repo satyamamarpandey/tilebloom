@@ -15,9 +15,10 @@ import drift from '../www/js/games/drift.js';
 import stones from '../www/js/games/stones.js';
 import twin from '../www/js/games/twin.js';
 import sudoku from '../www/js/games/sudoku.js';
+import path from '../www/js/games/path.js';
 import { CAMPAIGNS } from '../www/js/campaigns.js';
 
-const FOCUS = [spin, glow, vine, sum, sudoku, ink, drift, stones, odd, twin, nextup];
+const FOCUS = [spin, glow, vine, sum, sudoku, ink, drift, path, stones, odd, twin, nextup];
 const OVER_FIRST = 12; // s per level: intro, the 1 s Ready, results
 const OVER_RETRY = 8; // s per retry (no intro)
 
@@ -37,10 +38,12 @@ function cleanRun(g, s) {
     const per = s.g === 4 ? 6 : 9, empty = s.puzzles.reduce((a, p) => a + p.givens.filter((v) => !v).length, 0);
     return Math.min(empty * per, (0.55 + 0.2 * s.d) * s.timeMs / 1000);
   }
+  // One Path: about 2.5 s per square, inside the clock
+  if (g.id === 'path') return Math.min(s.boards.length * s.g * s.g * 2.5, (0.55 + 0.2 * s.d) * s.timeMs / 1000);
   // trial games (a trial may carry its own deadline: Letter Drift)
   return s.trials.reduce((a, t) => a + (0.35 + 0.25 * s.d) * (t.deadlineMs || s.deadlineMs) / 1000 + 0.4, 0);
 }
-const fullRun = (g, s) => (g.id === 'spin' ? s.limit : g.id === 'sudoku' ? s.timeMs / 1000 : g.id === 'vine' ? (s.timeMs ? s.timeMs / 1000 : s.guesses * (8 + 1.5 * s.len)) : cleanRun(g, s));
+const fullRun = (g, s) => (g.id === 'spin' ? s.limit : g.id === 'sudoku' || g.id === 'path' ? s.timeMs / 1000 : g.id === 'vine' ? (s.timeMs ? s.timeMs / 1000 : s.guesses * (8 + 1.5 * s.len)) : cleanRun(g, s));
 const passChance = (s) => Math.max(0.5, 0.95 - 0.35 * s.d - (s.boss ? 0.1 : 0));
 
 // seconds for one focus level, with retries and screens

@@ -97,8 +97,19 @@ async function playSudoku(page) {
   }
   await waitResults(page);
 }
+// One Path through its debug hooks: tap the stored path's corners (a straight run between each)
+async function playPath(page) {
+  for (let guard = 0; guard < 4 && (await phase(page)) === 'play'; guard++) {
+    await page.evaluate(() => {
+      const d = window.__tilebloom.shell.state.handle.debug, s = d.solution();
+      for (const i of s.slice(1)) d.cellEl(i).click();
+    });
+    await page.waitForTimeout(800);
+  }
+  await waitResults(page);
+}
 const PLAY = { spin: playSpin, glow: playGlow, sum: playTrials, ink: playTrials, odd: playTrials, nextup: playTrials,
-  vine: playVine, drift: playTrials, stones: playStones, twin: playTrials, sudoku: playSudoku };
+  vine: playVine, drift: playTrials, stones: playStones, twin: playTrials, sudoku: playSudoku, path: playPath };
 
 for (const [w, h] of [[320, 568], [360, 800]]) {
   test(`Today at ${w}×${h}: one Play button in the first viewport; Games lists every game in one column`, async () => {
@@ -454,14 +465,14 @@ for (const device of Object.keys(DEVICES)) {
   test(`focus games fit on ${device}`, async () => {
     const page = await open(browser, srv.url, device);
     const vp = page.viewportSize();
-    for (const id of ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'vine', 'drift', 'stones', 'twin', 'sudoku']) {
+    for (const id of ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'vine', 'drift', 'stones', 'twin', 'sudoku', 'path']) {
       await begin(page, id, id === 'odd' ? 60 : 30);
       // let the screen-enter slide finish before measuring (slow CI machines lag behind timers)
       await page.evaluate(() => Promise.all(document.querySelector('#play').getAnimations().map((x) => x.finished)));
       await page.waitForTimeout(250);
       const r = await page.evaluate(() => {
         const st = document.querySelector('#p-stage').getBoundingClientRect();
-        const targets = [...document.querySelectorAll('#p-stage .ans, #p-stage .cell, #p-stage .glyph:not(g), #p-stage .lock-enter, #p-stage .lock-del, #p-stage .np-key, #p-stage .drift-tile, #p-stage .drift-slot, #p-stage .drift-shuffle, #p-stage .stone, #p-stage .tw-opt, #p-stage .sdk-cell, #p-stage .sdk-key, #p-stage .sdk-notes')].map((e) => e.getBoundingClientRect());
+        const targets = [...document.querySelectorAll('#p-stage .ans, #p-stage .cell, #p-stage .glyph:not(g), #p-stage .lock-enter, #p-stage .lock-del, #p-stage .np-key, #p-stage .drift-tile, #p-stage .drift-slot, #p-stage .drift-shuffle, #p-stage .stone, #p-stage .tw-opt, #p-stage .sdk-cell, #p-stage .sdk-key, #p-stage .sdk-notes, #p-stage .path-cell, #p-stage .path-bar .btn')].map((e) => e.getBoundingClientRect());
         // the Letter Lock keyboard is the one exception: keys ≥ 26 × 44 (DESIGN-v4 §6.1)
         const keys = [...document.querySelectorAll('#p-stage .lock-key')].map((e) => e.getBoundingClientRect());
         const se = document.scrollingElement;
@@ -624,6 +635,82 @@ test('Mini Sudoku: a wrong number costs a heart and is not placed; number-first 
   await solveSudoku(page);
   await waitResults(page);
   assert.ok(await page.locator('#r-stars span:not(.off)').count() <= 2, 'a slip and a hint: at most 2 stars');
+  noErrors(page);
+  await page.context().close();
+});
+
+// ---------------------------------------------------------------- One Path (DESIGN-v5 §6.2): taps only
+// The squares where the stored path turns, and its last square: tapping them in order draws it.
+const corners = (s, g) => s.filter((c, k) => k > 0 && (k === s.length - 1 || (s[k + 1] - c) !== (c - s[k - 1])));
+async function pathTap(page, i) {
+  await page.evaluate((i) => {
+    document.querySelectorAll('[data-e2e-t]').forEach((x) => x.removeAttribute('data-e2e-t'));
+    window.__tilebloom.shell.state.handle.debug.cellEl(i).setAttribute('data-e2e-t', '1');
+  }, i);
+  await tapEl(page, '[data-e2e-t]');
+}
+for (const [w, h] of [[320, 568], [800, 1280]]) {
+  test(`One Path at ${w}×${h}: levels 1 and 60 solved by tapping the corners of the line, no drag`, async () => {
+    const page = await openAt(browser, srv.url, [w, h], FRESH);
+    page.useMouse = true;
+    for (const level of [1, 60]) {
+      await begin(page, 'path', level);
+      const boards = await page.evaluate(() => window.__tilebloom.shell.state.spec.boards.length);
+      const g = await page.evaluate(() => window.__tilebloom.shell.state.spec.g);
+      const sizes = await page.evaluate(() => [...document.querySelectorAll('#p-stage .path-cell')].map((e) => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height); }));
+      assert.ok(Math.min(...sizes) >= 47.5, `level ${level}: squares ${Math.min(...sizes).toFixed(1)} px`);
+      for (let k = 0; k < boards; k++) {
+        await page.waitForFunction((k) => window.__tilebloom.shell.state.handle.debug.board() === k && window.__tilebloom.shell.state.handle.debug.line().length === 1, k);
+        const sol = await dbg(page, 'd.solution()');
+        for (const c of corners(sol, g)) await pathTap(page, c);
+      }
+      await waitResults(page);
+      assert.match(await page.textContent('#r-title'), new RegExp(`^(Level ${level} done!|Boss beaten!)$`));
+      await page.evaluate(() => window.__tilebloom.show('home'));
+    }
+    noErrors(page);
+    await page.context().close();
+  });
+}
+
+test('One Path: Undo, cut back and Start again; a blocked tap changes nothing and says why; Give up ends the level', async () => {
+  const page = await openAt(browser, srv.url, [360, 800], FRESH);
+  page.useMouse = true;
+  await begin(page, 'path', 30);
+  const sol = await dbg(page, 'd.solution()');
+  const g = 5;
+  const cs = corners(sol, g);
+  await pathTap(page, cs[0]);
+  await pathTap(page, cs[1]);
+  const two = await dbg(page, 'd.line()');
+  assert.equal(two[two.length - 1], cs[1]);
+  // Undo takes back the last run
+  await page.click('.path-undo');
+  assert.equal((await dbg(page, 'd.line()')).at(-1), cs[0]);
+  await pathTap(page, cs[1]);
+  // a tap on the line cuts it back
+  await pathTap(page, cs[0]);
+  assert.equal((await dbg(page, 'd.line()')).at(-1), cs[0]);
+  // a blocked tap: a square off the head's row and column (or taken) changes nothing and says why
+  const line = await dbg(page, 'd.line()');
+  const head = line.at(-1);
+  const off = [...Array(g * g).keys()].find((i) => !line.includes(i) && Math.floor(i / g) !== Math.floor(head / g) && i % g !== head % g);
+  await pathTap(page, off);
+  assert.deepEqual(await dbg(page, 'd.line()'), line);
+  assert.equal(await dbg(page, 'd.msg()'), 'Pick a square in line with the end');
+  // Start again clears the board back to 1
+  await page.click('.path-again');
+  assert.equal((await dbg(page, 'd.line()')).length, 1);
+  // Give up (pause sheet) ends the level as a miss
+  await page.evaluate(() => window.__tilebloom.shell.pause());
+  assert.ok(await page.isVisible('#pause-giveup'));
+  await page.click('#pause-giveup');
+  await waitResults(page);
+  assert.equal((await page.textContent('#r-next')).trim(), 'Try again');
+  // games with hearts have no Give up
+  await begin(page, 'sum', 3);
+  await page.evaluate(() => window.__tilebloom.shell.pause());
+  assert.equal(await page.isVisible('#pause-giveup'), false);
   noErrors(page);
   await page.context().close();
 });

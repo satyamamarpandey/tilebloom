@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { GAME_META } from '../www/js/progress.js';
 import assert from 'node:assert/strict';
 import * as C from '../www/js/campaigns.js';
 
@@ -11,22 +12,27 @@ function fresh() {
 const fill = (from, to, s) => Object.fromEntries(Array.from({ length: to - from + 1 }, (_, i) => [from + i, s]));
 
 test('constants match the spec', () => {
-  assert.deepEqual(C.CAMPAIGNS, { spin: 200, glow: 200, vine: 200, sum: 200, sudoku: 200, ink: 200, drift: 200, stones: 200, odd: 200, twin: 200, nextup: 200 });
+  // 200 levels for every game, in GAME_META order (5.0 adds the new games as they ship)
+  const ids = GAME_META.map((g) => g.id);
+  assert.deepEqual(C.CAMPAIGNS, Object.fromEntries(ids.map((id) => [id, 200])));
   assert.equal(C.STAGE, 10);
   assert.equal(C.STAGE_NAMES.length, 20);
   assert.equal(C.STAGE_NAMES[19], "Master's Garden");
-  assert.deepEqual(C.AVG_SECONDS, { spin: 72, glow: 98, vine: 123, sum: 112, sudoku: 228, ink: 56, drift: 83, stones: 89, odd: 60, twin: 63, nextup: 89 });
-  assert.deepEqual(C.CAMPAIGN_IDS, ['spin', 'glow', 'vine', 'sum', 'sudoku', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup']);
+  assert.deepEqual(Object.keys(C.AVG_SECONDS), ids);
+  for (const [id, v] of Object.entries({ spin: 72, glow: 98, vine: 123, sum: 112, ink: 56, drift: 83, stones: 89, odd: 60, twin: 63, nextup: 89 })) assert.equal(C.AVG_SECONDS[id], v, id);
+  assert.deepEqual(C.CAMPAIGN_IDS, ids);
   assert.equal(C.NAMES.vine, 'Letter Lock');
   assert.equal(C.NAMES.sum, 'Math Rush');
   assert.ok(!('mahjong' in C.CAMPAIGNS) && !('zen' in C.CAMPAIGNS));
-  assert.deepEqual(C.FOCUS_IDS, ['spin', 'glow', 'vine', 'sum', 'sudoku', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup']);
+  assert.deepEqual(C.FOCUS_IDS, ids);
 });
 
-test('totals: 200 levels a game (5.0 while the new games ship: 2,200 with Mini Sudoku)', () => {
-  assert.deepEqual(C.totals(), { levels: 2200, stages: 220, focusLevels: 2200, focusStages: 220 });
-  // eleven 200-level campaigns are about 60 hours (Mini Sudoku is a long game)
-  assert.equal(Math.round(C.totalSeconds() / 3600), 60);
+test('totals: 200 levels a game (3,000 once all fifteen ship)', () => {
+  const L = 200 * GAME_META.length;
+  assert.deepEqual(C.totals(), { levels: L, stages: L / 10, focusLevels: L, focusStages: L / 10 });
+  // about 3.5 to 6 hours a game
+  const h = C.totalSeconds() / 3600 / GAME_META.length;
+  assert.ok(h > 3.5 && h < 6, `${h.toFixed(1)} h a game`);
 });
 
 test('stage maths for focus games', () => {
@@ -103,7 +109,7 @@ test('stageStars: complete when the boss has a star, perfect at 30 / 30', () => 
 
 test('overall sums the campaigns and never exceeds their total', () => {
   const d = fresh();
-  assert.deepEqual(C.overall(d), { cleared: 0, total: 2200, stagesDone: 0, stages: 220, frac: 0 });
+  assert.deepEqual(C.overall(d), { cleared: 0, total: 200 * GAME_META.length, stagesDone: 0, stages: 20 * GAME_META.length, frac: 0 });
   // Mahjong-era fields are ignored
   d.level = 101; d.stars = fill(1, 100, 2); d.hunt = { level: 5 };
   d.games.spin.level = 34; d.games.spin.stars = fill(1, 33, 1);
@@ -113,8 +119,8 @@ test('overall sums the campaigns and never exceeds their total', () => {
   // everything far into endless
   for (const id of C.FOCUS_IDS) { d.games[id].level = 900; d.games[id].stars = fill(1, 900, 3); }
   const e = C.overall(d);
-  assert.equal(e.cleared, 2200);
-  assert.equal(e.stagesDone, 220);
+  assert.equal(e.cleared, 200 * GAME_META.length);
+  assert.equal(e.stagesDone, 20 * GAME_META.length);
   assert.equal(e.frac, 1);
 });
 

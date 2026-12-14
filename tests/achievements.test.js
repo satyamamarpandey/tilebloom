@@ -121,7 +121,7 @@ test('3.3 trophies: all-six still earned by a 3.2 save; all-ten, Word Gardener, 
   old.v3.counters.vineIn2 = 1;
   const f = ACH.evaluate(old);
   for (const id of ['all-ten', 'vine-10', 'vine-2']) assert.ok(f.includes(id), id);
-  assert.equal(ACH.FOCUS_IDS.length, 11); // 5.0: Mini Sudoku joins (WP12)
+  assert.equal(ACH.FOCUS_IDS.length, P.GAME_META.length); // 5.0: the new games join as they ship
 });
 
 test('week-7 Full Week: seven goal days in a row; a rain-check day breaks the run', () => {

@@ -4,7 +4,7 @@ export const LISTING_URL = 'https://play.google.com/store/apps/details?id=com.th
 
 const GAME_NAMES = {
   spin: 'Spin Hunt', glow: 'Glow Grid', sum: 'Math Rush', ink: 'Ink Clash', odd: 'Odd Bloom', nextup: 'Next Up',
-  vine: 'Letter Lock', drift: 'Letter Drift', stones: 'Stepping Stones', twin: 'Twin Turn', sudoku: 'Mini Sudoku',
+  vine: 'Letter Lock', drift: 'Letter Drift', stones: 'Stepping Stones', twin: 'Twin Turn', sudoku: 'Mini Sudoku', path: 'One Path',
 };
 const fmtN = (n) => Math.round(+n || 0).toLocaleString('en-US');
 const gameName = (info) => info.name || GAME_NAMES[info.game] || 'Thinkbloom';

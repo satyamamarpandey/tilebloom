@@ -14,7 +14,7 @@ test('setFor over 28 days: the weekday rota for Mix, fallbacks until the new gam
     const k = addDays(MON, i);
     const set = D.setFor(k);
     assert.deepEqual(set.map((r) => r.slot), D.SLOTS);
-    assert.deepEqual(set.slice(0, 4).map((r) => r.game), ['vine', 'sudoku', 'nextup', 'sum'], k);
+    assert.deepEqual(set.slice(0, 4).map((r) => r.game), ['vine', 'sudoku', 'path', 'sum'], k);
     assert.equal(set[4].game, MIX_NOW[i % 7], k);
     assert.equal(set[4].title, `Daily Mix · ${gameById(set[4].game).name}`);
     assert.equal(D.dailyLevel(k), D.DAILY_LEVEL[i % 7]);

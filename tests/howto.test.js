@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GAMES } from '../www/js/games/index.js';
+import { GAME_META } from '../www/js/progress.js';
 
 const svgOk = (s, where) => {
   assert.equal(typeof s, 'string', where);
@@ -14,8 +15,8 @@ const svgOk = (s, where) => {
   assert.doesNotMatch(s, /undefined|NaN/, where);
 };
 
-test('every game (eleven with Mini Sudoku), each with 1-3 steps of at most 60 characters and SVG art for both frames', () => {
-  assert.equal(GAMES.length, 11);
+test('every game, each with 1-3 steps of at most 60 characters and SVG art for both frames', () => {
+  assert.equal(GAMES.length, GAME_META.length);
   for (const g of GAMES) {
     const steps = g.help && g.help.steps;
     assert.ok(Array.isArray(steps) && steps.length >= 1 && steps.length <= 3, g.id);

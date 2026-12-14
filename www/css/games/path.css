@@ -1,0 +1,34 @@
+/* One Path (DESIGN-v5 §6.2). Scoped to .path-*. Squares on the line get a fill and a small dot,
+   numbers are digits in white circles, walls are thick bars: never colour alone. */
+.path-root { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.path-board { position: relative; flex: 0 0 auto; }
+.path-grid { width: 100%; height: 100%; display: grid; grid-template-columns: repeat(var(--g), 1fr); grid-template-rows: repeat(var(--g), 1fr); touch-action: none; }
+.path-cell {
+  position: relative; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 1px solid transparent; border-radius: 8px;
+  background: var(--surface-2, rgba(255,255,255,.14)) padding-box; color: var(--ink, #fff); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; touch-action: none;
+}
+.path-cell.path-on { background: rgba(95,227,171,.22) padding-box; }
+.path-pip { width: 8px; height: 8px; border-radius: 50%; background: var(--ink, #fff); opacity: .75; position: relative; z-index: 2; }
+.path-n {
+  position: relative; z-index: 2; width: calc(var(--cell) * 0.62); height: calc(var(--cell) * 0.62); max-width: 44px; max-height: 44px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; background: #fff; color: #10231b;
+  font-weight: 900; font-size: max(16px, min(24px, calc(var(--cell) * 0.4))); line-height: 1; font-variant-numeric: tabular-nums;
+}
+.path-cell.path-head .path-n, .path-cell.path-head .path-pip { box-shadow: 0 0 0 4px var(--accent, #5fe3ab); }
+.path-cell.path-head { box-shadow: inset 0 0 0 3px #fff; }
+.path-cell.path-nod { animation: path-nod .35s; }
+.path-line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+.path-line polyline { fill: none; stroke: var(--accent, #5fe3ab); stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+.path-line circle { fill: #d9fff0; }
+.path-wall { position: absolute; display: block; background: var(--ink, #fff); border-radius: 3px; z-index: 3; pointer-events: none; }
+.path-wall-v { width: 6px; height: calc(var(--cell) + 6px); left: calc(var(--c) * var(--cell) - 3px); top: calc(var(--r) * var(--cell) - 3px); }
+.path-wall-h { height: 6px; width: calc(var(--cell) + 6px); top: calc(var(--r) * var(--cell) - 3px); left: calc(var(--c) * var(--cell) - 3px); }
+.path-board.path-solved .path-cell { box-shadow: inset 0 0 0 2px var(--good, #3ddc97); }
+.path-msg { margin: 0; min-height: 28px; font-weight: 700; font-size: calc(18px * var(--fs)); line-height: 28px; text-align: center; color: var(--warn, #ffd166); }
+.path-bar { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; flex: 0 0 auto; }
+.path-bar .btn { flex: 1 1 auto; min-width: max-content; min-height: 48px; padding: 0 8px; white-space: nowrap; }
+.path-bar #p-hint.in-game { flex: 1 1 auto; min-width: max-content; padding: 0 8px; border-radius: 12px; white-space: nowrap; }
+@keyframes path-nod { 25% { transform: translateY(-4px); } 75% { transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .path-cell.path-nod { animation: none; } }
+body.reduce-motion .path-cell.path-nod { animation: none; }

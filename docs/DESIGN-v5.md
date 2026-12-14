@@ -2013,3 +2013,17 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   Ink Clash also opens after stage 2, so the planner introduces Mini Sudoku first and Ink Clash a
   stage later. Totals read 2,200 levels until the other games ship. `AVG_SECONDS.sudoku` comes from
   the time-estimate tool (about 6 s per empty 4×4 square and 9 s per 6×6 square).
+- **WP13.** Bosses (the table has none) get two more walls, or one number fewer on boards without
+  walls. Walls and numbers move linearly inside each row of the table and are rounded, so a level's
+  difficulty never jumps back.
+  The hint cuts the line back to its longest start that follows the stored path and then draws that
+  path's next three squares (drawing, not only showing, so the player is never left with a line the
+  hint cannot continue). A tap that cannot be done also covers two cases the spec's lines do not
+  name: "Pick a square in line with the end" and "Save 6 for the end" (entering the last number
+  before every square is filled). Relaxed stars count fresh starts as slips after the first, so the
+  shared rule gives 3 stars for at most one Start again. **Give up** sits in the pause sheet for any
+  game whose handle offers `giveUp()` (One Path now, Number Forge later), in both modes. The HUD
+  counter reads "13 of 36 squares" (`api.setProgress(a, b, unit)`, not read aloud on each move).
+  The Undo / Start again / Hint bar wraps to two rows when large text does not fit one, and the
+  board shrinks to make room. Sudoku and One Path re-measure their stage with a ResizeObserver, as
+  the HUD prompt can change height after the board is laid out.

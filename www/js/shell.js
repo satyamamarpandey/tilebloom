@@ -140,10 +140,11 @@ const hud = {
     el.setAttribute('aria-label', `${n} ${n === 1 ? 'heart' : 'hearts'}`);
     if (n < prev) say(`${n} ${n === 1 ? 'heart' : 'hearts'} left.`);
   },
-  setProgress(a, b) {
+  // unit: 'squares' etc. (One Path counts squares; those changes are not read out)
+  setProgress(a, b, unit = '') {
     const el = $('#p-progress');
-    const t = `${a} of ${b}`;
-    if (el.textContent !== t) say(`Round ${a} of ${b}.`);
+    const t = `${a} of ${b}${unit ? ' ' + unit : ''}`;
+    if (el.textContent !== t && !unit) say(`Round ${a} of ${b}.`);
     el.textContent = t;
   },
   setPrompt(html) { $('#p-prompt').innerHTML = html; },
@@ -669,6 +670,9 @@ export function pause() {
   paused = true;
   state.phase = 'paused';
   syncStyleSegs();
+  // Give up (DESIGN-v5 §2.8): games without hearts or a clock end only when solved, or here
+  const gu = $('#pause-giveup');
+  if (gu) gu.hidden = !(state.handle && typeof state.handle.giveUp === 'function');
   $('#pause').classList.remove('hidden');
 }
 export function resume() {
@@ -1486,6 +1490,8 @@ export function init(e) {
   });
   $('#pause-levels').onclick = () => { $('#pause').classList.add('hidden'); teardown(); state.phase = 'idle'; state.from = 'intro'; env.showGmap(state.gameId); };
   $('#pause-restart').onclick = () => { $('#pause').classList.add('hidden'); start(); };
+  const gu = $('#pause-giveup');
+  if (gu) gu.onclick = () => { const h = state.handle; resume(); if (h && h.giveUp) h.giveUp(); };
   const quitNow = () => {
     if (dailyForfeit()) { daily.finish(env.data, state.dday, state.dslot, { passed: false }); env.save(); }
     teardown(); paused = false; state.phase = 'idle'; state.slot = null; state.coach = false; state.mode = 'level'; env.show('home');

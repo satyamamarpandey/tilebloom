@@ -357,6 +357,9 @@ function mount(stage, spec, api) {
 
   layout();
   window.addEventListener('resize', layout);
+  // the HUD above can change height (a longer prompt), which resizes the stage without a window resize
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => layout()) : null;
+  if (ro) ro.observe(stage);
   api.setLives(lives);
   api.setScore(0);
   api.setTimer(1, spec.timeMs / 1000);
@@ -384,6 +387,7 @@ function mount(stage, spec, api) {
       destroyed = true;
       waits = [];
       window.removeEventListener('resize', layout);
+      if (ro) ro.disconnect();
       document.removeEventListener('keydown', onKey);
       root.remove();
     },

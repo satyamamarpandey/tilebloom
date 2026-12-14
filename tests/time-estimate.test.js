@@ -14,7 +14,7 @@ test('campaigns.AVG_SECONDS is within 10% of the time-estimate tool for every ca
   }
 });
 
-test('4.0: the ten brain games are about 47 hours (range 35–60 h)', () => {
-  const h = Object.values(e).reduce((a, r) => a + r.hours, 0);
-  assert.ok(h > 35 && h < 60, `total ${h.toFixed(0)} h`);
+test('about 3.5 to 6 hours a game on average (4.0: ten games, 47 h; 5.0 adds long games)', () => {
+  const list = Object.values(e), h = list.reduce((a, r) => a + r.hours, 0);
+  assert.ok(h / list.length > 3.5 && h / list.length < 6, `total ${h.toFixed(0)} h over ${list.length} games`);
 });

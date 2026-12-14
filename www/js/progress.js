@@ -70,6 +70,7 @@ export const GAME_META = [
   { id: 'sudoku', name: 'Mini Sudoku', skill: 'logic', stage: 2, long: true },
   { id: 'ink', name: 'Ink Clash', skill: 'flex', stage: 2, plv: 2 },
   { id: 'drift', name: 'Letter Drift', skill: 'words', stage: 3 },
+  { id: 'path', name: 'One Path', skill: 'logic', stage: 5, long: true },
   { id: 'stones', name: 'Stepping Stones', skill: 'memory', stage: 5 },
   { id: 'odd', name: 'Odd Bloom', skill: 'attention', stage: 7, plv: 3 },
   { id: 'twin', name: 'Twin Turn', skill: 'logic', stage: 9 },

@@ -10,8 +10,9 @@ import odd from './odd.js';
 import twin from './twin.js';
 import nextup from './nextup.js';
 import sudoku from './sudoku.js';
+import path from './path.js';
 import { GAME_META, gameMeta } from '../progress.js';
 
-const MODULES = { spin, glow, vine, sum, ink, drift, stones, odd, twin, nextup, sudoku };
+const MODULES = { spin, glow, vine, sum, ink, drift, stones, odd, twin, nextup, sudoku, path };
 export const GAMES = GAME_META.map((m) => ({ ...gameMeta(m.id), ...MODULES[m.id], stage: m.stage }));
 export const gameById = (id) => GAMES.find((g) => g.id === id);
