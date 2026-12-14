@@ -60,6 +60,10 @@ const seenNow = (s) => {
   return { ...s, v3 };
 };
 
+// The game modules load lazily after first paint (DESIGN-v5 §6.6): wait for all of them, so a test
+// can start any game synchronously.
+export const gamesReady = (page) => page.waitForFunction(() => window.__tilebloom && window.__tilebloom.ready === true);
+
 // Open the app, failing the test on any page error.
 //   default: the seed FRESH (no welcome sheet, warm-up done, no what's-new card)
 //   { tutorialDone: false } or { fresh: true }: empty storage (shows the v3 onboarding; §10 item 3)
@@ -72,6 +76,7 @@ export async function open(browser, url, device = 'Pixel 7', { tutorialDone = tr
   if (s) await page.addInitScript(seedScript, seenNow(s));
   await page.goto(url);
   await page.waitForSelector('#home:not(.hidden)');
+  await gamesReady(page);
   return page;
 }
 
@@ -85,6 +90,7 @@ export async function openAt(browser, url, [width, height], seed = FRESH, { text
   if (s) await page.addInitScript(seedScript, seenNow(s));
   await page.goto(url);
   await page.waitForSelector('#home:not(.hidden)');
+  await gamesReady(page);
   return page;
 }
 
@@ -123,11 +129,11 @@ export const dbg = (page, expr, arg) => page.evaluate(([e, a]) => {
   const d = window.__tilebloom.shell.state.handle && window.__tilebloom.shell.state.handle.debug;
   return d ? new Function('d', 'a', `return (${e})`)(d, a) : null;
 }, [expr, arg]);
-// Unlock every game (tests): as if the first twelve stages were done.
+// Unlock every game (tests): as if the first seventeen stages were done.
 export const unlockAll = (page) => page.evaluate(() => {
   const T = window.__tilebloom;
   const tr = T.data.v3.trail || {};
-  if (!(tr.stage > 13)) T.data.v3.trail = { stage: 13, slots: null, prev: [], bonus: false };
+  if (!(tr.stage > 18)) T.data.v3.trail = { stage: 18, slots: null, prev: [], bonus: false };
   T.progress.grantUnlocks(T.data);
 });
 // The intro of a game (its first-play how-to closed as seen).

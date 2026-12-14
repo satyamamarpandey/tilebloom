@@ -47,7 +47,7 @@ const DEFAULTS = {
     warm: false,          // §4.5: warm-up round finished or skipped
   },
 };
-export const GAME_IDS = ['spin', 'glow', 'vine', 'sum', 'sudoku', 'ink', 'drift', 'path', 'stones', 'forge', 'odd', 'piece', 'twin', 'nextup', 'chain'];
+export const GAME_IDS = ['spin', 'glow', 'vine', 'sum', 'sudoku', 'drift', 'ink', 'path', 'forge', 'stones', 'piece', 'odd', 'chain', 'twin', 'nextup'];
 const prefersHighContrast = () => {
   try { return !!(window.matchMedia && window.matchMedia('(prefers-contrast: more)').matches); } catch { return false; }
 };

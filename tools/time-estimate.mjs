@@ -21,7 +21,7 @@ import chain from '../www/js/games/chain.js';
 import forge from '../www/js/games/forge.js';
 import { CAMPAIGNS } from '../www/js/campaigns.js';
 
-const FOCUS = [spin, glow, vine, sum, sudoku, ink, drift, path, stones, forge, odd, piece, twin, nextup, chain];
+const FOCUS = [spin, glow, vine, sum, sudoku, drift, ink, path, forge, stones, piece, odd, chain, twin, nextup];
 const OVER_FIRST = 12; // s per level: intro, the 1 s Ready, results
 const OVER_RETRY = 8; // s per retry (no intro)
 

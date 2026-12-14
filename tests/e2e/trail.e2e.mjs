@@ -174,7 +174,7 @@ async function playStage(page, stage, { failFirst = false } = {}) {
 }
 
 // ---------------------------------------------------------------- tests
-test('new player: Play, three games, Stage 1 complete, Play stage 2 at once; daily bonus once', async () => {
+test('new player: Play, three games, Stage 1 complete, Play stage 2 at once (Math Rush, then Mini Sudoku); daily bonus once', async () => {
   const page = await open(browser, srv.url, 'Pixel 7', { seed: { ...FRESH, settings: { sound: false, haptics: false } } });
   await T(page, () => { window.__tilebloom.progress.setToday(() => '2026-03-02'); window.__tilebloom.show('home'); });
   assert.equal((await page.textContent('#bt-label')).trim(), 'Play stage 1');
@@ -203,7 +203,7 @@ test('new player: Play, three games, Stage 1 complete, Play stage 2 at once; dai
   assert.deepEqual(s1.goal, { day: '2026-03-02', n: 3 });
   assert.match(await page.textContent('#wd-xp'), /\+15 points stage bonus/);
   assert.equal(await page.isVisible('#goal'), false);
-  assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 2');
+  assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 2: Math Rush');
   assert.match(await page.getAttribute('#wd-continue', 'class'), /\bprimary\b/);
   // Play stage 2: no waiting, straight in
   const t0 = Date.now();
@@ -220,6 +220,10 @@ test('new player: Play, three games, Stage 1 complete, Play stage 2 at once; dai
   assert.deepEqual([s2.wsum.daily, s2.wsum.xp, s2.wsum.stage, s2.streak, s2.workouts], [false, 15, 2, 1, 1]);
   assert.match(await page.textContent('#wd-xp'), /\+15 points stage bonus/);
   assert.equal(await T(page, () => window.__tilebloom.data.v3.goal.n), 7, 'a miss counts as a game');
+  // 5.0 (§6.6): stage 2 opens Mini Sudoku, with the banner, and stage 3 starts with it
+  assert.equal((await page.textContent('#wd-reward')).trim(), 'New game: Mini Sudoku');
+  assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 3: Mini Sudoku');
+  assert.ok(await T(page, () => window.__tilebloom.data.v3.owned.includes('sudoku')));
   // Home: state D, never told to wait
   await tapDrawn(page, '#wd-home');
   await page.waitForSelector('#home:not(.hidden)');
@@ -571,6 +575,50 @@ test('hints: Letter Lock locks a letter; Next Up shows the steps', async () => {
   assert.equal(await page.isVisible('#p-stage .nextup-steps'), false);
   await tapDrawn(page, '#p-hint');
   assert.match(await page.textContent('#p-stage .nextup-steps'), /^Steps: [+−]\d+(, [+−]\d+)+$/);
+  noErrors(page);
+  await page.context().close();
+});
+
+// ---------------------------------------------------------------- 5.0: roster, unlocks, lazy loading (WP17)
+
+test('5.0: a 4.0 veteran save opens with every game it had, the ones its stages earned, and no errors', async () => {
+  const seed = veteranSave();
+  const had = ['spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup'];
+  seed.v3 = { ...seed.v3, gen: 4, seenVersion: '4.0.0', owned: had, trail: { stage: 13, slots: null, prev: [], bonus: false } };
+  const page = await open(browser, srv.url, 'Pixel 7', { seed });
+  const v = await T(page, () => window.__tilebloom.data.v3);
+  assert.equal(v.gen, 5);
+  for (const id of had) assert.ok(v.owned.includes(id), `${id} kept`);
+  for (const id of ['sudoku', 'path', 'forge', 'piece']) assert.ok(v.owned.includes(id), `${id} earned by 12 stages`);
+  assert.ok(!v.owned.includes('chain'), 'Number Chain opens after stage 13');
+  if (await page.isVisible('#modal')) await tapDrawn(page, '#m-actions .btn'); // What's new
+  await T(page, () => window.__tilebloom.show('games'));
+  assert.equal(await page.locator('#game-grid .gcard:not(.locked)').count(), 14);
+  assert.match(await page.textContent('.gcard[data-game="chain"]'), /Opens after stage 13/);
+  await tapDrawn(page, '.gcard[data-game="forge"]');
+  await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id) || !document.querySelector('#howto')?.classList.contains('hidden'));
+  noErrors(page);
+  await page.context().close();
+});
+
+test('5.0: game code loads on first use, and the app works offline after one load (service worker)', async () => {
+  const page = await open(browser, srv.url, 'Pixel 7');
+  // the registry is metadata until a game's code arrives; loadGame merges it into the same entry
+  assert.ok(await T(page, () => window.__tilebloom.games.every((g) => typeof g.mount === 'function')), 'all loaded after first paint');
+  const hasSw = await T(page, () => 'serviceWorker' in navigator && window.isSecureContext);
+  if (!hasSw) { noErrors(page); await page.context().close(); return; }
+  await T(page, async () => { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; });
+  await page.reload();
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await page.context().setOffline(true);
+  await page.reload();
+  await page.waitForSelector('#home:not(.hidden)');
+  await page.waitForFunction(() => window.__tilebloom && window.__tilebloom.ready === true);
+  await unlockAll(page);
+  await T(page, () => { const T = window.__tilebloom; T.startGame('chain', 1); T.howto.close(true); T.shell.begin(); });
+  await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
+  assert.equal(await T(page, () => window.__tilebloom.shell.state.gameId), 'chain');
+  await page.context().setOffline(false);
   noErrors(page);
   await page.context().close();
 });

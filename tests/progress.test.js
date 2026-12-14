@@ -84,20 +84,20 @@ test('games unlock by Mind Trail stages (3.3), themes by player level', () => {
   for (const id of ['sum', 'sudoku', 'ink', 'drift', 'path', 'stones', 'odd', 'twin', 'nextup']) assert.ok(!P.isUnlocked(id, d), id);
   assert.ok(!P.isUnlocked('mahjong', d), 'retired in 4.0');
   assert.deepEqual(P.STARTERS, ['spin', 'glow', 'vine']);
-  assert.deepEqual(P.GAME_META.map((g) => g.stage), [0, 0, 0, 1, 2, 2, 3, 5, 5, 6, 7, 9, 9, 12, 12]);
+  assert.deepEqual(P.GAME_META.map((g) => g.stage), [0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 13, 15, 17]);
   assert.ok(P.UNLOCKS.every((u) => u.kind === 'theme'));
   assert.match(P.nextUnlock(1).text, /^Lavender theme at rank 5$/);
   assert.ok(P.nextUnlock(25).text);
   assert.deepEqual(P.nextGameUnlock(d), { id: 'sum', name: 'Math Rush', stage: 1, left: 1 });
-  // grantUnlocks after stages 1, 2, 3, 5, 7, 9, 12
+  // grantUnlocks after stages 1-7, 9, 11, 13, 15, 17
   const got = {};
-  for (let n = 1; n <= 13; n++) {
+  for (let n = 1; n <= 18; n++) {
     d.v3.trail = { stage: n + 1, slots: null, prev: [], bonus: false }; // n stages finished
     assert.equal(P.stagesDone(d), n);
     const add = P.grantUnlocks(d).map((u) => u.id);
     if (add.length) got[n] = add;
   }
-  assert.deepEqual(got, { 1: ['sum'], 2: ['sudoku', 'ink'], 3: ['drift'], 5: ['path', 'stones'], 6: ['forge'], 7: ['odd'], 9: ['piece', 'twin'], 12: ['nextup', 'chain'] });
+  assert.deepEqual(got, { 1: ['sum'], 2: ['sudoku'], 3: ['drift'], 4: ['ink'], 5: ['path'], 6: ['forge'], 7: ['stones'], 9: ['piece'], 11: ['odd'], 13: ['chain'], 15: ['twin'], 17: ['nextup'] });
   assert.equal(P.nextGameUnlock(d), null);
   // left counts the stages still to finish
   const e = fresh(); e.v3 = { owned: ['spin', 'glow', 'vine', 'sum', 'sudoku', 'ink', 'drift'], trail: { stage: 4, slots: null, prev: [], bonus: false } };
@@ -119,9 +119,9 @@ test('migrateUnlocks keeps every game an existing player has, and is idempotent'
   assert.deepEqual(f.v3.owned, ['spin', 'glow', 'vine']);
   const p = fresh(); p.games.twin.plays = 2; P.migrateUnlocks(p);
   assert.ok(p.v3.owned.includes('twin'), 'played is owned');
-  const s = fresh(); s.xp = P.xpForLevel(4); s.v3 = { trail: { stage: 13, slots: null, prev: [], bonus: false } };
+  const s = fresh(); s.xp = P.xpForLevel(4); s.v3 = { trail: { stage: 18, slots: null, prev: [], bonus: false } };
   P.migrateUnlocks(s);
-  assert.equal(s.v3.owned.length, P.GAME_META.length, 'a veteran with 12 stages gets every game');
+  assert.equal(s.v3.owned.length, P.GAME_META.length, 'a veteran with 17 stages gets every game');
 });
 
 test('skills and focus: unchanged for a 3.2 save, never lower after a new game', () => {
@@ -292,7 +292,7 @@ test('planStage: an unplayed game is slot 1, one per stage', () => {
     for (const g of games) d.games[g].plays++;
     P.advanceStage(d);
   }
-  assert.deepEqual(seen, ['sudoku', 'drift', 'path', 'stones', 'forge', 'piece', 'twin', 'chain']);
+  assert.deepEqual(seen, ['sudoku', 'drift', 'path', 'forge', 'stones', 'piece', 'chain', 'twin']);
   assert.ok(P.planStage(d).slots.every((s) => d.games[s.game].plays > 0));
 });
 
@@ -389,7 +389,8 @@ test('advanceStage only when complete; a stage survives a day change', () => {
 });
 
 test('easeSpec scales every clock by k and leaves build() untouched', async () => {
-  const { GAMES } = await import('../www/js/games/index.js');
+  const { GAMES, loadAll } = await import('../www/js/games/index.js');
+  await loadAll();
   for (const g of GAMES) {
     assert.equal(g.ease, undefined, `${g.id}: per-game ease removed in 4.0`);
     for (const n of [1, 37, 120]) {
@@ -651,4 +652,20 @@ test('startShift: the rounded mean shift of games with 3+ plays, within ±6; 0 w
   assert.equal(P.startShift(d({ spin: [5, 9], glow: [3, 12] })), 6);
   assert.equal(P.startShift(d({ spin: [5, 1], glow: [3, 2] })), 2, 'rounds 1.5 up');
   assert.equal(Object.is(P.startShift(d({ spin: [5, -1], glow: [3, 0] })), -0), false, 'never −0');
+});
+
+test('planStage (WP17): at most one long game per stage, over many stages', () => {
+  const d = trailData(5000);
+  d.v3.owned = P.GAME_META.map((g) => g.id);
+  P.ensureTrail(d).stage = 20;
+  const long = new Set(P.GAME_META.filter((g) => g.long).map((g) => g.id));
+  assert.deepEqual([...long].sort(), ['forge', 'path', 'sudoku', 'vine']);
+  for (let n = 0; n < 40; n++) {
+    const games = P.planStage(d).slots.map((s) => s.game);
+    assert.equal(new Set(games).size, 3, `${games}`);
+    assert.ok(games.filter((g) => long.has(g)).length <= 1, `stage ${d.v3.trail.stage}: ${games}`);
+    finishStage(d, '2026-07-01');
+    for (const g of games) d.games[g].plays++;
+    P.advanceStage(d);
+  }
 });

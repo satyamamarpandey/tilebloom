@@ -1,7 +1,7 @@
 // How-to sheet (DESIGN-v4 §4.2, DESIGN-v5 §2.6.8): up to three illustrated steps per game, then a page
 // "Twists so far" with the features the player has already met in that game. Opened by the "i" buttons and, by the
 // shell, on a first play and after repeated fails (§4.3).
-import { gameById } from './games/index.js';
+import { gameById, isLoaded, withGame } from './games/index.js';
 
 let env = null;
 const S = { id: null, step: 0, steps: [], feats: [], onClose: null, onShow: null, prevFocus: null, open: false, auto: false };
@@ -62,6 +62,8 @@ function go(i) {
 
 // opts: { auto, again, onClose(gotIt), onShow }
 export function open(id, opts = {}) {
+  // the game's code (its steps and pictures) loads on first use (DESIGN-v5 §6.6)
+  if (gameById(id) && !isLoaded(id)) { withGame(id, () => open(id, opts)); return true; }
   const g = gameById(id);
   if (!g || !g.help || !g.help.steps || !g.help.steps.length) { if (opts.onClose) opts.onClose(false); return false; }
   S.id = id;

@@ -2,8 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as D from '../www/js/daily.js';
-import { GAMES, gameById } from '../www/js/games/index.js';
+import { GAMES, gameById, loadAll } from '../www/js/games/index.js';
 import * as P from '../www/js/progress.js';
+
+await loadAll();
 
 const addDays = P.addDays;
 const MON = '2026-12-14';

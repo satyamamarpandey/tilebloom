@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../www/js/meta.js';
 import * as P from '../www/js/progress.js';
+import { loadAll } from '../www/js/games/index.js';
+
+await loadAll(); // migrateV4 reads each played game's features (app.js loads them first too)
 
 const D = '2026-12-10';
 P.setToday(() => D);
@@ -327,7 +330,7 @@ test('migrateV5 (WP5): prefs are created with their defaults and keep a choice a
   M.migrateV5(e);
   M.migrateV5(e);
   assert.equal(e.v3.prefs.patterns, true, 'idempotent, choice kept');
-  assert.notEqual(e.v3.gen, 5, 'gen is written only by the last step (WP17)');
+  assert.equal(e.v3.gen, 5, 'gen 5 is written by the last step (WP17)');
 });
 
 test('migrateV5 step 2 (WP6): Relaxed for a fresh save, Timed for a save with plays; a choice is never overwritten', async () => {
@@ -360,4 +363,28 @@ test('migrateV5 steps 3-5 (WP9): goal and daily exist, today\'s 4.0 word and goa
   assert.equal(fresh.v3.rcGift, false);
   M.migrateV5(d, D);
   assert.deepEqual(d.v3.goal, { day: D, n: 3 }, 'idempotent');
+});
+
+test('migrateV5 (WP17) on five era saves: no throw, nobody loses a game, gen 5, idempotent', () => {
+  const chain = (d) => { M.migrate(d); M.migrateTrail(d); M.migrateUnlocks(d); M.migrateV4(d, D); M.migrateV5(d, D); };
+  const v40 = () => { const d = mahjongEra(); M.migrateV4(d, D); d.v3.trail = { stage: 13, slots: null, prev: [], bonus: false }; d.v3.owned = P.GAME_META.map((g) => g.id).filter((id) => !['twin', 'nextup'].includes(id)); return d; };
+  const v40new = () => { const d = base(); M.migrate(d); M.migrateTrail(d); M.migrateUnlocks(d); M.migrateV4(d, D); d.v3.trail = { stage: 3, slots: null, prev: [], bonus: false }; d.v3.owned = ['spin', 'glow', 'vine', 'sum', 'sudoku', 'ink']; return d; };
+  const eras = { fresh: base, 'raw {}': () => ({}), '3.2 veteran': veteran, '3.3 Mahjong era': mahjongEra, '4.0 veteran': v40, '4.0 two stages': v40new };
+  for (const [name, make] of Object.entries(eras)) {
+    const d = make();
+    const before = [...(d.v3?.owned || [])];
+    assert.doesNotThrow(() => chain(d), name);
+    assert.equal(d.v3.gen, 5, name);
+    for (const id of before) assert.ok(d.v3.owned.includes(id), `${name}: keeps ${id}`);
+    const once = JSON.stringify(d);
+    assert.equal(M.migrateV5(d, D), false, name);
+    chain(d);
+    assert.equal(JSON.stringify(d), once, `${name}: idempotent`);
+  }
+  // the 4.0 veteran with 12 stages done has earned everything up to stage 12 under the new table
+  const d = v40(); chain(d);
+  for (const id of ['stones', 'piece', 'odd']) assert.ok(d.v3.owned.includes(id), id);
+  // ink was a stage-2 game in 4.0 and stays owned even though 5.0 opens it after stage 4
+  const e = v40new(); chain(e);
+  assert.ok(e.v3.owned.includes('ink'));
 });

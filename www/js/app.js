@@ -7,7 +7,7 @@ import * as progress from './progress.js';
 import * as shell from './shell.js';
 import * as hub from './hub.js';
 import * as howto from './howto.js';
-import { GAMES } from './games/index.js';
+import { GAMES, loadAll } from './games/index.js';
 import { ICONS, fillIcons } from './icons.js';
 import * as events from './events.js';
 import * as campaigns from './campaigns.js';
@@ -277,6 +277,10 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Ca
 
 // ---------------------------------------------------------------- start-up
 fillIcons(document);
+// Game code loads lazily (DESIGN-v5 §6.6). Only migrateV4 reads it (the features a veteran has met),
+// so a pre-4.0 save with plays waits for every game first; everyone else gets them after first paint.
+const oldSave = ((data.v3 && data.v3.gen) || 0) < 4 && Object.values(data.games || {}).some((g) => g && g.plays > 0);
+if (oldSave) { try { await loadAll(); } catch (e) { console.error(e); } }
 migrateAll();
 save();
 shell.init({ data, save, show, confetti, toast, modal, sfx, buzz, current: () => current, showGmap, applySettings });
@@ -310,3 +314,6 @@ window.__tilebloom = {
 };
 // the mutable facade, so tests can stub requestReview / share / notifPermission (WP5)
 window.__tilebloom.native = native.api;
+// every game's code, fetched in the background once the first screen is up; `ready` for tests
+window.__tilebloom.ready = false;
+setTimeout(() => loadAll().then(() => { window.__tilebloom.ready = true; }, (e) => console.error(e)), 0);

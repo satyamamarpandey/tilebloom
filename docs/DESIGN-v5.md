@@ -2066,3 +2066,18 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   the least) until the screen fits; at Normal text a 320×568 phone keeps 96×72 tiles and 64 px keys.
   The Daily Forge slot now plays Number Forge. Number Forge sits after Stepping Stones with stage 6.
   `AVG_SECONDS.forge` is 105 (time-estimate tool, about 9 s a join).
+- **WP17.** `GAME_META`, `GAME_IDS`, `CAMPAIGN_IDS` and the time-estimate list follow the §6.6 order.
+  The planner fills each slot with the best game that keeps the stage to one long game; when too few
+  owned games are left it fills from the rest so a stage always has three. `migrateV4` now skips any
+  save already at gen 4 or later (it tested `=== 4`, which would have run again after gen 5);
+  `migrateV5` grants the stage unlocks (step 6) and writes gen 5. Ink Clash, a stage-2 game in 4.0,
+  stays owned by anyone who had it. The stage screen's button names the game the stage opened
+  ("Play stage 3: Mini Sudoku"); other stages keep "Play stage N". `games/index.js` holds name, skill,
+  icon and stage for each game; `loadGame(id)` imports the module (and, through it, the word lists)
+  and merges it into the same entry. Every shell entry point (intro, play now, practice, the daily
+  slots and the how-to sheet) loads the game first and then carries on; `needsIntro` answers "yes"
+  for a game not yet loaded. `app.js` waits for every game before the migrations only for a pre-4.0
+  save with plays (`migrateV4` reads their features); otherwise the games load right after first
+  paint and `__tilebloom.ready` turns true, which the test harness waits for. Trophy "Full House"
+  (all fifteen) sits in First steps, tier 3. The service worker cache is v19; it still precaches
+  every game.

@@ -1,7 +1,7 @@
 // Game shell: intro → play (HUD, clock, pause) → results → stage complete. DESIGN-v3 §3.4–3.7;
 // stage flow DESIGN-v3.2 §3.6; 4.0 (DESIGN-v4): adaptive pace (§5), how-to sheet and auto-help (§4),
 // practice rounds and the warm-up (§4.4, §4.5), instant next and the results buttons (§3.5), daily word (§6.1).
-import { GAMES, gameById } from './games/index.js';
+import { GAMES, gameById, isLoaded, withGame } from './games/index.js';
 import * as P from './progress.js';
 import { ICONS } from './icons.js';
 import * as events from './events.js';
@@ -354,6 +354,7 @@ function stageDots(id, level, data) {
   return h + '</span>';
 }
 export function openIntro(id, level, opts = {}) {
+  if (!isLoaded(id)) return void withGame(id, () => openIntro(id, level, opts)); // lazy game code (§6.6)
   const g = gameById(id);
   if (!g) return;
   seqStop();
@@ -502,7 +503,7 @@ const goalOf = (g) => (g.help && g.help.steps && g.help.steps.length ? g.help.st
 // Instant next (§3.5): does this play need the intro screen? Pure given `data`.
 export function needsIntro(id, level, data = env.data, opts = {}) {
   const g = gameById(id);
-  if (!g) return true;
+  if (!g || !isLoaded(id)) return true; // not loaded yet: the intro loads it
   if (!helpOf(data).seen[id]) return true;
   if (opts.fromMap) return true;
   if (level % 10 === 0) return true;
@@ -1087,6 +1088,7 @@ function startSlot(i, opts = {}) {
 }
 // Instant next: straight to the 1-second Ready overlay, no intro (§3.5)
 export function playNow(id, level, opts = {}) {
+  if (!isLoaded(id)) return void withGame(id, () => playNow(id, level, opts));
   seqStop();
   teardown();
   state.gameId = id;
@@ -1124,6 +1126,7 @@ export function openDailySlot(slot) {
   if (slot === 'word') return openDaily();
   const row = dailyRow(slot);
   if (!row) return;
+  if (row.state !== 'done' && !isLoaded(row.game)) return void withGame(row.game, () => openDailySlot(slot));
   seqStop();
   teardown();
   if (row.state === 'done') { state.phase = 'idle'; dailyResult(row); return; }
@@ -1186,6 +1189,7 @@ function dailyDone() {
   box.classList.remove('hidden');
 }
 export function openDaily() {
+  if (!isLoaded('vine')) return void withGame('vine', openDaily);
   const g = gameById('vine');
   if (!g || typeof g.buildDaily !== 'function') return;
   seqStop();
@@ -1205,6 +1209,7 @@ export function openDaily() {
 }
 // Practice round (§4.4) and the first-launch warm-up (§4.5): no clock, no XP, no record, no pace.
 export function startPractice(id, opts = {}) {
+  if (!isLoaded(id)) return void withGame(id, () => startPractice(id, opts));
   const g = gameById(id);
   if (!g || typeof g.practice !== 'function') return;
   seqStop();
@@ -1329,7 +1334,9 @@ export function showWorkoutDone(wsum) {
   }).join('');
   const contBtn = $('#wd-continue');
   const nst = ((wsum && wsum.stage) || tr.stage) + 1;
-  if (contBtn) contBtn.textContent = `Play stage ${fmtN(nst)}`;
+  // a stage that opened a game names it: the next stage starts with it (DESIGN-v5 §6.6)
+  const fresh = won.length ? gameById(won[0].id) : null;
+  if (contBtn) contBtn.textContent = fresh ? `Play stage ${fmtN(nst)}: ${fresh.name}` : `Play stage ${fmtN(nst)}`;
   sittingStages++;
   const brk = $('#wd-break');
   if (brk) brk.hidden = sittingStages < 5;

@@ -83,7 +83,7 @@ async function playVine(page) {
 }
 const PLAY = { spin: playSpin, glow: playGlow, sum: playTrials, ink: playTrials, odd: playTrials, nextup: playTrials, vine: playVine };
 async function beginFree(page, id, level) {
-  await page.evaluate(([id, level]) => { const T = window.__tilebloom; T.data.v3.trail = { stage: 13, slots: null, prev: [], bonus: false }; T.progress.grantUnlocks(T.data); T.startGame(id, level); T.howto.close(true); T.shell.begin(); }, [id, level]);
+  await page.evaluate(([id, level]) => { const T = window.__tilebloom; T.data.v3.trail = { stage: 18, slots: null, prev: [], bonus: false }; T.progress.grantUnlocks(T.data); T.startGame(id, level); T.howto.close(true); T.shell.begin(); }, [id, level]);
   await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
 }
 

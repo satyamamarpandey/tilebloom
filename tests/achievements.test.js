@@ -5,10 +5,10 @@ import * as P from '../www/js/progress.js';
 
 const fresh = () => { const d = { xp: 0, level: 1, stars: {}, hunt: { level: 1, best: {} }, streak: P.freshStreak(), v3: { ach: {}, counters: {} } }; P.ensureGames(d); return d; };
 
-test('48 trophies: 40 active (36 of 4.0 and the four Daily ones), the Mahjong / Zen / Quests ones retired', () => {
-  assert.equal(ACH.ACHIEVEMENTS.length, 48);
-  assert.equal(ACH.ACTIVE.length, 40);
-  assert.equal(new Set(ACH.ACHIEVEMENTS.map((a) => a.id)).size, 48);
+test('49 trophies: 41 active (36 of 4.0, the four Daily ones and Full House), the Mahjong / Zen / Quests ones retired', () => {
+  assert.equal(ACH.ACHIEVEMENTS.length, 49);
+  assert.equal(ACH.ACTIVE.length, 41);
+  assert.equal(new Set(ACH.ACHIEVEMENTS.map((a) => a.id)).size, 49);
   for (const a of ACH.ACHIEVEMENTS) {
     assert.ok([1, 2, 3].includes(a.tier), a.id);
     assert.ok(ACH.GROUPS.includes(a.group) || ACH.RETIRED_GROUPS.includes(a.group), a.id);
@@ -35,7 +35,7 @@ test('retired trophies are never granted but stay shown when earned', () => {
   d.v3.ach['mj-20'] = '2025-03-01';
   const s = ACH.shown(d).map((a) => a.id);
   assert.ok(s.includes('mj-20') && !s.includes('mj-100'));
-  assert.equal(s.length, 41);
+  assert.equal(s.length, 42);
 });
 
 test('daily word trophies read data.v3.word', () => {
@@ -148,4 +148,16 @@ test('Daily trophies: First Bloom, 7 and 30 full days (any days) from v3.daily.f
   e = ACH.evaluate(d);
   for (const id of ['day-1', 'day-7', 'day-30']) assert.ok(e.includes(id), id);
   for (const id of ['day-1', 'day-7', 'day-30', 'week-7']) assert.equal(ACH.byId(id).group, 'Daily', id);
+});
+
+test('Full House (WP17): all fifteen brain games played', () => {
+  const d = fresh();
+  const ids = P.GAME_META.map((g) => g.id);
+  assert.equal(ids.length, 15);
+  for (const id of ids.slice(0, 14)) d.games[id].plays = 1;
+  assert.ok(!ACH.evaluate(d).includes('all-15'));
+  assert.ok(ACH.evaluate(d).includes('all-ten'));
+  d.games[ids[14]].plays = 1;
+  assert.ok(ACH.evaluate(d).includes('all-15'));
+  assert.equal(ACH.byId('all-15').tier, 3);
 });

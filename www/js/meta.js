@@ -94,12 +94,12 @@ export function migrateUnlocks(data) {
   return !was;
 }
 
-// 4.0 (DESIGN-v4 §2.3): brain games only. Runs while data.v3.gen !== 4; idempotent. Old keys stay in
+// 4.0 (DESIGN-v4 §2.3): brain games only. Runs while data.v3.gen < 4; idempotent. Old keys stay in
 // the save and are ignored; nothing earned is removed. Returns true when it ran.
 export const CUSHION = { spin: -6, glow: -6, sum: -3 };
 export function migrateV4(data, day = P.today()) {
   const v = ensureV3(data);
-  if (v.gen === 4) return false;
+  if (v.gen >= 4) return false;
   const games = P.ensureGames(data);
   const fresh = isEmpty(data);
   // 1. the in-progress Mahjong board cannot be opened any more
@@ -143,8 +143,8 @@ export function migrateV4(data, day = P.today()) {
   return true;
 }
 
-// 5.0 (DESIGN-v5 §6.11): runs after migrateV4 while v3.gen !== 5. It grows package by package, so
-// until the last step lands it does not write gen = 5 and every step checks its own key first.
+// 5.0 (DESIGN-v5 §6.11): runs after migrateV4 while v3.gen !== 5, then writes gen = 5. Every step
+// checks its own key first, so running it again changes nothing.
 export const PREFS_DEFAULTS = () => ({ clockAsked: false, timedTip: false, patterns: false, keys: null, run: 0 });
 export function migrateV5(data, day = P.today()) {
   const v = ensureV3(data);
@@ -168,7 +168,11 @@ export function migrateV5(data, day = P.today()) {
   if (days[day] === 1 && v.goal.day !== day) v.goal = { day, n: P.GOAL };
   // 5: no late day-2 gift for a player who already had a streak; rain checks kept
   if (!v.rcGift && (obj(data.streak).best || 0) >= 2) v.rcGift = true;
+  // 6 (WP17): games the finished stages have earned under the 5.0 table (nobody loses a game)
+  P.grantUnlocks(data);
   // 7: v3.week is left in place and ignored
+  // 8: done
+  v.gen = 5;
   return true;
 }
 

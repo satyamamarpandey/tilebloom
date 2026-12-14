@@ -2,16 +2,16 @@
 // Owner: WP3. Pure module: no DOM, no storage. Every function takes the save (`data`) as an argument
 // and never mutates it.
 
-export const CAMPAIGNS = { spin: 200, glow: 200, vine: 200, sum: 200, sudoku: 200, ink: 200, drift: 200, path: 200, stones: 200, forge: 200, odd: 200, piece: 200, twin: 200, nextup: 200, chain: 200 };
+export const CAMPAIGNS = { spin: 200, glow: 200, vine: 200, sum: 200, sudoku: 200, drift: 200, ink: 200, path: 200, forge: 200, stones: 200, piece: 200, odd: 200, chain: 200, twin: 200, nextup: 200 };
 export const STAGE = 10;
 export const STAGE_NAMES = ['Seed', 'Sprout', 'Shoot', 'Leaf', 'Stem', 'Bud', 'Bloom', 'Petal', 'Dew', 'Meadow',
   'Grove', 'Orchard', 'Canopy', 'Brook', 'Ridge', 'Summit', 'Aurora', 'Comet', 'Zenith', "Master's Garden"];
 // Average seconds per level including retries and screens (section 5.2; re-measured for 4.0.0 with
-// tools/time-estimate.mjs).
-export const AVG_SECONDS = { spin: 72, glow: 98, vine: 123, sum: 112, sudoku: 228, ink: 56, drift: 83, path: 134, stones: 89, forge: 105, odd: 60, piece: 145, twin: 63, nextup: 89, chain: 161 };
+// tools/time-estimate.mjs; 5.0 adds the five new games, measured the same way).
+export const AVG_SECONDS = { spin: 72, glow: 98, vine: 123, sum: 112, sudoku: 228, drift: 83, ink: 56, path: 134, forge: 105, stones: 89, piece: 145, odd: 60, chain: 161, twin: 63, nextup: 89 };
 
 // Display order and player-facing names (4.0: brain games only; Mahjong and Zen Hunt were retired).
-export const CAMPAIGN_IDS = ['spin', 'glow', 'vine', 'sum', 'sudoku', 'ink', 'drift', 'path', 'stones', 'forge', 'odd', 'piece', 'twin', 'nextup', 'chain'];
+export const CAMPAIGN_IDS = ['spin', 'glow', 'vine', 'sum', 'sudoku', 'drift', 'ink', 'path', 'forge', 'stones', 'piece', 'odd', 'chain', 'twin', 'nextup'];
 export const FOCUS_IDS = CAMPAIGN_IDS;
 export const NAMES = {
   spin: 'Spin Hunt', glow: 'Glow Grid', sum: 'Math Rush', ink: 'Ink Clash', odd: 'Odd Bloom', nextup: 'Next Up',

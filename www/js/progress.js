@@ -68,16 +68,16 @@ export const GAME_META = [
   { id: 'vine', name: 'Letter Lock', skill: 'words', stage: 0, long: true },
   { id: 'sum', name: 'Math Rush', skill: 'speed', stage: 1, plv: 1 },
   { id: 'sudoku', name: 'Mini Sudoku', skill: 'logic', stage: 2, long: true },
-  { id: 'ink', name: 'Ink Clash', skill: 'flex', stage: 2, plv: 2 },
   { id: 'drift', name: 'Letter Drift', skill: 'words', stage: 3 },
+  { id: 'ink', name: 'Ink Clash', skill: 'flex', stage: 4, plv: 2 },
   { id: 'path', name: 'One Path', skill: 'logic', stage: 5, long: true },
-  { id: 'stones', name: 'Stepping Stones', skill: 'memory', stage: 5 },
   { id: 'forge', name: 'Number Forge', skill: 'logic', stage: 6, long: true },
-  { id: 'odd', name: 'Odd Bloom', skill: 'attention', stage: 7, plv: 3 },
+  { id: 'stones', name: 'Stepping Stones', skill: 'memory', stage: 7 },
   { id: 'piece', name: 'Missing Piece', skill: 'logic', stage: 9 },
-  { id: 'twin', name: 'Twin Turn', skill: 'logic', stage: 9 },
-  { id: 'nextup', name: 'Next Up', skill: 'logic', stage: 12, plv: 4 },
-  { id: 'chain', name: 'Number Chain', skill: 'memory', stage: 12 },
+  { id: 'odd', name: 'Odd Bloom', skill: 'attention', stage: 11, plv: 3 },
+  { id: 'chain', name: 'Number Chain', skill: 'memory', stage: 13 },
+  { id: 'twin', name: 'Twin Turn', skill: 'logic', stage: 15 },
+  { id: 'nextup', name: 'Next Up', skill: 'logic', stage: 17, plv: 4 },
 ];
 export const STARTERS = GAME_META.filter((g) => g.stage === 0).map((g) => g.id);
 export const ALL_GAME_IDS = GAME_META.map((g) => g.id);
@@ -432,12 +432,13 @@ export function planStage(data) {
     .sort((a, b) => sk[a.g.skill] - sk[b.g.skill] || a.i - b.i)
     .map((x) => x.g);
   const chosen = first ? [first] : [];
-  for (const g of fresh) if (chosen.length < 3 && !chosen.some((c) => c.skill === g.skill)) chosen.push(g);
-  for (const g of fresh) if (chosen.length < 3 && !chosen.includes(g)) chosen.push(g);
-  if (chosen.length < 3) {
-    for (const g of shuffle(pool.filter((g) => prev.has(g.id)), rng)) if (chosen.length < 3 && !chosen.includes(g)) chosen.push(g);
-  }
-  if (chosen.length < 3) for (const g of unplayed) if (chosen.length < 3 && !chosen.includes(g)) chosen.push(g);
+  // at most one long game (Letter Lock, Mini Sudoku, One Path, Number Forge) per stage (DESIGN-v5 §6.6)
+  const fits = (g) => chosen.length < 3 && !chosen.includes(g) && !(g.long && chosen.some((c) => c.long));
+  for (const g of fresh) if (fits(g) && !chosen.some((c) => c.skill === g.skill)) chosen.push(g);
+  for (const g of fresh) if (fits(g)) chosen.push(g);
+  if (chosen.length < 3) for (const g of shuffle(pool.filter((g) => prev.has(g.id)), rng)) if (fits(g)) chosen.push(g);
+  // too few games to keep the rule: fill the stage anyway
+  if (chosen.length < 3) for (const g of [...fresh, ...pool, ...unplayed]) if (chosen.length < 3 && !chosen.includes(g)) chosen.push(g);
   trail.slots = chosen.map(slot);
   return trail;
 }

@@ -2,8 +2,10 @@
 // for every feature it can announce, and an untimed practice round.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GAMES } from '../www/js/games/index.js';
+import { GAMES, loadAll } from '../www/js/games/index.js';
 import { GAME_META } from '../www/js/progress.js';
+
+await loadAll();
 
 const svgOk = (s, where) => {
   assert.equal(typeof s, 'string', where);
@@ -55,4 +57,16 @@ test('pages = steps, plus one "Twists so far" page when the player has met any (
   assert.equal(pageCount([1, 2, 3], ['Tokens now spin faster']), 4);
   assert.equal(pageCount([1], null), 1);
   assert.equal(pageCount([1, 2], ['a', 'b', 'c']), 3, 'all twists share one page');
+});
+
+test('lazy registry (WP17): metadata before load, loadGame merges the module once', async () => {
+  const I = await import('../www/js/games/index.js');
+  assert.deepEqual(I.GAMES.map((g) => g.id), GAME_META.map((g) => g.id));
+  for (const g of I.GAMES) {
+    assert.ok(I.isLoaded(g.id), g.id);
+    assert.equal(g.stage, GAME_META.find((m) => m.id === g.id).stage, g.id);
+    assert.ok(g.icon.startsWith('<svg'), g.id);
+    assert.equal(await I.loadGame(g.id), g, 'same entry object');
+  }
+  assert.equal(await I.loadGame('nope'), null);
 });

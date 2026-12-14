@@ -169,9 +169,9 @@ test('Games: owned games first, locked rows say when they open and explain thems
   assert.equal(await page.locator('#game-grid .gcard.locked').count(), (await page.evaluate(() => window.__tilebloom.games.length)) - 3);
   assert.match(await page.textContent('.gcard[data-game="spin"]'), /Level 1 of 200/);
   assert.match(await page.textContent('.gcard[data-game="sum"]'), /Opens after stage 1/);
-  assert.match(await page.textContent('.gcard[data-game="nextup"]'), /Opens after stage 12/);
+  assert.match(await page.textContent('.gcard[data-game="nextup"]'), /Opens after stage 17/);
   await page.click('.gcard[data-game="ink"]');
-  await page.waitForFunction(() => /Finish stage 2 to open Ink Clash/.test(document.body.innerText));
+  await page.waitForFunction(() => /Finish stage 4 to open Ink Clash/.test(document.body.innerText));
   assert.ok(await page.isVisible('#games'), 'stays on Games');
   await page.waitForFunction(() => { const r = document.querySelector('#workout-card').getBoundingClientRect(); return r.top >= -1 && r.top < innerHeight; });
   // an owned card opens its game
@@ -321,7 +321,7 @@ test('Stages: Play, three games, Play stage 2, the streak counts once a day', as
   await page.waitForTimeout(500);
   assert.match(await page.textContent('#wd-title'), /^Stage 1 done!$/);
   assert.equal(await page.evaluate(() => window.__tilebloom.data.streak.count), 1);
-  assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 2');
+  assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 2: Math Rush');
   assert.equal((await page.textContent('#wd-reward')).trim(), 'New game: Math Rush', 'stage 1 unlocks Math Rush: one banner');
   // Play stage 2: straight in, no waiting
   await page.click('#wd-continue');

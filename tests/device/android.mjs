@@ -242,15 +242,15 @@ async function debugSuite() {
   await page.tap('#ob-skip');
   await page.waitFor(() => document.querySelector('#onboard').classList.contains('hidden'), 'welcome sheet closed');
   step('welcome sheet shows on a fresh install and Skip closes it');
-  // Today: the Play button and the three tabs; Games: ten game rows
+  // Today: the Play button and the three tabs; Games: fifteen game rows
   assert.equal((await page.text('#bt-label')).trim(), 'Play stage 1');
   assert.equal(await page.eval(() => document.querySelectorAll('#tabbar .tab').length), 3);
   shot('02-home');
   await page.tap('#tab-games');
   await page.waitFor(() => !!document.querySelector('#games:not(.hidden)'), 'Games screen');
-  assert.equal(await page.eval(() => document.querySelectorAll('#game-grid .gcard').length), 10);
+  assert.equal(await page.eval(() => document.querySelectorAll('#game-grid .gcard').length), 15);
   shot('02b-games');
-  step('Today shows Play stage 1 and three tabs; Games lists ten games');
+  step('Today shows Play stage 1 and three tabs; Games lists fifteen games');
   await page.tap('#btn-stats');
   await page.waitFor(() => !!document.querySelector('#stats:not(.hidden)'), 'Me screen');
   shot('03-me');
