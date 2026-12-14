@@ -1,10 +1,11 @@
 # Thinkbloom: Brain Games
 
 Short, original brain games for **Android, iOS and the web**: word puzzles, mental math, memory and
-logic, played as three-game stages. **2,000 levels in 200 zones** across ten games, then endless play.
-Levels adapt to you, every game has an ⓘ how-to, and there is one daily word that is the same for
-everyone. Offline, ad-free. Design spec: [docs/DESIGN-v4.md](docs/DESIGN-v4.md) (4.0: rename, adaptive
-pace, how-to, new Home, Letter Lock), building on [docs/DESIGN-v3.3.md](docs/DESIGN-v3.3.md),
+logic, played as three-game stages. **3,000 levels in 300 zones** across fifteen games, then endless
+play. Big text and big buttons, no clock unless you want one, five new puzzles every day, levels that
+adapt to you and an ⓘ how-to in every game. Offline, ad-free. Design spec:
+[docs/DESIGN-v5.md](docs/DESIGN-v5.md) (5.0: easy to read for all ages, Relaxed mode, Today's five,
+five new games), building on [docs/DESIGN-v4.md](docs/DESIGN-v4.md), [docs/DESIGN-v3.3.md](docs/DESIGN-v3.3.md),
 [docs/DESIGN-v3.2.md](docs/DESIGN-v3.2.md), [docs/DESIGN-v3.md](docs/DESIGN-v3.md) and
 [docs/DESIGN-v2.md](docs/DESIGN-v2.md) (game rules, curve, stars, XP, Focus Score).
 
@@ -25,6 +26,11 @@ Until 3.3 the app was called Tilebloom and also had Mahjong Solitaire and Zen Hu
 | Odd Bloom | Attention | Find the one glyph that differs, in growing grids with visual noise. |
 | Twin Turn | Logic | One of four shapes is the one on top, only turned; the others are mirror images or changed. |
 | Next Up | Logic | Fill the gap in a number sequence (every puzzle is checked to have one answer). |
+| Mini Sudoku | Logic | 4×4 and 6×6 sudoku with one answer each; notes, hints, later diagonals. |
+| One Path | Logic | Draw one line through every open square, from the start to the end. |
+| Missing Piece | Logic | A 3×3 pattern with a gap: pick the tile that fits the rows and columns. |
+| Number Chain | Memory | Keep a running total in your head as the steps show one by one. |
+| Number Forge | Logic | Join numbers with + − × ÷ to hit the target. |
 
 - **A 200-level campaign per game** (20 named zones of 10, each ending in a boss), then endless
   levels on one shared curve. Every level is seeded, so level N is the same for everyone.
@@ -32,15 +38,15 @@ Until 3.3 the app was called Tilebloom and also had Mahjong Solitaire and Zen Hu
   3-star runs step it up. The level number only goes up; a chip says when the pace changed, and a
   setting turns it off.
 - **Hooks without nagging:** streaks with rain checks, 1-3 stars per level, XP and player levels, a new
-  game for each early stage, themes by player level, a Focus Score that only rises, a weekly goal and
-  36 trophies. No ads, no purchases; the only notification is an opt-in daily reminder.
+  game for each early stage, themes by player level, a Focus Score that only rises, a daily goal and
+  41 trophies. No ads, no purchases; the only notification is an opt-in daily reminder.
 
 ## Campaigns
 
 | Campaign | Levels | Zones | About |
 |---|---|---|---|
-| Ten brain games | 10 × 200 | 10 × 20 | 3 to 7 h each |
-| **Total** | **2,000** | **200** | about 47 h, then endless |
+| Fifteen brain games | 15 × 200 | 15 × 20 | 3 to 13 h each |
+| **Total** | **3,000** | **300** | about 90 h, then endless |
 
 Planning numbers from `node tools/time-estimate.mjs`, not a deadline.
 
@@ -55,7 +61,8 @@ network needed.
 ```
 www/                 the game (plain HTML/CSS/JS ES modules, no build step)
   js/progress.js     shared curve, adaptive pace, stars, XP, Focus Score, streaks, stages (pure logic)
-  js/games/*.js      the ten games (build(level, shift) is pure; mount() draws), trials.js runner,
+  js/games/*.js      the fifteen games (build(level, shift, seed) is pure; mount() draws; loaded on
+                     first use), trials.js runner,
                      numpad.js (typed answers), art.js (how-to pictures)
   js/words/          word lists for Letter Lock and Letter Drift (generated)
   js/shell.js        intro / play HUD / pause / results / stage flow / daily word

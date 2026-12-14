@@ -2,7 +2,7 @@
 // §8.6; DESIGN-v4 §1.4 names). The welcome sheet moved to onboard.e2e.mjs. Run: npm run test:e2e
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, DEVICES, BROWSER, typeLock, openSettings, closeWhatsNew, APP_VERSION } from './harness.mjs';
+import { serve, launch, DEVICES, BROWSER, typeLock, openSettings, closeWhatsNew, APP_VERSION, gamesReady } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -23,6 +23,7 @@ async function openWith(seed, device = 'Pixel 7', { keepSheet = false } = {}) {
   if (seed) await page.addInitScript(([k, s]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, s); }, [KEY, JSON.stringify(seed)]);
   await page.goto(srv.url);
   await page.waitForSelector('#home:not(.hidden)');
+  await gamesReady(page);
   if (!keepSheet) await closeWhatsNew(page);
   return page;
 }
@@ -102,75 +103,144 @@ async function stubReview(page) {
 }
 const reviews = (page) => page.evaluate(() => window.__reviews);
 
-test('rate: a 3-star free session asks once after ≤ 3 s; never again within the cooldown; no pre-prompt', async () => {
+// 5.0 (DESIGN-v5 §6.7): four moments (goal sheet on a streak of 2+, a 3-star boss, all five daily
+// puzzles, a new-game banner); never in the first session, after an automatic how-to or rung 3
+const newGame = (page) => page.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ stage: 1, daily: false, streak: 2, milestone: 0, xp: 15, levelUp: 0, unlocked: [], games: [{ id: 'sum' }] }));
+
+test('rate: a new-game banner asks once after 2.5 s; a 3-star boss then does not (cooldown); no pre-prompt', async () => {
   const page = await openWith({ tutorialDone: true, xp: 2000, v3: eligibleV3() });
   await stubReview(page);
-  await beginFree(page, 'glow', 1);
+  await newGame(page);
+  await page.waitForSelector('#wdone:not(.hidden)');
+  assert.equal(await reviews(page), 0, 'not immediately');
+  await page.waitForFunction(() => window.__reviews > 0, null, { timeout: 4000 });
+  assert.equal(await reviews(page), 1);
+  assert.equal(await forbiddenText(page), false);
+  const r = await page.evaluate(() => window.__tilebloom.data.v3.rate);
+  assert.equal(r.asks.length, 1);
+  assert.equal(r.lastVersion, APP_VERSION);
+  await beginFree(page, 'glow', 10);
   await playGlow(page);
   assert.equal(await page.locator('#r-stars span:not(.off)').count(), 3);
-  assert.equal(await reviews(page), 0, 'not immediately');
-  assert.equal(await forbiddenText(page), false);
-  await page.waitForFunction(() => window.__reviews > 0, null, { timeout: 3000 });
-  assert.equal(await reviews(page), 1);
-  assert.equal(await forbiddenText(page), false);
-  const asks = await page.evaluate(() => window.__tilebloom.data.v3.rate);
-  assert.deepEqual(asks.asks.length, 1);
-  assert.equal(asks.lastVersion, '4.0.0');
-  // a second 3-star session: no second ask
-  await page.click('#r-next');
-  await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id));
-  await page.evaluate(() => window.__tilebloom.shell.begin());
-  await playGlow(page);
   await page.waitForTimeout(3200);
-  assert.equal(await reviews(page), 1);
-  assert.equal(await forbiddenText(page), false);
+  assert.equal(await reviews(page), 1, 'the cooldown holds');
   noErrors(page);
   await page.context().close();
 });
 
-test('rate: a failed session never asks, nor does a pass right after it; too few sessions never asks', async () => {
+test('rate: a 3-star boss asks; a 3-star level that is not a boss does not', async () => {
   const page = await openWith({ tutorialDone: true, xp: 2000, v3: eligibleV3() });
   await stubReview(page);
-  await beginFree(page, 'spin', 3);
-  await dbg(page, 'd.setTimeLeft(0.2)');
-  await waitResults(page);
-  assert.equal((await page.textContent('#r-next')).trim(), 'Try again');
-  await page.waitForTimeout(3200);
-  assert.equal(await reviews(page), 0, 'fail never asks');
-  // within 120 s of the fail, a 3-star pass does not ask either
   await beginFree(page, 'glow', 1);
   await playGlow(page);
   assert.equal(await page.locator('#r-stars span:not(.off)').count(), 3);
   await page.waitForTimeout(3200);
-  assert.equal(await reviews(page), 0, 'no ask within 120 s of a fail');
-  assert.equal(await forbiddenText(page), false);
+  assert.equal(await reviews(page), 0, 'a plain level is no longer a moment');
+  await beginFree(page, 'glow', 10);
+  await playGlow(page);
+  assert.equal(await page.locator('#r-stars span:not(.off)').count(), 3);
+  await page.waitForFunction(() => window.__reviews > 0, null, { timeout: 4000 });
+  assert.equal(await reviews(page), 1);
   noErrors(page);
   await page.context().close();
+});
 
-  const p2 = await openWith({ tutorialDone: true, xp: 2000, v3: eligibleV3({ sessions: 6 }) });
+test('rate: the goal sheet on the second day in a row asks after Continue, on the screen underneath', async () => {
+  const seed = { tutorialDone: true, xp: 2000, v3: eligibleV3(), streak: { count: 1, best: 1, last: daysAgo(1), freezes: 0, days: { [daysAgo(1)]: 1 } } };
+  const page = await openWith(seed);
+  await stubReview(page);
+  await finishWorkoutQuick(page);
+  await page.waitForTimeout(2600);
+  assert.equal(await reviews(page), 0, 'not while the sheet is open');
+  await page.click('#gs-continue');
+  await page.waitForSelector('#goal', { state: 'hidden' });
+  await page.waitForFunction(() => window.__reviews > 0, null, { timeout: 4000 });
+  assert.equal(await reviews(page), 1);
+  noErrors(page);
+  await page.context().close();
+});
+
+test('rate: all five daily puzzles solved asks once', async () => {
+  const seed = { tutorialDone: true, xp: 2000, v3: { ...eligibleV3(), help: { seen: { vine: true }, auto: {}, repeat: {} } } };
+  const page = await openWith(seed);
+  await stubReview(page);
+  await page.evaluate(async () => {
+    const D = await import('./js/daily.js');
+    const T = window.__tilebloom, k = T.progress.today();
+    T.data.v3.trail = { stage: 18, slots: null, prev: [], bonus: false };
+    T.progress.grantUnlocks(T.data);
+    for (const slot of ['grid', 'path', 'forge', 'mix']) D.finish(T.data, k, slot, { passed: true, stars: 3 });
+    T.shell.openDaily();
+  });
+  await page.waitForFunction(() => window.__tilebloom.shell.state.mode === 'daily' && ['ready', 'play'].includes(window.__tilebloom.shell.state.phase));
+  await page.evaluate(() => window.__tilebloom.shell.begin());
+  await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
+  await playVine(page);
+  await page.waitForFunction(() => window.__reviews > 0, null, { timeout: 4000 });
+  assert.equal(await reviews(page), 1);
+  noErrors(page);
+  await page.context().close();
+});
+
+test('rate: never in a first session, after an automatic how-to, within 120 s of a miss, or on the web', async () => {
+  // first session (and too few sessions)
+  const p1 = await openWith({ tutorialDone: true, xp: 2000, v3: eligibleV3({ sessions: 0 }) });
+  await stubReview(p1);
+  await newGame(p1);
+  await p1.waitForTimeout(3200);
+  assert.equal(await reviews(p1), 0, 'first session');
+  noErrors(p1);
+  await p1.context().close();
+  // two misses reopen the how-to by itself: no ask for the rest of the session
+  const p2 = await openWith({ tutorialDone: true, xp: 2000, v3: eligibleV3() });
   await stubReview(p2);
-  await beginFree(p2, 'glow', 1);
-  await playGlow(p2);
-  assert.equal(await p2.locator('#r-stars span:not(.off)').count(), 3);
+  await p2.evaluate(() => {
+    const T = window.__tilebloom;
+    T.data.v3.trail = { stage: 18, slots: null, prev: [], bonus: false }; T.progress.grantUnlocks(T.data);
+    T.data.v3.pace.spin = { ...(T.data.v3.pace.spin || {}), fr: 2 }; // two misses in a row
+    T.startGame('spin', 3); T.howto.close(true); T.shell.start();
+  });
+  await p2.waitForFunction(() => window.__tilebloom.howto.isOpen());
+  await p2.evaluate(() => { window.__tilebloom.howto.close(true); window.__tilebloom.show('home'); });
+  await newGame(p2);
   await p2.waitForTimeout(3200);
-  assert.equal(await reviews(p2), 0, 'below 8 sessions never asks');
+  assert.equal(await reviews(p2), 0, 'after an automatic how-to');
   noErrors(p2);
   await p2.context().close();
+  // a miss less than 120 s ago
+  const p3 = await openWith({ tutorialDone: true, xp: 2000, v3: eligibleV3() });
+  await stubReview(p3);
+  await beginFree(p3, 'spin', 3); await dbg(p3, 'd.setTimeLeft(0.2)'); await waitResults(p3);
+  await newGame(p3);
+  await p3.waitForTimeout(3200);
+  assert.equal(await reviews(p3), 0, 'within 120 s of a miss');
+  // the web
+  await p3.evaluate(() => { window.__tilebloom.rate.__platform('web'); });
+  noErrors(p3);
+  await p3.context().close();
+  const p4 = await openWith({ tutorialDone: true, xp: 2000, v3: eligibleV3() });
+  await stubReview(p4);
+  await p4.evaluate(() => window.__tilebloom.rate.__platform('web'));
+  await newGame(p4);
+  await p4.waitForTimeout(3200);
+  assert.equal(await reviews(p4), 0, 'web');
+  noErrors(p4);
+  await p4.context().close();
 });
 
-test('rate: a tap during the wait or leaving the screen cancels the ask; web never asks', async () => {
+test('rate: a tap during the wait or leaving the screen cancels the ask', async () => {
   const page = await openWith({ tutorialDone: true, xp: 2000, v3: eligibleV3() });
   await stubReview(page);
-  await beginFree(page, 'glow', 1);
-  await playGlow(page);
-  await page.click('#r-home');
-  await page.waitForTimeout(3000);
+  await newGame(page);
+  await page.waitForSelector('#wdone:not(.hidden)');
+  await page.click('#wd-home');
+  await page.waitForTimeout(3200);
   assert.equal(await reviews(page), 0, 'left the screen');
-  await page.evaluate(() => window.__tilebloom.rate.__platform('web'));
-  await beginFree(page, 'glow', 1);
-  await playGlow(page);
+  await newGame(page);
+  await page.waitForTimeout(500);
+  await page.mouse.click(5, 5);
   await page.waitForTimeout(3000);
-  assert.equal(await reviews(page), 0, 'web');
+  assert.equal(await reviews(page), 0, 'a tap cancels');
   noErrors(page);
   await page.context().close();
 });

@@ -28,13 +28,25 @@ test('no forbidden claims in README, store text, index.html or the app code', ()
   assert.deepEqual(hits, []);
 });
 
-test('README and store text state "2,000 levels" (4.0: ten brain games)', () => {
-  for (const f of ['README.md', `${META}/full_description.txt`]) assert.match(read(f), /2,000 levels in 200 zones/, f);
-  assert.match(read('PLAY_STORE.md'), /2,000 levels in 200 zones/);
-  assert.match(read(`${META}/short_description.txt`), /2,000 levels/);
-  for (const f of ['README.md', 'PLAY_STORE.md', ...walk('fastlane/metadata', ['.txt'])]) assert.doesNotMatch(read(f), /4,100|410 stages/, f);
+test('README, PLAY_STORE.md and both store descriptions state "3,000 levels" (5.0: fifteen brain games)', () => {
+  for (const f of ['README.md', 'PLAY_STORE.md', `${META}/full_description.txt`]) assert.match(read(f), /3,000 levels in 300 zones/, f);
+  for (const f of ['README.md', 'PLAY_STORE.md', ...walk('fastlane/metadata', ['.txt'])]) assert.doesNotMatch(read(f), /2,000 levels|200 zones|4,100|410 stages/, f);
+  // the short description of §6.10, exactly (80 of 80)
+  const short = read(`${META}/short_description.txt`).trim();
+  assert.equal(short, 'Brain games for all ages: words, math, memory, logic. Big text, no ads, offline.');
+  assert.ok([...short].length <= 80);
+  assert.match(read(`${META}/full_description.txt`), /15 BRAIN GAMES, 3,000 LEVELS/);
   // no other publisher's trademark in the listing or the app (DESIGN-v3.3 §7)
   for (const f of FILES) assert.doesNotMatch(read(f), /wordle/i, f);
+});
+
+test('the icon is the thinking bloom: six petals in the skill colours, no Mahjong tile artwork', () => {
+  const svg = read('www/icons/icon.svg');
+  assert.equal((svg.match(/<ellipse /g) || []).length, 6);
+  for (const c of ['#6fd3ff', '#c4a5ff', '#ffc266', '#ff9cc7', '#5fe3ab', '#d9e86a']) assert.ok(svg.includes(c), c);
+  assert.doesNotMatch(svg, /#c62f2b|#c9a86a|#fffaf0|tile|mahjong/i);
+  for (const f of ['README.md', 'PLAY_STORE.md', 'tools/store-assets.mjs', 'tools/make-icons.mjs']) assert.doesNotMatch(read(f), /mahjong (tile|artwork|icon)/i, f);
+  assert.match(read('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml'), /<monochrome android:drawable="@mipmap\/ic_launcher_monochrome"\/>/);
 });
 
 test('the listing and the app are called Thinkbloom', () => {

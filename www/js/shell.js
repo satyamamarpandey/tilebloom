@@ -594,6 +594,7 @@ export function start() {
   if (fr) {
     helpOf(env.data).auto[id] = fr;
     env.save();
+    events.emit('howto-auto', { id, fr }); // the player is struggling: no rating ask this session (§6.7)
     howto.open(id, {
       auto: true, again: true,
       onShow: () => startPractice(id, { then: { id, level: state.level, slot: state.slot } }),
@@ -1058,7 +1059,8 @@ function renderResults(r, s, wsum) {
     } });
   }
   seqStart(card, steps, rm);
-  events.emit('results-shown', { passed: !!r.passed, stars: s.stars, inWorkout: inRun, lastSlot: inRun && P.stageComplete(tr), goal: !!state.goal });
+  events.emit('results-shown', { passed: !!r.passed, stars: s.stars, inWorkout: inRun, lastSlot: inRun && P.stageComplete(tr), goal: !!state.goal,
+    boss: state.mode === 'level' && !!(r.boss || r.level % 10 === 0), daily5: state.mode === 'daily' && !!s.dailyFull });
   if (state.goal) { const gl = state.goal; state.goal = null; openGoal(gl); }
   if (state.mode === 'daily') {
     const sb = $('#r-share');
@@ -1346,6 +1348,8 @@ export function closeGoal() {
   goalAfter = null;
   if (go2 && state.autoNext === go2 && env.current() === 'results') { state.autoNext = null; seqStop(); go2(); }
   else { const nb = $('#r-next'); if (nb && env.current() === 'results') nb.focus(); }
+  // the rating moment asks on the screen the player is now on (§6.7)
+  events.emit('goal-closed', { streak: P.shownStreak(env.data) });
   return true;
 }
 
@@ -1404,7 +1408,7 @@ export function showWorkoutDone(wsum) {
   ];
   seqStart(card, steps, rm);
   // daily: today's goal is done (the streak share shows then)
-  events.emit('wdone-shown', { first: false, daily: P.dailyDone(data), stage: (wsum && wsum.stage) || tr.stage });
+  events.emit('wdone-shown', { first: false, daily: P.dailyDone(data), stage: (wsum && wsum.stage) || tr.stage, newGame: won.length > 0 });
 }
 
 // ---------------------------------------------------------------- navigation

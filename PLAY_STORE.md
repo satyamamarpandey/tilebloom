@@ -100,9 +100,9 @@ but you'll answer extra questions.
 **Store listing:**
 - App name: `title.txt` · Short description: `short_description.txt` · Full description: `full_description.txt`
 - App icon: `images/icon.png` (512×512) · Feature graphic: `images/featureGraphic.png` (1024×500)
-- Phone screenshots: `images/phoneScreenshots/1–8.png` · Tablet: `images/tenInchScreenshots/1–8.png` (regenerate with `node tools/store-assets.mjs`)
+- Phone screenshots: `images/phoneScreenshots/1–8.png` · Tablet: `images/tenInchScreenshots/1–8.png` (regenerate with `node tools/store-assets.mjs`; captions as DESIGN-v5 §6.10) · Icons, launcher sets and splash screens: `node tools/make-icons.mjs`
 - Category: **Games → Puzzle** · Tags: Puzzle, Brain games or Logic if offered, Word, Number / Math, Offline
-- Headline numbers: **2,000 levels in 200 zones** across ten brain games, then endless play (4.0 retired Mahjong and Zen Hunt). Never use the name of another publisher's word game in the listing, keywords or screenshots.
+- Headline numbers: **3,000 levels in 300 zones** across fifteen brain games, then endless play. Short description (80 of 80): "Brain games for all ages: words, math, memory, logic. Big text, no ads, offline." Allowed words: brain games, for all ages, easy to read, no time pressure; nothing about health, ageing or getting cleverer (see Copy rules). Never use the name of another publisher's word game in the listing, keywords or screenshots.
 - Credits: the word games use SCOWL (Kevin Atkinson, permissive notice in `www/licenses.html`) and `cuss` (MIT) as a build-time filter; nothing is sent anywhere, so Data safety is unchanged. Present play time as information, never as a deadline.
 - Copy rules: describe it as focus *training* and *practice*, with no claims about effects outside the game and no health claims (Play policy on misleading claims). The word list is in `docs/DESIGN-v2.md` §1 and `tests/copy.test.js` checks the store text and the app. The app says "Thinkbloom is for practice and fun. It is not a medical product." Never present it as a test of ability.
 - Contact email: yours (required)

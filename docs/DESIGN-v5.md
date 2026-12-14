@@ -2102,3 +2102,16 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   buttons are "Try again" and "Play my level". A game never played shows its how-to first. On the
   web the query is read once and removed from the address. The page's "Open the app" link is an
   Android intent link with the store as its fallback.
+- **WP20.** The icon's six petals are three rounded lobes each side of the gap, tilted so each half
+  reads as a rounded brain half; `tools/make-icons.mjs` draws `icon.svg` and every PNG from it in
+  Chromium: web 192/512/1024, Android legacy, round, adaptive foreground (inside the 66 dp safe
+  circle) and a new monochrome layer, the iOS 1024 icon and the Play icon as full squares, and the
+  splash screens (which still showed the Mahjong tiles and the old name). The feature graphic says
+  3,000 levels. Rating moments: "how-to opened by itself" means the reopen after repeated misses
+  (the first-play sheet opens for everyone and does not count); rung 3 is a third miss in a row in
+  one game. "First session" is a save with at most one session; with six sessions needed it can only
+  matter for odd saves. The goal moment waits 2 s after Continue and asks on whatever screen is then
+  showing (results may move on to the stage screen by themselves); a tap cancels it as before. The
+  3-star free-play and stage-complete moments of 4.0 are gone. The listing and the release notes are
+  rewritten for 5.0. `store-assets.mjs` is run by hand (it takes minutes) and wrote 8 phone
+  (1080×1920) and 8 tablet (1600×2560) images.
