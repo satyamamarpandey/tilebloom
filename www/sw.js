@@ -1,12 +1,12 @@
 // Offline support for the web version (the native apps bundle everything).
-const CACHE = 'tilebloom-v13';
+const CACHE = 'tilebloom-v14';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/app.js',
   'js/rng.js', 'js/audio.js', 'js/storage.js', 'js/progress.js', 'js/shell.js', 'js/hub.js', 'js/icons.js',
   ...['events', 'campaigns', 'journey', 'meta', 'achievements', 'calendar', 'daily', 'trophies', 'onboard', 'rate', 'remind', 'share', 'backup', 'native', 'settings2', 'themes', 'howto'].map((m) => `js/${m}.js`),
   ...['tokens', 'shell', 'hub', 'flow', 'journey', 'meta', 'extras', 'howto', 'calendar'].map((c) => `css/v3/${c}.css`),
-  'css/games.css', ...['index', 'trials', 'art', 'numpad', 'spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup'].map((g) => `js/games/${g}.js`),
+  'css/games.css', ...['index', 'trials', 'art', 'numpad', 'spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup', 'sudoku', 'sudoku-gen'].map((g) => `js/games/${g}.js`),
   'js/words/valid.js', 'js/words/answers.js', 'js/words/guess.js', 'licenses.html',
-  ...['trials', 'numpad', 'spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup'].map((g) => `css/games/${g}.css`), 'vendor/capacitor.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
+  ...['trials', 'numpad', 'spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup', 'sudoku'].map((g) => `css/games/${g}.css`), 'vendor/capacitor.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {

@@ -81,10 +81,10 @@ test('games unlock by Mind Trail stages (3.3), themes by player level', () => {
   d.v3 = {};
   P.migrateUnlocks(d);
   for (const id of ['spin', 'glow', 'vine']) assert.ok(P.isUnlocked(id, d), id);
-  for (const id of ['sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup']) assert.ok(!P.isUnlocked(id, d), id);
+  for (const id of ['sum', 'sudoku', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup']) assert.ok(!P.isUnlocked(id, d), id);
   assert.ok(!P.isUnlocked('mahjong', d), 'retired in 4.0');
   assert.deepEqual(P.STARTERS, ['spin', 'glow', 'vine']);
-  assert.deepEqual(P.GAME_META.map((g) => g.stage), [0, 0, 0, 1, 2, 3, 5, 7, 9, 12]);
+  assert.deepEqual(P.GAME_META.map((g) => g.stage), [0, 0, 0, 1, 2, 2, 3, 5, 7, 9, 12]);
   assert.ok(P.UNLOCKS.every((u) => u.kind === 'theme'));
   assert.match(P.nextUnlock(1).text, /^Lavender theme at rank 5$/);
   assert.ok(P.nextUnlock(25).text);
@@ -97,10 +97,10 @@ test('games unlock by Mind Trail stages (3.3), themes by player level', () => {
     const add = P.grantUnlocks(d).map((u) => u.id);
     if (add.length) got[n] = add;
   }
-  assert.deepEqual(got, { 1: ['sum'], 2: ['ink'], 3: ['drift'], 5: ['stones'], 7: ['odd'], 9: ['twin'], 12: ['nextup'] });
+  assert.deepEqual(got, { 1: ['sum'], 2: ['sudoku', 'ink'], 3: ['drift'], 5: ['stones'], 7: ['odd'], 9: ['twin'], 12: ['nextup'] });
   assert.equal(P.nextGameUnlock(d), null);
   // left counts the stages still to finish
-  const e = fresh(); e.v3 = { owned: ['spin', 'glow', 'vine', 'sum', 'ink', 'drift'], trail: { stage: 4, slots: null, prev: [], bonus: false } };
+  const e = fresh(); e.v3 = { owned: ['spin', 'glow', 'vine', 'sum', 'sudoku', 'ink', 'drift'], trail: { stage: 4, slots: null, prev: [], bonus: false } };
   assert.deepEqual(P.nextGameUnlock(e), { id: 'stones', name: 'Stepping Stones', stage: 5, left: 2 });
   // XP no longer unlocks games
   const x = fresh(); x.v3 = { owned: ['spin', 'glow', 'vine'] }; x.xp = 99999;
@@ -121,7 +121,7 @@ test('migrateUnlocks keeps every game an existing player has, and is idempotent'
   assert.ok(p.v3.owned.includes('twin'), 'played is owned');
   const s = fresh(); s.xp = P.xpForLevel(4); s.v3 = { trail: { stage: 13, slots: null, prev: [], bonus: false } };
   P.migrateUnlocks(s);
-  assert.equal(s.v3.owned.length, 10, 'a veteran with 12 stages gets all four new games');
+  assert.equal(s.v3.owned.length, 11, 'a veteran with 12 stages gets every game');
 });
 
 test('skills and focus: unchanged for a 3.2 save, never lower after a new game', () => {
@@ -282,7 +282,7 @@ test('planStage: an unplayed game is slot 1, one per stage', () => {
   for (const id of ['spin', 'glow', 'vine', 'sum', 'ink', 'odd', 'nextup']) d.games[id].plays = 3;
   P.ensureTrail(d).stage = 20;
   const seen = [];
-  for (let n = 0; n < 3; n++) {
+  for (let n = 0; n < 4; n++) {
     const games = P.planStage(d).slots.map((s) => s.game);
     const unplayed = games.filter((g) => !d.games[g].plays);
     assert.equal(unplayed.length, 1, `stage ${d.v3.trail.stage}: ${games}`);
@@ -292,7 +292,7 @@ test('planStage: an unplayed game is slot 1, one per stage', () => {
     for (const g of games) d.games[g].plays++;
     P.advanceStage(d);
   }
-  assert.deepEqual(seen, ['drift', 'stones', 'twin']);
+  assert.deepEqual(seen, ['sudoku', 'drift', 'stones', 'twin']);
   assert.ok(P.planStage(d).slots.every((s) => d.games[s.game].plays > 0));
 });
 

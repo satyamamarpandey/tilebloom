@@ -148,3 +148,11 @@ test('Next Up floor: 8 questions, counting by 1, 2, 5 or 10, 3 options', () => {
   }
   assert.equal(nextup.build(1, -1).trials[0].options.length, 4);
 });
+
+test('Mini Sudoku floor: one 4×4 with 11 of 16 squares given', async () => {
+  const { build } = await import('../www/js/games/sudoku.js');
+  const s = build(1, -7);
+  assert.equal(s.g, 4);
+  assert.equal(s.puzzles.length, 1);
+  assert.equal(s.puzzles[0].givens.filter(Boolean).length, 11);
+});

@@ -37,7 +37,7 @@ non-decreasing in `shift`.
 | `feedback('good' \| 'bad' \| 'soft', combo)` | sound + haptic for a correct/wrong action; `'soft'` is a miss that costs nothing (no combo reset, no flash). |
 | `sound(name, arg)` | extra sfx: 'tick', 'switch', 'go'. |
 | `reducedMotion` | boolean. |
-| `hint({ label, icon, onUse })` | (5.0) registers the one bar button under the board, "Hint" or "Show again". `onUse()` returns false when it did nothing. The shell disables the button after each use; the game calls `.enable(true)` on the returned object to offer it again. A hinted pass earns at most 2 stars (DESIGN-v5 §5.5). |
+| `hint({ label, icon, onUse })` | (5.0) registers the one bar button under the board, "Hint" or "Show again". `onUse()` returns false when it did nothing. The shell disables the button after each use; the game calls `.enable(true)` on the returned object to offer it again. A hinted pass earns at most 2 stars (DESIGN-v5 §5.5). `host`: an element of the game's own to hold the button (Letter Lock's bar, Mini Sudoku's bar beside Notes). |
 | `hintUsed()` | how many hints this level used. |
 | `finish({ passed, q, score, progress, stats: [[label, value]…], tip, near })` | end of session; call once. `near` (fail only): what was missing, e.g. "1 round to go"; shown as the "So close" line when progress ≥ 0.75. |
 
@@ -52,6 +52,12 @@ Since 3.3: `opts.accept(trial, value)` decides what counts as right (Letter Drif
 `opts.softMiss(trial, value, el)` returns true for a wrong value that costs no life, `opts.deadlineFor(trial)`
 gives a trial its own deadline and `opts.onMiss(trial, root)` shows the answer after a slip. The runner reports
 `near` on a fail.
+
+## Puzzle games (5.0)
+Mini Sudoku (`sudoku.js`, generator and solvers in `sudoku-gen.js`) has no trials: `spec.puzzles[]` holds
+`{ givens, solution, diag }` (flat arrays, 0 = empty) and `spec.timeMs` is one clock for the level. `build` is
+memoised. Its debug object has `solution(i)`, `cellEl(r, c)`, `padEl(n)`, `notesEl()`, `empties()`,
+`grid()`, `given()`, `puzzle()`, `lives()` and `setTimeLeft(s)`.
 
 ## Adaptive pace (4.0)
 The shell keeps `data.v3.pace[id] = { shift, fr, wr, last }` (progress.js `nextPace`, `rested`) and builds

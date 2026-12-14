@@ -67,6 +67,7 @@ export const GAME_META = [
   { id: 'glow', name: 'Glow Grid', skill: 'memory', stage: 0, plv: 1 },
   { id: 'vine', name: 'Letter Lock', skill: 'words', stage: 0, long: true },
   { id: 'sum', name: 'Math Rush', skill: 'speed', stage: 1, plv: 1 },
+  { id: 'sudoku', name: 'Mini Sudoku', skill: 'logic', stage: 2, long: true },
   { id: 'ink', name: 'Ink Clash', skill: 'flex', stage: 2, plv: 2 },
   { id: 'drift', name: 'Letter Drift', skill: 'words', stage: 3 },
   { id: 'stones', name: 'Stepping Stones', skill: 'memory', stage: 5 },

@@ -132,7 +132,7 @@ test('records shape', () => {
   assert.ok(!('fastestMahjong' in r));
   assert.deepEqual(r.bestScores.spin, { score: 1500, level: 10 });
   assert.equal(r.bestScores.glow, null);
-  assert.equal(r.totals.levelsTotal, 2000);
+  assert.equal(r.totals.levelsTotal, 2200);
   assert.equal(r.totals.levels, 11);
   const empty = M.records({ tutorialDone: true });
   assert.equal(empty.bestStreak, 0);
@@ -296,7 +296,7 @@ test('migrateV4 on a Mahjong-era save keeps brain-game progress, XP, streak and 
   assert.equal(v.coached, true);
   // the 4.0 shell reads it without throwing
   const r = M.records(d);
-  assert.equal(r.totals.levelsTotal, 2000);
+  assert.equal(r.totals.levelsTotal, 2200);
   assert.ok(Number.isFinite(r.focusBest));
 });
 

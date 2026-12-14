@@ -18,6 +18,7 @@ import { build as vineBuild } from '../www/js/games/vine.js';
 import { build as driftBuild } from '../www/js/games/drift.js';
 import { build as stonesBuild } from '../www/js/games/stones.js';
 import { build as twinBuild } from '../www/js/games/twin.js';
+import { build as sudokuBuild } from '../www/js/games/sudoku.js';
 
 // measure(level) -> number; higher = harder. Each one combines how much there is to do with how
 // little time there is to do it.
@@ -53,7 +54,14 @@ const GAMES = {
   stones: { build: stonesBuild, m: (s) => (s.N * s.rounds.reduce((a, r) => a + r.path.length, 0)) / s.stepMs, every: 2 },
   // Twin Turn: tier (plus top share) per second of deadline
   twin: { build: twinBuild, m: (s) => ((s.tier + s.pTop) * 1000) / s.deadlineMs, every: 2 },
+  // Mini Sudoku (DESIGN-v5 §6.1): empties · (g / 4)² · techniqueWeight, a little more for each extra
+  // puzzle, per second of the level clock
+  sudoku: { build: sudokuBuild, m: (s) => sudokuContent(s) * 150000 / s.timeMs, every: 4 },
 };
+function sudokuContent(s) {
+  const w = s.allow.pairs ? 2 : s.minHidden ? 1.75 : s.allow.hidden ? 1.5 : 1;
+  return (s.g * s.g - s.givens) * (s.g / 4) ** 2 * w * (1 + 0.1 * (s.puzzles.length - 1));
+}
 
 function checkMonotone(name, m, from, to, every, isBoss = (n) => n % 10 === 0) {
   let lastRise = from, prevN = from;
@@ -140,6 +148,7 @@ const BELOW = {
   odd: (s) => s.trials.reduce((a, tr) => a + (tr.rows * tr.cols) / (tr.kind === 'petal+3' ? 3 : 2) / tr.noise[tr.oddIndex].s, 0),
   twin: (s) => s.trials.reduce((a, tr) => a + tr.options.length * tr.tier, 0),
   nextup: (s) => s.trials.reduce((a, tr) => a + tr.options.length * (tr.family === 'add' ? 1 : 2), 0),
+  sudoku: (s) => sudokuContent(s),
 };
 for (const [id, m] of Object.entries(BELOW)) {
   test(`${id}: content never gets harder as below goes 0 → 7`, () => {

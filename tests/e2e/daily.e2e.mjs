@@ -157,7 +157,7 @@ test('a two-day gap with one rain check keeps the streak and shows the drop', as
 // ---------------------------------------------------------------- part 2: Today's five (§3.1, §3.5)
 const FIVE = { ...FRESH, settings: { sound: false, haptics: false },
   v3: { ...FRESH.v3, prefs: { ...FRESH.v3.prefs, clock: 'on' }, trail: { stage: 2, slots: null, prev: ['spin', 'glow', 'vine'], bonus: false },
-    help: { seen: { spin: true, twin: true, nextup: true, sum: true, vine: true }, auto: {}, repeat: {} } } };
+    help: { seen: { spin: true, twin: true, nextup: true, sum: true, vine: true, sudoku: true }, auto: {}, repeat: {} } } };
 const MONDAY = '2026-12-14';
 async function openSlot(page, slot) {
   await T(page, (s) => window.__tilebloom.shell.openDailySlot(s), slot);
@@ -260,7 +260,7 @@ test('the same five puzzles in two profiles; a different day gives different one
   assert.notEqual(await specOf(a, MONDAY), await specOf(a, '2026-12-15'));
   await openSlot(a, 'grid');
   await openSlot(b, 'grid');
-  const tr = (page) => T(page, () => JSON.stringify(window.__tilebloom.shell.state.spec.trials));
+  const tr = (page) => T(page, () => { const s = window.__tilebloom.shell.state.spec; return JSON.stringify(s.trials || s.puzzles); });
   assert.equal(await tr(a), await tr(b), 'the played grid puzzle is the same');
   noErrors(a); noErrors(b);
   await a.context().close(); await b.context().close();

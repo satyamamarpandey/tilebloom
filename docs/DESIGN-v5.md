@@ -1997,3 +1997,19 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   Also fixed here: the goal and calendar sheets keep their last button pinned to the bottom of the
   sheet when it scrolls (short phones in landscape), and the month buttons use three-letter names on
   narrow sheets.
+- **WP12.** The generator and both solvers live in `games/sudoku-gen.js` so the game file stays
+  readable. The level's techniques finishing a grid already proves it has one answer, so carving
+  checks only that (the unit test still runs `solveCount` on every level and daily grid). "Pairs"
+  for e 100+ is read as allowed, not required. "At least 4 of the second kind" (e 50–99) is reached
+  by swapping givens after carving instead of carving again, which keeps every build under about
+  25 ms on a desktop and memoised after that. A plain 6×6 from this generator cannot be carved to
+  8 givens, so a 6×6 boss never goes under 9 (diagonal grids under 8). Givens and the clock move
+  linearly inside each row of the table and are rounded. Squares have no gap: each square's hit area
+  is its full pitch and the tile is drawn 1 px inside, so 6×6 squares are 49 px on a 320×568 phone.
+  The Hint button sits in the game's own bar next to Notes, and on wide stages (phones in
+  landscape) the keys and the bar move beside the board in rows of three. The prompt is short
+  ("Fill in 1 to 6", "Diagonals too: 1 to 6") so it stays on one line. Mini Sudoku joins
+  `GAME_META` now, after Math Rush with stage 2 and `long: true`; until WP17 renumbers the roster,
+  Ink Clash also opens after stage 2, so the planner introduces Mini Sudoku first and Ink Clash a
+  stage later. Totals read 2,200 levels until the other games ship. `AVG_SECONDS.sudoku` comes from
+  the time-estimate tool (about 6 s per empty 4×4 square and 9 s per 6×6 square).

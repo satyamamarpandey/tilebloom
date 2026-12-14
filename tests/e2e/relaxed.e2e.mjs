@@ -11,9 +11,9 @@ after(async () => { await browser.close(); srv.server.close(); });
 const noErrors = (page) => assert.deepEqual(page.errors || [], [], 'no console/page errors');
 
 const RELAXED = { tutorialDone: true, v3: { warm: true, coached: true, seenVersion: APP_VERSION, prefs: { clock: 'off' } } };
-const GAMES = ['spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup'];
+const GAMES = ['spin', 'glow', 'vine', 'sum', 'sudoku', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup'];
 
-test('Relaxed: no clock in any of the ten games, and a level left alone for 20 s is still running', async () => {
+test('Relaxed: no clock in any game, and a level left alone for 20 s is still running', async () => {
   const pages = [];
   for (const id of GAMES) {
     const page = await openAt(browser, srv.url, [360, 800], RELAXED);

@@ -1,7 +1,7 @@
 // End-to-end tests for the brain games, Home, stages, streak and the Me screen (DESIGN-v4 §8.3).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, open, openAt, DEVICES, FRESH, playLock, unlockAll, levelsFromPause, veteranSave } from './harness.mjs';
+import { serve, launch, open, openAt, DEVICES, FRESH, playLock, unlockAll, levelsFromPause, veteranSave, tapEl } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -86,8 +86,19 @@ async function playStones(page) {
   }
   await waitResults(page);
 }
+// Mini Sudoku through its debug hooks (squares and keys clicked in the page)
+async function playSudoku(page) {
+  for (let guard = 0; guard < 6 && (await phase(page)) === 'play'; guard++) {
+    await page.evaluate(() => {
+      const d = window.__tilebloom.shell.state.handle.debug, g = Math.sqrt(d.grid().length);
+      for (const i of d.empties()) { d.cellEl(Math.floor(i / g), i % g).click(); d.padEl(d.solution(i)).click(); }
+    });
+    await page.waitForTimeout(700);
+  }
+  await waitResults(page);
+}
 const PLAY = { spin: playSpin, glow: playGlow, sum: playTrials, ink: playTrials, odd: playTrials, nextup: playTrials,
-  vine: playVine, drift: playTrials, stones: playStones, twin: playTrials };
+  vine: playVine, drift: playTrials, stones: playStones, twin: playTrials, sudoku: playSudoku };
 
 for (const [w, h] of [[320, 568], [360, 800]]) {
   test(`Today at ${w}×${h}: one Play button in the first viewport; Games lists every game in one column`, async () => {
@@ -102,7 +113,7 @@ for (const [w, h] of [[320, 568], [360, 800]]) {
     await page.click('#tab-games');
     await page.waitForSelector('#games:not(.hidden)');
     const cards = await page.locator('#game-grid .gcard').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { left: r.left, height: r.height }; }));
-    assert.equal(cards.length, 10);
+    assert.equal(cards.length, 11);
     assert.ok(cards.every((c) => Math.abs(c.left - cards[0].left) < 1), 'one column');
     assert.ok(cards.every((c) => c.height >= 79.5), 'rows 80 high');
     noErrors(page);
@@ -115,7 +126,7 @@ test('Games: owned games first, locked rows say when they open and explain thems
   await page.click('#tab-games');
   const ids = await page.locator('#game-grid .gcard').evaluateAll((els) => els.map((e) => e.dataset.game));
   assert.deepEqual(ids.slice(0, 3), ['spin', 'glow', 'vine']);
-  assert.equal(await page.locator('#game-grid .gcard.locked').count(), 7);
+  assert.equal(await page.locator('#game-grid .gcard.locked').count(), 8);
   assert.match(await page.textContent('.gcard[data-game="spin"]'), /Level 1 of 200/);
   assert.match(await page.textContent('.gcard[data-game="sum"]'), /Opens after stage 1/);
   assert.match(await page.textContent('.gcard[data-game="nextup"]'), /Opens after stage 12/);
@@ -295,7 +306,7 @@ test('Stages: Play, three games, Play stage 2, the streak counts once a day', as
   await page.context().close();
 });
 
-test('games unlock by finished stages, not by player level (stage 1 → Math Rush, stage 2 → Ink Clash)', async () => {
+test('games unlock by finished stages, not by player level (stage 1 → Math Rush, stage 2 → Mini Sudoku and Ink Clash)', async () => {
   const page = await open(browser, srv.url);
   const locked = (id) => page.getAttribute(`.gcard[data-game="${id}"]`, 'class').then((c) => /\blocked\b/.test(c));
   await page.click('#tab-games');
@@ -307,8 +318,10 @@ test('games unlock by finished stages, not by player level (stage 1 → Math Rus
   await finish(1);
   assert.equal(await locked('sum'), false, 'one stage finished: Math Rush');
   assert.equal(await locked('ink'), true);
+  assert.equal(await locked('sudoku'), true);
   await finish(2);
   assert.equal(await locked('ink'), false, 'two stages finished: Ink Clash');
+  assert.equal(await locked('sudoku'), false, 'two stages finished: Mini Sudoku');
   assert.equal(await locked('drift'), true);
   noErrors(page);
   await page.context().close();
@@ -441,14 +454,14 @@ for (const device of Object.keys(DEVICES)) {
   test(`focus games fit on ${device}`, async () => {
     const page = await open(browser, srv.url, device);
     const vp = page.viewportSize();
-    for (const id of ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'vine', 'drift', 'stones', 'twin']) {
+    for (const id of ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'vine', 'drift', 'stones', 'twin', 'sudoku']) {
       await begin(page, id, id === 'odd' ? 60 : 30);
       // let the screen-enter slide finish before measuring (slow CI machines lag behind timers)
       await page.evaluate(() => Promise.all(document.querySelector('#play').getAnimations().map((x) => x.finished)));
       await page.waitForTimeout(250);
       const r = await page.evaluate(() => {
         const st = document.querySelector('#p-stage').getBoundingClientRect();
-        const targets = [...document.querySelectorAll('#p-stage .ans, #p-stage .cell, #p-stage .glyph:not(g), #p-stage .lock-enter, #p-stage .lock-del, #p-stage .np-key, #p-stage .drift-tile, #p-stage .drift-slot, #p-stage .drift-shuffle, #p-stage .stone, #p-stage .tw-opt')].map((e) => e.getBoundingClientRect());
+        const targets = [...document.querySelectorAll('#p-stage .ans, #p-stage .cell, #p-stage .glyph:not(g), #p-stage .lock-enter, #p-stage .lock-del, #p-stage .np-key, #p-stage .drift-tile, #p-stage .drift-slot, #p-stage .drift-shuffle, #p-stage .stone, #p-stage .tw-opt, #p-stage .sdk-cell, #p-stage .sdk-key, #p-stage .sdk-notes')].map((e) => e.getBoundingClientRect());
         // the Letter Lock keyboard is the one exception: keys ≥ 26 × 44 (DESIGN-v4 §6.1)
         const keys = [...document.querySelectorAll('#p-stage .lock-key')].map((e) => e.getBoundingClientRect());
         const se = document.scrollingElement;
@@ -517,6 +530,100 @@ test('Letter Lock: a level is won by typing on the drawn keyboard', async () => 
   await playVine(page);
   assert.match(await page.textContent('#r-title'), /^Level \d+ done!$/);
   assert.equal(await page.evaluate(() => window.__tilebloom.data.games.vine.level), 4);
+  noErrors(page);
+  await page.context().close();
+});
+
+// ---------------------------------------------------------------- Mini Sudoku (DESIGN-v5 §6.1)
+// Tap a drawn square or key: mark it, then tap its centre (fails if something covers it).
+async function sdkTap(page, expr, arg) {
+  await page.evaluate(([e, a]) => {
+    document.querySelectorAll('[data-e2e-t]').forEach((x) => x.removeAttribute('data-e2e-t'));
+    const d = window.__tilebloom.shell.state.handle.debug;
+    new Function('d', 'a', `return (${e})`)(d, a).setAttribute('data-e2e-t', '1');
+  }, [expr, arg]);
+  await tapEl(page, '[data-e2e-t]');
+}
+// Solve the puzzle on screen square by square (square first, then its number).
+async function solveSudoku(page) {
+  const g = await dbg(page, 'Math.sqrt(d.grid().length)');
+  const empties = await dbg(page, 'd.empties()');
+  for (const i of empties) {
+    const n = await dbg(page, 'd.solution(a)', i);
+    await sdkTap(page, 'd.cellEl(Math.floor(a / ' + g + '), a % ' + g + ')', i);
+    await sdkTap(page, 'd.padEl(a)', n);
+  }
+  return empties.length;
+}
+for (const [w, h] of [[320, 568], [800, 1280]]) {
+  test(`Mini Sudoku at ${w}×${h}: a 4×4 level and a 6×6 level solved by tapping squares and keys (squares ≥ 48 px)`, async () => {
+    const page = await openAt(browser, srv.url, [w, h], FRESH);
+    page.useMouse = true;
+    for (const level of [1, 31]) {
+      await begin(page, 'sudoku', level);
+      const sizes = await page.evaluate(() => [...document.querySelectorAll('#p-stage .sdk-cell, #p-stage .sdk-key')].map((e) => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height); }));
+      assert.ok(Math.min(...sizes) >= 47.5, `level ${level}: squares and keys ${Math.min(...sizes).toFixed(1)} px`);
+      const puzzles = await page.evaluate(() => window.__tilebloom.shell.state.handle.debug && window.__tilebloom.shell.state.spec.puzzles.length);
+      for (let k = 0; k < puzzles; k++) {
+        await page.waitForFunction((k) => window.__tilebloom.shell.state.handle.debug.puzzle() === k, k);
+        await solveSudoku(page);
+      }
+      await waitResults(page);
+      assert.match(await page.textContent('#r-title'), new RegExp(`^Level ${level} done!$`));
+      assert.equal(await page.locator('#r-stars span:not(.off)').count(), 3);
+      await page.evaluate(() => window.__tilebloom.show('home'));
+    }
+    noErrors(page);
+    await page.context().close();
+  });
+}
+
+test('Mini Sudoku: a wrong number costs a heart and is not placed; number-first entry; notes; a hint caps the stars', async () => {
+  const page = await openAt(browser, srv.url, [360, 800], FRESH);
+  page.useMouse = true;
+  await begin(page, 'sudoku', 30);
+  const g = 6;
+  const at = (i) => `d.cellEl(${Math.floor(i / g)}, ${i % g})`;
+  let empties = await dbg(page, 'd.empties()');
+  // wrong number: not placed, a heart gone, a cross shown
+  const i0 = empties[0], right = await dbg(page, 'd.solution(a)', i0), wrong = right === 1 ? 2 : 1;
+  await sdkTap(page, at(i0));
+  await sdkTap(page, 'd.padEl(a)', wrong);
+  assert.equal(await dbg(page, 'd.lives()'), 2);
+  assert.equal(await dbg(page, 'd.grid()[a]', i0), 0);
+  assert.match(await page.evaluate((s) => new Function('d', `return (${s})`)(window.__tilebloom.shell.state.handle.debug).textContent, at(i0)), /✕/);
+  await page.waitForTimeout(700);
+  // notes: switch on, pencil two numbers, erase one, switch off
+  await sdkTap(page, 'd.notesEl()');
+  assert.equal(await page.getAttribute('.sdk-notes', 'aria-pressed'), 'true');
+  await sdkTap(page, at(i0));
+  await sdkTap(page, 'd.padEl(a)', 1);
+  await sdkTap(page, 'd.padEl(a)', 2);
+  await sdkTap(page, 'd.padEl(a)', 1);
+  const noteText = await page.evaluate((s) => new Function('d', `return (${s})`)(window.__tilebloom.shell.state.handle.debug).textContent.trim(), at(i0));
+  assert.equal(noteText, '2');
+  assert.equal(await dbg(page, 'd.grid()[a]', i0), 0, 'notes are not answers');
+  await sdkTap(page, 'd.notesEl()');
+  // number first: choose the number, then every empty square tapped gets it
+  const want = await dbg(page, 'd.solution(a)', i0);
+  empties = await dbg(page, 'd.empties()');
+  const same = [];
+  for (const i of empties) if ((await dbg(page, 'd.solution(a)', i)) === want) same.push(i);
+  // tap a given square (nothing empty is selected), then pick the number first
+  const givenAt = (await dbg(page, 'd.given()')).findIndex(Boolean);
+  await sdkTap(page, at(givenAt));
+  await sdkTap(page, 'd.padEl(a)', want);
+  assert.equal(await page.getAttribute(`.sdk-key[data-n="${want}"]`, 'aria-pressed'), 'true');
+  for (const i of same) await sdkTap(page, at(i));
+  for (const i of same) assert.equal(await dbg(page, 'd.grid()[a]', i), want);
+  // hint: fills one square
+  const before = (await dbg(page, 'd.empties()')).length;
+  await page.click('#p-hint');
+  assert.equal((await dbg(page, 'd.empties()')).length, before - 1);
+  assert.equal(await page.isDisabled('#p-hint'), true, 'one hint per puzzle');
+  await solveSudoku(page);
+  await waitResults(page);
+  assert.ok(await page.locator('#r-stars span:not(.off)').count() <= 2, 'a slip and a hint: at most 2 stars');
   noErrors(page);
   await page.context().close();
 });

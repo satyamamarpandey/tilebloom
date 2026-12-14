@@ -11,7 +11,7 @@ after(async () => { await browser.close(); srv.server.close(); });
 const SIZES = [[320, 568], [360, 800], [412, 915], [800, 1280]];
 const TEXT = ['m', 'l', 'xl'];
 const VET = (() => { const v = veteranSave(); v.v3 = { ...v.v3, warm: true, coached: true, seenVersion: APP_VERSION }; return v; })();
-const GAMES = ['spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup'];
+const GAMES = ['spin', 'glow', 'vine', 'sum', 'sudoku', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup'];
 const quit = (p) => p.evaluate(() => { const T = window.__tilebloom; T.shell.state.phase = 'idle'; T.howto.close(); for (const id of ['modal', 'calendar', 'goal']) document.getElementById(id).classList.add('hidden'); T.show('home'); });
 const settle = (p) => p.waitForTimeout(280);
 
