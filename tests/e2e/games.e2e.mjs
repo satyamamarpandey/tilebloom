@@ -109,7 +109,7 @@ async function playPath(page) {
   await waitResults(page);
 }
 const PLAY = { spin: playSpin, glow: playGlow, sum: playTrials, ink: playTrials, odd: playTrials, nextup: playTrials,
-  vine: playVine, drift: playTrials, stones: playStones, twin: playTrials, sudoku: playSudoku, path: playPath };
+  vine: playVine, drift: playTrials, stones: playStones, twin: playTrials, sudoku: playSudoku, path: playPath, piece: playTrials };
 
 for (const [w, h] of [[320, 568], [360, 800]]) {
   test(`Today at ${w}×${h}: one Play button in the first viewport; Games lists every game in one column`, async () => {
@@ -465,14 +465,14 @@ for (const device of Object.keys(DEVICES)) {
   test(`focus games fit on ${device}`, async () => {
     const page = await open(browser, srv.url, device);
     const vp = page.viewportSize();
-    for (const id of ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'vine', 'drift', 'stones', 'twin', 'sudoku', 'path']) {
+    for (const id of ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'vine', 'drift', 'stones', 'twin', 'sudoku', 'path', 'piece']) {
       await begin(page, id, id === 'odd' ? 60 : 30);
       // let the screen-enter slide finish before measuring (slow CI machines lag behind timers)
       await page.evaluate(() => Promise.all(document.querySelector('#play').getAnimations().map((x) => x.finished)));
       await page.waitForTimeout(250);
       const r = await page.evaluate(() => {
         const st = document.querySelector('#p-stage').getBoundingClientRect();
-        const targets = [...document.querySelectorAll('#p-stage .ans, #p-stage .cell, #p-stage .glyph:not(g), #p-stage .lock-enter, #p-stage .lock-del, #p-stage .np-key, #p-stage .drift-tile, #p-stage .drift-slot, #p-stage .drift-shuffle, #p-stage .stone, #p-stage .tw-opt, #p-stage .sdk-cell, #p-stage .sdk-key, #p-stage .sdk-notes, #p-stage .path-cell, #p-stage .path-bar .btn')].map((e) => e.getBoundingClientRect());
+        const targets = [...document.querySelectorAll('#p-stage .ans, #p-stage .cell, #p-stage .glyph:not(g), #p-stage .lock-enter, #p-stage .lock-del, #p-stage .np-key, #p-stage .drift-tile, #p-stage .drift-slot, #p-stage .drift-shuffle, #p-stage .stone, #p-stage .tw-opt, #p-stage .sdk-cell, #p-stage .sdk-key, #p-stage .sdk-notes, #p-stage .path-cell, #p-stage .path-bar .btn, #p-stage .pc-opt')].map((e) => e.getBoundingClientRect());
         // the Letter Lock keyboard is the one exception: keys ≥ 26 × 44 (DESIGN-v4 §6.1)
         const keys = [...document.querySelectorAll('#p-stage .lock-key')].map((e) => e.getBoundingClientRect());
         const se = document.scrollingElement;
@@ -711,6 +711,61 @@ test('One Path: Undo, cut back and Start again; a blocked tap changes nothing an
   await begin(page, 'sum', 3);
   await page.evaluate(() => window.__tilebloom.shell.pause());
   assert.equal(await page.isVisible('#pause-giveup'), false);
+  noErrors(page);
+  await page.context().close();
+});
+
+// ---------------------------------------------------------------- Missing Piece (DESIGN-v5 §6.3)
+test('Missing Piece at 320×568: options ≥ 92×64, levels 1 and 45 passed by tapping the answer', async () => {
+  const page = await openAt(browser, srv.url, [320, 568], FRESH);
+  for (const level of [1, 45]) {
+    await begin(page, 'piece', level);
+    await page.waitForFunction(() => window.__tilebloom.shell.state.handle.debug.phase() === 'answer');
+    const r = await page.evaluate(() => {
+      const box = (e) => e.getBoundingClientRect();
+      const opts = [...document.querySelectorAll('#p-stage .pc-opt')].map(box);
+      const cells = [...document.querySelectorAll('#p-stage .pc-cell')].map(box);
+      const st = box(document.querySelector('#p-stage'));
+      return { w: Math.min(...opts.map((b) => b.width)), h: Math.min(...opts.map((b) => b.height)), n: opts.length, cells: cells.length,
+        inside: [...opts, ...cells].every((b) => b.top >= st.top - 1 && b.bottom <= st.bottom + 1 && b.left >= st.left - 1 && b.right <= st.right + 1) };
+    });
+    assert.equal(r.cells, 9);
+    assert.equal(r.n, level === 1 ? 4 : 6);
+    assert.ok(r.w >= 92 && r.h >= 64, `level ${level}: options ${r.w.toFixed(1)}×${r.h.toFixed(1)}`);
+    assert.ok(r.inside, `level ${level}: grid and options inside the stage`);
+    await playTrials(page);
+    assert.match(await page.textContent('#r-title'), new RegExp(`^(Level ${level} done!|Boss beaten!)$`));
+    await page.evaluate(() => window.__tilebloom.show('home'));
+  }
+  noErrors(page);
+  await page.context().close();
+});
+
+test('Missing Piece: a slip rings the answer and names the rule; the hint removes two options', async () => {
+  const page = await openAt(browser, srv.url, [360, 800], FRESH);
+  await begin(page, 'piece', 12);
+  await page.waitForFunction(() => window.__tilebloom.shell.state.handle.debug.phase() === 'answer');
+  // the hint takes away two wrong tiles, never the answer
+  await page.click('#p-hint');
+  const gone = await page.evaluate(() => {
+    const a = window.__tilebloom.shell.state.handle.debug.trial().answer;
+    const g = [...document.querySelectorAll('.pc-opt.pc-gone')].map((b) => +b.dataset.v);
+    return { n: g.length, hasAnswer: g.includes(a), disabled: [...document.querySelectorAll('.pc-opt.pc-gone')].every((b) => b.disabled) };
+  });
+  assert.deepEqual(gone, { n: 2, hasAnswer: false, disabled: true });
+  // a wrong tap: the right tile is ringed and the rule is named while the slip shows
+  await page.evaluate(() => {
+    const a = window.__tilebloom.shell.state.handle.debug.trial().answer;
+    [...document.querySelectorAll('.pc-opt:not(.pc-gone)')].find((b) => +b.dataset.v !== a).setAttribute('data-e2e-wrong', '1');
+  });
+  await tapEl(page, '[data-e2e-wrong]');
+  assert.ok(await page.isVisible('.pc-rule'), 'the rule line shows');
+  assert.ok((await page.textContent('.pc-rule')).length > 10);
+  assert.equal(await page.locator('.pc-opt.is-answer').count(), 1);
+  assert.equal(await dbg(page, 'd.trial().phase'), 'feedback');
+  // it stays up for the 2 s slip and is gone with the next grid
+  await page.waitForFunction(() => window.__tilebloom.shell.state.handle.debug.trial().index === 1, null, { timeout: 6000 });
+  assert.equal(await page.isVisible('.pc-rule'), false);
   noErrors(page);
   await page.context().close();
 });

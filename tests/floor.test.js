@@ -156,3 +156,13 @@ test('Mini Sudoku floor: one 4×4 with 11 of 16 squares given', async () => {
   assert.equal(s.puzzles.length, 1);
   assert.equal(s.puzzles[0].givens.filter(Boolean).length, 11);
 });
+
+test('Missing Piece floor: 6 grids, one "same along the row" rule, 3 options', async () => {
+  const { build } = await import('../www/js/games/piece.js');
+  const s = build(1, -7);
+  assert.equal(s.trials.length, 6);
+  for (const t of s.trials) {
+    assert.deepEqual(t.rules.map((r) => [r.kind, r.axis]), [['same', 'row']]);
+    assert.equal(t.options.length, 3);
+  }
+});

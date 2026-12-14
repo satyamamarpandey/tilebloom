@@ -16,6 +16,7 @@
 //   softMiss(trial, value, el)       optional: return true when a wrong value is only a soft miss
 //                                    (the game shows why; no life is lost and the deadline runs on)
 //   onMiss(trial, root)              optional: show the answer after a slip (default: mark answerEl)
+//   missMs                           optional: how long the slip feedback stays (default 700 ms)
 //   coachText                        optional coach bubble text (default COACH_TEXT[spec.id])
 //
 // finish() also reports `near` on a fail ("1 more answer"), used by the results near-miss line.
@@ -151,7 +152,7 @@ export function runTrials(stage, spec, api, opts) {
     }
     root.classList.add('fb-bad');
     phase = 'feedback';
-    feedbackUntil = api.clock.now() + 700;
+    feedbackUntil = api.clock.now() + (opts.missMs || 700);
   }
 
   function finish() {

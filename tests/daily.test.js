@@ -9,7 +9,7 @@ const addDays = P.addDays;
 const MON = '2026-12-14';
 
 test('setFor over 28 days: the weekday rota for Mix, fallbacks until the new games ship', () => {
-  const MIX_NOW = ['spin', 'glow', 'stones', 'odd', 'ink', 'drift', 'spin'];
+  const MIX_NOW = ['spin', 'glow', 'stones', 'odd', 'ink', 'drift', 'piece'];
   for (let i = 0; i < 28; i++) {
     const k = addDays(MON, i);
     const set = D.setFor(k);

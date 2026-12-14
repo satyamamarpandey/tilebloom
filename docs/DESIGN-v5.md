@@ -2027,3 +2027,17 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   The Undo / Start again / Hint bar wraps to two rows when large text does not fit one, and the
   board shrinks to make room. Sudoku and One Path re-measure their stage with a ResizeObserver, as
   the HUD prompt can change height after the board is laid out.
+- **WP14.** A grid is kept only when every rule kind and direction that fits the eight visible tiles
+  predicts the same tile, so a player can never read it two ways; the unit test then walks all 864
+  plain tiles (or all 3,066 dot tiles) to check that exactly one fits. A property no rule governs is
+  the same on every tile; turns only appear with the triangle, pentagon and star (the shapes that
+  look different at each 45° step). Tier 1 grids mixed into a tier 2 level get that level's six
+  options. "The plain overlay" is offered as a wrong option when the gap is the third tile of its
+  overlay line (elsewhere it has no meaning); the other wrong options differ from the answer in one
+  dot or the shape. After a slip the named rule is the one the chosen tile broke (the first rule on a
+  property where it differs from the answer; a timeout names the grid's first rule). The rule shows
+  as a banner over the foot of the grid for 2 s (`missMs` in the trial runner) so nothing moves. Grid
+  tiles are 88 px whenever the height allows (360×800 and up); on a 320×568 phone the 3×2 options keep
+  their 93×64 and the tiles shrink to 53 px. Phone landscape puts the options in two columns beside
+  the grid. Until WP17 renumbers the roster, Missing Piece sits after Odd Bloom with stage 9.
+  `AVG_SECONDS.piece` is 145 (time-estimate tool).

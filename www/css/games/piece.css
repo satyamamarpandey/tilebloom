@@ -1,0 +1,54 @@
+/* Missing Piece (DESIGN-v5 §6.3). Scoped to .pc-*. One hue only: shapes, counts, stripes and turns
+   carry the meaning. Grid tiles are 88 px at 320 px wide when the height allows; options sit in a
+   3 × 2 grid (2 × 2 for four), each at least 92 × 64. */
+.trials.g-piece .stim-wrap { container-type: size; position: relative; padding-bottom: 0; }
+.trials.g-piece .stim-wrap::before { max-height: 16px; }
+.g-piece .stim { background: none; box-shadow: none; padding: 0; }
+.pc-grid {
+  --cell: max(40px, min(var(--pc-max, 88px), calc((100cqh - 26px) / 3), calc((100cqw - 32px) / 3)));
+  display: grid; grid-template-columns: repeat(3, var(--cell)); grid-auto-rows: var(--cell); gap: 6px; padding: 6px;
+  border-radius: var(--r-lg, 24px); background: var(--surface, rgba(255, 255, 255, .1));
+  box-shadow: inset 0 0 0 1px var(--stroke, rgba(255, 255, 255, .14));
+}
+.pc-cell {
+  display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 8%;
+  border-radius: var(--r-sm, 10px); background: var(--paper, var(--tile, #fffaf0)); color: #33406b;
+}
+.pc-cell.pc-hole { background: transparent; box-shadow: inset 0 0 0 3px var(--accent, #f2b544); border: 0; color: var(--accent, #f2b544); }
+.pc-q { font-weight: 900; font-size: max(16px, calc(var(--cell) * 0.45)); line-height: 1; }
+.pc-svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.pc-svg .pc-off { fill: currentColor; opacity: .3; }
+/* after a slip the rule is named for 2 s, laid over the foot of the grid so nothing moves */
+.pc-rule { position: absolute; left: 12px; right: 12px; bottom: 0; z-index: 2; margin: 0 auto; width: fit-content;
+  padding: 6px 14px; box-sizing: border-box; border-radius: 14px; text-align: center; text-wrap: balance;
+  background: var(--sheet, #10231b); color: var(--warn, #ffd166); box-shadow: 0 0 0 2px var(--warn, #ffd166), 0 6px 18px rgba(0, 0, 0, .35);
+  font-weight: 800; font-size: calc(17px * var(--fs)); line-height: 1.25; }
+.pc-rule:empty { display: none; }
+
+.trials .pad.pc-pad { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 0 2px; box-sizing: border-box; }
+.trials .pad.pc-pad.pc-n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pc-opt {
+  min-width: 0; height: 64px; padding: 4px; box-sizing: border-box; border: 0;
+  border-radius: var(--r-md, 16px); background: var(--paper, var(--tile, #fffaf0)); color: #33406b; cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12), var(--shadow-1, 0 4px 0 rgba(0, 0, 0, .25));
+  display: flex; align-items: center; justify-content: center;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform .08s, opacity .2s;
+}
+.pc-opt .pc-svg { width: auto; height: 100%; aspect-ratio: 1; }
+.pc-opt:active { transform: translateY(2px); }
+.pc-opt:focus-visible { outline: 3px solid var(--accent, #f2b544); outline-offset: 2px; }
+.pc-opt.pc-gone { opacity: .18; cursor: default; box-shadow: none; }
+.trials .pc-opt.is-good { box-shadow: 0 0 0 4px var(--good, #3ddc97); }
+.trials .pc-opt.is-bad { box-shadow: 0 0 0 4px var(--bad, #ff6b6b); }
+.trials .pc-opt.is-answer { box-shadow: 0 0 0 4px var(--good, #3ddc97), 0 0 0 7px rgba(0, 0, 0, .45); }
+@media (min-height: 700px) { .pc-opt { height: 80px; } }
+@media (min-height: 900px) and (min-width: 600px) { .pc-opt { height: 104px; } .trials .pad.pc-pad { max-width: 560px; } }
+/* tablets: the shared layout sizes the stimulus to its content, so give the grid its own height */
+@media (min-width: 600px) and (min-height: 561px) {
+  .trials.g-piece .stim-wrap { flex: 0 1 auto; height: min(430px, 48vh); --pc-max: 128px; }
+}
+/* phone landscape: options in two columns beside the grid */
+@media (max-height: 560px) and (orientation: landscape) {
+  .trials .pad.pc-pad, .trials .pad.pc-pad.pc-n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+body.reduce-motion .pc-opt { transition: none; }

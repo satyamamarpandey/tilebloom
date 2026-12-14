@@ -16,6 +16,7 @@ export const ICONS = {
   twin: svg('<path d="M3 3h4.5v8H12v4.5H3z"/><path d="M21 21h-4.5v-8H12V8.5h9z" fill="currentColor" fill-opacity=".3"/>'),
   // 5.0 (DESIGN-v5 §6): a 2×2-box grid with a number
   sudoku: svg('<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M12 3v18M3 12h18"/><path d="M6.5 6.2h2.2v4"/><path d="M15.5 14.5h2.2a1 1 0 0 1 0 2h-1.4 1.4a1 1 0 0 1 0 2h-2.2"/>'),
+  piece: svg('<rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5" fill="currentColor" fill-opacity=".3"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5" fill="currentColor" fill-opacity=".3"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5" stroke-dasharray="2.2 2"/>'),
   path: svg('<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M7.5 7.5h9v4.5h-9v4.5h9" stroke-width="2.6"/><circle cx="7.5" cy="7.5" r="1.6" fill="currentColor"/>'),
   eye: svg('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
   grid: svg('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'),

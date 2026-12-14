@@ -16,9 +16,10 @@ import stones from '../www/js/games/stones.js';
 import twin from '../www/js/games/twin.js';
 import sudoku from '../www/js/games/sudoku.js';
 import path from '../www/js/games/path.js';
+import piece from '../www/js/games/piece.js';
 import { CAMPAIGNS } from '../www/js/campaigns.js';
 
-const FOCUS = [spin, glow, vine, sum, sudoku, ink, drift, path, stones, odd, twin, nextup];
+const FOCUS = [spin, glow, vine, sum, sudoku, ink, drift, path, stones, odd, piece, twin, nextup];
 const OVER_FIRST = 12; // s per level: intro, the 1 s Ready, results
 const OVER_RETRY = 8; // s per retry (no intro)
 

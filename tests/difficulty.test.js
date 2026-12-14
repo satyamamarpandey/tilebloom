@@ -20,6 +20,7 @@ import { build as stonesBuild } from '../www/js/games/stones.js';
 import { build as twinBuild } from '../www/js/games/twin.js';
 import { build as sudokuBuild } from '../www/js/games/sudoku.js';
 import { build as pathBuild } from '../www/js/games/path.js';
+import { build as pieceBuild } from '../www/js/games/piece.js';
 
 // measure(level) -> number; higher = harder. Each one combines how much there is to do with how
 // little time there is to do it.
@@ -60,6 +61,8 @@ const GAMES = {
   sudoku: { build: sudokuBuild, m: (s) => sudokuContent(s) * 150000 / s.timeMs, every: 4 },
   // One Path (§6.2): g² · (g² / K) · (1 + walls / 10), plus a little for a shorter clock
   path: { build: pathBuild, m: (s) => pathContent(s) + 100000 / s.timeMs, every: 8 },
+  // Missing Piece (§6.3): (tier + pTop) · options / 4; tier 1 (levels 1–7) is one flat band
+  piece: { build: pieceBuild, m: (s) => ((s.tier + s.pTop) * s.nOpt) / 4, every: 8 },
 };
 const pathContent = (s) => s.g ** 2 * (s.g ** 2 / s.nDots) * (1 + s.nWalls / 10);
 function sudokuContent(s) {
@@ -154,6 +157,7 @@ const BELOW = {
   nextup: (s) => s.trials.reduce((a, tr) => a + tr.options.length * (tr.family === 'add' ? 1 : 2), 0),
   sudoku: (s) => sudokuContent(s),
   path: (s) => pathContent(s),
+  piece: (s) => s.trials.reduce((a, tr) => a + tr.options.length, 0) + (s.trials.every((tr) => tr.rules.every((r) => r.kind === 'same')) ? 0 : s.trials.length),
 };
 for (const [id, m] of Object.entries(BELOW)) {
   test(`${id}: content never gets harder as below goes 0 → 7`, () => {

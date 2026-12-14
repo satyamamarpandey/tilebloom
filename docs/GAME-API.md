@@ -51,13 +51,16 @@ each with `answer`. Answer elements carry `data-v`. Default pad = 4 `.ans` butto
 Since 3.3: `opts.accept(trial, value)` decides what counts as right (Letter Drift accepts any valid anagram),
 `opts.softMiss(trial, value, el)` returns true for a wrong value that costs no life, `opts.deadlineFor(trial)`
 gives a trial its own deadline and `opts.onMiss(trial, root)` shows the answer after a slip. The runner reports
-`near` on a fail.
+`near` on a fail. Since 5.0: `opts.missMs` sets how long the slip stays on screen (default 700 ms; Missing Piece
+uses 2000 to name the broken rule).
 
 ## Puzzle games (5.0)
 Mini Sudoku (`sudoku.js`, generator and solvers in `sudoku-gen.js`) has no trials: `spec.puzzles[]` holds
 `{ givens, solution, diag }` (flat arrays, 0 = empty) and `spec.timeMs` is one clock for the level. `build` is
 memoised. Its debug object has `solution(i)`, `cellEl(r, c)`, `padEl(n)`, `notesEl()`, `empties()`,
 `grid()`, `given()`, `puzzle()`, `lives()` and `setTimeLeft(s)`.
+Missing Piece (`piece.js`) is a trial game: each trial is `{ cells, hole, options, answer, rules, tier }` with
+`cells[hole] = null`; `fits(trial, tile)`, `tileSvg(tile)`, `describe(tile)` and `slipWords(trial, i)` are pure.
 
 ## Adaptive pace (4.0)
 The shell keeps `data.v3.pace[id] = { shift, fr, wr, last }` (progress.js `nextPace`, `rested`) and builds
