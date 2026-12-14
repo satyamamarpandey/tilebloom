@@ -63,6 +63,10 @@ button:focus-visible, [role="button"]:focus-visible { outline: 3px solid var(--a
 .hud { padding: var(--sp-2) var(--gutter) var(--sp-1); display: flex; flex-direction: column; gap: var(--sp-2); width: min(720px, 100%); margin: 0 auto; }
 .hud-row { display: flex; align-items: center; gap: var(--gap-tap, 12px); }
 .hud-gap { flex: 1; }
+.p-beat { display: flex; align-self: center; align-items: center; gap: 6px; max-width: 100%; padding: 4px 14px; border-radius: 999px; background: var(--accent); color: var(--accent-ink);
+  font-size: calc(16px * var(--fs)); font-weight: 800; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
+.p-beat[hidden] { display: none; }
+.p-beat .ic-wrap { flex: none; width: 1.1em; height: 1.1em; }
 .hud-mid { justify-content: center; min-width: 0; }
 .hud-mid:has(.p-prompt:empty) { display: none; }
 .hud-score { display: none !important; }

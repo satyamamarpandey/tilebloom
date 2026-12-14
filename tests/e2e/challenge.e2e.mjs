@@ -22,6 +22,8 @@ test('?g=spin&l=12&s=2340&m=r: "Beat 2,340", level 12 with shift 0 and no clock;
   const page = await openLink('?g=spin&l=12&s=2340&m=r');
   await page.waitForFunction(() => window.__tilebloom.shell.state.mode === 'challenge' && ['ready', 'play'].includes(window.__tilebloom.shell.state.phase));
   assert.match(await page.textContent('#p-title'), /^Spin Hunt · Beat 2,340$/);
+  assert.ok(await page.isVisible('#p-beat'), 'the banner shows while playing');
+  assert.equal((await page.textContent('#p-beat')).trim(), 'Beat 2,340');
   const st = await T(page, () => { const s = window.__tilebloom.shell.state; return { level: s.level, untimed: !!s.spec.untimed, shift: s.spec.shift || 0, paceOn: s.paceOn }; });
   assert.deepEqual(st, { level: 12, untimed: true, shift: 0, paceOn: false });
   assert.equal(await T(page, () => location.search), '', 'the query is dropped');

@@ -555,6 +555,8 @@ function mount() {
   lastScore = 0;
   $('#p-title').textContent = state.mode === 'practice' ? `${g.name} · Practice` : state.mode === 'daily' ? (isWord() ? `${g.name} · Daily word` : dailyTitle())
     : state.mode === 'challenge' ? `${g.name} · Beat ${fmtN(state.challenge.score)}` : `${g.name} · Level ${state.level}`;
+  const beat = $('#p-beat');
+  if (beat) { beat.hidden = state.mode !== 'challenge'; beat.innerHTML = state.mode === 'challenge' ? `<span class="ic-wrap">${icon('trophy')}</span>${esc(`Beat ${fmtN(state.challenge.score)}`)}` : ''; }
   $('#p-lives').hidden = true;
   $('#p-lives').innerHTML = '';
   $('#p-prompt').innerHTML = '';
@@ -1478,6 +1480,10 @@ function structure() {
     sc.appendChild($('#p-score'));
     sc.appendChild(mk('span', 'p-gain', '', { id: 'p-gain', 'aria-hidden': 'true' }));
     top.insertBefore(mk('span', 'hud-gap'), $('#p-help'));
+    // a friend's challenge (§6.9): "Beat 2,340" stays in sight while playing, on its own line
+    const beat = mk('div', 'p-beat', '', { id: 'p-beat' });
+    beat.hidden = true;
+    top.after(beat);
     const clock = mk('div', 'p-clock');
     small.insertBefore(clock, $('#p-progress'));
     clock.appendChild($('#p-timer'));

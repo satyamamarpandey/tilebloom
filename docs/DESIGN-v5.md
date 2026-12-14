@@ -2122,3 +2122,6 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   now also holds `flowcopy.js` and `games/press.js`, which were missing, and `tests/sw.test.js` checks
   the list against the files. The device suite and the playtest of §5.7 need a phone or emulator and
   were not run here.
+- **WP19 (after the screenshots).** The play screen has no visible title, so the challenge banner is
+  its own pill under the Pause / Help row (a trophy icon and "Beat 2,340" in the accent colour), shown only in a
+  challenge round.
