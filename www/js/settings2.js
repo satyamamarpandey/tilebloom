@@ -6,7 +6,8 @@ import { api as native } from './native.js';
 import * as remind from './remind.js';
 import * as backup from './backup.js';
 import * as onboard from './onboard.js';
-import { resultText, LISTING_URL } from './share.js';
+import { resultText, LISTING_URL, gameNameOf } from './share.js';
+import * as sharecard from './sharecard.js';
 import { ICONS } from './icons.js';
 
 let env = null;
@@ -16,8 +17,10 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const SHARE_SVG = '<svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
 const shareIcon = () => ICONS.share || SHARE_SVG;
 
-async function doShare(text) {
-  const r = await native.share({ title: 'Thinkbloom', text });
+// card: an optional Promise<Blob> (a share card made when the button appeared, so the tap shares at once)
+async function doShare(text, card = null) {
+  const blob = card ? await card : null;
+  const r = blob ? await native.shareFile({ blob, title: 'Thinkbloom', text }) : await native.share({ title: 'Thinkbloom', text });
   if (r === 'copied') env.toast('Copied');
   else if (r === 'failed') env.toast('Could not share on this device');
   return r;
@@ -153,18 +156,33 @@ function wireShareButtons() {
     const campaign = FOCUS.has(s.game) && s.level === 200 && s.firstClear;
     const text = campaign ? resultText('campaign', { game: s.game, levels: 200 })
       : resultText('session', { game: s.game, level: s.level, stars: s.stars, score: s.score });
-    b.onclick = () => doShare(text);
+    const card = sharecard.make('session', { name: gameNameOf(s.game), level: s.level, stars: s.stars, score: s.score });
+    b.onclick = () => doShare(text, card);
   });
   ev.on('wdone-shown', (p) => {
     const b = $('#wd-share');
     if (!b) return;
     if (!b.querySelector('svg')) b.innerHTML = shareIcon();
-    b.hidden = !!p && p.daily === false; // the streak share only when the daily goal was reached
+    // 5.0 (§6.8): every stage screen offers its card; the streak line only once today's goal is done
+    b.hidden = false;
+    const streak = p && p.daily === false ? 0 : env.data.streak.count;
+    const stage = (p && p.stage) || 1;
+    const card = sharecard.make('stage', { stage, streak });
+    b.onclick = () => doShare(resultText('workout', { streak: Math.max(1, streak), stage }), card);
+  });
+  // the goal sheet on 7, 30 and 100 days in a row
+  ev.on('goal-shown', (p) => {
+    const b = $('#gs-share');
+    if (!b) return;
+    const n = (p && p.streak) || 0;
+    b.hidden = ![7, 30, 100].includes(n);
     if (b.hidden) return;
-    b.onclick = () => doShare(resultText('workout', { streak: env.data.streak.count }));
+    const card = sharecard.make('streak', { streak: n });
+    b.onclick = () => doShare(resultText('workout', { streak: n }), card);
   });
   // daily word (DESIGN-v4 §6.1): the mark rows, then the link
-  ev.on('share-daily', (p) => { if (p && p.text) doShare(`${p.text}\n${LISTING_URL}`); });
+  // Share today (§6.8) sends the five-puzzle card with it
+  ev.on('share-daily', (p) => { if (p && p.text) doShare(`${p.text}\n${LISTING_URL}`, p.card ? sharecard.make(p.card.kind, p.card.info) : null); });
 }
 
 // ---------------------------------------------------------------- init / render

@@ -109,6 +109,15 @@ export function finish(data, dayKey, slot, result) {
 }
 
 // §3.5: text only, no letters and no numbers from any puzzle. The caller adds the store link.
+// The share card's rows (DESIGN-v5 §6.8, sharecard.layout('daily')): one per puzzle.
+export function cardInfo(data, dayKey, have = shipped) {
+  const rows = view(data, dayKey, have);
+  return {
+    day: dayKey,
+    solved: rows.filter((r) => r.state === 'done' && r.won).length,
+    rows: rows.map((r) => ({ label: SHORT[r.slot], stars: r.won ? r.stars : 0, state: r.state, won: r.won, tries: r.tries })),
+  };
+}
 export function shareText(data, dayKey, streak = 0, have = shipped) {
   const rows = view(data, dayKey, have);
   const dt = new Date(dayKey + 'T12:00:00Z');

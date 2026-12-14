@@ -86,6 +86,36 @@ export async function share({ title, text, url } = {}) {
   return (await copyText(all)) ? 'copied' : 'failed';
 }
 
+// A share card (DESIGN-v5 §6.8): the PNG and the text together. Native: the PNG goes to the cache
+// directory (Filesystem) and Share.share gets its uri; the web: navigator.share with a File when
+// navigator.canShare({ files }) says yes. Anything else shares the text alone (share() above).
+const blobBase64 = (blob) => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result).split(',')[1] || '');
+  r.onerror = () => reject(r.error);
+  r.readAsDataURL(blob);
+});
+export async function shareFile({ blob, name = 'thinkbloom.png', title, text } = {}) {
+  if (blob) {
+    const p = plugin('Share'), fs = plugin('Filesystem');
+    if (p && fs) {
+      try {
+        const w = await fs.writeFile({ path: name, data: await blobBase64(blob), directory: 'CACHE' });
+        await p.share({ title, text, files: [w.uri], dialogTitle: title });
+        return 'shared';
+      } catch (e) { if (isCancel(e)) return 'shared'; }
+    } else if (hasWin && navigator.share && navigator.canShare && typeof File === 'function') {
+      try {
+        const file = new File([blob], name, { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          try { await navigator.share({ files: [file], title, text }); return 'shared'; } catch (e) { if (isCancel(e)) return 'shared'; }
+        }
+      } catch { /* the text alone */ }
+    }
+  }
+  return api.share({ title, text });
+}
+
 // LocalNotifications.checkPermissions / requestPermissions → 'granted' | 'denied' | 'prompt' | 'unsupported'
 export async function notifPermission(ask = false) {
   const p = plugin('LocalNotifications');
@@ -138,6 +168,6 @@ export async function cancelNotifs(ids) {
 // (`__tilebloom.native.requestReview = …`); an ES module namespace object cannot be assigned to.
 export const api = {
   APP_VERSION, APP_STORE_ID, PACKAGE_ID, MARKET_URL, LISTING_URL, isNative, platform,
-  plugin, requestReview, openStoreListing, storeListingUrl, share, copyText,
+  plugin, requestReview, openStoreListing, storeListingUrl, share, shareFile, copyText,
   notifPermission, requestNotifPermission, scheduleNotifs, cancelNotifs, createChannel, onNotifTap,
 };

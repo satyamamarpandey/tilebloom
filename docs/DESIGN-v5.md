@@ -2081,3 +2081,12 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   paint and `__tilebloom.ready` turns true, which the test harness waits for. Trophy "Full House"
   (all fifteen) sits in First steps, tier 3. The service worker cache is v19; it still precaches
   every game.
+- **WP18.** The card's background is the theme's two background colours as a diagonal gradient
+  with a soft light in the top corner, as on the app's screens. Daily rows read "Word ★★☆", "Path ✕"
+  for a miss and "Mix –" for a puzzle not played. The streak card's small line is "Today’s goal
+  done"; a stage card without a streak says "Three games, every day". The stage screen now always
+  offers Share (its card); the goal sheet has a Share button on days 7, 30 and 100. Cards are drawn
+  when the button appears, so the tap shares at once (the browser's share sheet needs the tap).
+  The Daily Word's own Share stays text only; "Share today" sends the five-puzzle card. Native
+  builds write the PNG to the cache directory with `@capacitor/filesystem` (9.0.0); the Android
+  Gradle and iOS package lists were updated by hand because the Capacitor CLI needs Node 24.

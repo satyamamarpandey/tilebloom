@@ -27,3 +27,10 @@ test('every text ends with the listing URL and makes no claims', () => {
     assert.doesNotMatch(t, /\bIQ\b|brain ?(training|health|age)|smarter|medical|percentile|mahjong|tilebloom/i);
   }
 });
+
+test('gameNameOf names all fifteen games (share cards, WP18)', async () => {
+  const { gameNameOf } = await import('../www/js/share.js');
+  const { GAME_META } = await import('../www/js/progress.js');
+  for (const g of GAME_META) assert.equal(gameNameOf(g.id), g.name, g.id);
+  assert.equal(gameNameOf('nope'), 'Thinkbloom');
+});

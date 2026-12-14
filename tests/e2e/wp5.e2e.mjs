@@ -250,6 +250,33 @@ test('share: app share copies on the web and toasts "Copied"; result share text'
   await page.context().close();
 });
 
+test('share cards (WP18): with canShare true the share gets a PNG over 20 KB and the text; with it false, the text alone', async () => {
+  const page = await openWith({ tutorialDone: true, xp: 2000 });
+  const stub = (can) => page.evaluate((can) => {
+    window.__shared = [];
+    Object.defineProperty(navigator, 'canShare', { value: () => can, configurable: true });
+    Object.defineProperty(navigator, 'share', { value: async (d) => { window.__shared.push({ text: d.text, files: (d.files || []).map((f) => ({ name: f.name, type: f.type, size: f.size })) }); }, configurable: true });
+  }, can);
+  await stub(true);
+  await beginFree(page, 'glow', 1);
+  await playGlow(page);
+  await page.click('#r-share');
+  await page.waitForFunction(() => window.__shared.length === 1);
+  const a = await page.evaluate(() => window.__shared[0]);
+  assert.equal(a.files.length, 1);
+  assert.equal(a.files[0].type, 'image/png');
+  assert.ok(a.files[0].size > 20000, `${a.files[0].size} bytes`);
+  assert.match(a.text, /^Thinkbloom · Glow Grid level 1 · ★★★ · [\d,]+ points\nhttps:\/\/play\.google\.com\//);
+  await stub(false);
+  await page.click('#r-share');
+  await page.waitForFunction(() => window.__shared.length === 1);
+  const b = await page.evaluate(() => window.__shared[0]);
+  assert.equal(b.files.length, 0);
+  assert.match(b.text, /^Thinkbloom · Glow Grid level 1/);
+  noErrors(page);
+  await page.context().close();
+});
+
 // ---------------------------------------------------------------- reminders
 async function finishWorkoutQuick(page) {
   // mark two slots done (two games of today's goal), then play the last one for real: the goal sheet

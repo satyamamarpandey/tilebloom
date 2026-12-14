@@ -1118,7 +1118,7 @@ function dailyLine(r, s) {
 }
 export function shareToday() {
   const data = env.data;
-  events.emit('share-daily', { text: daily.shareText(data, P.today(), P.shownStreak(data), haveGame) });
+  events.emit('share-daily', { text: daily.shareText(data, P.today(), P.shownStreak(data), haveGame), card: { kind: 'daily', info: daily.cardInfo(data, P.today(), haveGame) } });
 }
 // Opens a slot: Daily Word, a finished puzzle's result (read-only, with Share), or the puzzle itself.
 // Open to every player once stage 1 is done, including games not yet unlocked (their how-to first).

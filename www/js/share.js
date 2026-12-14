@@ -6,6 +6,7 @@ const GAME_NAMES = {
   spin: 'Spin Hunt', glow: 'Glow Grid', sum: 'Math Rush', ink: 'Ink Clash', odd: 'Odd Bloom', nextup: 'Next Up',
   vine: 'Letter Lock', drift: 'Letter Drift', stones: 'Stepping Stones', twin: 'Twin Turn', sudoku: 'Mini Sudoku', path: 'One Path', piece: 'Missing Piece', chain: 'Number Chain', forge: 'Number Forge',
 };
+export const gameNameOf = (id) => GAME_NAMES[id] || 'Thinkbloom';
 const fmtN = (n) => Math.round(+n || 0).toLocaleString('en-US');
 const gameName = (info) => info.name || GAME_NAMES[info.game] || 'Thinkbloom';
 const starLine = (s) => { const n = Math.max(0, Math.min(3, Math.round(+s || 0))); return '★'.repeat(n) + '☆'.repeat(3 - n); };

@@ -1,8 +1,8 @@
 // Offline support for the web version (the native apps bundle everything).
-const CACHE = 'tilebloom-v19';
+const CACHE = 'tilebloom-v20';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/app.js',
   'js/rng.js', 'js/audio.js', 'js/storage.js', 'js/progress.js', 'js/shell.js', 'js/hub.js', 'js/icons.js',
-  ...['events', 'campaigns', 'journey', 'meta', 'achievements', 'calendar', 'daily', 'trophies', 'onboard', 'rate', 'remind', 'share', 'backup', 'native', 'settings2', 'themes', 'howto'].map((m) => `js/${m}.js`),
+  ...['events', 'campaigns', 'journey', 'meta', 'achievements', 'calendar', 'daily', 'trophies', 'onboard', 'rate', 'remind', 'share', 'backup', 'native', 'settings2', 'themes', 'howto', 'sharecard'].map((m) => `js/${m}.js`),
   ...['tokens', 'shell', 'hub', 'flow', 'journey', 'meta', 'extras', 'howto', 'calendar'].map((c) => `css/v3/${c}.css`),
   'css/games.css', ...['index', 'trials', 'art', 'numpad', 'spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup', 'sudoku', 'sudoku-gen', 'path', 'piece', 'chain', 'forge'].map((g) => `js/games/${g}.js`),
   'js/words/valid.js', 'js/words/answers.js', 'js/words/guess.js', 'licenses.html',
