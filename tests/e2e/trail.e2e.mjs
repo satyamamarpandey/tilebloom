@@ -239,7 +239,7 @@ test('new player: Play, three games, Stage 1 complete, Play stage 2 at once (Mat
 
 test('daily goal already done: Today and Games still offer a playable Play / Continue button', async () => {
   const trail = { stage: 4, slots: null, prev: ['spin', 'glow', 'sum'], bonus: false };
-  const seed = { ...FRESH, xp: 300, streak: { count: 2, best: 2, last: TODAY, freezes: 0, days: { [TODAY]: 1 } }, v3: { onboarded: true, warm: true, seenVersion: '4.0.0', firstDay: TODAY, sessions: 9, counters: { workouts: 2 }, trail } };
+  const seed = { ...FRESH, xp: 300, streak: { count: 2, best: 2, last: TODAY, freezes: 0, days: { [TODAY]: 1 } }, v3: { onboarded: true, warm: true, seenVersion: APP_VERSION, firstDay: TODAY, sessions: 9, counters: { workouts: 2 }, trail } };
   const page = await open(browser, srv.url, 'Pixel 7', { seed });
   assert.equal((await page.textContent('#bt-label')).trim(), "Play today's word");
   assert.equal((await page.textContent('#sr-title')).trim(), 'Stage 4');
