@@ -8,7 +8,7 @@
 // The same matrix runs with Extra large text at 320×568 and 390×844, and with high contrast on.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, openAt, VIEWPORTS, STATES, ONBOARD_STATES, auditPage, veteranSave, FRESH, passSpin } from './harness.mjs';
+import { serve, launch, openAt, VIEWPORTS, STATES, ONBOARD_STATES, auditPage, veteranSave, FRESH, passSpin, gamesReady } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -33,6 +33,7 @@ async function runMatrix(vp, opts = {}) {
         await page.evaluate(() => localStorage.clear());
         await page.goto(srv.url);
         await page.waitForSelector('#home:not(.hidden)');
+        await gamesReady(page);
         if (seed === null) await page.waitForSelector('#onboard:not(.hidden)');
         await st.run(page);
         await page.waitForTimeout(320); // screen enter animation (200 ms)

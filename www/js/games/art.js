@@ -27,3 +27,13 @@ export const hearts = (n, x = 200, y = 128) => [0, 1, 2].map((i) =>
   `<path transform="translate(${x + i * 14 - 14} ${y})" d="M0 -3 a3 3 0 0 1 6 0 a3 3 0 0 1 6 0 q0 4 -6 8 q-6 -4 -6 -8z" fill="${i < n ? '#ff6b6b' : 'rgba(255,255,255,.22)'}"/>`).join('');
 // generic 3-star goal scene with a short caption under the stars
 export const goalArt = (caption, sub = '') => (f) => svg(stars(f ? 3 : 2, 120, 56) + txt(120, 96, caption, 15) + (sub ? txt(120, 118, sub, 12, 'rgba(255,255,255,.7)', 600) : ''));
+// A game's button bar (Undo, Start again, Hint) stays on one row: when its words do not fit,
+// the buttons' text steps down to at most 80% of its size (not under 16 px); after that the bar wraps.
+export function fitBar(bar) {
+  const btns = [...bar.children].filter((b) => b.offsetParent !== null);
+  btns.forEach((b) => { b.style.fontSize = ''; });
+  if (btns.length < 2) return;
+  const oneRow = () => { const t = btns.map((b) => b.offsetTop); return Math.max(...t) - Math.min(...t) < 4; };
+  const base = parseFloat(getComputedStyle(btns[0]).fontSize) || 20;
+  for (let fs = base - 1; !oneRow() && fs >= Math.max(16, base * 0.8); fs--) btns.forEach((b) => { b.style.fontSize = fs + 'px'; });
+}

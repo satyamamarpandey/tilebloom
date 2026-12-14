@@ -150,7 +150,8 @@ export async function closeWhatsNew(page) {
   if (!(await page.isVisible('#modal'))) return;
   if (/What’s new/.test(await page.textContent('#m-title'))) {
     await page.click('#m-actions .btn');
-    await page.waitForSelector('#modal', { state: 'hidden' });
+    // the Relaxed question can follow straight away in the same modal
+    await page.waitForFunction(() => document.getElementById('modal').classList.contains('hidden') || !/What’s new/.test(document.getElementById('m-title').textContent));
     await page.waitForTimeout(50);
   }
   await keepClock(page);

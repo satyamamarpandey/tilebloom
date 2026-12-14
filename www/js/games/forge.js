@@ -6,7 +6,7 @@ import { dailyOf } from '../daily.js';
 import { baseSpec, clamp } from '../progress.js';
 import { mulberry32, hashString } from '../rng.js';
 import { ICONS } from '../icons.js';
-import { svg, box, txt, tap, goalArt } from './art.js';
+import { svg, box, txt, tap, goalArt, fitBar } from './art.js';
 
 const ID = 'forge';
 export const MAX = 999;
@@ -396,6 +396,7 @@ function mount(stage, spec, api) {
     const r = stage.getBoundingClientRect();
     root.classList.toggle('fg-land', r.width > r.height * 1.25);
     root.style.removeProperty('--fg-th'); root.style.removeProperty('--fg-op');
+    fitBar(barEl);
     if (root.classList.contains('fg-land')) return;
     const need = () => { const kids = [...root.children].filter((k) => k.offsetParent !== null); const gap = parseFloat(getComputedStyle(root).rowGap) || 0; return kids.reduce((a, k) => a + k.offsetHeight, 0) + gap * (kids.length - 1) + 12; };
     let th = 72, op = 64;

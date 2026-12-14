@@ -2125,3 +2125,7 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
 - **WP19 (after the screenshots).** The play screen has no visible title, so the challenge banner is
   its own pill under the Pause / Help row (a trophy icon and "Beat 2,340" in the accent colour), shown only in a
   challenge round.
+- **One Path and Number Forge bar.** With a wider system font (DejaVu Sans) the Undo / Start again /
+  Hint bar did not fit one row at 320 px and its second row shrank the board under the §6 sizes. The
+  bar's text now steps down to at most 80% of its size (not under 16 px) before it wraps
+  (`fitBar` in `games/art.js`); with XL text it still wraps as before.

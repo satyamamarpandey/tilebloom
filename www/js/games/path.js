@@ -6,7 +6,7 @@ import { dailyOf } from '../daily.js';
 import { baseSpec, clamp } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
-import { svg, box, txt, disc, tap, goalArt } from './art.js';
+import { svg, box, txt, disc, tap, goalArt, fitBar } from './art.js';
 
 const ID = 'path';
 
@@ -229,8 +229,9 @@ function mount(stage, spec, api) {
 
   function layout() {
     const r = stage.getBoundingClientRect();
-    // the bar wraps to two rows when its words do not fit (large text on a narrow phone)
+    // the bar's text shrinks a little, then wraps to two rows, when its words do not fit (large text on a narrow phone)
     barEl.style.width = Math.min(r.width, 480) + 'px';
+    fitBar(barEl);
     const barH = barEl.offsetHeight || 48, msgH = 28, gaps = 2 * 8;
     const side = Math.max(0, Math.floor(Math.min(r.width, r.height - barH - msgH - gaps, 480) / g) * g);
     cell = side / g;
