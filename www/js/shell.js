@@ -663,7 +663,7 @@ function unlockHTML(list) {
     const art = g ? `<span class="ut-ic" style="color:var(--sk-${g.skill})">${g.icon}</span>`
       : `<span class="ut-ic ut-swatch" style="background:linear-gradient(135deg, ${sw[1]}, ${sw[0]})"></span>`;
     const btn = g ? `<button class="btn tonal ut-btn" data-try="${u.id}">Try it</button>` : `<button class="btn tonal ut-btn" data-theme="${u.id}">Use theme</button>`;
-    return `<div class="unlock-tile">${art}<div class="grow"><div class="micro">New</div><div class="ut-name">Unlocked: <b>${esc(u.label)}</b></div></div>${btn}</div>`;
+    return `<div class="unlock-tile">${art}<div class="grow"><div class="sec-title">New</div><div class="ut-name">Unlocked: <b>${esc(u.label)}</b></div></div>${btn}</div>`;
   }).join('');
 }
 
@@ -1107,7 +1107,7 @@ export function showWorkoutDone(wsum) {
   rw.hidden = !won.length;
   rw.innerHTML = won.map((u) => {
     const g = gameById(u.id);
-    return `<div class="unlock-tile wd-reward-tile"><span class="ut-ic" style="color:var(--sk-${g.skill})">${g.icon}</span><div class="grow"><div class="micro">New game</div><div class="ut-name"><b>${esc(g.name)}</b> unlocked</div></div></div>`;
+    return `<div class="unlock-tile wd-reward-tile"><span class="ut-ic" style="color:var(--sk-${g.skill})">${g.icon}</span><div class="grow"><div class="sec-title">New game</div><div class="ut-name"><b>${esc(g.name)}</b> unlocked</div></div></div>`;
   }).join('');
   const contBtn = $('#wd-continue');
   // the next stage opens with the earliest unlocked game never played (progress.planStage)

@@ -277,7 +277,7 @@ function recordsHTML(data) {
   return `<div class="h2">Records</div>
     <div class="rec-grid">${cell('flame', 'Best streak', `${bestStreak} day${bestStreak === 1 ? '' : 's'}`)}${cell('bolt', 'Best Focus Score', fmtN(focusBest))}
     ${cell('star', 'Most stars in a day', fmtN(starsDay))}${cell('vine', 'Daily words solved', fmtN(words))}</div>
-    <div class="micro rec-title">Best score per game</div><div class="rec-scores">${scores}</div>`;
+    <div class="sec-title rec-title">Best score per game</div><div class="rec-scores">${scores}</div>`;
 }
 function totalsHTML(data) {
   const o = campaigns.overall(data);
@@ -320,7 +320,7 @@ export function renderStats() {
     ${isNew ? `<div class="card2 st-empty"><span class="ic-wrap">${icon('sparkle', 'star')}</span><div class="t-body">Your progress will grow here.</div><button class="btn primary" id="st-start">Play</button></div>` : ''}
     <div class="card2 st-head"><div class="st-lvl-row">${ring}<div class="st-lvl"><div class="h2">Level ${pl.level} · ${P.rankTitle(pl.level)}</div><div class="bar"><i style="width:${(pl.frac * 100).toFixed(0)}%"></i></div><div class="small">${fmtN(pl.into)} / ${fmtN(pl.need)} XP</div>
       <div class="small hub-next" id="hub-next"><span class="ic-wrap">${ICONS.lock}</span><span>${esc(nu.text)}</span></div></div></div>
-      <div class="st-fs"><div class="micro">Focus Score</div><div class="display">${P.focus(data)}</div><div class="small st-cap">Reflects your play in Thinkbloom only.</div></div></div>
+      <div class="st-fs"><div class="sec-title">Focus Score</div><div class="display">${P.focus(data)}</div><div class="small st-cap">Reflects your play in Thinkbloom only.</div></div></div>
     <div class="card2" id="st-streak"><div class="h2">Streak</div><div class="cal-head">${DOW.map((d) => `<span>${d}</span>`).join('')}</div><div id="streak-cal">${cal}</div>
       <div class="cal-legend"><span><span class="day dmini done">${ICONS.check}</span>Stage done</span><span><span class="day dmini rain">${ICONS.snow}</span>Rain check</span><span><span class="day dmini today"></span>Today</span></div>
       <div class="small">Current ${P.shownStreak(data)} · Best ${data.streak.best || 0} · Rain checks ${data.streak.freezes || 0}</div>

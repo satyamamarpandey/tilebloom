@@ -18,7 +18,7 @@
 .stone:nth-child(3n) { border-radius: 46% 52% 48% 54%; }
 .stone:nth-child(3n+1) { border-radius: 52% 48% 46% 50%; }
 .stone:focus-visible { outline: 3px solid var(--accent, #f2b544); outline-offset: 3px; }
-.stone-n { font: 800 22px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; }
+.stone-n { font: 800 calc(22px * var(--fs)) / 1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; }
 .stones-root:not([data-phase="recall"]) .stone { cursor: default; }
 
 .stone.st-lit {
@@ -40,7 +40,7 @@
 .stones-badge {
   position: absolute; top: -6px; right: -6px; z-index: 2; width: 40px; height: 40px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  background: var(--accent, #f2b544); color: var(--accent-ink, #3a2500); font: 800 24px/1 system-ui, sans-serif;
+  background: var(--accent, #f2b544); color: var(--accent-ink, #3a2500); font: 800 calc(24px * var(--fs)) / 1 system-ui, sans-serif;
   box-shadow: 0 4px 0 rgba(0, 0, 0, .25);
 }
 @keyframes st-pop { 50% { transform: scale(1.12); } }

@@ -13,7 +13,7 @@
 .j-ring-fg { stroke: var(--skc, var(--accent)); stroke-linecap: round; transition: stroke-dashoffset var(--t-fill, 600ms) var(--ease, ease); }
 
 /* ------------------------------------------------------------------ map header strip */
-#gmap-campaign { display: flex; flex-direction: column; align-items: stretch; gap: 3px; max-width: 320px; margin: 2px auto 0; font-size: calc(12px * var(--fs, 1)); font-weight: 700; }
+#gmap-campaign { display: flex; flex-direction: column; align-items: stretch; gap: 3px; max-width: 320px; margin: 2px auto 0; font-size: calc(16px * var(--fs)); font-weight: 700; }
 #gmap-campaign[hidden] { display: none; }
 #gmap-campaign .gc-strip-bar { height: 4px; }
 #gmap-campaign .gc-strip-bar > i { background: var(--accent); }
@@ -29,7 +29,7 @@
 .jmap .stage-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px 8px 8px; border: 0; border-radius: var(--r-md, 16px); text-align: left;
   background: var(--glass-1, rgba(6, 14, 11, .30)); box-shadow: var(--e-1, inset 0 0 0 1px rgba(255, 255, 255, .14)); color: var(--ink); }
 .jmap .stage-head[aria-disabled="true"] { cursor: default; }
-.jmap .sh-badge { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums;
+.jmap .sh-badge { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: calc(18px * var(--fs)); font-variant-numeric: tabular-nums;
   background: var(--glass-2, rgba(6, 14, 11, .44)); box-shadow: inset 0 0 0 2px var(--stroke-strong, rgba(255, 255, 255, .28)); }
 .jmap .sh-badge .ic { width: 20px; height: 20px; }
 .jmap .st-current .sh-badge { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
@@ -37,9 +37,9 @@
 .jmap .st-perfect .sh-badge { color: var(--star, #ffd76a); box-shadow: inset 0 0 0 2px var(--star, #ffd76a); }
 .jmap .st-locked .sh-badge { color: var(--faint, rgba(255, 255, 255, .56)); }
 .jmap .sh-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.jmap .sh-name { font-weight: 800; font-size: calc(16px * var(--fs, 1)); line-height: 1.25; }
-.jmap .sh-meta { font-size: calc(13px * var(--fs, 1)); color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
-.jmap .sh-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: var(--r-pill, 999px); font-size: 12px; font-weight: 800;
+.jmap .sh-name { font-weight: 800; font-size: calc(18px * var(--fs)); line-height: 1.25; }
+.jmap .sh-meta { font-size: calc(16px * var(--fs)); color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.jmap .sh-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: var(--r-pill, 999px); font-size: calc(16px * var(--fs)); font-weight: 800;
   background: var(--glass-3, rgba(255, 255, 255, .12)); white-space: nowrap; }
 .jmap .sh-chip .ic { width: 14px; height: 14px; }
 .jmap .sh-chip.current { background: var(--accent); color: var(--accent-ink); }
@@ -66,11 +66,11 @@
   background: var(--sheet, #14201b); box-shadow: inset 0 0 0 3px var(--accent), 0 3px 0 rgba(0, 0, 0, .28);
   transition: transform var(--t-fast, 120ms) var(--ease, ease); }
 .jmap .lvl:active:not(:disabled) { transform: scale(.94); }
-.jmap .lvl b { font-size: calc(17px * var(--fs, 1)); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
-.jmap .lvl small { font-size: 11px; line-height: 1.1; letter-spacing: 0; color: var(--star, #ffd76a); font-weight: 800; margin-top: 2px; }
+.jmap .lvl b { font-size: calc(18px * var(--fs)); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.jmap .lvl small { font-size: calc(16px * var(--fs)); line-height: 1.1; letter-spacing: 0; color: var(--star, #ffd76a); font-weight: 800; margin-top: 2px; }
 .jmap .lvl small:empty { display: none; }
 .jmap .lvl.boss { width: min(calc(var(--node) * 1.25), 100% + 2 * var(--colgap)); }
-.jmap .lvl.boss b { font-size: calc(19px * var(--fs, 1)); }
+.jmap .lvl.boss b { font-size: calc(20px * var(--fs)); }
 .jmap .lvl.boss:not(.current) { box-shadow: inset 0 0 0 3px var(--star, #ffd76a), 0 3px 0 rgba(0, 0, 0, .28); }
 .jmap .lvl-crown { position: absolute; top: -15px; left: 50%; transform: translateX(-50%); color: var(--star, #ffd76a); line-height: 0; pointer-events: none; }
 .jmap .lvl-crown .ic { width: 22px; height: 22px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .4)); }
@@ -80,7 +80,7 @@
 .jmap .lvl.current::before { content: ''; position: absolute; inset: -7px; border-radius: 50%; border: 3px solid var(--accent); opacity: .5; z-index: -1;
   animation: jHalo 2s var(--ease, ease-in-out) infinite; pointer-events: none; }
 .jmap .lvl-tag, .jmap .lvl.current small.as-tag { position: absolute; bottom: -13px; left: 50%; margin: 0; padding: 2px 8px; border-radius: var(--r-pill, 999px);
-  background: var(--ink, #fff); color: var(--paper-ink, #2b2b2b); font-size: 10px; font-weight: 900; font-style: normal; letter-spacing: .06em; text-transform: uppercase; line-height: 1.4;
+  background: var(--ink, #fff); color: var(--paper-ink, #2b2b2b); font-size: calc(16px * var(--fs)); font-weight: 900; font-style: normal;  line-height: 1.4;
   white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); animation: jBob 2s var(--ease, ease-in-out) infinite; pointer-events: none; transform: translateX(-50%); }
 .jmap .lvl.current.boss .lvl-tag { bottom: -14px; }
 @keyframes jBob { 50% { transform: translate(-50%, -3px); } }
@@ -96,34 +96,34 @@ html[data-contrast="high"] .jmap .lvl.locked { border: 2px dashed var(--stroke-s
 
 /* gates, far stages, finish and endless markers */
 .jmap .gate { display: flex; justify-content: center; margin: -2px 0; }
-.jmap .gate-plaque { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px; border-radius: var(--r-pill, 999px); font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
+.jmap .gate-plaque { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px; border-radius: var(--r-pill, 999px); font-size: calc(16px * var(--fs)); font-weight: 800; 
   background: var(--accent); color: var(--accent-ink); box-shadow: 0 3px 0 rgba(0, 0, 0, .25); }
 .jmap .gate-plaque .ic { width: 14px; height: 14px; }
 .jmap .gate.locked .gate-plaque { background: var(--glass-2, rgba(6, 14, 11, .44)); color: var(--muted); box-shadow: inset 0 0 0 1px var(--stroke, rgba(255, 255, 255, .14)); }
 
 .jmap .far-list { display: flex; flex-direction: column; border-radius: var(--r-md, 16px); background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px var(--stroke, rgba(255, 255, 255, .14)); overflow: hidden; }
-.jmap .stage.far { flex-direction: row; align-items: center; gap: 10px; min-height: 40px; padding: 8px 14px; color: var(--muted); font-size: calc(13px * var(--fs, 1)); font-weight: 700; }
+.jmap .stage.far { flex-direction: row; align-items: center; gap: 10px; min-height: 40px; padding: 8px 14px; color: var(--muted); font-size: calc(16px * var(--fs)); font-weight: 700; }
 .jmap .stage.far + .stage.far { box-shadow: inset 0 1px 0 var(--stroke, rgba(255, 255, 255, .14)); }
 .jmap .far-ic { line-height: 0; color: var(--faint, rgba(255, 255, 255, .56)); }
 .jmap .far-ic .ic { width: 14px; height: 14px; }
 .jmap .far-name { flex: 1; min-width: 0; color: var(--ink); opacity: .82; }
 .jmap .far-meta { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.jmap .far-line { text-align: center; font-size: 13px; color: var(--muted); font-weight: 700; }
+.jmap .far-line { text-align: center; font-size: calc(16px * var(--fs)); color: var(--muted); font-weight: 700; }
 
 .jmap .finish, .jmap .endless-head, .jmap .journey-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r-md, 16px); }
 .jmap .finish { background: var(--glass-2, rgba(6, 14, 11, .44)); box-shadow: inset 0 0 0 2px rgba(255, 215, 106, .45); }
 .jmap .finish-ic, .jmap .endless-ic { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 215, 106, .16); color: var(--star, #ffd76a); }
 .jmap .finish-ic .ic, .jmap .endless-ic .ic { width: 24px; height: 24px; }
 .jmap .finish-text, .jmap .endless-text, .jmap .jh-text { display: flex; flex-direction: column; min-width: 0; }
-.jmap .finish-text b, .jmap .endless-text b, .jmap .jh-text b { font-size: calc(16px * var(--fs, 1)); font-weight: 800; }
-.jmap .finish-text span, .jmap .endless-text span, .jmap .jh-text span { font-size: calc(13px * var(--fs, 1)); color: var(--muted); font-weight: 600; }
+.jmap .finish-text b, .jmap .endless-text b, .jmap .jh-text b { font-size: calc(18px * var(--fs)); font-weight: 800; }
+.jmap .finish-text span, .jmap .endless-text span, .jmap .jh-text span { font-size: calc(16px * var(--fs)); color: var(--muted); font-weight: 600; }
 .jmap .finish.done { background: var(--star, #ffd76a); color: #3a2500; box-shadow: 0 4px 0 rgba(0, 0, 0, .25); }
 .jmap .finish.done .finish-ic { background: rgba(0, 0, 0, .12); color: #3a2500; }
 .jmap .finish.done .finish-text span { color: rgba(58, 37, 0, .8); }
 .jmap .endless-head { margin-top: 6px; background: var(--glass-1, rgba(6, 14, 11, .30)); box-shadow: inset 0 0 0 1px var(--accent); }
 .jmap .endless-ic { background: var(--accent); color: var(--accent-ink); }
 .jmap .journey-head { padding: 6px 4px 0; }
-.jmap .jh-badge { flex: 0 0 44px; height: 32px; border-radius: var(--r-pill, 999px); display: grid; place-items: center; font-weight: 900; font-size: 14px; letter-spacing: .04em;
+.jmap .jh-badge { flex: 0 0 44px; height: 32px; border-radius: var(--r-pill, 999px); display: grid; place-items: center; font-weight: 900; font-size: calc(16px * var(--fs)); letter-spacing: .04em;
   background: var(--glass-3, rgba(255, 255, 255, .12)); box-shadow: inset 0 0 0 1px var(--stroke-strong, rgba(255, 255, 255, .28)); }
 
 /* ------------------------------------------------------------------ size classes (§2.4) */

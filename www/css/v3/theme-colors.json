@@ -1,20 +1,131 @@
 {
-  "_comment": "Colour tokens for the contrast unit test (tests/contrast.test.js). Keep in sync with css/style.css (themes) and css/v3/tokens.css (surfaces). DESIGN-v3 §1.1.",
-  "overlay": [0, 0, 0, 0.16],
-  "glass1": [6, 14, 11, 0.30],
-  "glass2": [6, 14, 11, 0.44],
+  "_comment": "Colour tokens for the contrast unit test (tests/contrast.test.js). Keep in sync with css/style.css (themes) and css/v3/tokens.css (surfaces). DESIGN-v5 \u00a72.3.",
+  "overlay": [
+    0,
+    0,
+    0,
+    0.36
+  ],
+  "glass1": [
+    6,
+    14,
+    11,
+    0.5
+  ],
+  "glass2": [
+    6,
+    14,
+    11,
+    0.62
+  ],
   "ink": "#ffffff",
-  "muted": [255, 255, 255, 0.78],
-  "skills": { "attention": "#6fd3ff", "memory": "#c4a5ff", "speed": "#ffc266", "flex": "#ff9cc7", "logic": "#5fe3ab", "words": "#d9e86a" },
-  "highContrast": { "glass1": [0, 0, 0, 0.62] },
+  "muted": [
+    255,
+    255,
+    255,
+    0.86
+  ],
+  "skills": {
+    "attention": "#6fd3ff",
+    "memory": "#c4a5ff",
+    "speed": "#ffc266",
+    "flex": "#ff9cc7",
+    "logic": "#5fe3ab",
+    "words": "#d9e86a"
+  },
+  "highContrast": {
+    "glass1": [
+      0,
+      0,
+      0,
+      0.8
+    ],
+    "overlay": [
+      0,
+      0,
+      0,
+      0.72
+    ]
+  },
   "themes": {
-    "jade":     { "bg1": "#0f3d2e", "bg2": "#1d6b4c" },
-    "night":    { "bg1": "#0c1222", "bg2": "#24345e" },
-    "lavender": { "bg1": "#4b2e83", "bg2": "#8a63d2" },
-    "sunset":   { "bg1": "#7a2b3a", "bg2": "#e07a4f" },
-    "ocean":    { "bg1": "#08314f", "bg2": "#1a7fa8" },
-    "sakura":   { "bg1": "#6b2848", "bg2": "#e889a8" },
-    "ink":      { "bg1": "#2b2a28", "bg2": "#6e6a62" },
-    "gold":     { "bg1": "#3a1c05", "bg2": "#b5831f" }
+    "jade": {
+      "bg1": "#0f3d2e",
+      "bg2": "#1d6b4c"
+    },
+    "night": {
+      "bg1": "#0c1222",
+      "bg2": "#24345e"
+    },
+    "lavender": {
+      "bg1": "#4b2e83",
+      "bg2": "#8a63d2"
+    },
+    "sunset": {
+      "bg1": "#7a2b3a",
+      "bg2": "#e07a4f"
+    },
+    "ocean": {
+      "bg1": "#08314f",
+      "bg2": "#1a7fa8"
+    },
+    "sakura": {
+      "bg1": "#6b2848",
+      "bg2": "#e889a8"
+    },
+    "ink": {
+      "bg1": "#2b2a28",
+      "bg2": "#6e6a62"
+    },
+    "gold": {
+      "bg1": "#3a1c05",
+      "bg2": "#b5831f"
+    }
+  },
+  "bad": "#ff8f8f",
+  "good": "#3ddc97",
+  "star": "#ffd76a",
+  "accents": {
+    "jade": [
+      "#f2b544",
+      "#3a2500"
+    ],
+    "night": [
+      "#7fd1ff",
+      "#02233a"
+    ],
+    "lavender": [
+      "#ffcf4d",
+      "#3a2500"
+    ],
+    "sunset": [
+      "#ffe08a",
+      "#3a2500"
+    ],
+    "ocean": [
+      "#ffd166",
+      "#3a2500"
+    ],
+    "sakura": [
+      "#fff1a8",
+      "#3a2500"
+    ],
+    "ink": [
+      "#ff8a7a",
+      "#2a0a06"
+    ],
+    "gold": [
+      "#ffe9a3",
+      "#3a2500"
+    ]
+  },
+  "ink5": {
+    "card": "#141a26",
+    "colors": {
+      "blue": "#4db2ff",
+      "orange": "#ffa000",
+      "pink": "#ff7fc0",
+      "white": "#ffffff",
+      "green": "#5fe3ab"
+    }
   }
 }

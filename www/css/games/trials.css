@@ -24,7 +24,7 @@
   border: 0; border-radius: var(--r-md, 16px);
   background: var(--surface-2, rgba(255, 255, 255, .16)); color: var(--ink, #fff);
   box-shadow: inset 0 0 0 1px var(--stroke, rgba(255, 255, 255, .14)), var(--shadow-1, 0 4px 0 rgba(0, 0, 0, .25));
-  font: 800 30px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 800 calc(30px * var(--fs)) / 1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-variant-numeric: tabular-nums; cursor: pointer;
   touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   transition: transform .08s, background-color .12s;
@@ -34,7 +34,7 @@
 
 @media (min-height: 900px) and (min-width: 600px) {
   .trials .pad { max-width: 560px; }
-  .trials .ans { min-height: 76px; font-size: 38px; }
+  .trials .ans { min-height: 76px; font-size: calc(38px * var(--fs)); }
 }
 
 /* feedback */
@@ -65,5 +65,5 @@ body.reduce-motion .trials * { animation: none !important; transition: none !imp
   .trials:not(.no-pad) { flex-direction: row; align-items: center; padding-bottom: var(--sp-2, 8px); }
   .trials:not(.no-pad) .stim-wrap { align-self: stretch; align-items: center; padding-bottom: 0; }
   .trials:not(.no-pad) .pad { width: min(46%, 380px); margin: 0; }
-  .trials .ans { font-size: 26px; }
+  .trials .ans { font-size: calc(26px * var(--fs)); }
 }

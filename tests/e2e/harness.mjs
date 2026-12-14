@@ -272,3 +272,73 @@ export async function forceFail(page) {
   else throw new Error(`forceFail: no clock hook for ${id}`);
   await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
 }
+
+// ---------------------------------------------------------------- all-ages audits (DESIGN-v5 §2)
+// Smallest visible text: chrome text must be ≥ 16 px × --fs (the text-size setting times the device
+// scale); text inside the game stage is sized from its cell and must be ≥ 16 px. SVG art and
+// visually hidden live regions are skipped. Returns { fs, small: [...] }.
+export function fontAudit() {
+  const fs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs')) || (() => {
+    const p = document.createElement('div'); p.style.cssText = 'position:absolute;visibility:hidden;width:calc(100px * var(--fs))';
+    document.body.appendChild(p); const w = p.getBoundingClientRect().width / 100; p.remove(); return w;
+  })();
+  const overlay = document.querySelector('#onboard:not(.hidden), #howto:not(.hidden)');
+  const roots = overlay ? [overlay] : [document.querySelector('.screen:not(.hidden)'), document.querySelector('#tabbar:not(.hidden)'), document.querySelector('#modal:not(.hidden)')].filter(Boolean);
+  const small = [];
+  for (const root of roots) {
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      if (!n.textContent.trim()) continue;
+      const el = n.parentElement;
+      if (!el || el.closest('svg') || el.closest('.vh, .sr-only, [hidden], .hidden')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none' || !el.getClientRects().length) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) continue;
+      if (parseFloat(cs.opacity) === 0) continue;
+      const size = parseFloat(cs.fontSize);
+      const floor = el.closest('#p-stage') ? 16 : 16 * fs;
+      if (size < floor - 0.6) small.push(`${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}.${String(el.className).split(' ')[0]} "${n.textContent.trim().slice(0, 24)}" ${size.toFixed(1)} < ${floor.toFixed(1)}`);
+    }
+  }
+  return { fs, small };
+}
+// Target sizes (§2.4): every visible interactive element ≥ 48×48 (Spin Hunt tokens and Letter Lock
+// QWERTY keys excepted: the player's own choice, with a 56 px preview) and its centre gap to the
+// nearest neighbour leaves ≥ 12 px between their boxes along at least one axis.
+export function targetAudit({ gap = 12, min = 47.5 } = {}) {
+  const overlay = document.querySelector('#onboard:not(.hidden), #howto:not(.hidden)');
+  const roots = overlay ? [overlay] : [document.querySelector('.screen:not(.hidden)'), document.querySelector('#tabbar:not(.hidden)'), document.querySelector('#modal:not(.hidden)')].filter(Boolean);
+  const els = [];
+  for (const root of roots) for (const el of root.querySelectorAll('button, a[href], input, select, textarea, [role="button"]')) {
+    if (el.closest('.vh, [hidden], .hidden') || el.matches('.vh')) continue;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || !el.getClientRects().length) continue;
+    if (el.matches('select[data-set], .tok, .spin-tok, .lock-key.qw, .no-audit, .no-audit *')) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    // scrolled out of view inside a scroller
+    let vis = true;
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      const as = getComputedStyle(a);
+      if (as.overflowY !== 'visible') { const ar = a.getBoundingClientRect(); if (r.bottom < ar.top || r.top > ar.bottom) vis = false; }
+    }
+    if (!vis) continue;
+    els.push({ el, r });
+  }
+  const name = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
+  const small = [], close = [];
+  for (const { el, r } of els) if (r.width < min || r.height < min) small.push(`${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+  for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
+    const a = els[i], b = els[j];
+    if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+    if (a.el.closest('.seg') && a.el.closest('.seg') === b.el.closest('.seg')) continue; // segments of one control touch
+    if (a.el.closest('.no-gap') && a.el.closest('.no-gap') === b.el.closest('.no-gap')) continue;
+    // board cells inside a game touch by design (their hit areas meet half way, §2.7); answer buttons keep 12 px
+    if (a.el.closest('#p-stage') && b.el.closest('#p-stage') && !(a.el.matches('.ans') && b.el.matches('.ans'))) continue;
+    const dx = Math.max(a.r.left - b.r.right, b.r.left - a.r.right);
+    const dy = Math.max(a.r.top - b.r.bottom, b.r.top - a.r.bottom);
+    if (Math.max(dx, dy) < gap - 0.6) close.push(`${name(a.el)} / ${name(b.el)} ${Math.round(Math.max(dx, dy))} px`);
+  }
+  return { small, close };
+}

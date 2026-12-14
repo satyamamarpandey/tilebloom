@@ -39,7 +39,7 @@
 .lock-dial.mk-close { background: rgba(0, 0, 0, .34); box-shadow: none; border: max(3px, calc(var(--dial) * .08)) dashed var(--lc); }
 .lock-dial.mk-close::after {
   content: '↔'; position: absolute; left: 0; right: 0; bottom: 4%; text-align: center;
-  font-size: max(10px, calc(var(--dial) * .24)); line-height: 1; color: var(--lc);
+  font-size: max(16px, calc(var(--dial) * .24)); line-height: 1; color: var(--lc);
 }
 /* Out: a small flat disc, the letter struck through */
 .lock-dial.mk-out { background: transparent; box-shadow: none; }
@@ -52,11 +52,11 @@
 @keyframes lock-shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 
 .lock-msg {
-  min-height: 20px; font-size: 14px; font-weight: 700; color: var(--ink, #fff); text-align: center; line-height: 20px;
+  min-height: 20px; font-size: calc(16px * var(--fs)); font-weight: 700; color: var(--ink, #fff); text-align: center; line-height: 20px;
   opacity: 0; transition: opacity .15s; flex: none; padding: 0 8px;
 }
 .lock-msg.on { opacity: 1; }
-.lock-msg.lock-reveal { font-size: 17px; color: var(--lw); }
+.lock-msg.lock-reveal { font-size: calc(18px * var(--fs)); color: var(--lw); }
 
 /* keyboard: three rows; keys fill the row with no gaps between hit areas */
 .lock-kb { flex: none; width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 6px; padding: 0 2px; box-sizing: border-box; }
@@ -65,7 +65,7 @@
 .lock-key {
   position: relative; flex: 1 1 0; min-width: 0; height: 48px; padding: 0 2px; margin: 0; border: 0; background: transparent;
   color: var(--ink, #fff); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-  font: 800 calc(17px * var(--fs, 1)) / 1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 800 calc(18px * var(--fs)) / 1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 .lock-key > span {
   position: absolute; inset: 0 2px; border-radius: 7px; display: flex; align-items: center; justify-content: center;
@@ -85,7 +85,7 @@
 .lock-key.lock-press:not(.lock-enter):not(.lock-del)::after {
   content: attr(data-k); position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%);
   min-width: 40px; height: 48px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
-  background: var(--sheet, #14201b); color: var(--ink, #fff); text-transform: uppercase; font-size: 26px;
+  background: var(--sheet, #14201b); color: var(--ink, #fff); text-transform: uppercase; font-size: calc(26px * var(--fs));
   box-shadow: 0 8px 20px rgba(0,0,0,.4), inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14)); pointer-events: none; z-index: 2;
 }
 .lock-rm .lock-key.lock-press::after { display: none; }

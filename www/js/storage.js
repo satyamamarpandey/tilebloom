@@ -67,7 +67,7 @@ export function load() {
     else if (cur === undefined || (v && typeof v === 'object' && (cur === null || typeof cur !== 'object'))) data.v3[k] = JSON.parse(JSON.stringify(v));
   }
   if (firstHighContrast) data.settings.highContrast = prefersHighContrast();
-  if (!['s', 'm', 'l', 'xl'].includes(data.settings.textSize)) data.settings.textSize = 'm';
+  if (!['m', 'l', 'xl'].includes(data.settings.textSize)) data.settings.textSize = 'm'; // 5.0: 's' (Small) is gone → Normal
   for (const id of GAME_IDS) data.games[id] = { level: 1, stars: {}, best: {}, plays: 0, top: [], ...(data.games[id] || {}) };
   if (data.schema !== 2) {
     data.schema = 2;

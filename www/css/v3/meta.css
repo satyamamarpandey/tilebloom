@@ -5,8 +5,8 @@
 /* ------------------------------------------------------------ daily quests */
 #quests { display: flex; flex-direction: column; gap: var(--sp-2, 8px); }
 #quests .q-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-#quests .q-title { font-size: calc(18px * var(--fs, 1)); line-height: 1.2; font-weight: 800; }
-.q-ring { position: relative; display: inline-flex; align-items: center; gap: 6px; font-size: calc(13px * var(--fs, 1)); font-weight: 800; color: var(--muted, rgba(255,255,255,.78)); }
+#quests .q-title { font-size: calc(18px * var(--fs)); line-height: 1.2; font-weight: 800; }
+.q-ring { position: relative; display: inline-flex; align-items: center; gap: 6px; font-size: calc(16px * var(--fs)); font-weight: 800; color: var(--muted, rgba(255,255,255,.78)); }
 .q-ring svg { width: 28px; height: 28px; transform: rotate(-90deg); }
 .q-ring circle { fill: none; stroke-width: 4; }
 .q-ring-bg { stroke: var(--stroke, rgba(255,255,255,.14)); }
@@ -17,10 +17,10 @@
   background: var(--glass-3, rgba(255,255,255,.12)); color: var(--ink, #fff); }
 #quests .q-ic .ic { width: 18px; height: 18px; }
 #quests .q-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-#quests .q-text { font-size: calc(15px * var(--fs, 1)); line-height: 1.25; font-weight: 700; color: var(--ink, #fff); }
+#quests .q-text { font-size: calc(16px * var(--fs)); line-height: 1.25; font-weight: 700; color: var(--ink, #fff); }
 #quests .q-bar { display: block; height: 4px; border-radius: 2px; background: var(--stroke, rgba(255,255,255,.14)); overflow: hidden; }
 #quests .q-bar i { display: block; height: 100%; background: var(--accent, #3ddc97); border-radius: 2px; }
-#quests .q-val, #quests .q-xp { flex: 0 0 auto; font-size: calc(13px * var(--fs, 1)); font-weight: 800; font-variant-numeric: tabular-nums; color: var(--muted, rgba(255,255,255,.78)); }
+#quests .q-val, #quests .q-xp { flex: 0 0 auto; font-size: calc(16px * var(--fs)); font-weight: 800; font-variant-numeric: tabular-nums; color: var(--muted, rgba(255,255,255,.78)); }
 #quests .q-check { flex: 0 0 24px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
   box-shadow: inset 0 0 0 2px var(--stroke-strong, rgba(255,255,255,.28)); }
 #quests .quest.done .q-check { background: var(--good, #3ddc97); box-shadow: none; color: #05301f; }
@@ -28,7 +28,7 @@
 #quests .quest.done .q-ic { background: rgba(61,220,151,.2); color: var(--good, #3ddc97); }
 #quests .quest.done .q-xp { color: var(--good, #3ddc97); }
 #quests .quest.done .q-text { color: var(--muted, rgba(255,255,255,.78)); }
-#quests .q-foot { color: var(--faint, rgba(255,255,255,.56)); font-size: calc(12px * var(--fs, 1)); }
+#quests .q-foot { color: var(--faint, rgba(255,255,255,.56)); font-size: calc(16px * var(--fs)); }
 
 /* ------------------------------------------------------------ trophies screen */
 #trophies .list { width: min(560px, 100%); }
@@ -50,10 +50,10 @@
 .t-medal { display: block; line-height: 0; }
 .t-medal .medal { width: 52px; height: auto; filter: drop-shadow(0 3px 4px rgba(0,0,0,.3)); }
 .trophy.locked .t-medal .medal { filter: none; }
-.t-name { font-size: calc(13px * var(--fs, 1)); line-height: 1.2; font-weight: 800; text-align: center;
+.t-name { font-size: calc(16px * var(--fs)); line-height: 1.2; font-weight: 800; text-align: center;
   max-width: 100%; overflow-wrap: break-word; text-wrap: balance; }
 .trophy.locked .t-name { color: var(--muted, rgba(255,255,255,.78)); }
-.t-date, .t-prog { font-size: calc(11px * var(--fs, 1)); font-weight: 700; color: var(--faint, rgba(255,255,255,.56)); font-variant-numeric: tabular-nums; }
+.t-date, .t-prog { font-size: calc(16px * var(--fs)); font-weight: 700; color: var(--faint, rgba(255,255,255,.56)); font-variant-numeric: tabular-nums; }
 .trophy .t-bar { width: 72%; margin-top: auto; }
 .trophy .t-date { margin-top: auto; color: var(--muted, rgba(255,255,255,.78)); }
 .t-new { position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent, #3ddc97);
@@ -62,9 +62,9 @@ html[data-contrast="high"] .trophy.locked { box-shadow: none; outline: 2px dashe
 /* sheet body (inside #m-body) */
 .t-sheet { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .t-sheet .medal { width: 88px; height: auto; }
-.t-sheet-tier { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, rgba(255,255,255,.78)); }
-.t-sheet-desc { font-size: 16px; line-height: 1.35; font-weight: 600; }
-.t-sheet-status { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 800; font-size: 14px; width: 100%; }
+.t-sheet-tier { font-size: calc(16px * var(--fs)); font-weight: 800;  color: var(--muted, rgba(255,255,255,.78)); }
+.t-sheet-desc { font-size: calc(18px * var(--fs)); line-height: 1.35; font-weight: 600; }
+.t-sheet-status { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 800; font-size: calc(16px * var(--fs)); width: 100%; }
 .t-sheet-status .t-bar { width: 70%; }
 
 @media (min-width: 600px) {
@@ -93,7 +93,7 @@ html[data-contrast="high"] .trophy.locked { box-shadow: none; outline: 2px dashe
 .r-badges:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .r-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px 4px 6px; border-radius: var(--r-pill, 999px);
   background: var(--glass-3, rgba(255,255,255,.12)); box-shadow: inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14));
-  font-size: calc(13px * var(--fs, 1)); font-weight: 800; color: var(--ink, #fff); animation: tb-pop var(--t-slow, 320ms) var(--spring, ease) both; }
+  font-size: calc(16px * var(--fs)); font-weight: 800; color: var(--ink, #fff); animation: tb-pop var(--t-slow, 320ms) var(--spring, ease) both; }
 .r-chip .ic { width: 18px; height: 18px; color: var(--good, #3ddc97); }
 .r-chip .medal { width: 20px; height: auto; }
 /* ------------------------------------------------------------ toasts: never intercept input */
@@ -102,7 +102,7 @@ html[data-contrast="high"] .trophy.locked { box-shadow: none; outline: 2px dashe
 .tb-toast { display: flex; align-items: center; gap: 8px; max-width: min(360px, calc(100vw - 32px)); min-height: 40px; padding: 6px 14px 6px 8px;
   border-radius: var(--r-pill, 999px); background: var(--sheet, #14201b); color: var(--ink, #fff);
   box-shadow: var(--e-2, 0 8px 24px rgba(0,0,0,.28)), inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14));
-  font-size: calc(14px * var(--fs, 1)); font-weight: 800; animation: tb-drop 240ms var(--spring, ease) both;
+  font-size: calc(16px * var(--fs)); font-weight: 800; animation: tb-drop 240ms var(--spring, ease) both;
   transition: opacity 280ms ease, transform 280ms ease; }
 .tb-toast .ic { width: 22px; height: 22px; padding: 3px; border-radius: 50%; background: rgba(61,220,151,.2); color: var(--good, #3ddc97); flex: 0 0 auto; }
 .tb-toast .medal { width: 24px; height: auto; flex: 0 0 auto; }

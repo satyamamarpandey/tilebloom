@@ -125,7 +125,7 @@ export function render() {
   grid.innerHTML = `<div class="t-summary card2"><div class="t-sum-bar" aria-hidden="true"><i style="width:${Math.round((100 * n) / total)}%"></i></div>`
     + `<div class="small">${n === 0 ? 'Trophies come from playing: clear levels, keep a streak, solve the daily word. None are secret.' : `${n} of ${total} trophies earned. Tap one to see how it is earned.`}</div></div>`
     + active.map((a, i) => tileHtml(data, a, i)).join('')
-    + (classic.length ? `<div class="micro sec-title t-classic">Classic</div>${classic.map((a, i) => tileHtml(data, a, i)).join('')}` : '');
+    + (classic.length ? `<div class="sec-title t-classic">Classic</div>${classic.map((a, i) => tileHtml(data, a, i)).join('')}` : '');
   // seen once viewed (the tile keeps its dot for this visit; the tab dot clears)
   const d3 = data.v3 = data.v3 || {};
   d3.achSeen = d3.achSeen || {};

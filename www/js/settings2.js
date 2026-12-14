@@ -70,7 +70,7 @@ function openExport() {
     <div class="bk-row">
       <button class="btn tonal" id="backup-copy">Copy</button>
       <button class="btn tonal" id="backup-share">Share / save</button>
-      ${native.isNative ? '' : '<a class="btn tonal" id="backup-download" download="tilebloom-backup.txt">Download .txt</a>'}
+      ${native.isNative ? '' : '<a class="btn tonal" id="backup-download" download="thinkbloom-backup.txt">Download .txt</a>'}
     </div>
     <textarea id="import-code" hidden></textarea>`);
   const ta = p.querySelector('#backup-code');
@@ -102,8 +102,8 @@ function openImport() {
       return;
     }
     out.innerHTML = `<div class="bk-compare">
-        <div class="well"><span class="micro">Backup</span><span class="small">${esc(backup.summary(res.data))}</span></div>
-        <div class="well"><span class="micro">This device</span><span class="small">${esc(backup.summary(env.data))}</span></div>
+        <div class="well"><span class="sec-title">Backup</span><span class="small">${esc(backup.summary(res.data))}</span></div>
+        <div class="well"><span class="sec-title">This device</span><span class="small">${esc(backup.summary(env.data))}</span></div>
       </div>
       <button class="btn primary" id="import-replace">Replace my progress</button>`;
     $('#import-replace').onclick = () => {

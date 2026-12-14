@@ -28,8 +28,8 @@
 #howto .ht-art.still .ht-frame { animation: none; opacity: 1; }
 #howto .ht-tap { fill: none; stroke: var(--ink, #fff); stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: ht-ring 1.2s ease-out infinite; }
 #howto .ht-art.still .ht-tap { animation: none; }
-#howto .ht-step { margin: 0; display: flex; gap: var(--sp-2, 8px); align-items: baseline; font-size: calc(17px * var(--fs, 1)); line-height: 1.35; font-weight: 600; color: var(--ink, #fff); min-height: 2.7em; }
-#howto .ht-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--accent, #3ddc97); color: var(--accent-ink, #06331f); font-size: 14px; }
+#howto .ht-step { margin: 0; display: flex; gap: var(--sp-2, 8px); align-items: baseline; font-size: calc(18px * var(--fs)); line-height: 1.35; font-weight: 600; color: var(--ink, #fff); min-height: 2.7em; }
+#howto .ht-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--accent, #3ddc97); color: var(--accent-ink, #06331f); font-size: calc(16px * var(--fs)); }
 #howto .ht-feats { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 2px; color: var(--muted, rgba(255,255,255,.78)); }
 #howto .ht-nav { display: flex; align-items: center; justify-content: space-between; }
 #howto .ht-nav .icon-btn[disabled] { opacity: .35; }

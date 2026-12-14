@@ -9,17 +9,17 @@
 }
 .sum-expr {
   display: inline-block; white-space: nowrap;
-  font: 800 40px/1.1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; /* fallback without container queries */
-  font-size: min(52px, calc((100cqi - 56px) / (var(--len, 9) * .58)));
+  font: 800 calc(40px * var(--fs)) / 1.1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; /* fallback without container queries */
+  font-size: max(20px, min(52px, calc((100cqi - 56px) / (var(--len, 9) * .58))));
   font-variant-numeric: tabular-nums; letter-spacing: .5px;
 }
 .sum-q { color: var(--accent-ink, #3a2500); background: var(--accent, #f2b544); border-radius: var(--r-sm, 10px); padding: 0 .25em; }
 @media (min-width: 600px) and (min-height: 700px) {
   .sum-card { padding: var(--sp-5, 24px) 40px; }
-  .sum-expr { font-size: min(56px, calc((100cqi - 88px) / (var(--len, 9) * .58))); }
+  .sum-expr { font-size: max(20px, min(56px, calc((100cqi - 88px) / (var(--len, 9) * .58)))); }
 }
 
 /* Math Rush 4.0 (DESIGN-v4 §6.3): typed answers and the sign question */
 .sum-q.sum-typing { min-width: 1.2em; display: inline-block; }
 .sum-q.sum-shown { background: var(--good, #3ddc97); color: #06331f; }
-.sum-signs .ans { font-size: calc(28px * var(--fs, 1)); }
+.sum-signs .ans { font-size: calc(28px * var(--fs)); }

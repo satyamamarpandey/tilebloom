@@ -58,7 +58,7 @@
       <button id="btn-word" class="card2 word-row" hidden><span class="ic-slot wr-ic" data-icon="vine"></span><span class="wr-text"><b>Daily word</b><span class="wr-meta" id="word-meta">New today</span></span><span class="ic-slot wr-end" data-icon="chevronR"></span></button>
 
       <div class="games-block">
-        <div class="micro sec-title">Games</div>
+        <div class="sec-title">Games</div>
         <div id="game-grid" class="game-grid"></div>
       </div>
     </div>
@@ -81,30 +81,30 @@
   <section id="settings" class="screen hidden">
     <header class="topbar"><button class="icon-btn" data-home aria-label="Back"><span class="ic-slot" data-icon="back"></span></button><div class="title-block"><div class="g-title">Settings</div></div><span class="icon-btn"></span></header>
     <div class="list">
-      <div class="set-group" id="set-play"><div class="micro sec-title">Play</div><div class="set-card">
+      <div class="set-group" id="set-play"><div class="sec-title">Play</div><div class="set-card">
         <label class="setting"><span class="ic-slot s-ic" data-icon="volume"></span><span class="s-label">Sound</span><input type="checkbox" data-set="sound" /></label>
         <label class="setting"><span class="ic-slot s-ic" data-icon="vibrate"></span><span class="s-label">Vibration</span><input type="checkbox" data-set="haptics" /></label>
         <label class="setting"><span class="ic-slot s-ic" data-icon="sparkle"></span><span class="s-label">Adapt difficulty to me<span class="s-sub">Slower when you are stuck, harder when you fly</span></span><input type="checkbox" data-set="adaptive" /></label>
       </div></div>
-      <div class="set-group" id="set-display"><div class="micro sec-title">Display</div><div class="set-card">
+      <div class="set-group" id="set-display"><div class="sec-title">Display</div><div class="set-card">
         <div class="setting"><span class="ic-slot s-ic" data-icon="palette"></span><span class="s-label">Theme</span><select data-set="theme" aria-label="Theme"></select></div>
         <div id="theme-swatches" class="theme-swatches" role="group" aria-label="Themes" hidden></div>
         <div class="set-hint small" id="theme-hint" hidden></div>
-        <label class="setting"><span class="ic-slot s-ic" data-icon="textSize"></span><span class="s-label">Text size</span><select data-set="textSize" aria-label="Text size"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option><option value="xl">Extra large</option></select></label>
+        <label class="setting"><span class="ic-slot s-ic" data-icon="textSize"></span><span class="s-label">Text size</span><select data-set="textSize" aria-label="Text size"><option value="m">Normal</option><option value="l">Large</option><option value="xl">Extra large</option></select></label>
         <label class="setting"><span class="ic-slot s-ic" data-icon="contrast"></span><span class="s-label">High contrast</span><input type="checkbox" data-set="highContrast" /></label>
         <label class="setting"><span class="ic-slot s-ic" data-icon="motion"></span><span class="s-label">Reduce motion</span><input type="checkbox" data-set="reduceMotion" /></label>
       </div></div>
-      <div class="set-group" id="set-remind"><div class="micro sec-title">Reminders</div><div class="set-card">
+      <div class="set-group" id="set-remind"><div class="sec-title">Reminders</div><div class="set-card">
         <label class="setting"><span class="ic-slot s-ic" data-icon="bell"></span><span class="s-label">Daily reminder</span><input type="checkbox" id="remind-on" /></label>
         <label class="setting"><span class="ic-slot s-ic" data-icon="clock"></span><span class="s-label">Reminder time</span><input type="time" id="remind-time" value="19:00" /></label>
       </div></div>
-      <div class="set-group" id="set-data"><div class="micro sec-title">Your data</div><div class="set-card">
+      <div class="set-group" id="set-data"><div class="sec-title">Your data</div><div class="set-card">
         <button class="setting set-link" id="btn-export"><span class="ic-slot s-ic" data-icon="download"></span><span class="s-label">Back up progress</span><span class="ic-slot s-chev" data-icon="chevronR"></span></button>
         <button class="setting set-link" id="btn-import"><span class="ic-slot s-ic" data-icon="upload"></span><span class="s-label">Restore from backup</span><span class="ic-slot s-chev" data-icon="chevronR"></span></button>
       </div>
         <div id="backup-panel" hidden><textarea id="backup-code" readonly></textarea><textarea id="import-code"></textarea></div>
       </div>
-      <div class="set-group" id="set-about"><div class="micro sec-title">About</div><div class="set-card">
+      <div class="set-group" id="set-about"><div class="sec-title">About</div><div class="set-card">
         <button class="setting set-link" id="btn-rate"><span class="ic-slot s-ic" data-icon="starOutline"></span><span class="s-label">Rate Thinkbloom</span><span class="ic-slot s-chev" data-icon="chevronR"></span></button>
         <button class="setting set-link" id="btn-share-app"><span class="ic-slot s-ic" data-icon="share"></span><span class="s-label">Share Thinkbloom</span><span class="ic-slot s-chev" data-icon="chevronR"></span></button>
         <button class="setting set-link" id="btn-whatsnew"><span class="ic-slot s-ic" data-icon="sparkle"></span><span class="s-label">What’s new</span><span class="ic-slot s-chev" data-icon="chevronR"></span></button>
@@ -113,7 +113,7 @@
         <a class="setting set-link" id="licenses-link" href="licenses.html"><span class="ic-slot s-ic" data-icon="text"></span><span class="s-label">Word list credits</span><span class="ic-slot s-chev" data-icon="chevronR"></span></a>
         <div class="setting"><span class="ic-slot s-ic" data-icon="info"></span><span class="s-label">Version</span><span class="s-value" id="app-version">4.0.0</span></div>
       </div></div>
-      <div class="set-group" id="set-danger"><div class="micro sec-title">Danger zone</div>
+      <div class="set-group" id="set-danger"><div class="sec-title">Danger zone</div>
         <button class="btn danger" id="btn-reset"><span class="ic-slot" data-icon="trash"></span><span>Reset all progress</span></button>
       </div>
       <p class="about">Thinkbloom: brain games for words, math, memory and logic. No ads, no tracking, works offline.<br />Thinkbloom is for practice and fun. It is not a medical product.</p>
@@ -126,7 +126,7 @@
     <div class="scroll"><div class="card2 intro-card">
       <div class="intro-wk small" id="intro-wk" hidden></div>
       <div class="intro-icon" id="intro-icon"></div>
-      <div class="micro skill-tag" id="intro-skill"></div>
+      <div class="small skill-tag" id="intro-skill"></div>
       <div class="h1" id="intro-level">Level 1</div>
       <div class="small" id="intro-stage" hidden></div>
       <div class="intro-new" id="intro-new" hidden></div>
