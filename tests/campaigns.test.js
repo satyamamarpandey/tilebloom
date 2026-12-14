@@ -30,9 +30,9 @@ test('constants match the spec', () => {
 test('totals: 200 levels a game (3,000 once all fifteen ship)', () => {
   const L = 200 * GAME_META.length;
   assert.deepEqual(C.totals(), { levels: L, stages: L / 10, focusLevels: L, focusStages: L / 10 });
-  // about 3.5 to 6 hours a game
+  // about 3.5 to 7 hours a game (5.0's long puzzle games and Number Chain raise the average)
   const h = C.totalSeconds() / 3600 / GAME_META.length;
-  assert.ok(h > 3.5 && h < 6, `${h.toFixed(1)} h a game`);
+  assert.ok(h > 3.5 && h < 7, `${h.toFixed(1)} h a game`);
 });
 
 test('stage maths for focus games', () => {

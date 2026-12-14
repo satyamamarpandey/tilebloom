@@ -108,8 +108,26 @@ async function playPath(page) {
   }
   await waitResults(page);
 }
+// Number Chain: wait through each show, then tap the answer (OK after the total is typed)
+async function playChain(page) {
+  for (let guard = 0; guard < 2000 && (await phase(page)) === 'play'; guard++) {
+    const sel = await page.evaluate(() => {
+      const el = window.__tilebloom.shell.state.handle?.debug.answerEl();
+      if (!el) return null;
+      el.setAttribute('data-e2e-answer', '1');
+      return '[data-e2e-answer]';
+    });
+    if (sel) {
+      const box = await page.locator(sel).boundingBox();
+      await tapAt(page, box.x + box.width / 2, box.y + box.height / 2);
+      await page.evaluate(() => document.querySelectorAll('[data-e2e-answer]').forEach((e) => e.removeAttribute('data-e2e-answer')));
+    }
+    await page.waitForTimeout(sel ? 80 : 150);
+  }
+  await waitResults(page);
+}
 const PLAY = { spin: playSpin, glow: playGlow, sum: playTrials, ink: playTrials, odd: playTrials, nextup: playTrials,
-  vine: playVine, drift: playTrials, stones: playStones, twin: playTrials, sudoku: playSudoku, path: playPath, piece: playTrials };
+  vine: playVine, drift: playTrials, stones: playStones, twin: playTrials, sudoku: playSudoku, path: playPath, piece: playTrials, chain: playChain };
 
 for (const [w, h] of [[320, 568], [360, 800]]) {
   test(`Today at ${w}×${h}: one Play button in the first viewport; Games lists every game in one column`, async () => {
@@ -124,7 +142,7 @@ for (const [w, h] of [[320, 568], [360, 800]]) {
     await page.click('#tab-games');
     await page.waitForSelector('#games:not(.hidden)');
     const cards = await page.locator('#game-grid .gcard').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { left: r.left, height: r.height }; }));
-    assert.equal(cards.length, 11);
+    assert.equal(cards.length, await page.evaluate(() => window.__tilebloom.games.length));
     assert.ok(cards.every((c) => Math.abs(c.left - cards[0].left) < 1), 'one column');
     assert.ok(cards.every((c) => c.height >= 79.5), 'rows 80 high');
     noErrors(page);
@@ -137,7 +155,7 @@ test('Games: owned games first, locked rows say when they open and explain thems
   await page.click('#tab-games');
   const ids = await page.locator('#game-grid .gcard').evaluateAll((els) => els.map((e) => e.dataset.game));
   assert.deepEqual(ids.slice(0, 3), ['spin', 'glow', 'vine']);
-  assert.equal(await page.locator('#game-grid .gcard.locked').count(), 8);
+  assert.equal(await page.locator('#game-grid .gcard.locked').count(), (await page.evaluate(() => window.__tilebloom.games.length)) - 3);
   assert.match(await page.textContent('.gcard[data-game="spin"]'), /Level 1 of 200/);
   assert.match(await page.textContent('.gcard[data-game="sum"]'), /Opens after stage 1/);
   assert.match(await page.textContent('.gcard[data-game="nextup"]'), /Opens after stage 12/);
@@ -465,7 +483,7 @@ for (const device of Object.keys(DEVICES)) {
   test(`focus games fit on ${device}`, async () => {
     const page = await open(browser, srv.url, device);
     const vp = page.viewportSize();
-    for (const id of ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'vine', 'drift', 'stones', 'twin', 'sudoku', 'path', 'piece']) {
+    for (const id of ['spin', 'glow', 'sum', 'ink', 'odd', 'nextup', 'vine', 'drift', 'stones', 'twin', 'sudoku', 'path', 'piece', 'chain']) {
       await begin(page, id, id === 'odd' ? 60 : 30);
       // let the screen-enter slide finish before measuring (slow CI machines lag behind timers)
       await page.evaluate(() => Promise.all(document.querySelector('#play').getAnimations().map((x) => x.finished)));
@@ -766,6 +784,53 @@ test('Missing Piece: a slip rings the answer and names the rule; the hint remove
   // it stays up for the 2 s slip and is gone with the next grid
   await page.waitForFunction(() => window.__tilebloom.shell.state.handle.debug.trial().index === 1, null, { timeout: 6000 });
   assert.equal(await page.isVisible('.pc-rule'), false);
+  noErrors(page);
+  await page.context().close();
+});
+
+// ---------------------------------------------------------------- Number Chain (DESIGN-v5 §6.4)
+test('Number Chain at 320×568: level 1 with buttons and level 30 typed; card text ≥ 48 px', async () => {
+  const page = await openAt(browser, srv.url, [320, 568], FRESH);
+  for (const level of [1, 30]) {
+    await begin(page, 'chain', level);
+    await page.waitForFunction(() => window.__tilebloom.shell.state.handle.debug.phase() === 'show');
+    const fs = await page.evaluate(() => parseFloat(getComputedStyle(window.__tilebloom.shell.state.handle.debug.cardEl()).fontSize));
+    assert.ok(fs >= 48, `card text ${fs}px`);
+    await page.waitForFunction(() => window.__tilebloom.shell.state.handle.debug.phase() === 'answer', null, { timeout: 20000 });
+    const r = await page.evaluate(() => ({ keys: document.querySelectorAll('#p-stage .np-key').length, ans: document.querySelectorAll('#p-stage .chain-opts .ans').length }));
+    assert.deepEqual(r, level === 1 ? { keys: 0, ans: 4 } : { keys: 12, ans: 0 });
+    await playChain(page);
+    assert.match(await page.textContent('#r-title'), new RegExp(`^(Level ${level} done!|Boss beaten!)$`));
+    await page.evaluate(() => window.__tilebloom.show('home'));
+  }
+  noErrors(page);
+  await page.context().close();
+});
+
+test('Number Chain: Show again replays the round without losing a heart; Help during the show restarts it', async () => {
+  const page = await openAt(browser, srv.url, [360, 800], FRESH);
+  await begin(page, 'chain', 12);
+  await page.waitForFunction(() => window.__tilebloom.shell.state.handle.debug.phase() === 'answer', null, { timeout: 20000 });
+  const lives = await dbg(page, 'd.lives()');
+  await page.click('#p-hint');
+  await page.waitForFunction(() => ['ready', 'show', 'gap'].includes(window.__tilebloom.shell.state.handle.debug.phase()));
+  assert.equal(await dbg(page, 'd.round()'), 0, 'the same round');
+  assert.equal(await dbg(page, 'd.lives()'), lives, 'no heart lost');
+  assert.equal(await page.isDisabled('#p-hint'), true, 'once per level');
+  // Help during the show: the round starts again from its start card
+  await page.waitForFunction(() => window.__tilebloom.shell.state.handle.debug.step() >= 1, null, { timeout: 10000 });
+  await tapEl(page, '#p-help');
+  await page.waitForSelector('#howto:not(.hidden)');
+  await tapEl(page, '#ht-close');
+  await page.waitForFunction(() => ['ready', 'show'].includes(window.__tilebloom.shell.state.handle.debug.phase()) && window.__tilebloom.shell.state.handle.debug.step() <= 0, null, { timeout: 3000 });
+  assert.equal(await dbg(page, 'd.round()'), 0);
+  // a slip replays the chain with the totals shown
+  await page.waitForFunction(() => window.__tilebloom.shell.state.handle.debug.phase() === 'answer', null, { timeout: 20000 });
+  await page.evaluate(() => { const d = window.__tilebloom.shell.state.handle.debug; [...document.querySelectorAll('.chain-opts .ans')].find((b) => +b.dataset.v !== d.answer()).setAttribute('data-e2e-wrong', '1'); });
+  await tapEl(page, '[data-e2e-wrong]');
+  await page.waitForFunction(() => window.__tilebloom.shell.state.handle.debug.phase() === 'replay', null, { timeout: 3000 });
+  assert.equal(await dbg(page, 'd.lives()'), lives - 1);
+  await page.waitForFunction(() => /^= \d+$/.test(document.querySelector('.chain-sub.chain-tot')?.textContent || ''), null, { timeout: 3000 });
   noErrors(page);
   await page.context().close();
 });

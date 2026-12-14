@@ -61,6 +61,9 @@ memoised. Its debug object has `solution(i)`, `cellEl(r, c)`, `padEl(n)`, `notes
 `grid()`, `given()`, `puzzle()`, `lives()` and `setTimeLeft(s)`.
 Missing Piece (`piece.js`) is a trial game: each trial is `{ cells, hole, options, answer, rules, tier }` with
 `cells[hole] = null`; `fits(trial, tile)`, `tileSvg(tile)`, `describe(tile)` and `slipWords(trial, i)` are pure.
+Number Chain (`chain.js`) has its own loop: `spec.rounds[]` holds `{ start, steps, totals, answer, options, look,
+chains, ask }`; `run(start, steps)` gives the running totals. Its handle offers `replay()` (Help during the show) and
+debug `phase()`, `round()`, `step()`, `answer()`, `answerEl()`, `type(n)`, `cardEl(c)` and `lives()`.
 
 ## Adaptive pace (4.0)
 The shell keeps `data.v3.pace[id] = { shift, fr, wr, last }` (progress.js `nextPace`, `rested`) and builds

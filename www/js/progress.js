@@ -76,6 +76,7 @@ export const GAME_META = [
   { id: 'piece', name: 'Missing Piece', skill: 'logic', stage: 9 },
   { id: 'twin', name: 'Twin Turn', skill: 'logic', stage: 9 },
   { id: 'nextup', name: 'Next Up', skill: 'logic', stage: 12, plv: 4 },
+  { id: 'chain', name: 'Number Chain', skill: 'memory', stage: 12 },
 ];
 export const STARTERS = GAME_META.filter((g) => g.stage === 0).map((g) => g.id);
 export const ALL_GAME_IDS = GAME_META.map((g) => g.id);

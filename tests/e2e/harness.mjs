@@ -382,9 +382,13 @@ export function targetAudit({ gap = 12, min = 47.5 } = {}) {
       const as = getComputedStyle(a);
       if (as.overflowY !== 'visible' || as.overflowX !== 'visible') { const ar = a.getBoundingClientRect(); l = Math.max(l, ar.left); rt = Math.min(rt, ar.right); t = Math.max(t, ar.top); bt = Math.min(bt, ar.bottom); }
     }
+    // the fixed tab bar covers what scrolls under it: only the part above it counts
+    const bar = document.querySelector('#tabbar:not(.hidden)');
+    let under = false;
+    if (bar && !overlay && !bar.contains(el)) { const top = bar.getBoundingClientRect().top; under = r.bottom > top + 0.5; bt = Math.min(bt, top); }
     if (rt - l < 1 || bt - t < 1) continue;
     const vis = { left: l, right: rt, top: t, bottom: bt };
-    els.push({ el, r, v: vis, part: bt - t < r.height - 1 || rt - l < r.width - 1 });
+    els.push({ el, r, v: vis, part: under || bt - t < r.height - 1 || rt - l < r.width - 1 });
   }
   const name = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
   const small = [], close = [];

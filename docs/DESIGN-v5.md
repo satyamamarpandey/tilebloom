@@ -2041,3 +2041,15 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   their 93×64 and the tiles shrink to 53 px. Phone landscape puts the options in two columns beside
   the grid. Until WP17 renumbers the roster, Missing Piece sits after Odd Bloom with stage 9.
   `AVG_SECONDS.piece` is 145 (time-estimate tool).
+- **WP15.** Number Chain has its own play loop (a show, then the answer), not the trial runner. The
+  steps knob `k` is `spec.nSteps`, because `spec.k` is the shell's clock scale below level 1. With
+  two chains the `k` cards alternate between them (not `k` each), and the look-back question is
+  asked only in one-chain rounds. A step never undoes the one before it (× 3 then ÷ 3), and × or ÷
+  never meets a total of 0. The four buttons are the answer and near misses (the total one step
+  before, ± 1, ± 2, ± 10). The answer pad keeps its room during the show so the cards never move.
+  After a slip each step is replayed for 0.9 s with "= total" under it; Show again works while the
+  answer is asked. `AVG_SECONDS.chain` is 161 (time-estimate tool); with it the average passes
+  6 hours a game, so the campaign and time-estimate tests now allow 3.5 to 7 hours. Until WP17
+  renumbers the roster, Number Chain opens with Next Up after stage 12.
+  The Games-list tests now count rows from the registry instead of a fixed 11, and the target audit
+  treats a row that scrolls under the fixed tab bar as cut by its edge (as it does for scrollers).

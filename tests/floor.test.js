@@ -166,3 +166,14 @@ test('Missing Piece floor: 6 grids, one "same along the row" rule, 3 options', a
     assert.equal(t.options.length, 3);
   }
 });
+
+test('Number Chain floor: 5 rounds of 2 steps, ± 1–5 only, cards 2.05× as long, step 1 kept on screen', async () => {
+  const { build } = await import('../www/js/games/chain.js');
+  const s = build(1, -7);
+  assert.equal(s.rounds.length, 5);
+  assert.equal(s.keepFirst, true);
+  for (const r of s.rounds) {
+    assert.equal(r.steps.length, 2);
+    assert.ok(r.steps.every((st) => (st.op === '+' || st.op === '−') && st.n <= 5));
+  }
+});

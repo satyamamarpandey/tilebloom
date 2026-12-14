@@ -84,7 +84,7 @@ test('games unlock by Mind Trail stages (3.3), themes by player level', () => {
   for (const id of ['sum', 'sudoku', 'ink', 'drift', 'path', 'stones', 'odd', 'twin', 'nextup']) assert.ok(!P.isUnlocked(id, d), id);
   assert.ok(!P.isUnlocked('mahjong', d), 'retired in 4.0');
   assert.deepEqual(P.STARTERS, ['spin', 'glow', 'vine']);
-  assert.deepEqual(P.GAME_META.map((g) => g.stage), [0, 0, 0, 1, 2, 2, 3, 5, 5, 7, 9, 9, 12]);
+  assert.deepEqual(P.GAME_META.map((g) => g.stage), [0, 0, 0, 1, 2, 2, 3, 5, 5, 7, 9, 9, 12, 12]);
   assert.ok(P.UNLOCKS.every((u) => u.kind === 'theme'));
   assert.match(P.nextUnlock(1).text, /^Lavender theme at rank 5$/);
   assert.ok(P.nextUnlock(25).text);
@@ -97,7 +97,7 @@ test('games unlock by Mind Trail stages (3.3), themes by player level', () => {
     const add = P.grantUnlocks(d).map((u) => u.id);
     if (add.length) got[n] = add;
   }
-  assert.deepEqual(got, { 1: ['sum'], 2: ['sudoku', 'ink'], 3: ['drift'], 5: ['path', 'stones'], 7: ['odd'], 9: ['piece', 'twin'], 12: ['nextup'] });
+  assert.deepEqual(got, { 1: ['sum'], 2: ['sudoku', 'ink'], 3: ['drift'], 5: ['path', 'stones'], 7: ['odd'], 9: ['piece', 'twin'], 12: ['nextup', 'chain'] });
   assert.equal(P.nextGameUnlock(d), null);
   // left counts the stages still to finish
   const e = fresh(); e.v3 = { owned: ['spin', 'glow', 'vine', 'sum', 'sudoku', 'ink', 'drift'], trail: { stage: 4, slots: null, prev: [], bonus: false } };
@@ -282,7 +282,7 @@ test('planStage: an unplayed game is slot 1, one per stage', () => {
   for (const id of ['spin', 'glow', 'vine', 'sum', 'ink', 'odd', 'nextup']) d.games[id].plays = 3;
   P.ensureTrail(d).stage = 20;
   const seen = [];
-  for (let n = 0; n < 6; n++) {
+  for (let n = 0; n < 7; n++) {
     const games = P.planStage(d).slots.map((s) => s.game);
     const unplayed = games.filter((g) => !d.games[g].plays);
     assert.equal(unplayed.length, 1, `stage ${d.v3.trail.stage}: ${games}`);
@@ -292,7 +292,7 @@ test('planStage: an unplayed game is slot 1, one per stage', () => {
     for (const g of games) d.games[g].plays++;
     P.advanceStage(d);
   }
-  assert.deepEqual(seen, ['sudoku', 'drift', 'path', 'stones', 'piece', 'twin']);
+  assert.deepEqual(seen, ['sudoku', 'drift', 'path', 'stones', 'piece', 'twin', 'chain']);
   assert.ok(P.planStage(d).slots.every((s) => d.games[s.game].plays > 0));
 });
 

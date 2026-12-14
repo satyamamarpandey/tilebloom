@@ -16,7 +16,7 @@ export const NAMES = {
   sudoku: 'Mini Sudoku', path: 'One Path', piece: 'Missing Piece', chain: 'Number Chain', forge: 'Number Forge',
 };
 // the games that exist in this build (the new games add themselves as they ship)
-export const SHIPPED = new Set(['spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup', 'sudoku', 'path', 'piece']);
+export const SHIPPED = new Set(['spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup', 'sudoku', 'path', 'piece', 'chain']);
 const shipped = (id) => SHIPPED.has(id);
 export const POINTS = { solved: 20, perStar: 10, miss: 5, full: 50, word: 30 };
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

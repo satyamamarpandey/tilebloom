@@ -17,9 +17,10 @@ import twin from '../www/js/games/twin.js';
 import sudoku from '../www/js/games/sudoku.js';
 import path from '../www/js/games/path.js';
 import piece from '../www/js/games/piece.js';
+import chain from '../www/js/games/chain.js';
 import { CAMPAIGNS } from '../www/js/campaigns.js';
 
-const FOCUS = [spin, glow, vine, sum, sudoku, ink, drift, path, stones, odd, piece, twin, nextup];
+const FOCUS = [spin, glow, vine, sum, sudoku, ink, drift, path, stones, odd, piece, twin, nextup, chain];
 const OVER_FIRST = 12; // s per level: intro, the 1 s Ready, results
 const OVER_RETRY = 8; // s per retry (no intro)
 
@@ -41,6 +42,8 @@ function cleanRun(g, s) {
   }
   // One Path: about 2.5 s per square, inside the clock
   if (g.id === 'path') return Math.min(s.boards.length * s.g * s.g * 2.5, (0.55 + 0.2 * s.d) * s.timeMs / 1000);
+  // Number Chain: the cards are shown at a fixed pace, then the answer (and a look-back question)
+  if (g.id === 'chain') return s.rounds.reduce((a, r) => a + (0.7 + (r.steps.length + 1) * (s.stepMs + 250) / 1000) + (r.look ? 2 : 1) * ((0.35 + 0.25 * s.d) * s.recallMs / 1000 + 0.45), 0);
   // trial games (a trial may carry its own deadline: Letter Drift)
   return s.trials.reduce((a, t) => a + (0.35 + 0.25 * s.d) * (t.deadlineMs || s.deadlineMs) / 1000 + 0.4, 0);
 }
