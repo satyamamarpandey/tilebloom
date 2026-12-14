@@ -125,6 +125,8 @@ function applySettings() {
   // display settings live on <html> so body.className stays exactly theme-<id> (DESIGN-v3 §0)
   document.documentElement.dataset.text = s.textSize || 'm';
   document.documentElement.dataset.contrast = s.highContrast ? 'high' : 'normal';
+  // patterns on colours (§2.3.3): the player's choice, always on in high contrast
+  document.documentElement.dataset.patterns = s.highContrast || (data.v3.prefs && data.v3.prefs.patterns) ? 'on' : 'off';
   setSound(s.sound);
   setHaptics(s.haptics);
 }
@@ -161,8 +163,19 @@ function renderSettings() {
     if (el.type === 'checkbox') el.checked = k === 'adaptive' ? data.settings[k] !== false : !!data.settings[k];
     else el.value = data.settings[k];
   });
+  syncPrefs();
   syncSegs();
 }
+function syncPrefs() {
+  const pat = $('[data-pref="patterns"]');
+  pat.checked = !!data.settings.highContrast || !!data.v3.prefs.patterns;
+  pat.disabled = !!data.settings.highContrast; // high contrast always shows the patterns
+}
+$('[data-pref="patterns"]').addEventListener('change', (e) => {
+  data.v3.prefs.patterns = e.target.checked;
+  save();
+  applySettings();
+});
 $$('.seg[data-seg]').forEach((seg) => seg.addEventListener('click', (e) => {
   const b = e.target.closest('[data-v]');
   if (!b) return;
@@ -177,6 +190,7 @@ $$('[data-set]').forEach((el) => el.addEventListener('change', () => {
   save();
   applySettings();
   if (k === 'theme') renderSettings();
+  syncPrefs();
   syncSegs();
 }));
 $('#theme-swatches').addEventListener('click', (e) => {
@@ -196,6 +210,7 @@ function migrateAll() {
   meta.migrateTrail(data);
   meta.migrateUnlocks(data);
   meta.migrateV4(data);
+  meta.migrateV5(data);
 }
 // asks twice (§2.6.7): a destructive action is never one tap
 function eraseAll() { const s = reset(); Object.assign(data, s); migrateAll(); save(); applySettings(); show('home'); toast('Progress reset'); }

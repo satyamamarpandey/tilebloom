@@ -59,3 +59,7 @@ body.reduce-motion .spin-shake, body.reduce-motion .spin-pop { animation: none; 
 .spin-tok.spin-blink .spin-fx { opacity: .25; transition: opacity .2s; }
 .spin-tok .spin-fx { transition: opacity .2s; }
 .spin-moving .spin-tok { pointer-events: none; }
+
+/* "Patterns on colours": token colours are noise, so they all take one colour (DESIGN-v5 §2.3.3) */
+html[data-patterns="on"] .spin-c0 .spin-disk, html[data-patterns="on"] .spin-c1 .spin-disk,
+html[data-patterns="on"] .spin-c2 .spin-disk, html[data-patterns="on"] .spin-c3 .spin-disk { fill: #fffaf0; }

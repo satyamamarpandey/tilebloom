@@ -301,3 +301,4 @@ html[data-text="xl"] .r-pair { flex-direction: column; }
 /* stage complete: title, the three games, one banner, Play stage N; the rest waits for the goal sheet (WP9) */
 #wdone .wd-extra { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .wd-reward.r-banner { flex-direction: row; }
+.wd-slot-stars { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-small); font-weight: 700; }

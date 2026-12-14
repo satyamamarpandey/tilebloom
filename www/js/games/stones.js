@@ -225,7 +225,7 @@ function mount(stage, spec, api) {
     if (!spec.practice) lives--;
     slips++;
     api.setLives(lives);
-    api.feedback('bad');
+    api.feedback('bad', 0, el || null);
     if (el) el.classList.add('st-bad');
     // replay the right path quickly
     step = 0; lit = false;
@@ -243,7 +243,7 @@ function mount(stage, spec, api) {
       el.firstChild.textContent = String(pos);
       score += stepScore;
       setScore(score);
-      api.feedback('good', pos);
+      api.feedback('good', pos, el);
       if (pos === want.length) {
         perfect++;
         score += 20;

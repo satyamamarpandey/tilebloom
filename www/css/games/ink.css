@@ -18,7 +18,7 @@
 .g-ink .stim.ink-card {
   width: min(100%, 360px); flex: 0 1 150px; min-height: 120px; max-height: 170px;
   display: flex; align-items: center; justify-content: center; box-sizing: border-box;
-  background: #161a24; border: 3px solid transparent; box-shadow: var(--shadow-1, 0 4px 0 rgba(0, 0, 0, .25));
+  background: #141a26; border: 3px solid transparent; box-shadow: var(--shadow-1, 0 4px 0 rgba(0, 0, 0, .25));
   transition: border-radius .2s;
 }
 .g-ink .stim.ink-card-ink { border-radius: var(--r-lg, 24px); border-color: rgba(255, 255, 255, .1); }
@@ -36,6 +36,7 @@
 .g-ink .ink-pad-5 .ans.ink-sw:nth-child(n + 4) { grid-column: span 3; }
 
 .g-ink .ans.ink-sw {
+  position: relative; overflow: hidden;
   min-height: 60px; min-width: 0; padding: 0 4px; border: 0; border-radius: var(--r-md, 16px);
   background: var(--sw); box-shadow: var(--shadow-1, 0 4px 0 rgba(0, 0, 0, .25)), inset 0 0 0 1px rgba(0, 0, 0, .18);
   color: #fff; font: inherit; font-size: calc(18px * var(--fs)); font-weight: 900; letter-spacing: .5px; cursor: pointer;
@@ -69,3 +70,19 @@ body.reduce-motion .g-ink .stim.ink-card { transition: none; }
   .g-ink .stim.ink-card { width: min(100%, 460px); flex-basis: 240px; max-height: 280px; }
   .g-ink .ans.ink-sw { min-height: 72px; font-size: calc(20px * var(--fs)); }
 }
+
+/* DESIGN-v5 §2.3.3: "Patterns on colours". Each ink has one fill pattern, the same in the word and on
+   its button: Blue solid, Orange horizontal stripes, Pink dots, White outline only, Green hatch. */
+.ink-pat { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; display: none; }
+.ink-sw > span { position: relative; z-index: 1; }
+html[data-patterns="on"] .g-ink .ans.ink-sw { background: #141a26; }
+html[data-patterns="on"] .ink-pat { display: block; }
+.ink-pat[data-pat="solid"] { background: var(--sw); }
+.ink-pat[data-pat="stripes"] { background: repeating-linear-gradient(0deg, var(--sw) 0 7px, transparent 7px 13px); }
+.ink-pat[data-pat="dots"] { background: radial-gradient(circle, var(--sw) 4px, transparent 4.5px) 0 0 / 14px 14px; }
+.ink-pat[data-pat="outline"] { background: none; box-shadow: inset 0 0 0 5px var(--sw); }
+.ink-pat[data-pat="hatch"] { background: repeating-linear-gradient(45deg, var(--sw) 0 5px, transparent 5px 12px); }
+html[data-patterns="on"] .ink-word:not([data-pat="solid"]) { -webkit-text-fill-color: transparent; -webkit-text-stroke: 2px var(--c); -webkit-background-clip: text; background-clip: text; }
+html[data-patterns="on"] .ink-word[data-pat="stripes"] { background-image: repeating-linear-gradient(0deg, var(--c) 0 4px, transparent 4px 8px); }
+html[data-patterns="on"] .ink-word[data-pat="dots"] { background-image: radial-gradient(circle, var(--c) 2.5px, transparent 3px); background-size: 8px 8px; }
+html[data-patterns="on"] .ink-word[data-pat="hatch"] { background-image: repeating-linear-gradient(45deg, var(--c) 0 3px, transparent 3px 8px); }

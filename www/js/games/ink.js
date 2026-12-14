@@ -6,15 +6,19 @@ import { ICONS } from '../icons.js';
 import { runTrials, GOAL, practiceOf } from './trials.js';
 import { svg, txt, box, tap, timer, goalArt } from './art.js';
 
-// Okabe–Ito, colourblind-safe, introduced in this order.
+// DESIGN-v5 §2.3.3: five inks that stay apart under the three common colour-vision types, each at
+// least 7:1 on the card (#141a26), introduced in this order. Each has a fixed fill pattern, drawn in
+// the word and on its button when "Patterns on colours" is on (html[data-patterns="on"]).
+export const CARD = '#141a26';
 export const COLOURS = [
-  { name: 'BLUE', hex: '#56B4E9' },
-  { name: 'ORANGE', hex: '#E69F00' },
-  { name: 'PINK', hex: '#CC79A7' },
-  { name: 'WHITE', hex: '#FFFFFF' },
-  { name: 'GREEN', hex: '#009E73' },
+  { name: 'BLUE', hex: '#4db2ff', pat: 'solid' },
+  { name: 'ORANGE', hex: '#ffa000', pat: 'stripes' },
+  { name: 'PINK', hex: '#ff7fc0', pat: 'dots' },
+  { name: 'WHITE', hex: '#ffffff', pat: 'outline' },
+  { name: 'GREEN', hex: '#5fe3ab', pat: 'hatch' },
 ];
 const HEX = Object.fromEntries(COLOURS.map((c) => [c.name, c.hex]));
+export const PATTERNS = Object.fromEntries(COLOURS.map((c) => [c.name, c.pat]));
 
 export const T_SWITCH = 0.30; // rule switching + 4th colour
 export const T_FIVE = 0.60;   // 5th colour
@@ -86,12 +90,12 @@ function mount(stage, spec, api) {
       el.classList.add('ink-card');
       el.classList.toggle('ink-card-ink', tr.rule === 'ink');
       el.classList.toggle('ink-card-word', tr.rule === 'word');
-      el.innerHTML = `<span class="ink-word" style="color:${HEX[tr.ink]}">${tr.word}</span>`;
+      el.innerHTML = `<span class="ink-word" data-pat="${PATTERNS[tr.ink]}" style="--c:${HEX[tr.ink]};color:${HEX[tr.ink]}">${tr.word}</span>`;
     },
     renderPad(tr, el, choose) {
       el.classList.add('pad-grid', 'ink-pad', `ink-pad-${tr.buttons.length}`);
       el.innerHTML = tr.buttons.map((n) =>
-        `<button class="ans ink-sw" data-v="${n}" style="--sw:${HEX[n]}" aria-label="${n.toLowerCase()}"><span>${n}</span></button>`).join('');
+        `<button class="ans ink-sw" data-v="${n}" data-pat="${PATTERNS[n]}" style="--sw:${HEX[n]}" aria-label="${n.toLowerCase()}"><i class="ink-pat" data-pat="${PATTERNS[n]}" aria-hidden="true"></i><span>${n}</span></button>`).join('');
       el.onclick = (e) => {
         const b = e.target.closest('.ans');
         if (b) choose(b.dataset.v, b);
@@ -118,10 +122,10 @@ export default {
   icon: ICONS.ink,
   help: {
     steps: [
-      { text: 'Tap the colour of the ink, not the word.', art: (f) => svg(timer(0.8) + box(60, 30, 120, 44, 'rgba(0,0,0,.35)', 10) + txt(120, 52, 'BLUE', 24, '#E69F00', 800)
-        + ['#56B4E9', '#E69F00', '#CC79A7'].map((c, i) => box(30 + i * 64, 90, 52, 36, c, 10)).join('') + (f ? tap(120, 108) : '')) },
+      { text: 'Tap the colour of the ink, not the word.', art: (f) => svg(timer(0.8) + box(60, 30, 120, 44, CARD, 10) + txt(120, 52, 'BLUE', 24, '#ffa000', 800)
+        + ['#4db2ff', '#ffa000', '#ff7fc0'].map((c, i) => box(30 + i * 64, 90, 52, 36, c, 10)).join('') + (f ? tap(120, 108) : '')) },
       { text: 'When the card says WORD, tap what it says.', art: (f) => svg(box(84, 22, 72, 24, 'rgba(255,255,255,.16)', 12) + txt(120, 34, f ? 'WORD' : 'INK', 13)
-        + txt(120, 66, 'PINK', 24, '#56B4E9', 800) + ['#56B4E9', '#E69F00', '#CC79A7'].map((c, i) => box(30 + i * 64, 90, 52, 36, c, 10)).join('') + tap(f ? 184 : 56, 108)) },
+        + txt(120, 66, 'PINK', 24, '#4db2ff', 800) + ['#4db2ff', '#ffa000', '#ff7fc0'].map((c, i) => box(30 + i * 64, 90, 52, 36, c, 10)).join('') + tap(f ? 184 : 56, 108)) },
       { text: GOAL, art: goalArt('No slips, answer fast') },
     ],
   },

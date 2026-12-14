@@ -1908,3 +1908,12 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   round" sits on the how-to sheet's last page except while a level is under way (a practice round
   would end it). The intro shows one "New:" line; other twists are on the how-to page "Twists so far".
   The pace chip keeps a short second line. `#sr-live` announces the results title and stars.
+- **WP5.** The tick or cross is a 40 px disc placed by the shell over the centre of the tapped thing
+  (`api.feedback(kind, combo, el)`), so it also works on SVG tokens; a timeout has no tapped thing
+  and shows the right answer as before. With patterns on, the Ink Clash word keeps its outline
+  (`-webkit-text-stroke`) and fills with the pattern. The tritanopia floor in `a11y-colour.test.js`
+  is 14.5: the spec's "15" is the measured 14.6 for orange and pink, rounded. In high contrast the
+  Patterns switch shows on and cannot be turned off. Stage-complete rows say "2 of 3" beside the
+  stars; level-map nodes keep filled and hollow stars, which differ in shape. The cross-mark e2e
+  covers the eight games with a single wrong tap; Letter Lock and Letter Drift mark the guess row
+  and the word slots through the same call.

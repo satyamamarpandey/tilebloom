@@ -78,6 +78,20 @@ function loop(ts) {
 
 // ---------------------------------------------------------------- HUD (§3.5)
 let streakRun = 0, lastScore = 0;
+const CROSS_SVG = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+function markOn(el, good) {
+  const r = el.getBoundingClientRect && el.getBoundingClientRect();
+  const host = document.getElementById('play');
+  if (!r || !r.width || !host) return;
+  const m = document.createElement('span');
+  m.className = `fb-mark ${good ? 'mark-tick' : 'mark-cross'}`;
+  m.setAttribute('aria-hidden', 'true');
+  m.innerHTML = good ? ICONS.check : CROSS_SVG;
+  m.style.left = `${(r.left + r.width / 2).toFixed(1)}px`;
+  m.style.top = `${(r.top + r.height / 2).toFixed(1)}px`;
+  host.appendChild(m);
+  setTimeout(() => m.remove(), 600);
+}
 // One polite live region (§2.10). Words said in the same moment are joined, not overwritten.
 let srAt = 0, said10 = false, secsMax = 0;
 export function say(text) {
@@ -179,7 +193,9 @@ function makeApi(spec) {
     onFrame: (fn) => frames.push(fn),
     onStart: (fn) => starts.push(fn),
     ...hud,
-    feedback(kind, combo = 0) {
+    // el: the tapped thing; a tick or a cross is drawn on it for 600 ms (§2.3.3: never colour alone)
+    feedback(kind, combo = 0, el = null) {
+      if (el && kind !== 'soft') markOn(el, kind === 'good');
       if (kind === 'good') { env.sfx.good(combo); env.buzz('light'); setCombo(++streakRun); say('Correct.'); }
       else if (kind === 'soft') { env.sfx.bad(); env.buzz('light'); } // not counted: no slip, the run goes on
       else {
@@ -1091,7 +1107,7 @@ export function showWorkoutDone(wsum) {
   week.innerHTML = daily ? weekStripHTML(data, { popToday: !rm }) : '';
   $('#wd-slots').innerHTML = (tr.slots || []).map((s, i) => {
     const g = gameById(s.game);
-    return `<div class="wd-slot well" style="--i:${i}"><span class="ic-wrap" style="color:var(--sk-${g.skill})">${g.icon}</span><span class="grow">${esc(g.name)}</span><span class="stars-sm" aria-label="${s.stars} stars">${'★'.repeat(s.stars)}${'☆'.repeat(3 - s.stars)}</span></div>`;
+    return `<div class="wd-slot well" style="--i:${i}"><span class="ic-wrap" style="color:var(--sk-${g.skill})">${g.icon}</span><span class="grow">${esc(g.name)}</span><span class="wd-slot-stars"><span class="stars-sm" aria-hidden="true">${'★'.repeat(s.stars)}${'☆'.repeat(3 - s.stars)}</span> <span>${s.stars} of 3</span></span></div>`;
   }).join('');
   // 3.3: stars for the stage, the game this stage unlocked, and where the next stage starts
   const got = (tr.slots || []).reduce((a, s) => a + (s.stars || 0), 0);

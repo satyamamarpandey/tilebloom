@@ -393,7 +393,7 @@ function mount(stage, spec, api) {
       o.g.classList.add('spin-found');
       flash(o, 'spin-pop', 0.15);
       found++; next = order[found]; combo++;
-      api.feedback('good', combo);
+      api.feedback('good', combo, o.g);
       if (combo % 5 === 0) {
         const room = limit - timeLeft();
         adj += Math.min(1, room);
@@ -407,7 +407,7 @@ function mount(stage, spec, api) {
       wrong++; combo = 0;
       if (!waiting && !untimed) { adj -= 2; api.floater('−2 s', 'bad'); } // the clock has not started yet in coach mode
       flash(o, 'spin-shake', 0.3);
-      api.feedback('bad');
+      api.feedback('bad', 0, o.g);
       score = scoreOf(spec, found, 0, false, wrong);
       hud();
       if (timeLeft() <= 0) end(false);

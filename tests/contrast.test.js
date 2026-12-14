@@ -111,3 +111,8 @@ test('Letter Drift tiles keep their letter contrast', () => {
   const driftCss = fs.readFileSync(new URL('../www/css/games/drift.css', import.meta.url), 'utf8');
   assert.ok(ratio(hex('#2b2b2b'), hex('#fbf6e6')) >= 4.5 && driftCss.includes('#fbf6e6') && driftCss.includes('#2b2b2b'));
 });
+
+test('Ink Clash inks are at least 7:1 on their card (DESIGN-v5 §2.3.3)', async () => {
+  const { COLOURS, CARD } = await import('../www/js/games/ink.js');
+  for (const c of COLOURS) assert.ok(ratio(hex(c.hex), hex(CARD)) >= 7, `${c.name} ${ratio(hex(c.hex), hex(CARD)).toFixed(2)}:1`);
+});

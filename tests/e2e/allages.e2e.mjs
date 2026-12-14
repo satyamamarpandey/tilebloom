@@ -98,3 +98,95 @@ test('one primary button per screen; exactly one on Today and Games', async () =
     await page.context().close();
   }
 });
+
+// ---------------------------------------------------------------- never colour alone (DESIGN-v5 §2.3.3, WP5)
+test('Patterns on colours: the switch persists; each Ink Clash button carries the same pattern as its ink; high contrast forces it on', async () => {
+  const { PATTERNS } = await import('../../www/js/games/ink.js');
+  const page = await openAt(browser, srv.url, [360, 800], VET);
+  assert.equal(await page.getAttribute('html', 'data-patterns'), 'off');
+  await page.evaluate(() => window.__tilebloom.show('settings'));
+  await page.click('#set-patterns');
+  assert.equal(await page.getAttribute('html', 'data-patterns'), 'on');
+  await page.reload();
+  await page.waitForSelector('#home:not(.hidden)');
+  assert.equal(await page.getAttribute('html', 'data-patterns'), 'on', 'the setting persists');
+  assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.prefs.patterns), true);
+  await beginGame(page, 'ink', 150);
+  await page.waitForFunction(() => window.__tilebloom.shell.state.handle?.debug.phase() === 'answer');
+  const r = await page.evaluate(() => ({
+    word: document.querySelector('#p-stage .ink-word').dataset.pat,
+    ink: window.__tilebloom.shell.state.spec.trials[window.__tilebloom.shell.state.handle.debug.trial().index].ink,
+    buttons: [...document.querySelectorAll('#p-stage .ans.ink-sw')].map((b) => {
+      const pat = b.querySelector('.ink-pat');
+      return { v: b.dataset.v, pat: pat && pat.dataset.pat, shown: !!pat && getComputedStyle(pat).display !== 'none' };
+    }),
+  }));
+  assert.equal(r.word, PATTERNS[r.ink], 'the word wears its ink’s pattern');
+  assert.equal(r.buttons.length, 5);
+  for (const b of r.buttons) {
+    assert.equal(b.pat, PATTERNS[b.v], `${b.v} button`);
+    assert.ok(b.shown, `${b.v} pattern drawn`);
+  }
+  // high contrast: always on, the switch shows on and cannot be turned off
+  await page.evaluate(() => { const T = window.__tilebloom; T.data.v3.prefs.patterns = false; T.show('settings'); });
+  await page.click('label:has([data-set="highContrast"])');
+  assert.equal(await page.getAttribute('html', 'data-patterns'), 'on');
+  assert.equal(await page.isChecked('[data-pref="patterns"]'), true);
+  assert.equal(await page.isDisabled('[data-pref="patterns"]'), true);
+  await page.context().close();
+});
+
+// A wrong tap draws a cross on the tapped thing (and a right one a tick), never colour alone.
+const WRONG = {
+  trials: () => {
+    const d = window.__tilebloom.shell.state.handle.debug;
+    if (d.phase() !== 'answer') return null;
+    const right = d.answerEl();
+    const el = [...document.querySelectorAll('#p-stage [data-v]')].find((e) => e !== right && e.offsetParent && !e.closest('[hidden]'));
+    return el || null;
+  },
+  glow: () => {
+    const d = window.__tilebloom.shell.state.handle.debug;
+    if (d.phase() !== 'recall') return null;
+    const skip = new Set([...d.pattern(), ...d.rings()]);
+    const cells = [...document.querySelectorAll('#p-stage .glow-cell')];
+    return cells.find((c, i) => !skip.has(i)) || null;
+  },
+  stones: () => {
+    const d = window.__tilebloom.shell.state.handle.debug;
+    if (d.phase() !== 'recall') return null;
+    const w = d.want()[0];
+    const els = [...document.querySelectorAll('#p-stage .stone')];
+    return els.find((e) => +e.dataset.i !== w) || null;
+  },
+};
+for (const id of ['spin', 'glow', 'stones', 'sum', 'ink', 'odd', 'twin', 'nextup']) {
+  test(`${id}: a wrong tap shows a cross mark`, async () => {
+    const page = await openAt(browser, srv.url, [360, 800], VET);
+    await beginGame(page, id, 3);
+    await page.evaluate(() => {
+      window.__marks = [];
+      new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList && n.classList.contains('fb-mark')) window.__marks.push(n.className); })))
+        .observe(document.getElementById('play'), { childList: true, subtree: true });
+    });
+    let pt = null;
+    for (let guard = 0; guard < 200 && !pt; guard++) {
+      if (id === 'spin') {
+        pt = await page.evaluate(() => { const d = window.__tilebloom.shell.state.handle.debug; const o = d.order(); return d.pos(o[o.length - 1]); });
+      } else {
+        pt = await page.evaluate((src) => {
+          const el = (0, eval)(`(${src})`)();
+          if (!el) return null;
+          const b = el.getBoundingClientRect();
+          return b.width ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : null;
+        }, (WRONG[id] || WRONG.trials).toString());
+      }
+      if (!pt) await page.waitForTimeout(100);
+    }
+    assert.ok(pt, `${id}: found a wrong target`);
+    await page.mouse.click(pt.x, pt.y);
+    await page.waitForFunction(() => window.__marks.length > 0, null, { timeout: 5000 });
+    assert.ok((await page.evaluate(() => window.__marks)).some((c) => c.includes('mark-cross')), `${id}: a cross`);
+    await page.context().close();
+  });
+}

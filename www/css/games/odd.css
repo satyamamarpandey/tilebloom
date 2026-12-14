@@ -30,3 +30,6 @@
 
 body.reduce-motion .g-odd .glyph { animation: none !important; }
 body.reduce-motion .odd-grid { transform: none !important; }
+
+/* "Patterns on colours": no tint noise (DESIGN-v5 §2.3.3) */
+html[data-patterns="on"] .g-odd .glyph.odd-t1, html[data-patterns="on"] .g-odd .glyph.odd-t2 { color: var(--paper, var(--tile, #fffaf0)); }

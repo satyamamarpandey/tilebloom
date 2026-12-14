@@ -29,6 +29,7 @@ const V3_DEFAULTS = () => ({
   week: { key: null, paid: false }, campaignsDone: {}, rate: { asks: [], lastVersion: null },
   remind: { on: false, hour: 19, minute: 0, asked: 0 }, coached: false, trail: null, owned: null,
   gen: 3, pace: {}, help: { seen: {}, auto: {} }, feats: {}, word: { day: null, guesses: [], done: false, won: false, n: 0, best: 0 }, warm: false,
+  prefs: { clock: 'off', clockAsked: false, timedTip: false, patterns: false, keys: null },
 });
 // Fills missing v3 keys (storage.js does the same on load; this keeps raw test fixtures safe).
 export function ensureV3(data) {
@@ -139,6 +140,18 @@ export function migrateV4(data, day = P.today()) {
   // 8. retired trophies: nothing to do, earned ids stay in v3.ach
   // 9.
   v.gen = 4;
+  return true;
+}
+
+// 5.0 (DESIGN-v5 §6.11): runs after migrateV4 while v3.gen !== 5. It grows package by package, so
+// until the last step lands it does not write gen = 5 and every step checks its own key first.
+export const PREFS_DEFAULTS = () => ({ clock: 'off', clockAsked: false, timedTip: false, patterns: false, keys: null });
+export function migrateV5(data) {
+  const v = ensureV3(data);
+  if (v.gen === 5) return false;
+  // prefs (WP5): the object and its keys, keeping any value already chosen
+  v.prefs = { ...PREFS_DEFAULTS(), ...obj(v.prefs) };
+  v.prefs.patterns = v.prefs.patterns === true;
   return true;
 }
 

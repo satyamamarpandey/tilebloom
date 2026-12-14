@@ -317,3 +317,15 @@ test('migrateV4 is idempotent and safe on fresh and raw saves', () => {
     assert.equal(raw.v3.gen, 4);
   }
 });
+
+test('migrateV5 (WP5): prefs are created with their defaults and keep a choice already made', async () => {
+  const M = await import('../www/js/meta.js');
+  const d = { v3: {} };
+  M.migrateV5(d);
+  assert.deepEqual(d.v3.prefs, { clock: 'off', clockAsked: false, timedTip: false, patterns: false, keys: null });
+  const e = { v3: { prefs: { patterns: true } } };
+  M.migrateV5(e);
+  M.migrateV5(e);
+  assert.equal(e.v3.prefs.patterns, true, 'idempotent, choice kept');
+  assert.notEqual(e.v3.gen, 5, 'gen is written only by the last step (WP17)');
+});

@@ -106,8 +106,8 @@ export function runTrials(stage, spec, api, opts) {
       score += Math.round((10 + 10 * (1 - rt / D)) * (1 + 0.1 * Math.min(combo, 10)) * (1 + spec.d));
       combo++;
       api.setScore(score);
-      api.feedback('good', combo);
       const a = el || answerEl();
+      api.feedback('good', combo, a);
       if (a) a.classList.add('is-good');
       root.classList.add('fb-good');
       phase = 'feedback';
@@ -121,7 +121,7 @@ export function runTrials(stage, spec, api, opts) {
     if (!spec.practice) lives--;
     combo = 0;
     api.setLives(lives);
-    api.feedback('bad');
+    api.feedback('bad', 0, el || null);
     if (el) el.classList.add('is-bad');
     if (opts.onMiss) opts.onMiss(trials[index], root);
     else {

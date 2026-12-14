@@ -277,12 +277,12 @@ function mount(stage, spec, api) {
       el.innerHTML = ICONS.check;
       score += tileScore;
       setScore(score);
-      api.feedback('good', found.size);
+      api.feedback('good', found.size, el);
       if (found.size === pattern.length) endRound(roundClean, false);
     } else {
       el.classList.add('glow-bad');
       el.innerHTML = CROSS;
-      api.feedback('bad');
+      api.feedback('bad', 0, el);
       loseLife();
       if (lives <= 0) endRound(false, true);
     }

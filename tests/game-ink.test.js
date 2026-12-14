@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import ink, { build, COLOURS } from '../www/js/games/ink.js';
+import ink, { build, COLOURS, PATTERNS } from '../www/js/games/ink.js';
 import { trend, curve, timeScale } from '../www/js/progress.js';
 
 const LEVELS = [1, 2, 5, 10, 17, 50, 100, 250, 1000];
@@ -72,4 +72,15 @@ test('deadline formula and it falls across windows', () => {
   for (const n of LEVELS) assert.ok(Math.abs(build(n).deadlineMs - (3000 - 1300 * curve(n)) * timeScale(n)) < 1e-9);
   const D = (a, b) => avg(range(a, b).map((n) => build(n).deadlineMs));
   assert.ok(D(1, 20) > D(41, 60) && D(41, 60) > D(121, 140));
+});
+
+test('five distinct patterns; every word ink and every button has one (DESIGN-v5 §2.3.3)', () => {
+  assert.equal(new Set(Object.values(PATTERNS)).size, 5);
+  for (const n of [1, 60, 140, 200]) {
+    for (const tr of build(n).trials) {
+      assert.ok(PATTERNS[tr.ink], `ink ${tr.ink}`);
+      for (const b of tr.buttons) assert.ok(PATTERNS[b], `button ${b}`);
+    }
+  }
+  assert.deepEqual(COLOURS.map((c) => c.pat), COLOURS.map((c) => PATTERNS[c.name]), 'word and button read the same map');
 });

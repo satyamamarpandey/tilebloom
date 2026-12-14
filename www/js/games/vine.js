@@ -409,13 +409,13 @@ function mount(stage, spec, api) {
       msg.textContent = `${answer.toUpperCase()}: unlocked in ${used} ${used === 1 ? 'guess' : 'guesses'}`;
       msg.classList.add('on');
       msgUntil = 0;
-      api.feedback('good', used);
+      api.feedback('good', used, rowsEl[used - 1]);
       hud();
       paintActive();
       revealUntil = api.clock.now() + (rm ? 300 : len * REVEAL_STEP + 500);
       return;
     }
-    api.feedback('bad');
+    api.feedback('bad', 0, rowsEl[used - 1]);
     if (used >= G) return lose();
     row = Array(len).fill('');
     given = Array(len).fill(false);

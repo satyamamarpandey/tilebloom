@@ -173,3 +173,14 @@ button:focus-visible, [role="button"]:focus-visible { outline: 3px solid var(--a
 .sg-row:first-child { border-top: 0; }
 
 body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; }
+
+/* DESIGN-v5 §2.3.3: a tick or a cross on the tapped thing for 600 ms, so right and wrong never rest
+   on colour alone. Placed by shell.js at the centre of the tapped element. */
+.fb-mark { position: fixed; z-index: 30; width: calc(40px * var(--ui, 1)); height: calc(40px * var(--ui, 1)); margin: calc(-20px * var(--ui, 1)) 0 0 calc(-20px * var(--ui, 1));
+  display: grid; place-items: center; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 3px #fff, 0 4px 12px rgba(0, 0, 0, .4);
+  animation: fbMark .6s ease-out forwards; }
+.fb-mark .ic { width: 62%; height: 62%; stroke-width: 3.2; }
+.fb-mark.mark-tick { background: #0f5132; color: #fff; }
+.fb-mark.mark-cross { background: #8a1c1c; color: #fff; }
+@keyframes fbMark { 0% { transform: scale(.6); opacity: 0; } 15% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+body.reduce-motion .fb-mark { animation: none; }
