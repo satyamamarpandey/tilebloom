@@ -51,8 +51,9 @@ Until 3.3 the app was called Tilebloom and also had Mahjong Solitaire and Zen Hu
 Planning numbers from `node tools/time-estimate.mjs`, not a deadline.
 
 Large, clear targets (44 px minimum; the Letter Lock keyboard is the one documented exception),
-phone, tablet and landscape layouts, text size (S to XL), high contrast, Reduce motion, 8 themes,
-sound and haptics toggles, auto-save, backup and restore by code, share texts, and native in-app
+phone, tablet and landscape layouts, three text sizes (Normal, Large, Extra large), high contrast,
+Relaxed mode with no clock, Reduce motion, 8 themes,
+sound and haptics toggles, auto-save, backup and restore by code, share cards, challenge links, and native in-app
 review at good moments (never from a button, never with a pre-prompt). No ads, no tracking, no
 network needed.
 

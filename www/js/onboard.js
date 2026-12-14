@@ -69,6 +69,13 @@ function bind() {
 
 // ---------------------------------------------------------------- what's new (§8.6)
 export const WHATS_NEW = {
+  '5.0.0': [
+    'Easier to read: bigger text, bigger buttons, three text sizes',
+    'Relaxed mode: play with no clock',
+    'Today: five new puzzles every day and a calendar',
+    'Five new games: Mini Sudoku, One Path, Missing Piece, Number Chain, Number Forge',
+    'Hints, and a gentler game when a level will not give',
+  ],
   '4.0.0': [
     'New name: Thinkbloom, now all about brain games',
     'Letter Lock: the word game now has a full keyboard and a daily word',

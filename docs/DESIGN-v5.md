@@ -2115,3 +2115,10 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   3-star free-play and stage-complete moments of 4.0 are gone. The listing and the release notes are
   rewritten for 5.0. `store-assets.mjs` is run by hand (it takes minutes) and wrote 8 phone
   (1080×1920) and 8 tablet (1600×2560) images.
+- **WP21.** Version 5.0.0 in `package.json` and the lock file, `APP_VERSION`, the settings row, the
+  build workflow's `VERSION_NAME`, the Gradle fallbacks (`versionName` 5.0.0, `versionCode` 2; CI
+  still sets both) and the iOS marketing version 5.0.0 (build 2). The service worker cache is
+  `tilebloom-v21` rather than v12 (it had already passed v12 during 4.x and 5.0 work); its list
+  now also holds `flowcopy.js` and `games/press.js`, which were missing, and `tests/sw.test.js` checks
+  the list against the files. The device suite and the playtest of §5.7 need a phone or emulator and
+  were not run here.

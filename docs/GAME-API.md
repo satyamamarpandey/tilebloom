@@ -59,6 +59,9 @@ Mini Sudoku (`sudoku.js`, generator and solvers in `sudoku-gen.js`) has no trial
 `{ givens, solution, diag }` (flat arrays, 0 = empty) and `spec.timeMs` is one clock for the level. `build` is
 memoised. Its debug object has `solution(i)`, `cellEl(r, c)`, `padEl(n)`, `notesEl()`, `empties()`,
 `grid()`, `given()`, `puzzle()`, `lives()` and `setTimeLeft(s)`.
+One Path (`path.js`): `spec.boards[]` holds `{ g, dots, walls, sol }`; `valid(board, line)` checks a line and
+`step(board, line, cell)` extends or trims it. Debug: `sol(i)`, `solution()`, `cellEl(i)`, `line()`, `board()`,
+`msg()`, `undoEl()`, `againEl()`, `setTimeLeft(s)`.
 Missing Piece (`piece.js`) is a trial game: each trial is `{ cells, hole, options, answer, rules, tier }` with
 `cells[hole] = null`; `fits(trial, tile)`, `tileSvg(tile)`, `describe(tile)` and `slipWords(trial, i)` are pure.
 Number Chain (`chain.js`) has its own loop: `spec.rounds[]` holds `{ start, steps, totals, answer, options, look,
@@ -67,6 +70,18 @@ debug `phase()`, `round()`, `step()`, `answer()`, `answerEl()`, `type(n)`, `card
 Number Forge (`forge.js`): `spec.boards[]` holds `{ tiles, target, sol: [[i, op, j], …], useAll }`; `join(tiles, i,
 op, j)` returns the new tiles (j becomes the result, i leaves) or null; `reachable` and `solve` search. Debug:
 `sol(i)`, `solution()`, `tiles()`, `target()`, `tileEl(i)`, `opEl(op)`, `board()`, `msg()`, `setTimeLeft(s)`.
+
+## Registry and lazy loading (5.0)
+`games/index.js` lists the fifteen games in `GAME_META` order with metadata only (`id`, `name`, `skill`, `icon`,
+`stage`). `loadGame(id)` imports the module (and, through it, the word lists) on first use and merges it into
+the same entry; `isLoaded(id)`, `loadAll()` and `withGame(id, fn)` go with it. The shell loads before it builds or
+mounts; `app.js` loads every game right after first paint and sets `window.__tilebloom.ready` (the e2e harness waits
+for it). The service worker still precaches every module (`tests/sw.test.js`).
+
+## Modes (5.0)
+`state.mode` is `level` (campaign and free play), `daily` (Today's five, `buildDaily`), `practice` (`practice()`)
+or `challenge` (a friend's link, DESIGN-v5 §6.9: `build(level, 0)`, three hearts, the sender's play style; the
+result pays points only and moves no level).
 
 ## Adaptive pace (4.0)
 The shell keeps `data.v3.pace[id] = { shift, fr, wr, last }` (progress.js `nextPace`, `rested`) and builds

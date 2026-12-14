@@ -166,3 +166,23 @@ test('UI sentences are at most 14 words', () => {
   }
   assert.deepEqual(long, []);
 });
+
+test('5.0.0 everywhere: package, app, settings row, Android fallback, iOS, What\'s new lines', async () => {
+  const V = '5.0.0';
+  assert.equal(JSON.parse(read('package.json')).version, V);
+  assert.equal(JSON.parse(read('package-lock.json')).version, V);
+  assert.match(read('www/js/native.js'), /APP_VERSION = '5\.0\.0'/);
+  assert.match(read('www/index.html'), /id="app-version">5\.0\.0</);
+  assert.match(read('android/app/build.gradle'), /VERSION_NAME'\) \?: '5\.0\.0'/);
+  assert.match(read('.github/workflows/build.yml'), /VERSION_NAME: 5\.0\.0/);
+  assert.match(read('ios/App/App.xcodeproj/project.pbxproj'), /MARKETING_VERSION = 5\.0\.0;/);
+  assert.match(read('android/app/build.gradle'), /applicationId "com\.thinkbloom\.braingames"/);
+  const { WHATS_NEW } = await import('../www/js/onboard.js');
+  assert.deepEqual(WHATS_NEW[V], [
+    'Easier to read: bigger text, bigger buttons, three text sizes',
+    'Relaxed mode: play with no clock',
+    'Today: five new puzzles every day and a calendar',
+    'Five new games: Mini Sudoku, One Path, Missing Piece, Number Chain, Number Forge',
+    'Hints, and a gentler game when a level will not give',
+  ]);
+});

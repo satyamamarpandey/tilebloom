@@ -42,11 +42,11 @@ test('migrate on a veteran save: onboarded, counters, records, silent badges, se
   assert.equal(M.migrate(d), false);
 });
 
-test('migrate on fresh and tutorialDone saves', () => {
+test('migrate on fresh and tutorialDone saves', async () => {
   const f = base();
   M.migrate(f);
   assert.equal(f.v3.onboarded, false);
-  assert.equal(f.v3.seenVersion, '4.0.0');
+  assert.equal(f.v3.seenVersion, (await import('../www/js/native.js')).APP_VERSION);
   assert.deepEqual(f.v3.ach, {});
   const t = { ...base(), tutorialDone: true };
   M.migrate(t);
