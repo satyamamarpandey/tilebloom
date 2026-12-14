@@ -153,3 +153,139 @@ test('a two-day gap with one rain check keeps the streak and shows the drop', as
   noErrors(page);
   await page.context().close();
 });
+
+// ---------------------------------------------------------------- part 2: Today's five (§3.1, §3.5)
+const FIVE = { ...FRESH, settings: { sound: false, haptics: false },
+  v3: { ...FRESH.v3, prefs: { ...FRESH.v3.prefs, clock: 'on' }, trail: { stage: 2, slots: null, prev: ['spin', 'glow', 'vine'], bonus: false },
+    help: { seen: { spin: true, twin: true, nextup: true, sum: true, vine: true }, auto: {}, repeat: {} } } };
+const MONDAY = '2026-12-14';
+async function openSlot(page, slot) {
+  await T(page, (s) => window.__tilebloom.shell.openDailySlot(s), slot);
+  await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play', null, { timeout: 5000 });
+}
+async function spinWrong(page) {
+  for (let guard = 0; guard < 20 && (await phase(page)) === 'play'; guard++) {
+    const p = await page.evaluate(() => { const d = window.__tilebloom.shell.state.handle.debug; const o = d.order(); return d.pos(o[o.length - 1]); });
+    await page.mouse.click(p.x, p.y);
+    await page.waitForTimeout(120);
+  }
+  await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
+}
+async function spinRight(page) {
+  for (let guard = 0; guard < 120 && (await phase(page)) === 'play'; guard++) {
+    const n = await dbg(page, 'd.next()');
+    if (n == null) break;
+    const p = await dbg(page, 'd.pos(a)', n);
+    await page.mouse.click(p.x, p.y);
+    await page.waitForTimeout(25);
+  }
+  await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
+}
+
+test('a daily puzzle: no clock with Timed on, no level or pace change; a miss earns one second try, capped at 2 stars', async () => {
+  const page = await openAt(browser, srv.url, [360, 800], FIVE);
+  await T(page, (d) => { window.__tilebloom.progress.setToday(() => d); window.__tilebloom.show('home'); }, MONDAY);
+  const mix = page.locator('#daily-list [data-slot="mix"]');
+  assert.match(await mix.textContent(), /Daily Mix · Spin Hunt/);
+  const before = await T(page, () => ({ g: JSON.stringify(window.__tilebloom.data.games.spin), pace: window.__tilebloom.pace('spin') }));
+  await openSlot(page, 'mix');
+  const s = await T(page, () => ({ untimed: window.__tilebloom.shell.state.spec.untimed, level: window.__tilebloom.shell.state.spec.level, cls: document.getElementById('play').classList.contains('untimed'), title: document.getElementById('p-title').textContent }));
+  assert.deepEqual(s, { untimed: true, level: 4, cls: true, title: 'Daily Mix · Spin Hunt' }, 'Monday: level 4, Relaxed');
+  await spinWrong(page);
+  assert.equal((await page.textContent('#r-next')).trim(), 'Second try');
+  assert.equal(await T(page, () => window.__tilebloom.data.v3.daily.log['2026-12-14']), '----0');
+  await page.click('#r-next');
+  await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
+  await spinRight(page);
+  const r = await T(page, () => ({ stars: window.__tilebloom.shell.state.summary.stars, slot: window.__tilebloom.data.v3.daily.slots.mix }));
+  assert.ok(r.stars >= 1 && r.stars <= 2, `second-try stars ${r.stars}`);
+  assert.deepEqual([r.slot.tries, r.slot.done, r.slot.won, r.slot.second], [2, true, true, true]);
+  assert.equal((await page.textContent('#r-next')).trim(), 'Next: Daily Word');
+  const after = await T(page, () => ({ g: window.__tilebloom.data.games.spin, pace: window.__tilebloom.pace('spin') }));
+  const g0 = JSON.parse(before.g);
+  assert.deepEqual([after.g.level, after.g.plays, JSON.stringify(after.g.stars)], [g0.level, g0.plays, JSON.stringify(g0.stars)], 'the game\'s level, plays and stars are untouched');
+  assert.deepEqual(after.pace, before.pace, 'no pace change');
+  // Today: the row shows its result; opening it again shows the result read-only
+  await page.click('#r-home');
+  await page.waitForSelector('#home:not(.hidden)');
+  assert.match(await mix.textContent(), new RegExp(`${r.stars} of 3 stars · 2nd try`));
+  await mix.click();
+  await page.waitForSelector('#pdone:not(.hidden)');
+  assert.equal((await page.textContent('#pd-go')).trim(), 'Share today');
+  noErrors(page);
+  await page.context().close();
+});
+
+test('rows keep their states after a reload; the primary button follows the table', async () => {
+  const page = await openAt(browser, srv.url, [360, 800], FIVE);
+  const label = () => page.textContent('#bt-label').then((t) => t.trim());
+  assert.equal(await label(), "Play today's word");
+  assert.equal((await page.textContent('#df-left')).trim(), '5 left');
+  await T(page, async () => {
+    const D = await import('./js/daily.js');
+    const T = window.__tilebloom, k = T.progress.today();
+    T.data.v3.word = { ...T.data.v3.word, day: k, guesses: ['a', 'b', 'c'], done: true, won: true };
+    D.finish(T.data, k, 'word', { passed: true, guesses: 3 });
+    D.finish(T.data, k, 'grid', { passed: false });
+    T.show('games'); T.show('home');
+  });
+  assert.equal(await label(), "Play today's grid", 'the first unfinished row: the grid has its second try');
+  await page.reload();
+  await page.waitForSelector('#home:not(.hidden)');
+  const states = await page.$$eval('#daily-list .row-sub', (els) => els.map((e) => e.textContent.trim()));
+  assert.deepEqual(states, ['3 of 3 stars', 'One more try', 'New today', 'New today', 'New today']);
+  assert.equal(await label(), "Play today's grid");
+  await T(page, async () => {
+    const D = await import('./js/daily.js');
+    const T = window.__tilebloom, k = T.progress.today();
+    for (const s of ['grid', 'path', 'forge', 'mix']) D.finish(T.data, k, s, { passed: true, stars: 2 });
+    T.show('games'); T.show('home');
+  });
+  assert.equal(await label(), 'Play a game', 'all five done, goal not met');
+  assert.equal((await page.textContent('#df-title')).trim(), "Today's five · all done");
+  await T(page, () => { const T = window.__tilebloom, k = T.progress.today(); T.data.v3.goal = { day: k, n: 2 }; T.progress.tickGoal(T.data, k); T.show('games'); T.show('home'); });
+  assert.equal(await label(), 'Keep playing', 'goal met');
+  await page.click('#btn-today');
+  await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id));
+  assert.equal(await T(page, () => window.__tilebloom.shell.state.slot), 0, 'the next stage game');
+  noErrors(page);
+  await page.context().close();
+});
+
+test('the same five puzzles in two profiles; a different day gives different ones', async () => {
+  const a = await openAt(browser, srv.url, [360, 800], FIVE);
+  const b = await openAt(browser, srv.url, [412, 915], { ...FIVE, xp: 4000, games: { twin: { level: 30, stars: {}, best: {}, plays: 40, top: [] } } });
+  const specOf = (page, day) => T(page, (day) => JSON.stringify(window.__tilebloom.games.filter((g) => g.id !== 'vine').map((g) => g.buildDaily(day).trials || g.buildDaily(day))), day);
+  assert.equal(await specOf(a, MONDAY), await specOf(b, MONDAY));
+  assert.notEqual(await specOf(a, MONDAY), await specOf(a, '2026-12-15'));
+  await openSlot(a, 'grid');
+  await openSlot(b, 'grid');
+  const tr = (page) => T(page, () => JSON.stringify(window.__tilebloom.shell.state.spec.trials));
+  assert.equal(await tr(a), await tr(b), 'the played grid puzzle is the same');
+  noErrors(a); noErrors(b);
+  await a.context().close(); await b.context().close();
+});
+
+test('Share today copies the day in marks, with no letters or numbers from a puzzle', async () => {
+  const page = await openAt(browser, srv.url, [360, 800], { ...FIVE, streak: { count: 3, best: 3, last: daysAgo(1), freezes: 0, days: {} } });
+  await T(page, async () => {
+    window.__copied = [];
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.__copied.push(t); } }, configurable: true });
+    const D = await import('./js/daily.js');
+    const T = window.__tilebloom, k = T.progress.today();
+    D.finish(T.data, k, 'grid', { passed: true, stars: 3 });
+    D.finish(T.data, k, 'path', { passed: false });
+    D.finish(T.data, k, 'path', { passed: false });
+    T.show('games'); T.show('home');
+  });
+  assert.ok(await page.isVisible('#btn-share-today'));
+  await page.click('#btn-share-today');
+  await page.waitForFunction(() => window.__copied.length === 1);
+  const text = await T(page, () => window.__copied[0]);
+  const d = new Date();
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
+  assert.equal(text, `Thinkbloom Daily · ${d.getDate()} ${mon}\n1 of 5 solved · 3 stars\nWord – · Grid ★★★ · Path ✕ · Forge – · Mix –\n3 days in a row\nhttps://play.google.com/store/apps/details?id=com.thinkbloom.braingames`);
+  noErrors(page);
+  await page.context().close();
+});

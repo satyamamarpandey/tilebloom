@@ -1,5 +1,6 @@
 // Odd Bloom (DESIGN-v2 §4.4): a grid of identical parametric glyphs, except one. Tap it.
 // Trial runner game with the grid itself as the input. build() and glyphSvg() are pure.
+import { dailyOf } from '../daily.js';
 import { baseSpec } from '../progress.js';
 import { mulberry32, hashString } from '../rng.js';
 import { ICONS } from '../icons.js';
@@ -109,10 +110,10 @@ export const FEATS = {
 export const featsFor = (t) => [t >= TIERS[1].t && 'grid4', t >= TIERS[2].t && 'grid5', t >= T_NOISE && 'noise',
   t >= TIERS[3].t && 'grid6', t >= T_ROTATE && 'rotate'].filter(Boolean);
 
-export function build(level, shift = 0) {
+export function build(level, shift = 0, seed = null) {
   const spec = baseSpec('odd', level, shift);
   const { t } = spec;
-  const rand = mulberry32(hashString('odd-' + level));
+  const rand = mulberry32(hashString(seed ?? 'odd-' + level));
   const tier = tierFor(t);
   const rows = tier.size, cols = tier.size, cells = rows * cols;
   // below level 1 (DESIGN-v5 §5.2): 3 more petals from 2, 10 boards from 3, the odd one 15% bigger
@@ -191,6 +192,9 @@ function mount(stage, spec, api) {
   };
 }
 
+// Today's five (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
+export const buildDaily = (dayKey) => dailyOf(build, 'odd', dayKey);
+
 export default {
   id: 'odd',
   name: 'Odd Bloom',
@@ -207,4 +211,5 @@ export default {
   practice: () => practiceOf(build(1)),
   build,
   mount,
+  buildDaily,
 };

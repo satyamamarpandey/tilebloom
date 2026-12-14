@@ -5,10 +5,10 @@ import * as P from '../www/js/progress.js';
 
 const fresh = () => { const d = { xp: 0, level: 1, stars: {}, hunt: { level: 1, best: {} }, streak: P.freshStreak(), v3: { ach: {}, counters: {} } }; P.ensureGames(d); return d; };
 
-test('45 trophies: 37 active (36 of 4.0 and Full Week), the Mahjong / Zen / Quests ones retired', () => {
-  assert.equal(ACH.ACHIEVEMENTS.length, 45);
-  assert.equal(ACH.ACTIVE.length, 37);
-  assert.equal(new Set(ACH.ACHIEVEMENTS.map((a) => a.id)).size, 45);
+test('48 trophies: 40 active (36 of 4.0 and the four Daily ones), the Mahjong / Zen / Quests ones retired', () => {
+  assert.equal(ACH.ACHIEVEMENTS.length, 48);
+  assert.equal(ACH.ACTIVE.length, 40);
+  assert.equal(new Set(ACH.ACHIEVEMENTS.map((a) => a.id)).size, 48);
   for (const a of ACH.ACHIEVEMENTS) {
     assert.ok([1, 2, 3].includes(a.tier), a.id);
     assert.ok(ACH.GROUPS.includes(a.group) || ACH.RETIRED_GROUPS.includes(a.group), a.id);
@@ -35,7 +35,7 @@ test('retired trophies are never granted but stay shown when earned', () => {
   d.v3.ach['mj-20'] = '2025-03-01';
   const s = ACH.shown(d).map((a) => a.id);
   assert.ok(s.includes('mj-20') && !s.includes('mj-100'));
-  assert.equal(s.length, 38);
+  assert.equal(s.length, 41);
 });
 
 test('daily word trophies read data.v3.word', () => {
@@ -137,4 +137,15 @@ test('week-7 Full Week: seven goal days in a row; a rain-check day breaks the ru
   assert.equal(ACH.goalRun(d), 8);
   assert.ok(ACH.grant(d, '2026-12-08').includes('week-7'));
   assert.equal(ACH.byId('week-7').group, 'Daily');
+});
+
+test('Daily trophies: First Bloom, 7 and 30 full days (any days) from v3.daily.full', () => {
+  const d = fresh();
+  d.v3.daily = { full: 1 };
+  let e = ACH.evaluate(d);
+  assert.ok(e.includes('day-1') && !e.includes('day-7'));
+  d.v3.daily.full = 30;
+  e = ACH.evaluate(d);
+  for (const id of ['day-1', 'day-7', 'day-30']) assert.ok(e.includes(id), id);
+  for (const id of ['day-1', 'day-7', 'day-30', 'week-7']) assert.equal(ACH.byId(id).group, 'Daily', id);
 });

@@ -2,6 +2,7 @@
 // buttons (or a number pad for typed answers), 3 lives, a deadline per problem. All four operations
 // arrive early, deeper problem types later. Answers are whole numbers ≥ 0; division is always exact.
 // Trial runner game; build() is pure. The id, CSS prefix and save key stay `sum`.
+import { dailyOf } from '../daily.js';
 import { baseSpec, clamp, curve, trend, timeScale } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
@@ -144,8 +145,8 @@ export function makeTrial(rand, tier, typed = false) {
 export const baseDeadline = (spec) => Math.round((6.0 - 2.5 * spec.d) * 1000 * spec.ts);
 export const deadlineOf = (tr, base) => Math.round(base * (tr.steps >= 3 ? 1.7 : tr.steps === 2 ? 1.35 : 1) + (tr.typed ? 2500 : 0));
 
-export function build(level, shift = 0) {
-  const rand = mulberry32(hashString(ID + '-' + level));
+export function build(level, shift = 0, seed = null) {
+  const rand = mulberry32(hashString(seed ?? ID + '-' + level));
   const b0 = baseSpec(ID, level, shift);
   const e = b0.eff;
   const spec = { ...b0, d: curve(e + OFFSET), t: trend(e + OFFSET), ts: timeScale(e + OFFSET) };
@@ -267,6 +268,9 @@ function mount(stage, spec, api) {
   return handle;
 }
 
+// Today's five (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
+export const buildDaily = (dayKey) => dailyOf(build, 'sum', dayKey);
+
 export default {
   id: ID,
   name: 'Math Rush',
@@ -283,4 +287,5 @@ export default {
   practice,
   build,
   mount,
+  buildDaily,
 };

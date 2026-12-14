@@ -1969,3 +1969,19 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   in saves and is ignored. The `week-7` trophy (Full Week) opens the new Daily trophy group; it counts
   goal days in a row, so a day covered by a rain check breaks the run (WP10 adds the `day-*` ones). The goal sheet and calendar styles share `css/v3/calendar.css`. migrateV5 step 3
   copies a finished 4.0 daily word into `daily.slots.word` as `{ tries: 1, won, guesses }`.
+- **WP10.** `daily.js` holds the slots, the rota, `DAILY_LEVEL`, `dailyOf` (the shared body of each
+  game's `buildDaily`), `view`, `finish` and `shareText`; it imports no game, so the game modules can
+  import it. A daily puzzle is built at its `DAILY_LEVEL` with three hearts and no ladder bonus, so a
+  Relaxed Spin Hunt has 5. Its result screen has no Retry: a miss offers **Second try** once
+  (not for Daily Word), otherwise **Next: <next unfinished row>** or **Home**; the Share button there
+  shares the day (Daily Word's keeps its mark rows). A finished row opens the result read-only on
+  the `#pdone` sheet with **Share today**. The row's end reads Play / 2nd try / a tick; its sub-line
+  New today / Guess n of 6 / One more try / "n of 3 stars" / Missed. **Share today** under the list
+  shows once any puzzle is finished (§3.5 wins over the "all five done" line of §2.6.1). Leaving a
+  puzzle after its first lost heart counts as the attempt (the leave sheet says so); leaving before
+  is free. `shareText` returns the lines without the store link; the share layer adds it, as for
+  the word. Points: `record` pays 20 + 10 per star (5 for a miss) for the four non-word slots and
+  `daily.finish` the +50 of a full day. The Today button rule uses state letters A (warm-up),
+  S (stage 1), P (a puzzle), G (play a game), K (keep playing); S/G/K start the stage run.
+  "All five solved" uses `daily.full`; the Daily trophies are First Bloom (`day-1`), Seven Blooms
+  (`day-7`), Garden of Blooms (`day-30`) and Full Week (`week-7`). `share.js` needed no change.

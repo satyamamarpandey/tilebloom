@@ -10,7 +10,8 @@ export default {
   id, name, skill, icon: ICONS[id],
   help: { steps: [{ text, art(frame) }] },  // 1–3 how-to steps (DESIGN-v4 §4): text ≤ 60 chars, art(0|1) → 240×140 SVG
   feats: { key: 'line', … },               // every feature key build() can report → one "New:" line (§5.4)
-  build(level, shift = 0) -> spec,         // pure + deterministic: rand = mulberry32(hashString(id + '-' + level)); JSON-serialisable
+  build(level, shift = 0, seed = null) -> spec,  // pure + deterministic: rand = mulberry32(hashString(seed ?? id + '-' + level)); JSON-serialisable
+  buildDaily(dayKey) -> spec,              // Today's five (DESIGN-v5 §3.1): dailyOf(build, id, dayKey) from daily.js → { daily: true, untimed: true, day, seed }
   practice() -> spec,                      // an untimed round for the how-to and the warm-up: { practice: true, untimed: true, feats: [] }
   mount(stage, spec, api) -> { destroy(), debug, replay? },  // replay(): restart a memory game's show after help
 };

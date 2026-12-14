@@ -9,6 +9,7 @@ import * as campaigns from './campaigns.js';
 import * as meta from './meta.js';
 import * as achievements from './achievements.js';
 import * as howto from './howto.js';
+import * as daily from './daily.js';
 import { resultTitle, resultLine, bannerFor, progressWords } from './flowcopy.js';
 import { campInfo } from './hub.js';
 
@@ -23,7 +24,9 @@ let env = null; // { data, save, show, confetti, toast, sfx, buzz, current(), sh
 export const state = {
   phase: 'idle', gameId: null, level: 0, spec: null, result: null, summary: null, handle: null, slot: null, wsum: null, from: null,
   coach: false,
-  mode: 'level',  // 'level' | 'daily' (the daily word) | 'practice' (a practice round or the warm-up)
+  mode: 'level',  // 'level' | 'daily' (one of Today's five) | 'practice' (a practice round or the warm-up)
+  dslot: null,    // the daily slot ('word', 'grid', 'path', 'forge', 'mix') while mode is 'daily'
+  dday: null,     // its day key
   practice: null, // { id, warm } while a practice round runs
   chip: null,     // pace chip for this play: 'slower' | 'up' | null (DESIGN-v4 §5.5)
   news: [],       // feature keys announced for this play (§5.4)
@@ -217,7 +220,7 @@ function makeApi(spec) {
     coachHint,
     coachDone,
     // daily word: each accepted guess is saved, so the board resumes after a reload (DESIGN-v4 §6.1)
-    guessMade: state.mode === 'daily' ? (word, all) => {
+    guessMade: isWord() ? (word, all) => {
       const w = wordOf(env.data);
       w.day = spec.day; w.guesses = all.slice();
       env.save();
@@ -456,7 +459,9 @@ function buildSpec(g, level) {
   state.paceOn = false;
   state.chip = null;
   if (state.mode === 'practice') return { ...g.practice(), practice: true };
-  if (state.mode === 'daily') { const w = wordOf(data); return { ...g.buildDaily(w.day), prior: w.guesses.slice(), untimed: true }; }
+  if (isWord()) { const w = wordOf(data); return { ...g.buildDaily(w.day), prior: w.guesses.slice(), untimed: true }; }
+  // Today's five (§3.1): built from the date, always Relaxed, no pace shift, three hearts
+  if (state.mode === 'daily') return { ...g.buildDaily(state.dday), bonus: 0, lives: 3, untimed: true };
   const on = paceOn(g.id, level, data);
   let p = P.paceOf(data, g.id);
   if (on) {
@@ -539,7 +544,7 @@ function mount() {
   t = 0; paused = false; finished = false;
   state.result = null; state.summary = null;
   lastScore = 0;
-  $('#p-title').textContent = state.mode === 'practice' ? `${g.name} · Practice` : state.mode === 'daily' ? `${g.name} · Daily word` : `${g.name} · Level ${state.level}`;
+  $('#p-title').textContent = state.mode === 'practice' ? `${g.name} · Practice` : state.mode === 'daily' ? (isWord() ? `${g.name} · Daily word` : dailyTitle()) : `${g.name} · Level ${state.level}`;
   $('#p-lives').hidden = true;
   $('#p-lives').innerHTML = '';
   $('#p-prompt').innerHTML = '';
@@ -598,7 +603,7 @@ function ready(resume = false) {
   const pi = $('#p-ready .pr-icon');
   if (pi) { pi.innerHTML = g.icon; pi.style.color = `var(--sk-${g.skill})`; }
   const pl = $('#p-ready .pr-level');
-  if (pl) pl.textContent = state.mode === 'practice' ? 'Practice' : state.mode === 'daily' ? 'Daily word' : `Level ${state.level}`;
+  if (pl) pl.textContent = state.mode === 'practice' ? 'Practice' : state.mode === 'daily' ? (isWord() ? 'Daily word' : dailyTitle()) : `Level ${state.level}`;
   const pr = $('#p-ready .pr-relaxed');
   if (pr) pr.hidden = !(state.spec && state.spec.untimed);
   const pc = $('#p-ready .pr-chip');
@@ -684,7 +689,12 @@ function finish(r) {
   const spec = state.spec;
   if (state.mode === 'practice') { setTimeout(() => practiceDone(r), r.passed ? 450 : 650); return; }
   const result = { game: state.gameId, level: state.level, d: spec.d, boss: spec.boss, mode: state.mode, ...r };
-  if (state.mode === 'daily') result.day = spec.day;
+  if (state.mode === 'daily') {
+    result.day = spec.day || state.dday;
+    result.slot = state.dslot;
+    const row = dailyRow(state.dslot, result.day);
+    result.second = !!row && row.slot !== 'word' && row.tries === 1;
+  }
   if (spec.untimed) {
     if (result.slips == null && livesTop != null) result.slips = Math.max(0, livesTop - livesLeft);
     result.q = P.relaxedQ(result, state.gameId);
@@ -700,6 +710,13 @@ function finish(r) {
   state.freezesBefore = (data.streak || {}).freezes || 0;
   const summary = P.record(data, result);
   summary.score = r.score || 0;
+  if (state.mode === 'daily') {
+    const df = daily.finish(data, result.day, state.dslot, { passed: !!result.passed, stars: summary.stars, guesses: result.guesses });
+    summary.stars = df.stars;
+    if (df.bonus) { P.grantXp(data, df.bonus); summary.xp += df.bonus; }
+    summary.dailyFull = df.firstFull;
+    state.dfinish = df;
+  }
   state.summary = summary;
   const pf = data.v3.prefs;
   if (state.mode === 'level' && result.relaxed && !pf.timedTip) pf.run = summary.stars === 3 ? (pf.run || 0) + 1 : 0;
@@ -810,7 +827,7 @@ function renderResults(r, s, wsum) {
   starsEl.innerHTML = r.passed ? [1, 2, 3].map((i) => `<span class="${i <= s.stars ? 'st' : 'off'}">${i <= s.stars ? ICONS.star : ICONS.starOutline || ICONS.star}</span>`).join('') : '';
   starsEl.setAttribute('aria-label', `${s.stars} of 3 stars`);
   const sn = $('#r-stars-n');
-  sn.hidden = !r.passed || state.mode === 'daily';
+  sn.hidden = !r.passed || isWord();
   sn.textContent = `${s.stars} of 3 stars`;
   const prEl = $('#r-progress');
   const pr = Math.max(0, Math.min(1, r.progress || 0));
@@ -819,7 +836,7 @@ function renderResults(r, s, wsum) {
     prEl.querySelector('.rp-bar i').style.width = `${(pr * 100).toFixed(1)}%`;
     $('#r-prog-words').textContent = progressWords(r) || (pr >= 0.75 ? 'Nearly there' : 'Part of the way');
   }
-  $('#r-line').textContent = state.mode === 'daily' ? (r.passed ? 'See you tomorrow for a new word.' : 'A new word comes tomorrow.') : resultLine(r, { ...s, eased: !!state.eased });
+  $('#r-line').textContent = isWord() ? (r.passed ? 'See you tomorrow for a new word.' : 'A new word comes tomorrow.') : state.mode === 'daily' ? dailyLine(r, s) : resultLine(r, { ...s, eased: !!state.eased });
 
   // Details: score, the game's stats, points, rank bar, next unlock, Focus Score, All levels
   const scoreEl = $('#r-score');
@@ -871,7 +888,7 @@ function renderResults(r, s, wsum) {
   const det = $('#r-details'), more = $('#r-more');
   det.hidden = true;
   more.setAttribute('aria-expanded', 'false');
-  more.hidden = state.mode === 'daily' && !(r.stats || []).length;
+  more.hidden = isWord() && !(r.stats || []).length;
   more.onclick = () => { const open = det.hidden; det.hidden = !open; more.setAttribute('aria-expanded', String(open)); };
   $('#r-levels').hidden = state.mode !== 'level';
   $('#r-levels').onclick = () => { seqStop(); state.phase = 'idle'; state.from = 'intro'; state.level = data.games[r.game].level; env.showGmap(r.game); };
@@ -913,9 +930,24 @@ function renderResults(r, s, wsum) {
   const again = () => { seqStop(); state.level = r.level; start(); }; // keeps state.slot: the run goes on
   state.autoNext = null;
   if (state.mode === 'daily') {
-    next.textContent = 'Home';
-    next.onclick = () => { seqStop(); state.phase = 'idle'; state.mode = 'level'; env.show('home'); };
+    // a miss earns one second try (not Daily Word); otherwise on to the next unfinished puzzle
+    const day = r.day, slot = state.dslot;
+    const rows = daily.view(data, day, haveGame);
+    const me = rows.find((x) => x.slot === slot);
+    const nx = daily.nextRow(rows);
     retry.hidden = true; home.hidden = true;
+    if (daily.secondTryOpen(me)) {
+      next.textContent = 'Second try';
+      next.onclick = () => { seqStop(); openDailySlot(slot); };
+      home.hidden = false;
+    } else if (nx) {
+      next.textContent = `Next: ${nx.title}`;
+      next.onclick = () => { seqStop(); openDailySlot(nx.slot); };
+      home.hidden = false;
+    } else {
+      next.textContent = 'Home';
+      next.onclick = () => { seqStop(); state.phase = 'idle'; state.mode = 'level'; env.show('home'); };
+    }
   } else if (inRun) {
     const nextSlot = tr.slots.findIndex((x) => !x.done);
     if (nextSlot < 0) {
@@ -1006,7 +1038,11 @@ function renderResults(r, s, wsum) {
   if (state.goal) { const gl = state.goal; state.goal = null; openGoal(gl); }
   if (state.mode === 'daily') {
     const sb = $('#r-share');
-    if (sb) { sb.hidden = false; sb.onclick = () => events.emit('share-daily', { text: dailyShareText(data) }); }
+    if (sb) {
+      sb.hidden = false;
+      // Daily Word keeps its own mark rows; the other four share the day (§3.5)
+      sb.onclick = () => (isWord() ? events.emit('share-daily', { text: dailyShareText(data) }) : shareToday());
+    }
   }
 }
 
@@ -1064,6 +1100,54 @@ export function playGame(id) {
   if (needsIntro(id, level)) openIntro(id, level);
   else playNow(id, level);
 }
+// ---------------------------------------------------------------- Today's five (DESIGN-v5 §3.1)
+const haveGame = (id) => !!gameById(id);
+const isWord = () => state.mode === 'daily' && state.dslot === 'word';
+const dailyRow = (slot, day = P.today()) => daily.view(env.data, day, haveGame).find((x) => x.slot === slot) || null;
+function dailyTitle() { const row = dailyRow(state.dslot, state.dday); return row ? row.title : 'Daily'; }
+function dailyLine(r, s) {
+  if (!r.passed) return daily.secondTryOpen(dailyRow(state.dslot, r.day)) ? 'One more try is open today.' : 'A new puzzle comes tomorrow.';
+  if (r.second) return 'Solved on the second try: 2 stars at most.';
+  return s.dailyFull ? 'All five solved today. +50 points.' : 'See you tomorrow for new puzzles.';
+}
+export function shareToday() {
+  const data = env.data;
+  events.emit('share-daily', { text: daily.shareText(data, P.today(), P.shownStreak(data), haveGame) });
+}
+// Opens a slot: Daily Word, a finished puzzle's result (read-only, with Share), or the puzzle itself.
+// Open to every player once stage 1 is done, including games not yet unlocked (their how-to first).
+export function openDailySlot(slot) {
+  if (slot === 'word') return openDaily();
+  const row = dailyRow(slot);
+  if (!row) return;
+  seqStop();
+  teardown();
+  if (row.state === 'done') { state.phase = 'idle'; dailyResult(row); return; }
+  state.gameId = row.game;
+  state.level = daily.dailyLevel(P.today());
+  state.slot = null; state.coach = false;
+  state.mode = 'daily'; state.dslot = slot; state.dday = P.today();
+  env.data.seen[row.game] = true;
+  if (!helpOf(env.data).seen[row.game]) {
+    env.show('home');
+    howto.open(row.game, { auto: true, onClose: () => { mount(); ready(); } });
+    return;
+  }
+  mount();
+  ready();
+}
+function dailyResult(row) {
+  const box = $('#pdone');
+  $('#pd-title').textContent = row.won ? `${row.stars} of 3 stars` : 'Missed';
+  $('#pd-sub').innerHTML = `<div class="small">${row.won ? (row.second ? 'Solved on the second try.' : 'Solved.') : 'Not this time.'} A new puzzle comes tomorrow.</div>`;
+  const go2 = $('#pd-go');
+  go2.textContent = 'Share today';
+  go2.onclick = () => shareToday();
+  env.show('play');
+  $('#p-title').textContent = row.title;
+  box.classList.remove('hidden');
+}
+
 // Daily word (§6.1): Letter Lock's word of the day, no pace, no level change
 export function wordOf(data) {
   data.v3 = data.v3 || {};
@@ -1106,7 +1190,7 @@ export function openDaily() {
   state.gameId = 'vine';
   state.level = env.data.games.vine.level;
   state.slot = null; state.coach = false;
-  state.mode = 'daily';
+  state.mode = 'daily'; state.dslot = 'word'; state.dday = P.today();
   if (!helpOf(env.data).seen.vine) {
     env.show('home');
     howto.open('vine', { auto: true, onClose: () => { mount(); ready(); } });
@@ -1272,6 +1356,8 @@ export function showWorkoutDone(wsum) {
 
 // ---------------------------------------------------------------- navigation
 let askLeave = () => {};
+// a daily puzzle (not the word) left after its first lost heart counts as the attempt (§3.1)
+const dailyForfeit = () => state.mode === 'daily' && !isWord() && livesTop != null && livesLeft < livesTop;
 export function back() {
   const cur = env.current();
   if (closeGoal()) return true;
@@ -1400,12 +1486,15 @@ export function init(e) {
   });
   $('#pause-levels').onclick = () => { $('#pause').classList.add('hidden'); teardown(); state.phase = 'idle'; state.from = 'intro'; env.showGmap(state.gameId); };
   $('#pause-restart').onclick = () => { $('#pause').classList.add('hidden'); start(); };
-  const quitNow = () => { teardown(); paused = false; state.phase = 'idle'; state.slot = null; state.coach = false; state.mode = 'level'; env.show('home'); };
+  const quitNow = () => {
+    if (dailyForfeit()) { daily.finish(env.data, state.dday, state.dslot, { passed: false }); env.save(); }
+    teardown(); paused = false; state.phase = 'idle'; state.slot = null; state.coach = false; state.mode = 'level'; env.show('home');
+  };
   $('#pause-quit').onclick = () => askLeave(false);
   // Quit asks first (§2.6.4). From Back during play, "Keep playing" resumes at once.
   askLeave = (resumeOnStay) => {
     if (!env.modal) return quitNow();
-    env.modal({ title: 'Leave this level?', body: 'This try will not count.', actions: [['Keep playing', resumeOnStay ? () => { if (state.phase === 'paused') resume(); } : null, true], ['Leave', quitNow]] });
+    env.modal({ title: dailyForfeit() || (state.mode === 'daily' && !isWord()) ? 'Leave this puzzle?' : 'Leave this level?', body: dailyForfeit() ? 'A heart is gone, so this counts as your try.' : 'This try will not count.', actions: [['Keep playing', resumeOnStay ? () => { if (state.phase === 'paused') resume(); } : null, true], ['Leave', quitNow]] });
   };
   $('#wd-home').onclick = () => { seqStop(); env.show('home'); };
   $('#wd-continue').onclick = () => { seqStop(); nextStage(); };

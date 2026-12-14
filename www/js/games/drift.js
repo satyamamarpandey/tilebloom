@@ -1,6 +1,7 @@
 // Letter Drift (DESIGN-v3.3 §2.2): letters float on the water; tap them in order to make a word.
 // Trial runner game. Any valid word that uses the right tiles counts (STALE, LEAST and STEAL all
 // do). A non-word is a soft miss: the tiles slide back and the deadline runs on. build() is pure.
+import { dailyOf } from '../daily.js';
 import { baseSpec, firstLevelWith, trend } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
@@ -139,8 +140,8 @@ function makeTrial(rand, kind, used, perLetterMs) {
   }
 }
 
-export function build(level, shift = 0) {
-  const rand = mulberry32(hashString(ID + '-' + level));
+export function build(level, shift = 0, seed = null) {
+  const rand = mulberry32(hashString(seed ?? ID + '-' + level));
   const spec = baseSpec(ID, level, shift);
   const tier = tierFor(spec.t);
   const pTop = topShare(spec.eff, tier);
@@ -356,6 +357,9 @@ const driftArt = (letters, picked, f) => svg(timer(f ? 0.6 : 0.85)
     return disc(x, y, 22, on ? '#d9e86a' : 'rgba(255,255,255,.16)') + txt(x, y, c, 18, on ? '#1a1a1a' : '#fff'); }).join('')
   + (f && picked.length < letters.length ? tap(40 + [...letters.keys()].find((i) => !picked.includes(i)) * 54, 64) : ''));
 
+// Today's five (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
+export const buildDaily = (dayKey) => dailyOf(build, 'drift', dayKey);
+
 export default {
   id: ID,
   name: 'Letter Drift',
@@ -372,4 +376,5 @@ export default {
   practice: () => practiceOf(build(1)),
   build,
   mount,
+  buildDaily,
 };

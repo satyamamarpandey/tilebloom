@@ -208,7 +208,12 @@ export const STATES = {
   'games-bottom': { run: async (p) => { await p.click('#tab-games'); await p.waitForTimeout(250); await scrollEnd('#games, #games .list')(p); } },
   skills: { run: async (p) => { await p.click('#btn-stats'); await p.click('#me-skills'); await p.waitForSelector('#skills:not(.hidden)'); } },
   records: { run: async (p) => { await p.click('#btn-stats'); await p.click('#me-records'); await p.waitForSelector('#records-screen:not(.hidden)'); } },
-  calendar: { run: async (p) => { await p.click('#btn-stats'); await p.click('#me-calendar'); await p.waitForSelector('#modal:not(.hidden)'); } },
+  calendar: { primary: '#cal-close', run: async (p) => { await p.click('#btn-stats'); await p.click('#me-calendar'); await p.waitForSelector('#calendar:not(.hidden)'); } },
+  // Today with Today's five open (stage 1 done), one puzzle finished and one with its second try
+  'home-five': { primary: '#btn-today', run: async (p) => { await p.evaluate(async () => { const D = await import('./js/daily.js'); const T = window.__tilebloom, k = T.progress.today(); T.data.v3.trail = { stage: 13, slots: null, prev: [], bonus: false }; D.finish(T.data, k, 'grid', { passed: true, stars: 2 }); D.finish(T.data, k, 'path', { passed: false }); T.show('games'); T.show('home'); }); } },
+  'home-five-bottom': { run: async (p) => { await STATES['home-five'].run(p); await p.waitForTimeout(250); await scrollEnd('#home, #home .hub')(p); } },
+  // the goal sheet over a result (the third game of the day)
+  'goal-sheet': { primary: '#gs-continue', run: async (p) => { await p.evaluate(() => { const T = window.__tilebloom; T.data.v3.goal = { day: T.progress.today(), n: 2 }; }); await failSpin(p, 3); await p.waitForSelector('#goal:not(.hidden)'); } },
   'home-bottom': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('home')); await p.waitForTimeout(250); await scrollEnd('#home, #home .hub')(p); } },
   stats: { run: (p) => p.click('#btn-stats') },
   'stats-bottom': { run: async (p) => { await p.click('#btn-stats'); await p.waitForTimeout(250); await scrollEnd('#stats, #stats .list')(p); } },

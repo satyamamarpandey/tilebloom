@@ -48,7 +48,11 @@
           <div class="wk-line" id="wk-line"></div>
         </div>
         <div class="hub-col hub-col-b">
-          <button id="btn-word" class="row word-row" hidden><span class="ic-slot wr-ic" data-icon="vine"></span><span class="wr-text"><b>Daily word</b><span class="wr-meta" id="word-meta">New today</span></span><span class="ic-slot wr-end" data-icon="chevronR"></span></button>
+          <section class="daily-five" id="daily-five" aria-labelledby="df-title" hidden>
+            <div class="df-head"><h2 class="t-h2 df-title" id="df-title">Today's five</h2><span class="df-left" id="df-left"></span></div>
+            <div class="daily-list" id="daily-list"></div>
+            <button class="btn tonal" id="btn-share-today" hidden><span class="ic-slot" data-icon="share"></span><span>Share today</span></button>
+          </section>
         </div>
       </div>
       <button class="row stage-row" id="stage-row"><span class="row-ic"><span class="ic-slot" data-icon="path"></span></span><span class="row-text"><span id="sr-title">Stage 1</span><span class="row-sub" id="sr-sub">0 of 3 done</span></span><span class="row-end"><span>Go</span><span class="ic-slot" data-icon="chevronR"></span></span></button>

@@ -1,4 +1,4 @@
-// Daily word (DESIGN-v4 §6.1): Letter Lock's word of the day from the Home row. One word a day, the
+// Daily word (DESIGN-v4 §6.1, v5 §3.1): Letter Lock's word of the day, the first row of Today's five. One word a day, the
 // same for everyone; each guess is kept across a reload; XP once; the share text has the mark rows
 // and the link; the streak is not touched.
 import { test, before, after } from 'node:test';
@@ -12,10 +12,12 @@ after(async () => { await browser.close(); srv.server.close(); });
 const noErrors = (page) => assert.deepEqual(page.errors, [], 'no console/page errors');
 const T = (page, fn, arg) => page.evaluate(fn, arg);
 const seed = { ...FRESH, settings: { sound: false, haptics: false }, games: { vine: { level: 4, stars: { 1: 3, 2: 3, 3: 2 }, best: {}, plays: 3, top: [] } },
-  v3: { ...FRESH.v3, help: { seen: { vine: true }, auto: {}, repeat: {} } } };
+  v3: { ...FRESH.v3, help: { seen: { vine: true }, auto: {}, repeat: {} }, trail: { stage: 2, slots: null, prev: ['spin', 'glow', 'vine'], bonus: false } } };
+const WORD = '#daily-list [data-slot="word"]';
+const meta = (page) => page.textContent(`${WORD} .row-sub`).then((t) => t.trim());
 const answerOf = (page) => T(page, () => { const T = window.__tilebloom; return T.games.find((g) => g.id === 'vine').buildDaily(T.progress.today()).answer; });
 async function openWord(page) {
-  await page.click('#btn-word');
+  await page.click(WORD);
   await page.waitForFunction(() => window.__tilebloom.shell.state.mode === 'daily' && window.__tilebloom.shell.state.phase === 'play', null, { timeout: 5000 });
   await page.waitForTimeout(100);
 }
@@ -27,8 +29,8 @@ test('daily word: New today → Guess 2 of 6 after a reload → Solved; XP once;
     Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.__copied.push(t); } }, configurable: true });
   });
-  assert.ok(await page.isVisible('#btn-word'), 'the row shows once Letter Lock has been played');
-  assert.equal((await page.textContent('#word-meta')).trim(), 'New today');
+  assert.ok(await page.isVisible(WORD), 'the row shows once stage 1 is finished');
+  assert.equal(await meta(page), 'New today');
   const answer = await answerOf(page);
   assert.equal(answer.length, 5);
   const before = await T(page, () => ({ xp: window.__tilebloom.data.xp, streak: JSON.stringify(window.__tilebloom.data.streak), level: window.__tilebloom.data.games.vine.level }));
@@ -46,7 +48,7 @@ test('daily word: New today → Guess 2 of 6 after a reload → Solved; XP once;
     Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.__copied.push(t); } }, configurable: true });
   });
-  assert.equal((await page.textContent('#word-meta')).trim(), 'Guess 2 of 6');
+  assert.equal(await meta(page), 'Guess 2 of 6');
   // the board resumes with the first guess
   await openWord(page);
   assert.equal(await dbg(page, 'd.used()'), 1);
@@ -71,10 +73,11 @@ test('daily word: New today → Guess 2 of 6 after a reload → Solved; XP once;
   assert.match(lines[3], /^https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.thinkbloom\.braingames$/);
   assert.doesNotMatch(text, new RegExp(answer, 'i'), 'the answer is not given away');
   // Home: solved; opening it again shows the done card, and pays nothing
-  await page.click('#r-next');
+  assert.equal((await page.textContent('#r-next')).trim(), 'Next: Daily Grid');
+  await page.click('#r-home');
   await page.waitForSelector('#home:not(.hidden)');
-  assert.equal((await page.textContent('#word-meta')).trim(), 'Solved in 2 ✓');
-  await page.click('#btn-word');
+  assert.equal(await meta(page), '3 of 3 stars');
+  await page.click(WORD);
   await page.waitForSelector('#pdone:not(.hidden)');
   assert.match(await page.textContent('#pd-title'), /Solved in 2/);
   assert.equal(await T(page, () => window.__tilebloom.data.xp), after.xp, 'XP paid once');
@@ -94,9 +97,10 @@ test('daily word: the same answer for two fresh profiles on the same day', async
   await b.context().close();
 });
 
-test('daily word: the row is hidden until Letter Lock has been played', async () => {
+test('daily word: Today\'s five is hidden until stage 1 is finished', async () => {
   const page = await open(browser, srv.url, 'Pixel 7');
-  assert.equal(await page.isVisible('#btn-word'), false);
+  assert.equal(await page.isVisible('#daily-five'), false);
+  assert.equal(await page.isVisible(WORD), false);
   noErrors(page);
   await page.context().close();
 });

@@ -2,6 +2,7 @@
 // order. Later: some rounds are walked back in reverse, ripples flicker on other stones during the
 // show, and the stones drift to new places before recall. build() is pure; mount() reads time only
 // from api.clock.
+import { dailyOf } from '../daily.js';
 import { pressable } from './press.js';
 import { baseSpec, clamp, starsFor } from '../progress.js';
 import { svg, disc, txt, tap as tapRing, goalArt } from './art.js';
@@ -37,8 +38,8 @@ export const FEATS = {
 };
 export const featsFor = (t) => [t >= REVERSE_T && 'reverse', t >= RIPPLE_T && 'ripples', t >= DRIFT_T && 'drift'].filter(Boolean);
 
-export function build(level, shift = 0) {
-  const rand = mulberry32(hashString(ID + '-' + level));
+export function build(level, shift = 0, seed = null) {
+  const rand = mulberry32(hashString(seed ?? ID + '-' + level));
   const spec = baseSpec(ID, level, shift);
   const { d, t, ts } = spec;
   // below level 1 (DESIGN-v5 §5.2): 5 stones from 2, 4 from 5; paths of 2 from 4; slower steps
@@ -106,6 +107,9 @@ function practice() {
     rounds: spec.rounds.slice(0, 2).map((r) => ({ ...r, path: r.path.slice(0, 3), reverse: false, ripples: [], drift: null })) };
 }
 
+// Today's five (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
+export const buildDaily = (dayKey) => dailyOf(build, 'stones', dayKey);
+
 export default {
   id: ID,
   name: 'Stepping Stones',
@@ -122,6 +126,7 @@ export default {
   practice,
   build,
   mount,
+  buildDaily,
 };
 
 function mount(stage, spec, api) {

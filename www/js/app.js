@@ -281,7 +281,7 @@ migrateAll();
 save();
 shell.init({ data, save, show, confetti, toast, modal, sfx, buzz, current: () => current, showGmap, applySettings });
 howto.init({ data, save, buzz, sfx, startPractice: shell.startPractice, busy: () => ['play', 'paused', 'ready'].includes(shell.state.phase) });
-hub.init({ data, save, show, toast, modal, openIntro: shell.openIntro, playGame: shell.playGame, startWorkout: shell.startWorkout, startPractice: shell.startPractice, openDaily: shell.openDaily });
+hub.init({ data, save, show, toast, modal, openIntro: shell.openIntro, playGame: shell.playGame, startWorkout: shell.startWorkout, startPractice: shell.startPractice, openDaily: shell.openDaily, openDailySlot: shell.openDailySlot, shareToday: shell.shareToday });
 // shared env for the feature modules (they talk to each other through events.js)
 const v3env = {
   data, save, show, toast, modal, confetti, sfx, buzz, events, current: () => current,

@@ -2,6 +2,7 @@
 // every tile that was lit. 4.0: starts on a 4 × 4 board with a short flash, then decoy outlines, a
 // quarter turn or a mirror before recall, a second kind of light (rings, not to be tapped) and a
 // split flash. build() is pure; mount() reads time only from api.clock.
+import { dailyOf } from '../daily.js';
 import { pressable } from './press.js';
 import { baseSpec, clamp, curve, trend, timeScale, starsFor } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
@@ -57,8 +58,8 @@ export const FEATS = {
   both: 'Turn and mirror in the same round.',
 };
 
-export function build(level, shift = 0) {
-  const rand = mulberry32(hashString(ID + '-' + level));
+export function build(level, shift = 0, seed = null) {
+  const rand = mulberry32(hashString(seed ?? ID + '-' + level));
   const base = baseSpec(ID, level, shift);
   const e = base.eff, b = e + OFFSET;
   const spec = { ...base, d: curve(b), t: trend(b), ts: timeScale(b) };
@@ -119,6 +120,9 @@ function gridArt(lit, opts = {}) {
   return svg(h + tg);
 }
 
+// Today's five (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
+export const buildDaily = (dayKey) => dailyOf(build, 'glow', dayKey);
+
 export default {
   id: ID,
   name: 'Glow Grid',
@@ -135,6 +139,7 @@ export default {
   practice,
   build,
   mount,
+  buildDaily,
 };
 
 function mount(stage, spec, api) {

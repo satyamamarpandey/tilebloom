@@ -281,13 +281,14 @@ test('Stages: Play, three games, Play stage 2, the streak counts once a day', as
   await page.click('#wd-home');
   await page.waitForSelector('#home:not(.hidden)');
   assert.ok(await page.isVisible('#btn-today'));
-  assert.equal((await page.textContent('#bt-label')).trim(), 'Play stage 3');
+  assert.equal((await page.textContent('#bt-label')).trim(), "Play today's word", 'after stage 1: Today\'s five first (DESIGN-v5 §2.6.1)');
+  assert.equal((await page.textContent('#sr-title')).trim(), 'Stage 2 done');
   assert.match(await page.textContent('#wk-line'), /^Today's goal done\. 1 day in a row\.$/);
   // next day: the first stage makes the streak 2
   await page.evaluate(() => { window.__tilebloom.progress.setToday(() => '2026-03-03'); window.__tilebloom.show('home'); });
   assert.equal(await page.textContent('#hub-streak-n'), '1');
   assert.match(await page.textContent('#wk-line'), /^3 more games today make day 2\.( A rain check has you covered if not\.)?$/);
-  await page.click('#btn-today');
+  await page.click('#stage-row');
   assert.equal(await playStage(page, 3), 1, 'a new day: the sheet again');
   assert.equal(await page.evaluate(() => window.__tilebloom.data.streak.count), 2);
   noErrors(page);

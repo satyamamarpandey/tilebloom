@@ -1,5 +1,6 @@
 // Ink Clash (DESIGN-v2 §4.2): a colour word in coloured ink; follow the rule card (INK or WORD).
 // Trial runner game. build() is pure and deterministic; mount() is DOM-only.
+import { dailyOf } from '../daily.js';
 import { baseSpec } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
@@ -37,10 +38,10 @@ export const FEATS = {
 };
 export const featsFor = (t) => [t >= T_SWITCH && 'switch', t >= T_FIVE && 'five', t >= T_SHUFFLE && 'shuffle'].filter(Boolean);
 
-export function build(level, shift = 0) {
+export function build(level, shift = 0, seed = null) {
   const spec = baseSpec('ink', level, shift);
   const { d, t } = spec;
-  const rand = mulberry32(hashString('ink-' + level));
+  const rand = mulberry32(hashString(seed ?? 'ink-' + level));
   const names = COLOURS.slice(0, colourCount(t)).map((c) => c.name);
   const pick = (arr) => arr[Math.floor(rand() * arr.length)];
   const fixed = shuffle(names.slice(), rand);
@@ -117,6 +118,9 @@ function mount(stage, spec, api) {
   return { destroy: handle.destroy, debug: handle.debug };
 }
 
+// Today's five (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
+export const buildDaily = (dayKey) => dailyOf(build, 'ink', dayKey);
+
 export default {
   id: 'ink',
   name: 'Ink Clash',
@@ -135,4 +139,5 @@ export default {
   practice: () => practiceOf(build(1)),
   build,
   mount,
+  buildDaily,
 };

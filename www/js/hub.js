@@ -6,6 +6,7 @@ import { GAMES, gameById } from './games/index.js';
 import { ICONS } from './icons.js';
 import * as campaigns from './campaigns.js';
 import * as calendar from './calendar.js';
+import * as daily from './daily.js';
 import * as meta from './meta.js';
 import { hasNew, earnedCount, totalCount } from './trophies.js';
 
@@ -83,17 +84,35 @@ export function trailView(data) {
   const done = P.stageDone(trail);
   return { trail, complete, done, stage: trail.stage, next: complete ? -1 : trail.slots.findIndex((x) => !x.done) };
 }
-// Today's primary button (§2.6.1, first matching rule wins). Until Today's five exists (WP10) the
-// button drives the stage: A a new player (warm-up first), B a stage not started, C mid-stage,
-// D the stage is done (the next one).
+// Today's five (§3.1): open once stage 1 is finished.
+export const fiveOpen = (data) => P.stagesDone(data) >= 1;
+export const fiveRows = (data, D = P.today()) => daily.view(data, D, haveGame);
+const haveGame = (id) => !!gameById(id);
+const LABEL = { word: "Play today's word", grid: "Play today's grid", path: "Play today's path", forge: "Play today's forge", mix: "Play today's mix" };
+// Today's primary button (§2.6.1, first matching rule wins): A a new player (warm-up first);
+// S stage 1 not finished; P a daily puzzle unfinished; G all five done, goal not met; K goal met.
 export function heroCopy(data) {
   const tv = trailView(data);
   const v3 = data.v3 || {};
-  const n = fmtN(tv.stage);
   if (!v3.warm && isNewPlayer(data) && tv.stage === 1 && tv.done === 0) return { state: 'A', label: 'Play', line: '3 quick games to start', tv };
-  if (tv.complete) return { state: 'D', label: `Play stage ${fmtN(tv.stage + 1)}`, line: dailyLine(data), tv };
-  if (tv.done > 0) return { state: 'C', label: `Continue stage ${n}`, line: dailyLine(data), tv };
-  return { state: 'B', label: `Play stage ${n}`, line: dailyLine(data), tv };
+  const line = dailyLine(data);
+  if (!fiveOpen(data)) return { state: 'S', label: tv.done > 0 ? 'Continue stage 1' : 'Play stage 1', line, tv };
+  const nx = daily.nextRow(fiveRows(data));
+  if (nx) return { state: 'P', label: LABEL[nx.slot], slot: nx.slot, line, tv };
+  if (!P.dailyDone(data)) return { state: 'G', label: 'Play a game', line, tv };
+  return { state: 'K', label: 'Keep playing', line, tv };
+}
+// One row of Today's five: { meta (under the title), end (right side), done }
+export function rowCopy(r) {
+  if (r.state === 'done') {
+    if (!r.won) return { meta: 'Missed', end: '', done: true };
+    return { meta: `${r.stars} of 3 stars${r.second ? ' · 2nd try' : ''}`, end: '', done: true };
+  }
+  if (r.state === 'play') {
+    if (r.slot === 'word') return { meta: `Guess ${r.guesses + 1} of 6`, end: 'Play', done: false };
+    return { meta: 'One more try', end: '2nd try', done: false };
+  }
+  return { meta: 'New today', end: 'Play', done: false };
 }
 // The stage card on Games (§2.6.2) and the stage row on Today.
 export function stageCopy(data) {
@@ -105,15 +124,6 @@ export function stageCopy(data) {
 }
 export const daysWord = (n) => `${n} day${n === 1 ? '' : 's'}`;
 export const todayDate = (d = new Date()) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-
-// Daily word row (§6.1): "New today" → "Guess 3 of 6" → "Solved in 4 ✓" / "Not this time".
-export function wordMeta(data, D = P.today()) {
-  const w = (data.v3 || {}).word || {};
-  if (w.day !== D) return 'New today';
-  if (w.done) return w.won ? `Solved in ${w.guesses.length} ✓` : 'Not this time';
-  if (w.guesses && w.guesses.length) return `Guess ${w.guesses.length + 1} of 6`;
-  return 'New today';
-}
 
 export function render() {
   const data = env.data;
@@ -139,15 +149,22 @@ export function render() {
     gr.classList.toggle('done', P.dailyDone(data));
   }
 
-  // daily word row: once Letter Lock has been played
-  const word = $('#btn-word');
-  const wplayed = (data.games.vine || {}).plays > 0 || !!((data.v3 || {}).word || {}).day;
-  word.hidden = fresh || !wplayed || typeof env.openDaily !== 'function';
-  if (!word.hidden) {
-    const m = wordMeta(data);
-    $('#word-meta').textContent = m;
-    word.classList.toggle('done', /✓/.test(m));
-    word.setAttribute('aria-label', `Daily word, ${m}`);
+  // Today's five (§3.1): hidden until stage 1 is finished
+  const five = $('#daily-five');
+  five.hidden = !fiveOpen(data);
+  if (!five.hidden) {
+    const rows = fiveRows(data);
+    const n = daily.left(rows);
+    $('#df-title').textContent = n ? "Today's five" : "Today's five · all done";
+    $('#df-left').textContent = n ? `${n} left` : '';
+    $('#daily-list').innerHTML = rows.map((r) => {
+      const g = gameById(r.game);
+      const c = rowCopy(r);
+      const end = c.done ? `<span class="df-tick${r.won ? '' : ' miss'}">${r.won ? ICONS.check : ICONS.close}</span>` : `<span>${c.end}</span>${ICONS.chevronR}`;
+      return `<button class="row daily-row${c.done ? ' done' : ''}" data-slot="${r.slot}" style="--skc:var(--sk-${g.skill})" aria-label="${esc(r.title)}, ${esc(c.meta)}${c.done ? '' : `. ${c.end}`}">`
+        + `<span class="row-ic df-ic">${g.icon}</span><span class="row-text"><span>${esc(r.title)}</span><span class="row-sub">${esc(c.meta)}</span></span><span class="row-end">${end}</span></button>`;
+    }).join('');
+    $('#btn-share-today').hidden = !rows.some((r) => r.state === 'done');
   }
   const sc = stageCopy(data);
   const row = $('#stage-row');
@@ -315,9 +332,16 @@ export function init(e) {
   calendar.init(e);
   // state A (a new player): Play starts the 20-second warm-up, then stage 1 (§2.6.1)
   $('#btn-today').onclick = () => {
-    if (heroCopy(env.data).state === 'A' && env.startPractice) env.startPractice('spin', { warm: true });
+    const hc = heroCopy(env.data);
+    if (hc.state === 'A' && env.startPractice) env.startPractice('spin', { warm: true });
+    else if (hc.state === 'P' && env.openDailySlot) env.openDailySlot(hc.slot);
     else env.startWorkout();
   };
+  $('#daily-list').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-slot]');
+    if (b && env.openDailySlot) env.openDailySlot(b.dataset.slot);
+  });
+  $('#btn-share-today').onclick = () => env.shareToday && env.shareToday();
   $('#stage-row').onclick = () => env.startWorkout();
   $('#btn-workout').onclick = () => env.startWorkout();
   $('#hub-streak').onclick = () => openCalendar();
@@ -325,7 +349,6 @@ export function init(e) {
   $('#me-trophies').onclick = () => env.show('trophies');
   $('#me-skills').onclick = () => env.show('skills');
   $('#me-records').onclick = () => env.show('records-screen');
-  $('#btn-word').onclick = () => env.openDaily && env.openDaily();
   $('#game-grid').addEventListener('click', (ev) => {
     const c = ev.target.closest('.gcard[data-game]');
     if (!c) return;

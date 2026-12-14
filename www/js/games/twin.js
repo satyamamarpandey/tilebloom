@@ -1,6 +1,7 @@
 // Twin Turn (DESIGN-v3.3 §2.4): logic / mental rotation. One of four shapes is the shape on top,
 // only turned. The others are mirror images, or the shape with one cell moved, or (later) with its
 // hollow cells swapped. Trial runner game. build() and the shape helpers are pure.
+import { dailyOf } from '../daily.js';
 import { baseSpec, firstLevelWith, trend } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
@@ -186,8 +187,8 @@ function makeTrial(rand, tier, below = {}) {
   }
 }
 
-export function build(level, shift = 0) {
-  const rand = mulberry32(hashString(ID + '-' + level));
+export function build(level, shift = 0, seed = null) {
+  const rand = mulberry32(hashString(seed ?? ID + '-' + level));
   const spec = baseSpec(ID, level, shift);
   const tier = tierFor(spec.t);
   const prev = Math.max(1, tier - 1);
@@ -240,6 +241,9 @@ function twinArt(f, mirrorStep) {
     + (f ? tap(42 + ans * 54, 106) : ''));
 }
 
+// Today's five (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
+export const buildDaily = (dayKey) => dailyOf(build, 'twin', dayKey);
+
 export default {
   id: ID,
   name: 'Twin Turn',
@@ -280,4 +284,5 @@ export default {
       } },
     });
   },
+  buildDaily,
 };

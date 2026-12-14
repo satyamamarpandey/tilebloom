@@ -2,6 +2,7 @@
 // 4.0: level 1 plays like 3.3's level 15 (curve knobs use b = eff + 14), and new twists keyed on the
 // effective level keep adding difficulty to level 200: count down, times table, swap and blink.
 // Pure parts (build, positions, ringAngles, flipState, swapEvent, blinkSet) touch no DOM.
+import { dailyOf } from '../daily.js';
 import { baseSpec, clamp, curve, trend, timeScale } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
@@ -64,8 +65,8 @@ export const timeLimit = (N, d, ts, e = 1) => (3 + N * (2.8 - 1.1 * d)) * ts * (
 export const ghostCount = (t, e = 1, N = 0) => Math.min(SLOT_COUNT - N, (t < 0.45 ? 0 : Math.round((t - 0.45) * 20)) + Math.floor(e / 40));
 export const omegaFor = (d, e) => 18 + 30 * d + 12 * clamp((e - 50) / 150, 0, 1);
 
-export function build(level, shift = 0) {
-  const rand = mulberry32(hashString('spin-' + level));
+export function build(level, shift = 0, seed = null) {
+  const rand = mulberry32(hashString(seed ?? 'spin-' + level));
   const base = baseSpec('spin', level, shift);
   const e = base.eff, b = e + OFFSET;
   const spec = { ...base, d: curve(b), t: trend(b), ts: timeScale(b) };
@@ -131,7 +132,7 @@ export function practice() {
 export function swapEvent(spec, k, found = new Set()) {
   const free = spec.tokens.map((_, i) => i).filter((i) => !found.has(i));
   if (free.length < 2) return null;
-  const r = mulberry32(hashString(`spin-swap-${spec.level}-${k}`));
+  const r = mulberry32(hashString(`spin-swap-${spec.seed || spec.level}-${k}`));
   const a = free[Math.floor(r() * free.length)];
   const rest = free.filter((i) => i !== a);
   return [a, rest[Math.floor(r() * rest.length)]];
@@ -139,7 +140,7 @@ export function swapEvent(spec, k, found = new Set()) {
 // Blink window k (from T = 4·(k+1) s for 1.2 s): a third of the unfound tokens. Pure.
 export function blinkSet(spec, k, found = new Set()) {
   const free = spec.tokens.map((_, i) => i).filter((i) => !found.has(i));
-  const r = mulberry32(hashString(`spin-blink-${spec.level}-${k}`));
+  const r = mulberry32(hashString(`spin-blink-${spec.seed || spec.level}-${k}`));
   return shuffle(free, r).slice(0, Math.floor(free.length / 3));
 }
 
@@ -492,6 +493,9 @@ function boardArt(f, turn, mark) {
     + (target && !turn ? tapRing(target[0], target[1]) : '') + (turn ? timer(f ? 0.55 : 0.8, 6) : ''));
 }
 
+// Today's five (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
+export const buildDaily = (dayKey) => dailyOf(build, 'spin', dayKey);
+
 export default {
   id: 'spin',
   name: 'Spin Hunt',
@@ -508,4 +512,5 @@ export default {
   practice,
   build,
   mount,
+  buildDaily,
 };

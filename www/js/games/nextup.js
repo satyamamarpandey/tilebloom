@@ -1,4 +1,5 @@
 // Next Up (DESIGN-v2 §4.5): find the number that fills the gap in a sequence. Trial runner game.
+import { dailyOf } from '../daily.js';
 import { baseSpec, firstLevelWith, trend } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
@@ -210,8 +211,9 @@ export default {
   },
   feats: FEATS,
   practice() { return practiceOf(this.build(1)); },
-  build(level, shift = 0) {
-    const rand = mulberry32(hashString(ID + '-' + level));
+  buildDaily(dayKey) { return dailyOf((l, sh, sd) => this.build(l, sh, sd), ID, dayKey); },
+  build(level, shift = 0, seed = null) {
+    const rand = mulberry32(hashString(seed ?? ID + '-' + level));
     const spec = baseSpec(ID, level, shift);
     const tier = tierFor(spec.t);
     const prev = Math.max(1, tier - 1);

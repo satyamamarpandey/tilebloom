@@ -330,6 +330,16 @@ export function record(data, r) {
   const D = today();
   const focusBefore = focus(data);
   let xp = 0, stars = 0, newBest = false, firstClear = false;
+  if (r.mode === 'daily' && r.slot && r.slot !== 'word') {
+    // one of Today's five (DESIGN-v5 §3.1): 20 + 10 per star for a solve (2 stars at most on a second
+    // try), 5 for a miss; no level, record, pace or top list. daily.finish keeps the day's state.
+    stars = r.passed ? starsFor(true, r.q || 0) : 0;
+    if (r.second) stars = Math.min(2, stars);
+    xp = r.passed ? 20 + 10 * Math.max(1, stars) : 5;
+    const lv = addXp(data, xp);
+    return { xp, stars, newBest: false, firstClear: false, levelUp: lv.after > lv.before ? lv.after : 0, unlocked: lv.unlocked,
+      focusBefore, focusAfter: focusBefore, player: playerLevel(data.xp), daily: true };
+  }
   if (r.mode === 'daily') {
     // the daily word (DESIGN-v4 §6.1): +30 XP for a solve, +5 for a miss; no level, stars or streak
     data.v3 = data.v3 || {};
