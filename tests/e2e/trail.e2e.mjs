@@ -4,7 +4,7 @@
 // itself (the pattern of visual-taps.e2e.mjs), so a button hidden under another layer fails the test.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, open, openAt, FRESH, veteranSave, typeLock, setPace, unlockAll, APP_VERSION } from './harness.mjs';
+import { serve, launch, open, openAt, FRESH, veteranSave, typeLock, setPace, unlockAll, APP_VERSION, BROWSER } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -605,7 +605,9 @@ test('5.0: game code loads on first use, and the app works offline after one loa
   const page = await open(browser, srv.url, 'Pixel 7');
   // the registry is metadata until a game's code arrives; loadGame merges it into the same entry
   assert.ok(await T(page, () => window.__tilebloom.games.every((g) => typeof g.mount === 'function')), 'all loaded after first paint');
-  const hasSw = await T(page, () => 'serviceWorker' in navigator && window.isSecureContext);
+  // Playwright's WebKit cannot reload a page offline through a service worker ("internal error"):
+  // the offline half runs in Chromium
+  const hasSw = BROWSER === 'chromium' && await T(page, () => 'serviceWorker' in navigator && window.isSecureContext);
   if (!hasSw) { noErrors(page); await page.context().close(); return; }
   await T(page, async () => { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; });
   await page.reload();
