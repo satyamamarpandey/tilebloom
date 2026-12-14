@@ -8,8 +8,8 @@
   --lw: var(--sk-words, #d9e86a); --lc: var(--sk-attention, #6fd3ff); --lock-ink: #1c2a06; --dial: 44px;
 }
 .lock-board {
-  flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
-  display: flex; flex-direction: column; gap: 4px; width: 100%; align-items: center; padding: 2px 0;
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  display: flex; flex-direction: column; gap: 4px; width: 100%; align-items: center; justify-content: safe center; padding: 2px 0;
 }
 .lock-board::-webkit-scrollbar { display: none; }
 .lock-row { position: relative; display: flex; gap: 4px; justify-content: center; flex: none; }
@@ -95,3 +95,21 @@ body.reduce-motion .lock-key.lock-press::after { display: none; }
 @media (prefers-reduced-motion: reduce) { .lock-turn, .lock-shake { animation: none; } .lock-key.lock-press::after { display: none; } }
 @media (min-width: 360px) { .lock-key { height: 52px; } }
 @media (max-height: 500px) { .lock-key { height: 40px; } .lock-kb { gap: 4px; } }
+
+/* DESIGN-v5 §2.7.3: two keyboards and a board that fills the stage */
+.lock-bar { flex: none; width: 100%; max-width: 640px; display: flex; align-items: center; gap: 8px; min-height: 34px; }
+.lock-bar .lock-msg { flex: 1 1 auto; min-width: 0; }
+.lock-layout { flex: none; min-height: 48px; padding: 0 14px; border: 0; border-radius: var(--r-pill, 999px); background: var(--glass-3, rgba(255,255,255,.16));
+  box-shadow: inset 0 0 0 2px var(--stroke-strong, rgba(255,255,255,.45)); color: var(--ink, #fff); font: 800 calc(16px * var(--fs)) / 1 system-ui, sans-serif; cursor: pointer; }
+.lock-earlier { flex: none; min-height: 48px; padding: 0 14px; border: 0; background: none; color: var(--ink, #fff); font: 700 calc(16px * var(--fs)) / 1.2 system-ui, sans-serif; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.lock-earlier[hidden], .lock-row.lock-hide { display: none; }
+.lock-kb { max-width: 640px; }
+.lock-kb[data-layout="az"] { gap: 4px; }
+.lock-kb[data-layout="az"] .lock-krow { gap: 0; }
+.lock-kb[data-layout="az"] .lock-krow1 { padding: 0; }
+.lock-kb[data-layout="az"] .lock-key { height: 52px; font-size: calc(24px * var(--fs)); }
+.lock-kb[data-layout="az"] .lock-key.lock-enter, .lock-kb[data-layout="az"] .lock-key.lock-del { flex: 2 1 0; font-size: calc(18px * var(--fs)); }
+.lock-kb[data-layout="qwerty"] .lock-key { font-size: calc(20px * var(--fs)); }
+@media (max-width: 359px) { .lock-kb[data-layout="az"] .lock-key { height: 48px; } }
+@media (max-height: 500px) { .lock-kb[data-layout="az"] .lock-key { height: 40px; } }
+@media (min-width: 600px) and (min-height: 700px) { .lock-key { height: calc(56px * var(--dev)); } .lock-kb[data-layout="az"] .lock-key { height: calc(56px * var(--dev)); } }

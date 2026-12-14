@@ -50,11 +50,13 @@ const seedScript = (s) => { if (!localStorage.getItem('tilebloom.v1')) localStor
 // a seed that names an older seenVersion, or has no v3 block (an update from v2), still gets it.
 // A seed with a v3 block and no play style plays Timed, so the 4.0 timing tests keep their meaning
 // (DESIGN-v5 §2.8, WP6); a fresh v5 player is Relaxed. Name prefs.clock to choose.
+// Likewise Letter Lock keeps the 4.0 QWERTY keys unless the seed names prefs.keys (WP7).
 const seenNow = (s) => {
   if (!s || !s.v3) return s;
   const v3 = { ...s.v3 };
   if (!('seenVersion' in v3)) v3.seenVersion = APP_VERSION;
   if (!v3.prefs || !v3.prefs.clock) v3.prefs = { clockAsked: true, ...(v3.prefs || {}), clock: 'on' };
+  if (!('keys' in v3.prefs)) v3.prefs = { ...v3.prefs, keys: 'qwerty' };
   return { ...s, v3 };
 };
 
@@ -89,7 +91,7 @@ export async function openAt(browser, url, [width, height], seed = FRESH, { text
 // ---------------------------------------------------------------- sample saves
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 // a new player past the welcome sheet and warm-up (Play starts stage 1)
-export const FRESH = { tutorialDone: true, v3: { warm: true, coached: true, seenVersion: APP_VERSION, prefs: { clock: 'on', clockAsked: true } } };
+export const FRESH = { tutorialDone: true, v3: { warm: true, coached: true, seenVersion: APP_VERSION, prefs: { clock: 'on', clockAsked: true, keys: 'qwerty' } } };
 // A player a few weeks in: player level 13, 23-day streak, games at levels 15–41, Mahjong 37
 // (the audit's "veteran" save; tools/store-assets.mjs uses it too). v3: false = an update from v2.
 export function veteranSave({ v3 = true } = {}) {
@@ -111,7 +113,7 @@ export function veteranSave({ v3 = true } = {}) {
     stats: { played: 40, won: 36, matches: 2000, streak: 3, lastDaily: null },
     streak: { count: 23, best: 23, last: dayKey(last), freezes: 1, days }, hunt: { level: 12, best: { 1: 140 } },
   };
-  if (v3) save.v3 = { onboarded: true, seenVersion: APP_VERSION, firstDay: dayKey(new Date(today.getTime() - 30 * 864e5)), prefs: { clock: 'on', clockAsked: true } };
+  if (v3) save.v3 = { onboarded: true, seenVersion: APP_VERSION, firstDay: dayKey(new Date(today.getTime() - 30 * 864e5)), prefs: { clock: 'on', clockAsked: true, keys: 'qwerty' } };
   return save;
 }
 

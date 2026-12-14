@@ -159,3 +159,20 @@ test('features switch on in order of the trend and stay on', () => {
     for (let n = first; n <= 200; n++) assert.ok(build(n).f[f.key], `${f.key} stays on at ${n}`);
   }
 });
+
+// DESIGN-v5 §2.7.1: forgiving taps
+import { pick as spinPick, hitRadius as spinHitRadius, HIT_R as SPIN_HIT_R } from '../www/js/games/spin.js';
+test('pick: the nearest token within the radius wins; misses and skipped tokens return -1', () => {
+  const ps = [{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 0, y: 40 }];
+  assert.equal(spinPick(ps, 2, 0, 15), 0);
+  assert.equal(spinPick(ps, 13, 0, 15), 1);
+  assert.equal(spinPick(ps, 100, 100, 15), -1);
+  assert.equal(spinPick(ps, 2, 0, 20, (i) => i === 0), 1);
+  assert.equal(spinPick(ps, 10, 0, 15), 0, 'a tie keeps the first token');
+});
+test('hitRadius: 30 px × ui on screen, never below the token radius', () => {
+  assert.equal(spinHitRadius(1, 1), 30);
+  assert.equal(spinHitRadius(2, 1.4), 21);
+  assert.equal(spinHitRadius(10, 1), SPIN_HIT_R);
+  assert.equal(spinHitRadius(0, 1), SPIN_HIT_R);
+});

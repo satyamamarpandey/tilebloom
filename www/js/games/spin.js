@@ -13,6 +13,19 @@ export const RING_COUNT = [1, 6, 12, 18];
 export const SLOT_COUNT = 37;
 export const TOKEN_R = 11.5;
 export const HIT_R = 13.5;
+// Hit test (DESIGN-v5 §2.7.1): the nearest token centre within r (board units); -1 when none.
+// ps: [{ x, y }], skip(i): tokens that cannot be picked (found, gliding).
+export function pick(ps, u, v, r, skip = () => false) {
+  let best = -1, bd = r;
+  ps.forEach((p, i) => {
+    if (skip(i)) return;
+    const dd = Math.hypot(p.x - u, p.y - v);
+    if (dd < bd || (best < 0 && dd <= bd)) { bd = dd; best = i; }
+  });
+  return best;
+}
+// 30 px × --ui on screen, or the token's own radius, whichever is larger, in board units
+export const hitRadius = (unitPx, ui = 1) => Math.max(HIT_R, unitPx > 0 ? (30 * ui) / unitPx : HIT_R);
 const FLIP_MS = 0.4, FADE_MS = 0.3;
 export const SWAP_EVERY = 6, SWAP_S = 0.4, BLINK_EVERY = 4, BLINK_S = 1.2;
 // slot index -> [ring, index within ring]
@@ -381,13 +394,9 @@ function mount(stage, spec, api) {
     const m = M();
     if (flipState(spec, m, rm).busy) return;
     const ps = positions(spec, m, rm, place, move);
-    let best = -1, bd = HIT_R;
-    ps.forEach((p, i) => {
-      if (toks[i].found) return;
-      if (move && (i === move.i || i === move.j)) return; // taps on gliding tokens are ignored
-      const dd = Math.hypot(p.x - u, p.y - v);
-      if (dd <= bd) { bd = dd; best = i; }
-    });
+    const ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;
+    const best = pick(ps, u, v, hitRadius(svg.getBoundingClientRect().width / 200, ui),
+      (i) => toks[i].found || (move && (i === move.i || i === move.j))); // taps on gliding tokens are ignored
     if (best < 0) return;
     const o = toks[best];
     if (!o.tk.ghost && o.tk.n === next) {

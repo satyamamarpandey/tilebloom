@@ -3,6 +3,7 @@
 // (in the word, other place) or Out (not in the word). Our own look: circular dials on a rail, marks
 // by shape first, our palette. build() is pure and deterministic; mount() reads time only from
 // api.clock. The daily word (buildDaily) is the same for every player on a day.
+import { pressable } from './press.js';
 import { baseSpec, clamp, curve } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
@@ -265,6 +266,17 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const LABEL = { lock: 'locked', close: 'in the word, other place', out: 'not in the word' };
 const RANK = { out: 1, close: 2, lock: 3 };
 const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+// Two keyboards (DESIGN-v5 §2.7.3): 'az' = big keys, five rows of six, A to Z, with Delete and Enter
+// two keys wide on the last row; 'qwerty' = 10 / 9 / 7 with Enter and Delete beside the last row.
+export function keyRows(layout) {
+  if (layout === 'az') {
+    const abc = 'abcdefghijklmnopqrstuvwxyz';
+    return [abc.slice(0, 6), abc.slice(6, 12), abc.slice(12, 18), abc.slice(18, 24)].map((r) => [...r]).concat([['y', 'z', 'del', 'enter']]);
+  }
+  return [[...ROWS[0]], [...ROWS[1]], ['enter', ...ROWS[2], 'del']];
+}
+// 'az' on phones, 'qwerty' on tablets, unless the player chose (prefs.keys)
+export const keysFor = (pref, width) => (pref === 'az' || pref === 'qwerty' ? pref : width >= 600 ? 'qwerty' : 'az');
 const REVEAL_STEP = 120, REVEAL_END_MS = 1400, SHAKE_MS = 400;
 const DEL_SVG = '<svg class="ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h11v14H9l-6-7z"/><path d="M12 9l5 6M17 9l-5 6"/></svg>';
 const ENTER_SVG = '<svg class="ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v7a3 3 0 0 1-3 3H5"/><path d="M9 11l-4 4 4 4"/></svg>';
@@ -278,18 +290,31 @@ function mount(stage, spec, api) {
   root.style.setProperty('--len', len);
   const dial = (i) => `<span class="lock-dial" data-i="${i}"><b></b></span>`;
   const rowHtml = (r) => `<div class="lock-row" data-r="${r}" role="group"><i class="lock-rail" aria-hidden="true"></i>${Array.from({ length: len }, (_, i) => dial(i)).join('')}</div>`;
-  const keyRow = (letters, k) => `<div class="lock-krow lock-krow${k}">${k === 2 ? `<button type="button" class="lock-key lock-enter" data-k="enter" aria-label="Enter" disabled><span>${ENTER_SVG}</span></button>` : ''}${
-    [...letters].map((c) => `<button type="button" class="lock-key" data-k="${c}" aria-label="${c.toUpperCase()}"><span>${c.toUpperCase()}</span></button>`).join('')}${
-    k === 2 ? `<button type="button" class="lock-key lock-del" data-k="del" aria-label="Delete"><span>${DEL_SVG}</span></button>` : ''}</div>`;
-  root.innerHTML = `<div class="lock-board" aria-label="Guesses">${Array.from({ length: G }, (_, r) => rowHtml(r)).join('')}</div>
-    <div class="lock-msg" role="status" aria-live="polite"></div>
-    <div class="lock-kb" role="group" aria-label="Keyboard">${ROWS.map(keyRow).join('')}</div>`;
+  let layoutName = keysFor(api.keys ? api.keys() : null, typeof innerWidth === 'number' ? innerWidth : 360);
+  const keyHtml = (c, az) => (c === 'enter'
+    ? `<button type="button" class="lock-key lock-enter" data-k="enter" aria-label="Enter" disabled><span>${az ? 'Enter' : ENTER_SVG}</span></button>`
+    : c === 'del'
+      ? `<button type="button" class="lock-key lock-del" data-k="del" aria-label="Delete"><span>${az ? 'Delete' : DEL_SVG}</span></button>`
+      : `<button type="button" class="lock-key" data-k="${c}" aria-label="${c.toUpperCase()}"><span>${c.toUpperCase()}</span></button>`);
+  const kbHtml = (name) => keyRows(name).map((r, k) => `<div class="lock-krow lock-krow${k}">${r.map((c) => keyHtml(c, name === 'az')).join('')}</div>`).join('');
+  const other = (name) => (name === 'az' ? 'QWERTY' : 'ABC');
+  root.innerHTML = `<div class="lock-board" aria-label="Guesses"><button type="button" class="lock-earlier" hidden></button>${Array.from({ length: G }, (_, r) => rowHtml(r)).join('')}</div>
+    <div class="lock-bar"><div class="lock-msg" role="status" aria-live="polite"></div><button type="button" class="lock-layout" aria-label="${other(layoutName)} keyboard">${other(layoutName)}</button></div>
+    <div class="lock-kb" role="group" aria-label="Keyboard" data-layout="${layoutName}">${kbHtml(layoutName)}</div>`;
   stage.appendChild(root);
   const board = root.querySelector('.lock-board');
   const rowsEl = [...root.querySelectorAll('.lock-row')];
   const msg = root.querySelector('.lock-msg');
-  const keys = Object.fromEntries([...root.querySelectorAll('.lock-key')].map((b) => [b.dataset.k, b]));
-  const btnEnter = keys.enter, btnDel = keys.del;
+  const keys = {};
+  const readKeys = () => {
+    for (const k of Object.keys(keys)) delete keys[k];
+    for (const b of root.querySelectorAll('.lock-key')) keys[b.dataset.k] = b;
+    btnEnter = keys.enter; btnDel = keys.del;
+  };
+  let btnEnter, btnDel;
+  readKeys();
+  const earlier = root.querySelector('.lock-earlier');
+  let showAll = false; // the collapsed board (A to Z on short screens) can open the earlier guesses
 
   let row = Array(len).fill('');
   let given = Array(len).fill(false); // hint letters shown locked before any guess
@@ -383,6 +408,7 @@ function mount(stage, spec, api) {
   }
 
   function accept(word, instant = false) {
+    showAll = false;
     const marks = mark(word, answer);
     paintRow(used, word, marks, instant);
     used++;
@@ -456,17 +482,45 @@ function mount(stage, spec, api) {
   }
 
   // ---- layout: dial size from the space left above the keyboard; short stages scroll the board
+  // The board fills what the keyboard leaves (DESIGN-v5 §2.7.3): dial = min(width, height share),
+  // capped at 72 px. When six rows cannot be 36 px high, only the last three guesses and the active
+  // row show, under a line "N earlier guesses" that opens the rest in place.
   function layout() {
     if (destroyed) return;
     const W = stage.clientWidth, H = stage.clientHeight;
     const kbH = root.querySelector('.lock-kb').getBoundingClientRect().height || 156;
-    const avail = H - kbH - 34;
-    const byW = Math.floor((Math.min(W, 420) - 24 - (len - 1) * 4) / len);
-    const byH = Math.floor((avail - (G - 1) * 4) / G);
-    root.style.setProperty('--dial', Math.max(28, Math.min(52, byW, byH)) + 'px');
-    root.classList.toggle('lock-scroll', byH < 28);
+    const barH = root.querySelector('.lock-bar').getBoundingClientRect().height || 34;
+    const avail = H - kbH - barH - 16;
+    const byW = Math.floor((Math.min(W, 640) - 24 - (len - 1) * 6) / len);
+    let byH = Math.floor((avail - (G - 1) * 4) / G);
+    const hidden = Math.max(0, Math.min(used, G - 1) - 3);
+    const collapse = byH < 36 && G > 4 && !showAll;
+    rowsEl.forEach((r, k) => r.classList.toggle('lock-hide', collapse && (k < Math.min(used, G - 1) - 3 || k > used)));
+    earlier.hidden = !(collapse && hidden > 0) && !(showAll && byH < 36);
+    earlier.textContent = showAll ? 'Show fewer guesses' : `${hidden} earlier ${hidden === 1 ? 'guess' : 'guesses'}`;
+    if (collapse) {
+      const shown = Math.min(4, Math.min(used, G - 1) + 1);
+      byH = Math.floor((avail - (hidden > 0 ? 40 : 0) - (shown - 1) * 4) / Math.max(shown, 4));
+    }
+    root.style.setProperty('--dial', Math.max(28, Math.min(72, byW, byH)) + 'px');
+    root.classList.toggle('lock-scroll', byH < 28 || showAll);
     scrollActive();
   }
+  earlier.addEventListener('click', () => { showAll = !showAll; layout(); });
+  // the ABC / QWERTY switch on the keyboard: re-draws the keys, keeps their marks, remembers the choice
+  root.querySelector('.lock-layout').addEventListener('click', (e) => {
+    layoutName = layoutName === 'az' ? 'qwerty' : 'az';
+    const kb = root.querySelector('.lock-kb');
+    kb.dataset.layout = layoutName;
+    kb.innerHTML = kbHtml(layoutName);
+    e.currentTarget.textContent = other(layoutName);
+    e.currentTarget.setAttribute('aria-label', `${other(layoutName)} keyboard`);
+    readKeys();
+    paintKeys();
+    paintActive();
+    if (api.setKeys) api.setKeys(layoutName);
+    layout();
+  });
   function scrollActive() {
     const r = rowsEl[Math.min(used, G - 1)];
     if (r && board.scrollHeight > board.clientHeight) board.scrollTop = Math.max(0, r.offsetTop - board.clientHeight + r.offsetHeight + 4);
@@ -479,6 +533,7 @@ function mount(stage, spec, api) {
     b.classList.add('lock-press');
     setTimeout(() => b.classList.remove('lock-press'), 160);
   };
+  const unpress = pressable(root.querySelector('.lock-kb'));
   root.addEventListener('click', (e) => {
     const k = e.target.closest('.lock-key');
     if (k) {
@@ -537,6 +592,7 @@ function mount(stage, spec, api) {
     destroy() {
       destroyed = true;
       document.removeEventListener('keydown', onKey);
+      unpress();
       if (ro) ro.disconnect();
       if (tb) tb.classList.remove('p-timer-off');
       root.remove();
@@ -551,6 +607,7 @@ function mount(stage, spec, api) {
       dialEl: (r, i) => (rowsEl[r] ? dialsOf(r)[i] || null : null),
       enterEl: () => btnEnter,
       delEl: () => btnDel,
+      layout: () => layoutName,
       timeLeft,
       setTimeLeft: (ms) => { tOff = elapsed() - (timeMs - ms) + tOff; },
     },

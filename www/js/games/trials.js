@@ -20,6 +20,8 @@
 //
 // finish() also reports `near` on a fail ("1 more answer"), used by the results near-miss line.
 
+import { pressable } from './press.js';
+
 export function defaultPad(trial, el, choose) {
   el.classList.add('pad-grid');
   el.innerHTML = trial.options.map((v) => `<button class="ans" data-v="${v}">${v}</button>`).join('');
@@ -50,6 +52,9 @@ export const COACH_TEXT = {
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export const nearTrials = (left) => `${plural(left, 'more answer', 'more answers')} needed`;
 
+// Guard time (DESIGN-v5 §2.7): taps in the first 350 ms of a question are ignored, so a late second
+// tap never answers the next one. In Timed the question's clock starts when the guard ends.
+export const GUARD_MS = 350;
 export function runTrials(stage, spec, api, opts) {
   const trials = spec.trials;
   const total = trials.length;
@@ -61,6 +66,9 @@ export function runTrials(stage, spec, api, opts) {
   root.className = `trials g-${spec.id}${opts.noPad ? ' no-pad' : ''}`;
   root.innerHTML = `<div class="stim-wrap"><div class="stim"></div></div>${opts.noPad ? '' : '<div class="pad"></div>'}`;
   stage.appendChild(root);
+  const unpress = pressable(root);
+  const guardMs = opts.guardMs != null ? opts.guardMs : GUARD_MS;
+  let guardUntil = 0;
   const stimEl = root.querySelector('.stim');
   const padEl = root.querySelector('.pad');
 
@@ -91,13 +99,16 @@ export function runTrials(stage, spec, api, opts) {
     if (opts.prompt) api.setPrompt(opts.prompt(tr));
     if (opts.onTrialStart) opts.onTrialStart(tr, root);
     D = deadlineOf(tr);
-    trialStart = api.clock.now();
+    guardUntil = api.clock.now() + guardMs;
+    trialStart = guardUntil;
     phase = 'answer';
     root.classList.remove('fb-good', 'fb-bad');
   }
 
+  const guarded = () => api.clock.now() < guardUntil;
+  const dbgPhase = () => (phase === 'answer' && guarded() ? 'guard' : phase);
   function choose(value, el) {
-    if (phase !== 'answer') return;
+    if (phase !== 'answer' || guarded()) return;
     const tr = trials[index];
     const rt = untimed() ? 0 : api.clock.now() - trialStart;
     if (accept(tr, value)) {
@@ -166,7 +177,7 @@ export function runTrials(stage, spec, api, opts) {
     if (phase === 'wait') { show(); return; }
     if (phase === 'answer') {
       if (untimed()) { api.setTimer(1, D / 1000); return; }
-      const left = D - (now - trialStart);
+      const left = D - Math.max(0, now - trialStart);
       api.setTimer(Math.max(0, left / D), Math.max(0, left / 1000));
       if (left <= 0) miss(null);
     } else if (phase === 'feedback' && now >= feedbackUntil) {
@@ -179,11 +190,13 @@ export function runTrials(stage, spec, api, opts) {
 
   return {
     root,
-    destroy() { destroyed = true; root.remove(); },
+    destroy() { destroyed = true; unpress(); root.remove(); },
     debug: {
-      trial: () => ({ index, answer: trials[index] && trials[index].answer, phase }),
-      answerEl: () => (phase === 'answer' ? answerEl() : null),
-      phase: () => phase,
+      trial: () => ({ index, answer: trials[index] && trials[index].answer, phase: dbgPhase() }),
+      answerEl: () => (dbgPhase() === 'answer' ? answerEl() : null),
+      // 'guard' while new taps are still ignored (tests wait for 'answer')
+      phase: dbgPhase,
+      guardMs,
       expire: () => { if (phase === 'answer') trialStart = -1e12; }, // tests: this trial's deadline has passed
     },
   };

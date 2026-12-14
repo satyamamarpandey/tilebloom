@@ -29,3 +29,7 @@
   .tw-target { width: 112px; height: 112px; }
   .tw-opt { min-height: 96px; height: 96px; }
 }
+
+/* Hit areas (DESIGN-v5 §2.7) */
+.tw-opt { position: relative; }
+.tw-opt::before { content: ''; position: absolute; inset: -6px; }

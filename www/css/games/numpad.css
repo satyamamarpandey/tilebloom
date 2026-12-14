@@ -12,3 +12,7 @@
 .numpad .np-ok.is-bad { background: var(--bad, #ff6b6b); color: #fff; }
 .numpad .np-ok.is-good { background: var(--good, #3ddc97); }
 @media (max-height: 620px) { .numpad .np-key { min-height: 48px; } .numpad { gap: 6px; } }
+
+/* Hit areas (DESIGN-v5 §2.7) */
+.numpad .np-key { position: relative; }
+.numpad .np-key::before { content: ''; position: absolute; inset: -6px; }

@@ -145,3 +145,27 @@ test('practice: four letters, two locked, no clock', () => {
   assert.equal(p.timeMs, null);
   assert.ok(isAnswer(p.answer));
 });
+
+// DESIGN-v5 §2.7.3: two keyboards
+import { keyRows, keysFor } from '../www/js/games/vine.js';
+for (const layout of ['az', 'qwerty']) {
+  test(`keyRows(${layout}): 26 letters once each, plus Enter and Delete`, () => {
+    const keys = keyRows(layout).flat();
+    const letters = keys.filter((k) => k.length === 1);
+    assert.equal(letters.length, 26);
+    assert.equal(new Set(letters).size, 26);
+    assert.deepEqual(keys.filter((k) => k.length > 1).sort(), ['del', 'enter']);
+  });
+}
+test('keyRows(az): A to Z in rows of six, the last row y z Delete Enter', () => {
+  const rows = keyRows('az');
+  assert.equal(rows.length, 5);
+  assert.deepEqual(rows[0], [...'abcdef']);
+  assert.deepEqual(rows[4], ['y', 'z', 'del', 'enter']);
+});
+test('keysFor: the player choice wins, else A to Z on phones and QWERTY on tablets', () => {
+  assert.equal(keysFor(null, 360), 'az');
+  assert.equal(keysFor(null, 800), 'qwerty');
+  assert.equal(keysFor('qwerty', 360), 'qwerty');
+  assert.equal(keysFor('az', 800), 'az');
+});

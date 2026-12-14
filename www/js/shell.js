@@ -194,6 +194,8 @@ function makeApi(spec) {
   streakRun = 0;
   return {
     clock: { now: () => t },
+    keys: () => (env.data.v3.prefs || {}).keys || null,
+    setKeys: (v) => { env.data.v3.prefs.keys = v; env.save(); syncKeySegs(); },
     onFrame: (fn) => frames.push(fn),
     onStart: (fn) => starts.push(fn),
     ...hud,
@@ -1378,5 +1380,14 @@ export function syncStyleSegs() {
   document.querySelectorAll('[data-style-seg] [data-v]').forEach((b) => {
     b.setAttribute('aria-checked', String(b.dataset.v === v));
     b.classList.toggle('on', b.dataset.v === v);
+  });
+}
+
+// Word keyboard (DESIGN-v5 §2.7.3): the Settings segments show the choice, or the device's default
+export function syncKeySegs() {
+  const pref = (env.data.v3.prefs || {}).keys;
+  const v = pref === 'az' || pref === 'qwerty' ? pref : (innerWidth >= 600 ? 'qwerty' : 'az');
+  document.querySelectorAll('[data-keys-seg] [data-v]').forEach((b) => {
+    b.setAttribute('aria-checked', String(b.dataset.v === v));
   });
 }

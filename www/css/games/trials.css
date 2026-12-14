@@ -67,3 +67,7 @@ body.reduce-motion .trials * { animation: none !important; transition: none !imp
   .trials:not(.no-pad) .pad { width: min(46%, 380px); margin: 0; }
   .trials .ans { font-size: calc(26px * var(--fs)); }
 }
+
+/* Hit areas (DESIGN-v5 §2.7): half the 12 px gap to the neighbour */
+.trials .ans { position: relative; }
+.trials .ans::before { content: ''; position: absolute; inset: -6px; }

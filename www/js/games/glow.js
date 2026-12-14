@@ -2,6 +2,7 @@
 // every tile that was lit. 4.0: starts on a 4 × 4 board with a short flash, then decoy outlines, a
 // quarter turn or a mirror before recall, a second kind of light (rings, not to be tapped) and a
 // split flash. build() is pure; mount() reads time only from api.clock.
+import { pressable } from './press.js';
 import { baseSpec, clamp, curve, trend, timeScale, starsFor } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
@@ -288,6 +289,7 @@ function mount(stage, spec, api) {
     }
   }
 
+  pressable(grid);
   grid.addEventListener('click', (e) => {
     const b = e.target.closest('.glow-cell');
     if (b) tap(+b.dataset.i);

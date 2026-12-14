@@ -57,3 +57,10 @@ body.reduce-motion .drift-tile span { animation: none !important; }
   .drift-tile { width: 52px; height: 52px; }
   .drift-slot { height: 46px; }
 }
+
+/* Hit areas and Clear (DESIGN-v5 §2.7, §2.7.2) */
+.drift-tile { position: relative; }
+.drift-tile::before { content: ''; position: absolute; inset: -6px; }
+.drift-tools { display: flex; gap: 12px; justify-content: center; }
+.drift-clear { min-height: 48px; padding: 0 18px; border: 0; border-radius: var(--r-pill, 999px); background: var(--glass-3, rgba(255,255,255,.16));
+  box-shadow: inset 0 0 0 2px var(--stroke-strong, rgba(255,255,255,.45)); color: var(--ink, #fff); font: 800 calc(16px * var(--fs)) / 1 system-ui, sans-serif; cursor: pointer; }

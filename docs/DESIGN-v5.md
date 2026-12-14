@@ -1927,3 +1927,12 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   Glow Grid, Stepping Stones and Letter Lock say the same in both. The e2e harness seeds play Timed
   unless a seed names `prefs.clock`. On narrow phones with Large or Extra large text the topbar's
   invisible twin of Back is dropped so one-word titles do not break.
+- **WP7.** Spin Hunt tokens keep their drawn size: at 44 px the outer ring's tokens would overlap,
+  so the forgiving part is the hit test only (nearest token within 30 px × `--ui`, never less than
+  the token). Earlier Letter Lock guesses open in place (the board scrolls) rather than in a sheet,
+  so the marks stay next to the keyboard. Buttons in the quick-answer games, Glow Grid, Stepping
+  Stones and Letter Lock answer on `pointerdown` (`games/press.js`); the click that follows is
+  dropped. The quick-answer games ignore taps for 350 ms after a new question appears and the
+  answer clock starts after that guard. The board is centred in the space above the keys (dials stay
+  capped at 72 px, also on tablets). The ABC / QWERTY button is 48 px high. The e2e harness seeds
+  keep the QWERTY keys unless a seed names `prefs.keys`, so the 4.0 keyboard tests keep their meaning.

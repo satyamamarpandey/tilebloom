@@ -169,10 +169,19 @@ function renderSettings() {
 }
 function syncPrefs() {
   shell.syncStyleSegs();
+  shell.syncKeySegs();
   const pat = $('[data-pref="patterns"]');
   pat.checked = !!data.settings.highContrast || !!data.v3.prefs.patterns;
   pat.disabled = !!data.settings.highContrast; // high contrast always shows the patterns
 }
+$('#set-keys .seg').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-v]');
+  if (!b) return;
+  data.v3.prefs.keys = b.dataset.v;
+  save();
+  shell.syncKeySegs();
+  sfx.tap(); buzz();
+});
 $('#set-style .seg').addEventListener('click', (e) => {
   const b = e.target.closest('[data-v]');
   if (!b) return;

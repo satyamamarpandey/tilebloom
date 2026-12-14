@@ -2,6 +2,7 @@
 // order. Later: some rounds are walked back in reverse, ripples flicker on other stones during the
 // show, and the stones drift to new places before recall. build() is pure; mount() reads time only
 // from api.clock.
+import { pressable } from './press.js';
 import { baseSpec, clamp, starsFor } from '../progress.js';
 import { svg, disc, txt, tap as tapRing, goalArt } from './art.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
@@ -253,6 +254,7 @@ function mount(stage, spec, api) {
       }
     } else slip(el);
   }
+  pressable(pond);
   pond.addEventListener('click', (e) => { const b = e.target.closest('.stone'); if (b) tap(+b.dataset.i); });
 
   function finish() {

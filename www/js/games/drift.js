@@ -251,7 +251,7 @@ function mount(stage, spec, api) {
       el.classList.add('drift-pad');
       if (!rm) el.classList.add('drift-bob');
       el.innerHTML = `<div class="drift-water"><div class="drift-row"></div><div class="drift-row"></div></div>
-        <button class="drift-shuffle" type="button" aria-label="Shuffle the letters">${ICONS.shuffle || '⟲'}<span>Shuffle</span></button>`;
+        <div class="drift-tools"><button class="drift-clear" type="button">Clear</button><button class="drift-shuffle" type="button" aria-label="Shuffle the letters">${ICONS.shuffle || '⟲'}<span>Shuffle</span></button></div>`;
       cur.tilesEl = el.querySelector('.drift-water');
       cur.choose = choose;
       layoutTiles(trial.letters.map((c, i) => {
@@ -266,6 +266,8 @@ function mount(stage, spec, api) {
       }));
       cur.tilesEl.onclick = (e) => { const b = e.target.closest('.drift-tile'); if (b) tapTile(+b.dataset.i); };
       el.querySelector('.drift-shuffle').onclick = shuffleTiles;
+      // take every placed letter back (a placed letter alone goes back with a tap on its slot)
+      el.querySelector('.drift-clear').onclick = () => { if (!cur || backAt) return; cur.slots = cur.slots.map(() => -1); paintSlots(); };
       paintSlots();
     },
     softMiss(trial, value) {

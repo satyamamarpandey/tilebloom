@@ -36,7 +36,7 @@
 .g-ink .ink-pad-5 .ans.ink-sw:nth-child(n + 4) { grid-column: span 3; }
 
 .g-ink .ans.ink-sw {
-  position: relative; overflow: hidden;
+  position: relative;
   min-height: 60px; min-width: 0; padding: 0 4px; border: 0; border-radius: var(--r-md, 16px);
   background: var(--sw); box-shadow: var(--shadow-1, 0 4px 0 rgba(0, 0, 0, .25)), inset 0 0 0 1px rgba(0, 0, 0, .18);
   color: #fff; font: inherit; font-size: calc(18px * var(--fs)); font-weight: 900; letter-spacing: .5px; cursor: pointer;
