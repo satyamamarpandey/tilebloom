@@ -256,6 +256,7 @@ function goBack() {
   if (howto.isOpen()) return howto.close();
   if (onboard.opened()) return onboard.back();
   if (calendar.isOpen()) return calendar.close();
+  if (modalOpen() && shell.leavePending()) { closeModal(); return shell.leaveByBack(); }
   if (modalOpen()) return closeModal();
   if (shell.back()) return;
   if (ME_SUB.has(current) || current === 'settings') return show('stats');

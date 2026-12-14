@@ -410,14 +410,16 @@ test('back during play pauses and asks to leave; Keep playing resumes; Leave goe
   assert.equal(await page.isVisible('#modal'), false);
   await page.waitForTimeout(200);
   assert.ok(await page.evaluate(() => window.__tilebloom.shell.clockNow()) > t1);
-  // back again: the question; back closes it and leaves the pause sheet; back once more resumes
+  // back again: the question; Back on the question leaves (repeated Back always gets out)
   await page.keyboard.press('Escape');
+  assert.equal((await page.textContent('#m-title')).trim(), 'Leave this level?');
   await page.keyboard.press('Escape');
+  await page.waitForSelector('#home:not(.hidden)');
   assert.equal(await page.isVisible('#modal'), false);
-  assert.ok(await page.isVisible('#pause'));
-  await page.keyboard.press('Escape');
   assert.equal(await page.isVisible('#pause'), false);
   // Quit on the pause sheet asks too; Leave goes home
+  await begin(page, 'sum', 1);
+  await page.waitForTimeout(200);
   await page.evaluate(() => window.__tilebloom.shell.pause());
   await page.click('#pause-quit');
   await page.click('#m-actions .btn:last-child');

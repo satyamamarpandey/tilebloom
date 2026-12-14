@@ -1417,6 +1417,14 @@ export function showWorkoutDone(wsum) {
 let askLeave = () => {};
 // a daily puzzle (not the word) left after its first lost heart counts as the attempt (§3.1)
 const dailyForfeit = () => state.mode === 'daily' && !isWord() && livesTop != null && livesLeft < livesTop;
+// Back on the "Leave this level?" question leaves: pressing Back again and again
+// always gets a player out of a game (and out of the app from Today).
+let leaveNow = null;
+export function leavePending() {
+  return env.current() === 'play' && /^Leave this/.test($('#m-title')?.textContent || '');
+}
+export function leaveByBack() { if (leaveNow) leaveNow(); }
+
 export function back() {
   const cur = env.current();
   if (closeGoal()) return true;
@@ -1555,6 +1563,7 @@ export function init(e) {
     if (dailyForfeit()) { daily.finish(env.data, state.dday, state.dslot, { passed: false }); env.save(); }
     teardown(); paused = false; state.phase = 'idle'; state.slot = null; state.coach = false; state.mode = 'level'; env.show('home');
   };
+  leaveNow = quitNow;
   $('#pause-quit').onclick = () => askLeave(false);
   // Quit asks first (§2.6.4). From Back during play, "Keep playing" resumes at once.
   askLeave = (resumeOnStay) => {
