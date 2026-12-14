@@ -285,7 +285,7 @@ test('Share today copies the day in marks, with no letters or numbers from a puz
   const text = await T(page, () => window.__copied[0]);
   const d = new Date();
   const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
-  assert.equal(text, `Thinkbloom Daily · ${d.getDate()} ${mon}\n1 of 5 solved · 3 stars\nWord – · Grid ★★★ · Path ✕ · Forge – · Mix –\n3 days in a row\nhttps://play.google.com/store/apps/details?id=com.thinkbloom.braingames`);
+  assert.equal(text, `Brain Games Daily · ${d.getDate()} ${mon}\n1 of 5 solved · 3 stars\nWord – · Grid ★★★ · Path ✕ · Forge – · Mix –\n3 days in a row\nhttps://play.google.com/store/apps/details?id=com.thinkbloom.braingames`);
   noErrors(page);
   await page.context().close();
 });
