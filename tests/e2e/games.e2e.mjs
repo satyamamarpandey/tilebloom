@@ -767,7 +767,7 @@ test('Missing Piece at 320×568: options ≥ 92×64, levels 1 and 45 passed by t
         inside: [...opts, ...cells].every((b) => b.top >= st.top - 1 && b.bottom <= st.bottom + 1 && b.left >= st.left - 1 && b.right <= st.right + 1) };
     });
     assert.equal(r.cells, 9);
-    assert.equal(r.n, level === 1 ? 4 : 6);
+    assert.equal(r.n, 6); // 5.1: level 1 is already tier 2, with six options
     assert.ok(r.w >= 92 && r.h >= 64, `level ${level}: options ${r.w.toFixed(1)}×${r.h.toFixed(1)}`);
     assert.ok(r.inside, `level ${level}: grid and options inside the stage`);
     await playTrials(page);
@@ -828,7 +828,7 @@ test('Number Chain at 320×568: level 1 with buttons and level 30 typed; card te
 
 test('Number Chain: Show again replays the round without losing a heart; Help during the show restarts it', async () => {
   const page = await openAt(browser, srv.url, [360, 800], FRESH);
-  await begin(page, 'chain', 12);
+  await begin(page, 'chain', 4); // answer buttons (5.1: typed answers start at level 12)
   await page.waitForFunction(() => window.__tilebloom.shell.state.handle.debug.phase() === 'answer', null, { timeout: 20000 });
   const lives = await dbg(page, 'd.lives()');
   await page.click('#p-hint');
