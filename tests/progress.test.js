@@ -405,6 +405,35 @@ test('easeSpec scales every clock by k and leaves build() untouched', async () =
   }
 });
 
+test('5.1 clockFactor: more time after misses in a row, less after strong wins, within limits', () => {
+  const f = (fr, wr, k) => P.clockFactor({ shift: 0, fr, wr }, k);
+  assert.equal(f(0, 0), 1);
+  assert.deepEqual([1, 2, 3, 4, 7].map((n) => f(n, 0)), [1.1, 1.2, 1.3, 1.4, 1.4]);
+  assert.deepEqual([1, 2, 3, 4, 9].map((n) => f(0, n)), [1, 0.92, 0.92, 0.85, 0.85]);
+  assert.equal(f(4, 0, 1.48), P.CLOCK_LIMITS[1], 'capped');
+  assert.equal(f(0, 0, 1.3), 1.3, 'k below level 1 still stretches');
+  assert.equal(P.clockFactor(null), 1);
+  for (let fr = 0; fr < 8; fr++) for (let wr = 0; wr < 8; wr++) for (const k of [1, 1.18, 1.48]) {
+    const v = f(fr, wr, k);
+    assert.ok(v >= P.CLOCK_LIMITS[0] && v <= P.CLOCK_LIMITS[1]);
+    assert.ok(f(fr + 1, wr, k) >= v, 'a miss never shortens the clock');
+    assert.ok(f(fr, wr + 1, k) <= v, 'a win never lengthens it');
+  }
+});
+
+test('5.1: every game has a clock at every level, and easeSpec reaches it', async () => {
+  const { GAMES, loadAll } = await import('../www/js/games/index.js');
+  await loadAll();
+  const clocks = (s) => JSON.stringify([s.deadlineMs, s.limit, s.timeMs, s.perLetterMs, s.recallMs, (s.rounds || []).map((r) => r.recallMs), (s.trials || []).map((t) => t.deadlineMs)]);
+  for (const g of GAMES) {
+    for (const n of [1, 2, 10, 24, 50, 150]) {
+      const s = g.build(n);
+      assert.ok(!s.untimed, `${g.id} ${n}`);
+      assert.notEqual(clocks(P.easeSpec(s, 0.85)), clocks(s), `${g.id} ${n}: the pace reaches its clock`);
+    }
+  }
+});
+
 // ---------------------------------------------------------------- adaptive pace (DESIGN-v4 §5)
 test('baseSpec with shift: eff, k, boss and tag by the real level', () => {
   const a = P.baseSpec('spin', 20, -5);

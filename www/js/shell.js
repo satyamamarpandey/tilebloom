@@ -496,7 +496,9 @@ function buildSpec(g, level) {
   }
   state.paceOn = on;
   let spec = g.build(level, on ? p.shift : 0);
-  if (spec.k > 1) spec = P.easeSpec(spec, spec.k);
+  // clocks: k below level 1, and (5.1) more time after misses in a row, less after strong wins
+  const cf = on ? P.clockFactor(p, spec.k) : spec.k;
+  if (cf !== 1) spec = { ...P.easeSpec(spec, cf), clockF: cf };
   // the safety ladder (§5.3): extra hearts after 3 and 4+ misses in a row
   const bonus = state.mode === 'level' ? P.heartBonus(p.fr || 0) : 0;
   spec = { ...spec, bonus, lives: 3 + bonus };

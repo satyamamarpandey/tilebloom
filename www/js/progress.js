@@ -548,6 +548,17 @@ export function rested(pace, level, day) {
   if (p.last && day && daysBetween(p.last, day) >= PACE.rustDays) return { ...p, shift: clampShift(p.shift - PACE.rust, level), last: day };
   return p;
 }
+// 5.1: the clock follows the pace too. Each miss in a row adds 10% to every clock of the next try (up
+// to four), two 3-star passes in a row take 8% off and four take 15% off. Together with k (the stretch
+// below effective level 1) the factor stays within CLOCK_LIMITS, so a clock is never cut below 85% of
+// the level's own nor stretched past 160%.
+export const CLOCK_LIMITS = [0.85, 1.6];
+export function clockFactor(pace, k = 1) {
+  const p = { ...freshPace(), ...(pace || {}) };
+  const more = 1 + 0.1 * Math.min(p.fr || 0, 4);
+  const less = (p.wr || 0) >= 4 ? 0.85 : (p.wr || 0) >= 2 ? 0.92 : 1;
+  return +clamp((k || 1) * more * less, CLOCK_LIMITS[0], CLOCK_LIMITS[1]).toFixed(4);
+}
 // The safety ladder (DESIGN-v5 §5.3), read from misses in a row (pace.fr):
 // extra hearts 0 / 1 (3 misses) / 2 (4 and more); a free first hint at 2; a practice offer from 4.
 export const heartBonus = (fr = 0) => (fr >= 4 ? 2 : fr === 3 ? 1 : 0);

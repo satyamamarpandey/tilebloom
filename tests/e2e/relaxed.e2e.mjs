@@ -3,7 +3,7 @@
 // hearts. A 5.0 save on Relaxed is moved to Timed once and is never asked about it.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, openAt, beginGame, APP_VERSION, dbg } from './harness.mjs';
+import { serve, launch, openAt, beginGame, APP_VERSION, dbg, FRESH } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -145,4 +145,17 @@ test('5.1: on the clock every game shows a running countdown in large digits; cl
   assert.equal(await page.evaluate(() => window.__tilebloom.shell.state.result.passed), false);
   noErrors(page);
   await page.context().close();
+});
+
+test('5.1: the clock follows the pace: two misses in a row give 20% more time, two 3-star passes 8% less', async () => {
+  for (const [pace, f] of [[{ shift: 0, fr: 2, wr: 0 }, 1.2], [{ shift: 0, fr: 0, wr: 2 }, 0.92]]) {
+    const seed = { ...FRESH, games: { sum: { level: 5, stars: {}, best: {}, plays: 6, top: [] } }, v3: { ...FRESH.v3, pace: { sum: { ...pace, last: null } } } };
+    const page = await openAt(browser, srv.url, [360, 800], seed);
+    await beginGame(page, 'sum', 5);
+    const r = await page.evaluate(() => { const T = window.__tilebloom, s = T.shell.state.spec; return { f: s.clockF, d: s.deadlineMs, plain: T.games.find((g) => g.id === 'sum').build(5, s.shift).deadlineMs }; });
+    assert.equal(r.f, f);
+    assert.ok(Math.abs(r.d - r.plain * f) < 1, `${r.d} vs ${r.plain} × ${f}`);
+    noErrors(page);
+    await page.context().close();
+  }
 });
