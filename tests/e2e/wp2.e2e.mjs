@@ -186,7 +186,8 @@ test('coach mode: clock frozen until first tap, bubble then hides', async () => 
 // Instant next (§3.5): from results in a stage, the next game starts at its Ready overlay with no
 // intro when there is nothing new to show; an unseen how-to brings the intro (and the sheet) back.
 test('instant next: Ready without #intro when nothing is new; #intro when a how-to is unseen', async () => {
-  const seed = { ...FRESH, v3: { ...FRESH.v3, help: { seen: { spin: true, glow: true }, auto: {}, repeat: {} } } };
+  // 5.1: Glow Grid level 1 already has a 5×5 grid and decoys; here they were announced before
+  const seed = { ...FRESH, v3: { ...FRESH.v3, help: { seen: { spin: true, glow: true }, auto: {}, repeat: {} }, feats: { glow: ['grid5', 'decoy'] } } };
   const page = await openAt(390, 844, seed);
   await page.evaluate(() => window.__tilebloom.startWorkout());
   await page.waitForSelector('#intro:not(.hidden)');
