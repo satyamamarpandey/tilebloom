@@ -136,7 +136,7 @@ function restore(d) {
 function showWhatsNew() {
   env.modal({
     title: 'What’s new',
-    body: `<ul class="wn-list">${onboard.whatsNewLines().map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`,
+    body: `<ul class="wn-list">${onboard.whatsNewLines(null).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`,
     actions: [['Close', null, true]],
   });
 }

@@ -109,7 +109,8 @@ export const WHATS_NEW = {
     'Backup, reminders and bigger text in Settings',
   ],
 };
-// A player coming from before 5.0 also sees 5.0's lines (not the Relaxed one: 5.1 is timed).
+// A player coming from before 5.0 (and the Settings row, seen = null) also sees 5.0's lines, not
+// the Relaxed one: 5.1 is timed.
 const before = (a, b) => { const x = String(a).split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== y[i]) return (x[i] || 0) < y[i]; return false; };
 export const whatsNewLines = (seen = APP_VERSION) => {
   const lines = [...(WHATS_NEW[APP_VERSION] || [])];

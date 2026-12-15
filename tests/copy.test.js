@@ -189,5 +189,6 @@ test('5.1.0 everywhere: package, app, settings row, Android fallback, iOS, What\
   assert.equal(from4.length, 5);
   assert.ok(from4.includes('Five new games: Mini Sudoku, One Path, Missing Piece, Number Chain, Number Forge'));
   assert.ok(!from4.some((l) => /Relaxed/.test(l)));
+  assert.deepEqual(whatsNewLines(null), from4, 'the Settings row shows the same five');
   assert.deepEqual(WHATS_NEW['5.0.0'].length, 5, '5.0.0 kept as history');
 });
