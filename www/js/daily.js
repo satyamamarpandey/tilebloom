@@ -24,9 +24,10 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 export const weekday = (dayKey) => (new Date(dayKey + 'T00:00:00Z').getUTCDay() + 6) % 7; // Monday = 0
 export const dailyLevel = (dayKey) => DAILY_LEVEL[weekday(dayKey)];
 export const dailySeed = (dayKey, id) => `daily-${dayKey}-${id}`;
-// The spec of a daily puzzle from a game's build(level, shift, seed): no pace shift, always Relaxed.
+// The spec of a daily puzzle from a game's build(level, shift, seed): no pace shift. 5.1: on the clock
+// like any level (the shell sets untimed only when the No timer switch is on).
 export function dailyOf(build, id, dayKey) {
-  return { ...build(dailyLevel(dayKey), 0, dailySeed(dayKey, id)), daily: true, untimed: true, day: dayKey, seed: dailySeed(dayKey, id) };
+  return { ...build(dailyLevel(dayKey), 0, dailySeed(dayKey, id)), daily: true, day: dayKey, seed: dailySeed(dayKey, id) };
 }
 
 export function slotGame(slot, dayKey, have = shipped) {

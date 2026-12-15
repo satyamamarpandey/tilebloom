@@ -27,15 +27,17 @@ test('module shape', () => {
 
 test('the bands and the §6.1 table', () => {
   const row = (n) => { const s = build(n); return [s.len, s.guesses, s.hints.length, s.timeMs == null ? null : Math.round(s.timeMs / 1000)]; };
-  assert.deepEqual(row(1), [5, 6, 1, null]);
-  assert.deepEqual(row(10), [5, 6, 0, 180]);
-  assert.deepEqual(row(25), [6, 6, 0, 240]);
-  assert.deepEqual(row(50), [4, 5, 0, 160]);
+  // 5.1: a clock at every level (boss levels × 0.8)
+  assert.deepEqual(row(1), [5, 6, 1, 210]);
+  assert.deepEqual(row(10), [5, 6, 0, 144]);
+  assert.deepEqual(row(25), [6, 6, 0, 160]);
+  assert.deepEqual(row(50), [4, 5, 0, 136]);
   assert.deepEqual(row(100), [6, 5, 0, 120]);
   assert.equal(build(102).len, 7);
   assert.deepEqual(row(200), [6, 4, 0, 71]);
   assert.equal(build(4).hints.length, 0);
-  assert.equal(build(15).timeMs, null, 'no clock between the bosses of levels 4..24');
+  assert.equal(build(15).timeMs, 172000, 'a clock between the bosses of levels 4..24 too');
+  for (let n = 1; n <= 200; n++) assert.ok(build(n).timeMs > 0, `level ${n} has a clock`);
   for (let e = 1; e <= 200; e++) { const b = bandFor(e); assert.ok(e >= b.from && e <= b.to); }
   assert.equal(BANDS.length, 6);
   // boss: no hint, clock × 0.8
@@ -43,7 +45,7 @@ test('the bands and the §6.1 table', () => {
   assert.ok(Math.abs(r.clock - p.clock * 0.8) < 1e-9);
   assert.equal(rulesFor(3, 3, false).hint, 1);
   for (const k of build(200).feats) assert.ok(vine.feats[k], k);
-  assert.deepEqual(build(200).feats, ['six', 'clock', 'repeats', 'four', 'rare', 'keep', 'seven', 'g4']);
+  assert.deepEqual(build(200).feats, ['six', 'repeats', 'four', 'rare', 'keep', 'seven', 'g4']);
 });
 
 test('every level 1..200 at every shift −10..10: a real answer, rules kept, solver gate passes, no repeats', () => {
@@ -110,7 +112,7 @@ test('daily word: deterministic per day, 5 letters, no repeats, distinct across 
     assert.deepEqual(s, buildDaily(day));
     assert.equal(s.len, 5);
     assert.equal(s.guesses, 6);
-    assert.equal(s.timeMs, null);
+    assert.equal(s.timeMs, 300000, 'a whole-puzzle clock, generous but real (5.1)');
     assert.deepEqual(s.hints, []);
     assert.equal(new Set(s.answer).size, 5);
     assert.ok(answersOf(5, 'a').includes(s.answer) || answersOf(5, 'b').includes(s.answer));

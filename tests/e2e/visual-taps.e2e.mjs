@@ -633,7 +633,7 @@ test('new games fail cleanly: Letter Lock time out, Letter Drift three timeouts,
     assert.equal((await page.textContent('#r-next')).trim(), 'Try again', `${what} failed`);
     assert.ok((await page.textContent('#r-line')).trim().length > 0, `${what}: the results line`);
   };
-  // this save is new to 5.0, so it plays Relaxed: run Letter Lock on the clock to time it out
+  // on the clock (5.1: every save plays Timed unless No timer is on): run Letter Lock's clock out
   await page.evaluate(() => { window.__tilebloom.data.v3.prefs.clock = 'on'; });
   await beginGame(page, 'vine', 26);
   await dbg(page, 'd.setTimeLeft(50)');

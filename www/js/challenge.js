@@ -1,5 +1,6 @@
 // Challenge a friend (DESIGN-v5 §6.9): build and read challenge links. Pure module.
-//   https://<site>/c/?g=sum&l=12&s=2340&m=r   (m: r = Relaxed, t = Timed)
+//   https://<site>/c/?g=sum&l=12&s=2340&m=r   (m: r = sent with No timer on, t = Timed;
+//   5.1: the round plays on the clock either way, unless the receiver has No timer on)
 import { ALL_GAME_IDS, gameMeta } from './progress.js';
 import { LISTING_URL } from './share.js';
 

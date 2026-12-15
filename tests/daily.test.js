@@ -33,7 +33,10 @@ test('buildDaily: the same puzzle for a day, a different one across 400 days, fo
     const a = g.buildDaily(MON), b = g.buildDaily(MON);
     assert.deepEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)), `${g.id} deterministic`);
     assert.equal(a.daily, true);
-    if (g.id !== 'vine') assert.equal(a.untimed, true, g.id);
+    // 5.1: on the clock like any level (the shell sets untimed only with No timer on)
+    assert.ok(!a.untimed, `${g.id} has its clock`);
+    const clock = a.timeMs || a.limit || a.recallMs || a.deadlineMs || (a.rounds && a.rounds[0].recallMs);
+    assert.ok(clock > 0, `${g.id}: a time budget`);
     const seen = new Set();
     for (let i = 0; i < 400; i++) {
       const s = g.buildDaily(addDays('2026-01-01', i));

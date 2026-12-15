@@ -18,14 +18,14 @@ async function openLink(query, seed = SEED) {
   return page;
 }
 
-test('?g=spin&l=12&s=2340&m=r: "Beat 2,340", level 12 with shift 0 and no clock; the player\'s level stays', async () => {
+test('?g=spin&l=12&s=2340&m=r: "Beat 2,340", level 12 with shift 0, on the clock (5.1); the player\'s level stays', async () => {
   const page = await openLink('?g=spin&l=12&s=2340&m=r');
   await page.waitForFunction(() => window.__tilebloom.shell.state.mode === 'challenge' && ['ready', 'play'].includes(window.__tilebloom.shell.state.phase));
   assert.match(await page.textContent('#p-title'), /^Spin Hunt · Beat 2,340$/);
   assert.ok(await page.isVisible('#p-beat'), 'the banner shows while playing');
   assert.equal((await page.textContent('#p-beat')).trim(), 'Beat 2,340');
   const st = await T(page, () => { const s = window.__tilebloom.shell.state; return { level: s.level, untimed: !!s.spec.untimed, shift: s.spec.shift || 0, paceOn: s.paceOn }; });
-  assert.deepEqual(st, { level: 12, untimed: true, shift: 0, paceOn: false });
+  assert.deepEqual(st, { level: 12, untimed: false, shift: 0, paceOn: false });
   assert.equal(await T(page, () => location.search), '', 'the query is dropped');
   await T(page, () => window.__tilebloom.shell.begin());
   await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
@@ -52,11 +52,11 @@ test('?g=spin&l=12&s=2340&m=r: "Beat 2,340", level 12 with shift 0 and no clock;
   await page.context().close();
 });
 
-test('m=t plays the round Timed even for a Relaxed player', async () => {
-  const seed = { ...SEED, v3: { ...SEED.v3, prefs: { ...SEED.v3.prefs, clock: 'off' } } };
+test('the receiver\'s No timer switch also covers challenge rounds (5.1)', async () => {
+  const seed = { ...SEED, v3: { ...SEED.v3, clock51: true, prefs: { ...SEED.v3.prefs, clock: 'off' } } };
   const page = await openLink('?g=spin&l=3&s=10&m=t', seed);
   await page.waitForFunction(() => window.__tilebloom.shell.state.mode === 'challenge' && ['ready', 'play'].includes(window.__tilebloom.shell.state.phase));
-  assert.equal(await T(page, () => !!window.__tilebloom.shell.state.spec.untimed), false);
+  assert.equal(await T(page, () => !!window.__tilebloom.shell.state.spec.untimed), true);
   noErrors(page);
   await page.context().close();
 });

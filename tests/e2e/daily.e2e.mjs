@@ -168,6 +168,8 @@ async function spinWrong(page) {
     const p = await page.evaluate(() => { const d = window.__tilebloom.shell.state.handle.debug; const o = d.order(); return d.pos(o[o.length - 1]); });
     await page.mouse.click(p.x, p.y);
     await page.waitForTimeout(120);
+    // on the clock a wrong tap costs 2 s, not a heart: after a few, run the clock out
+    if (guard === 3 && (await phase(page)) === 'play') await dbg(page, 'd.setTimeLeft(0.05)');
   }
   await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
 }
@@ -182,7 +184,7 @@ async function spinRight(page) {
   await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
 }
 
-test('a daily puzzle: no clock with Timed on, no level or pace change; a miss earns one second try, capped at 2 stars', async () => {
+test('a daily puzzle: on the clock (5.1), no level or pace change; a miss earns one second try, capped at 2 stars', async () => {
   const page = await openAt(browser, srv.url, [360, 800], FIVE);
   await T(page, (d) => { window.__tilebloom.progress.setToday(() => d); window.__tilebloom.show('home'); }, MONDAY);
   const mix = page.locator('#daily-list [data-slot="mix"]');
@@ -190,7 +192,7 @@ test('a daily puzzle: no clock with Timed on, no level or pace change; a miss ea
   const before = await T(page, () => ({ g: JSON.stringify(window.__tilebloom.data.games.spin), pace: window.__tilebloom.pace('spin') }));
   await openSlot(page, 'mix');
   const s = await T(page, () => ({ untimed: window.__tilebloom.shell.state.spec.untimed, level: window.__tilebloom.shell.state.spec.level, cls: document.getElementById('play').classList.contains('untimed'), title: document.getElementById('p-title').textContent }));
-  assert.deepEqual(s, { untimed: true, level: 4, cls: true, title: 'Daily Mix · Spin Hunt' }, 'Monday: level 4, Relaxed');
+  assert.deepEqual(s, { untimed: false, level: 4, cls: false, title: 'Daily Mix · Spin Hunt' }, 'Monday: level 4, on the clock');
   await spinWrong(page);
   assert.equal((await page.textContent('#r-next')).trim(), 'Second try');
   assert.equal(await T(page, () => window.__tilebloom.data.v3.daily.log['2026-12-14']), '----0');

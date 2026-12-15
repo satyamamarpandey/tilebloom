@@ -99,11 +99,16 @@ test('5.1: a 5.0 save on Relaxed plays Timed, is not asked; No timer lives in Se
   await page.context().close();
 });
 
-test('the daily word is always Relaxed', async () => {
+test('the daily word has a whole-puzzle clock (5.1); No timer removes it', async () => {
   const page = await openAt(browser, srv.url, [360, 800]); // FRESH plays Timed
-  await page.evaluate(() => { const T = window.__tilebloom; T.shell.openDaily(); if (T.howto.isOpen()) T.howto.close(true); });
-  await page.waitForFunction(() => ['ready', 'play'].includes(window.__tilebloom.shell.state.phase) && window.__tilebloom.shell.state.mode === 'daily');
-  assert.equal(await page.evaluate(() => !!window.__tilebloom.shell.state.spec.untimed), true);
+  const openWord = async () => {
+    await page.evaluate(() => { const T = window.__tilebloom; T.shell.openDaily(); if (T.howto.isOpen()) T.howto.close(true); });
+    await page.waitForFunction(() => ['ready', 'play'].includes(window.__tilebloom.shell.state.phase) && window.__tilebloom.shell.state.mode === 'daily');
+    return page.evaluate(() => ({ untimed: !!window.__tilebloom.shell.state.spec.untimed, timeMs: window.__tilebloom.shell.state.spec.timeMs }));
+  };
+  assert.deepEqual(await openWord(), { untimed: false, timeMs: 300000 });
+  await page.evaluate(() => { window.__tilebloom.shell.pause(); window.__tilebloom.shell.setClock('off'); });
+  assert.equal((await openWord()).untimed, true);
   noErrors(page);
   await page.context().close();
 });

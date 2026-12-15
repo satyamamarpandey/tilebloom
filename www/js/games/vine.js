@@ -17,27 +17,25 @@ export const MAX_LEVELS = 200;
 // ---------------------------------------------------------------- bands (by effective level e)
 // lengths cycle by the real level: lens[level % lens.length]
 export const BANDS = [
-  { from: 1, to: 3, lens: [5], G: 6, H: 1, tierB: false, repeatsFrom: Infinity, clock: null, keep: false },
-  { from: 4, to: 24, lens: [5], G: 6, H: 0, tierB: false, repeatsFrom: Infinity, clock: null, keep: false },
-  { from: 25, to: 49, lens: [5, 6], G: 6, H: 0, tierB: false, repeatsFrom: 40, clock: [240, 200], keep: false },
-  { from: 50, to: 99, lens: [5, 6, 4, 6], G: 5, H: 0, tierB: true, repeatsFrom: 50, clock: [200, 150], keep: false },
+  { from: 1, to: 3, lens: [5], G: 6, H: 1, tierB: false, repeatsFrom: Infinity, clock: [210, 200], keep: false },
+  { from: 4, to: 24, lens: [5], G: 6, H: 0, tierB: false, repeatsFrom: Infinity, clock: [190, 160], keep: false },
+  { from: 25, to: 49, lens: [5, 6], G: 6, H: 0, tierB: false, repeatsFrom: 40, clock: [160, 140], keep: false },
+  { from: 50, to: 99, lens: [5, 6, 4, 6], G: 5, H: 0, tierB: true, repeatsFrom: 50, clock: [170, 130], keep: false },
   { from: 100, to: 149, lens: [6, 5, 7, 4], G: 5, H: 0, tierB: true, repeatsFrom: 100, clock: [150, 120], keep: true },
   { from: 150, to: 200, lens: [6, 7, 6, 5, 7, 4], G: 4, H: 0, tierB: true, repeatsFrom: 150, clock: [120, 90], keep: true },
 ];
 export const bandFor = (e) => BANDS.find((b) => e >= b.from && e <= b.to) || BANDS[BANDS.length - 1];
-export const BOSS_EARLY_CLOCK = 180; // s, bosses before the first clocked band
+// 5.1: a whole-puzzle clock for the daily word, generous but real
+export const DAILY_CLOCK = 300; // s
 
-// The rules a level plays by: length, guesses, hint, pool, repeats, clock (s or null), keep.
+// The rules a level plays by: length, guesses, hint, pool, repeats, clock (s; 5.1: every band), keep.
 export function rulesFor(level, e, boss = level % 10 === 0) {
   const b = bandFor(e);
   const len = b.lens[level % b.lens.length];
-  let clock = null;
-  if (b.clock) {
-    const d0 = curve(b.from), d1 = curve(b.to + 1), d = curve(Math.min(e, 200));
-    const f = clamp((d - d0) / Math.max(1e-9, d1 - d0), 0, 1);
-    clock = b.clock[0] + (b.clock[1] - b.clock[0]) * f;
-    if (boss) clock *= 0.8;
-  } else if (boss) clock = BOSS_EARLY_CLOCK;
+  const d0 = curve(b.from), d1 = curve(b.to + 1), d = curve(Math.min(e, 200));
+  const f = clamp((d - d0) / Math.max(1e-9, d1 - d0), 0, 1);
+  let clock = b.clock[0] + (b.clock[1] - b.clock[0]) * f;
+  if (boss) clock *= 0.8;
   return { len, guesses: b.G, hint: boss ? 0 : b.H, tierB: b.tierB, repeats: e >= b.repeatsFrom, clock, keep: b.keep };
 }
 
@@ -53,7 +51,7 @@ export const FEATS = {
 };
 function featsOf(e, r) {
   const f = [];
-  if (e >= 25) f.push('six', 'clock');
+  if (e >= 25) f.push('six');
   if (r.repeats) f.push('repeats');
   if (e >= 50) f.push('four', 'rare');
   if (e >= 100) f.push('keep', 'seven');
@@ -187,7 +185,7 @@ export function build(level, shift = 0) {
 }
 
 // ---------------------------------------------------------------- daily word
-// One word a day, the same for everyone: 5 letters, 6 guesses, no hint, no clock, no repeated
+// One word a day, the same for everyone: 5 letters, 6 guesses, no hint, a whole-puzzle clock (5.1), no repeated
 // letters. The days walk a fixed seeded order of the distinct 5-letter answers (tier A first, then
 // tier B), so a word never comes back within a year (the order is longer than 365 days).
 export const DAILY_EPOCH = '2026-01-01';
@@ -210,7 +208,7 @@ export function buildDaily(dayKey) {
   const spec = baseSpec(ID, 1);
   return {
     ...spec, level: 1, boss: false, tag: '', daily: true, day: dayKey, feats: [], len: 5, hints: [], guesses: 6,
-    repeats: false, strict: true, keep: false, tierB: false, timeMs: null, answer: dailyAnswer(dayKey),
+    repeats: false, strict: true, keep: false, tierB: false, timeMs: DAILY_CLOCK * 1000, answer: dailyAnswer(dayKey),
   };
 }
 // Share rows: one line per guess, ● locked, ◐ close, ○ out (our marks, not coloured squares).

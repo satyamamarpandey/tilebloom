@@ -461,15 +461,16 @@ function buildSpec(g, level) {
   state.paceOn = false;
   state.chip = null;
   if (state.mode === 'practice') return { ...g.practice(), practice: true };
-  if (isWord()) { const w = wordOf(data); return { ...g.buildDaily(w.day), prior: w.guesses.slice(), untimed: true }; }
-  // Today's five (§3.1): built from the date, always Relaxed, no pace shift, three hearts
-  if (state.mode === 'daily') return { ...g.buildDaily(state.dday), bonus: 0, lives: 3, untimed: true };
-  // a friend's challenge (§6.9): their level with shift 0, in their play style
+  // 5.1: the daily word, Today's five and challenge rounds have their clock too, unless No timer is on
+  const noTimer = relaxed(data);
+  if (isWord()) { const w = wordOf(data); return { ...g.buildDaily(w.day), prior: w.guesses.slice(), untimed: noTimer }; }
+  // Today's five (§3.1): built from the date, no pace shift, three hearts
+  if (state.mode === 'daily') return { ...g.buildDaily(state.dday), bonus: 0, lives: 3, untimed: noTimer };
+  // a friend's challenge (§6.9): their level with shift 0, on the clock (whatever style the link names)
   if (state.mode === 'challenge') {
     let cs = g.build(level, 0);
     if (cs.k > 1) cs = P.easeSpec(cs, cs.k);
-    cs = { ...cs, bonus: 0, lives: 3 };
-    return state.challenge && state.challenge.mode === 'r' ? { ...cs, untimed: true } : { ...cs, untimed: false };
+    return { ...cs, bonus: 0, lives: 3, untimed: noTimer };
   }
   const on = paceOn(g.id, level, data);
   let p = P.paceOf(data, g.id);
