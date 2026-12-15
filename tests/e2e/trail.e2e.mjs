@@ -5,6 +5,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { serve, launch, open, openAt, FRESH, veteranSave, typeLock, setPace, unlockAll, APP_VERSION, BROWSER } from './harness.mjs';
+import { effLevel } from '../../www/js/progress.js';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -384,8 +385,8 @@ test('pace: two fails make the next try slower (same level number, lower effecti
   await page.waitForFunction(() => ['ready', 'play'].includes(window.__tilebloom.shell.state.phase), null, { timeout: 5000 });
   const s = await T(page, () => ({ level: window.__tilebloom.shell.state.level, eff: window.__tilebloom.shell.state.spec.eff, title: document.querySelector('#p-title').textContent }));
   assert.equal(s.level, 12);
-  assert.equal(s.eff, Math.max(1, 12 + p.shift), `effective level ${s.eff}`);
-  assert.ok(s.eff < 12);
+  assert.equal(s.eff, effLevel(12, p.shift), `effective level ${s.eff}`);
+  assert.ok(s.eff < effLevel(12));
   assert.match(s.title, /Level 12/);
   // it does not open again for the next try at the same fail count
   noErrors(page);
@@ -409,7 +410,8 @@ test('pace: three 3-star passes step it up', async () => {
   await T(page, () => window.__tilebloom.shell.begin());
   const s = await T(page, () => ({ level: window.__tilebloom.shell.state.level, eff: window.__tilebloom.shell.state.spec.eff }));
   assert.equal(s.level, 15);
-  assert.equal(s.eff, Math.max(1, 15 + p.shift));
+  assert.equal(s.eff, effLevel(15, p.shift));
+  assert.ok(s.eff > effLevel(15));
   noErrors(page);
   await page.context().close();
 });
@@ -424,7 +426,7 @@ test('pace: with "Adapt difficulty to me" off nothing changes', async () => {
   await page.waitForSelector('#intro:not(.hidden)');
   assert.equal(await page.isVisible('#intro-ease'), false);
   await T(page, () => window.__tilebloom.shell.begin());
-  assert.equal(await T(page, () => window.__tilebloom.shell.state.spec.eff), 12);
+  assert.equal(await T(page, () => window.__tilebloom.shell.state.spec.eff), effLevel(12)); // 12 + HEAD
   noErrors(page);
   await page.context().close();
 });
