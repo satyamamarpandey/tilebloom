@@ -112,3 +112,37 @@ test('the daily word has a whole-puzzle clock (5.1); No timer removes it', async
   noErrors(page);
   await page.context().close();
 });
+
+test('5.1: on the clock every game shows a running countdown in large digits; close to zero it says "s left" with a warning sign', async () => {
+  for (const id of GAMES) {
+    const page = await openAt(browser, srv.url, [360, 800]); // FRESH plays Timed
+    await beginGame(page, id, 1);
+    const r = await page.evaluate(() => {
+      const row = document.querySelector('#play .p-clock'), secs = document.getElementById('p-timer-secs');
+      const fs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs')) || 1;
+      return { untimed: !!window.__tilebloom.shell.state.spec.untimed, shown: !!row && getComputedStyle(row).display !== 'none' && row.getBoundingClientRect().height > 0,
+        px: parseFloat(getComputedStyle(secs).fontSize) / fs, text: secs.textContent };
+    });
+    assert.equal(r.untimed, false, id);
+    assert.ok(r.shown, `${id}: the clock row shows`);
+    assert.ok(r.px >= 27.9, `${id}: digits ${r.px} px`);
+    assert.match(r.text, /^(\d+ s|\d+:\d\d)$/, `${id}: "${r.text}"`);
+    // it runs: the bar goes down within a few seconds (memory games first show their pattern)
+    await page.waitForFunction(() => +document.getElementById('p-timer').getAttribute('aria-valuenow') < 100, null, { timeout: 20000 });
+    noErrors(page);
+    await page.context().close();
+  }
+  // close to zero: colour plus a shape (warning sign, ring) and words; the clock runs out into the fail flow
+  const page = await openAt(browser, srv.url, [360, 800]);
+  await beginGame(page, 'forge', 1);
+  await page.evaluate(() => window.__tilebloom.shell.state.handle.debug.setTimeLeft(8));
+  await page.waitForFunction(() => document.querySelector('#play .p-clock').classList.contains('low'));
+  const low = await page.evaluate(() => ({ text: document.getElementById('p-timer-secs').textContent, sign: document.querySelector('#play .p-clock-ic').innerHTML.includes('M12 3 2 20h20z') }));
+  assert.match(low.text, /^\d s left$/);
+  assert.equal(low.sign, true, 'the clock icon turns into a warning sign');
+  await page.evaluate(() => window.__tilebloom.shell.state.handle.debug.setTimeLeft(0.05));
+  await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
+  assert.equal(await page.evaluate(() => window.__tilebloom.shell.state.result.passed), false);
+  noErrors(page);
+  await page.context().close();
+});

@@ -83,7 +83,7 @@ button:focus-visible, [role="button"]:focus-visible { outline: 3px solid var(--a
 @keyframes gainUp { 0% { opacity: 0; transform: translateY(4px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
 @keyframes hudPop { 50% { transform: scale(1.18); } }
 
-.small-row { min-height: 28px; gap: var(--sp-3); font-size: calc(16px * var(--fs)); }
+.small-row { min-height: 28px; gap: var(--sp-3); justify-content: space-between; font-size: calc(16px * var(--fs)); }
 .p-lives { display: flex; align-items: center; gap: 2px; flex: none; color: var(--bad); }
 .p-lives .life-n { margin-left: 4px; color: var(--ink); font-weight: 800; }
 .p-lives[hidden] { display: flex !important; visibility: hidden; }
@@ -91,16 +91,24 @@ button:focus-visible, [role="button"]:focus-visible { outline: 3px solid var(--a
 .p-lives .ic { width: 24px; height: 24px; }
 .p-lives .life { transition: transform .25s, opacity .25s; }
 .p-lives .life.lost { opacity: .22; transform: scale(.8); color: var(--muted); }
-.p-clock { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
-.p-timer { position: relative; flex: 1; min-width: 0; height: 12px; border-radius: var(--r-pill); background: var(--glass-2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.p-clock { min-width: 0; min-height: 36px; gap: 10px; }
+.p-clock-ic { flex: none; display: flex; color: var(--ink); }
+.p-clock-ic .ic { width: 26px; height: 26px; }
+.p-timer { position: relative; flex: 1; min-width: 0; height: 14px; border-radius: var(--r-pill); background: var(--glass-2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
 #p-timer-fill { position: relative; height: 100%; width: 100%; border-radius: inherit; background: var(--accent); }
 #p-timer-fill::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 18px; border-radius: inherit; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55)); }
 .p-timer.warn #p-timer-fill { background: var(--warn); }
-.p-timer.low #p-timer-fill { background: var(--bad); animation: pulse 1s ease-in-out infinite; }
+.p-timer.low #p-timer-fill { background: var(--bad); }
 .p-timer.flash { animation: flashBad .3s; }
-.p-timer-secs { flex: none; min-width: 3ch; text-align: right; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
-.p-timer-secs.on { color: var(--bad); }
-.p-clock:has(.p-timer-off) .p-timer-secs { display: none; }
+/* large digits (5.1): "2:29", "42 s"; close to zero "9 s left" */
+.p-timer-secs { flex: none; min-width: 3.2ch; text-align: right; font-size: min(calc(28px * var(--fs)), 9vw); line-height: 1.1; font-weight: 800; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* close to zero: colour, shape (a warning sign, a striped bar, a ring) and words change together */
+.p-clock.low .p-clock-ic, .p-clock.low .p-timer-secs { color: var(--bad); }
+.p-clock.low .p-timer { box-shadow: 0 0 0 2px var(--bad); }
+.p-clock.low #p-timer-fill { background: repeating-linear-gradient(135deg, var(--bad) 0 6px, color-mix(in srgb, var(--bad) 45%, #000) 6px 10px); }
+.small-row.solo { display: none; }
+.p-clock .p-progress { min-width: 0; padding-left: 2px; }
+.p-clock:has(.p-timer-off) .p-timer-secs, .p-clock:has(.p-timer-off) .p-clock-ic { visibility: hidden; }
 @keyframes pulse { 50% { opacity: .55; } }
 @keyframes flashBad { 0%, 100% { box-shadow: none; } 40% { box-shadow: 0 0 0 3px var(--bad); } }
 .p-floater { position: absolute; right: 0; top: 14px; font-weight: 900; font-size: calc(16px * var(--fs)); opacity: 0; pointer-events: none; z-index: 5; }
@@ -153,7 +161,10 @@ button:focus-visible, [role="button"]:focus-visible { outline: 3px solid var(--a
   .hud-top { flex-wrap: wrap; row-gap: 10px; }
   .p-prompt { text-align: left; font-size: calc(18px * var(--fs)); }
   .small-row { flex-wrap: wrap; row-gap: 8px; }
-  .p-clock { flex: 0 0 100%; order: 3; }
+  .p-clock { gap: 4px 6px; min-height: 0; flex-wrap: wrap; }
+  .p-clock .p-timer { order: 5; flex: 0 0 100%; }
+  .p-clock .p-progress { margin-left: auto; }
+  .p-timer-secs { font-size: calc(22px * var(--fs)); }
   #p-stage, #p-stage.stage-spin { grid-row: 1; grid-column: 2; margin: 6px; }
   .p-tools { grid-row: 1; grid-column: 1; align-self: end; justify-content: flex-start; margin: 0 6px 8px 10px; z-index: 2; }
   #coach { left: 84px; top: auto; bottom: 12px; max-width: 152px; font-size: calc(16px * var(--fs)); padding: 8px 10px; }

@@ -107,6 +107,12 @@ export function say(text) {
   el.textContent = now - srAt < 80 && el.textContent ? `${el.textContent} ${text}` : text;
   srAt = now;
 }
+// "2:29", "42 s", and close to zero "9 s left"
+export function clockWords(secs, low = false) {
+  const n = Math.ceil(secs);
+  if (low) return `${n} s left`;
+  return n >= 60 ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : `${n} s`;
+}
 const hud = {
   setTimer(frac, secs) {
     const f = Math.max(0, Math.min(1, frac));
@@ -117,17 +123,21 @@ const hud = {
     bar.classList.toggle('low', f < 0.15);
     bar.setAttribute('aria-valuenow', String(Math.round(f * 100)));
     bar.setAttribute('aria-valuetext', `${(+secs).toFixed(1)} seconds left`);
-    // under 5 s the seconds also show as a number (the bar is never the only cue)
-    // the seconds always show as words beside the bar (the bar is never the only cue)
+    // the seconds always show as words beside the bar, in large digits (the bar is never the only cue)
     const sx = $('#p-timer-secs');
     // a whole-level clock (20 s or more) is said once at 10 s; short per-answer clocks are not
     secsMax = Math.max(secsMax, +secs || 0);
     if (secsMax >= 20 && secs > 0 && secs <= 10 && !said10) { said10 = true; say('10 seconds left.'); }
-    if (sx) {
-      const show = secs > 0;
-      sx.textContent = show ? `${Math.ceil(secs)} s` : '';
-      sx.classList.toggle('on', show && secs < 5 && f < 1);
+    // close to zero (5.1): the last 10 s of a long clock, the last third of a short one. Colour, a
+    // shape (a warning sign and a striped bar) and words ("9 s left") change together.
+    const low = secs > 0 && f < 1 && (secsMax >= 20 ? secs <= 10 : f < 0.34);
+    const row = bar.closest('.p-clock');
+    if (row && row.classList.contains('low') !== low) {
+      row.classList.toggle('low', low);
+      const ic = row.querySelector('.p-clock-ic');
+      if (ic) ic.innerHTML = icon(low ? 'alert' : 'clock');
     }
+    if (sx) sx.textContent = secs > 0 ? clockWords(secs, low) : '';
   },
   setLives(n) {
     const el = $('#p-lives');
@@ -584,6 +594,13 @@ function mount() {
   $('#play').classList.toggle('spin-on', g.id === 'spin');
   $('#play').style.setProperty('--skc', `var(--sk-${g.skill})`);
   state.handle = g.mount(stage, spec, api);
+  // a game without hearts on the clock: "4 of 12" joins the clock row, so the HUD keeps one row less
+  const small = $('#play .small-row'), crow = $('#play .p-clock'), prog = $('#p-progress');
+  if (small && crow && prog) {
+    const solo = $('#p-lives').hidden && !spec.untimed;
+    (solo ? crow : small).appendChild(prog);
+    small.classList.toggle('solo', solo);
+  }
   // a Hint / Show again button under the board makes the stage shorter: let the game measure again
   if (tools && !tools.hidden) window.dispatchEvent(new Event('resize'));
   return api;
@@ -1483,8 +1500,10 @@ function structure() {
     const beat = mk('div', 'p-beat', '', { id: 'p-beat' });
     beat.hidden = true;
     top.after(beat);
-    const clock = mk('div', 'p-clock');
-    small.insertBefore(clock, $('#p-progress'));
+    // 5.1: the clock is its own row under hearts and progress: an icon, the bar and large digits
+    const clock = mk('div', 'hud-row p-clock');
+    small.after(clock);
+    clock.appendChild(mk('span', 'p-clock-ic', icon('clock'), { 'aria-hidden': 'true' }));
     clock.appendChild($('#p-timer'));
     clock.appendChild(mk('span', 'p-timer-secs', '', { id: 'p-timer-secs', 'aria-hidden': 'true' }));
   }
