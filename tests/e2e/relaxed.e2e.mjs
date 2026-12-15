@@ -1,6 +1,6 @@
-// Relaxed and Timed (DESIGN-v5 §2.8, WP6): a new save plays with no clock anywhere; Spin Hunt has
-// five hearts instead; a save with plays keeps the clock and is asked once; the setting lives in
-// Settings and on the pause sheet.
+// Timed and "No timer" (DESIGN-v5 §2.8, WP6; 5.1): every game has a clock by default. The No timer
+// switch (Settings only, an accessibility option) removes every clock; Spin Hunt then has five
+// hearts. A 5.0 save on Relaxed is moved to Timed once and is never asked about it.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { serve, launch, openAt, beginGame, APP_VERSION, dbg } from './harness.mjs';
@@ -10,10 +10,10 @@ before(async () => { srv = await serve(); browser = await launch(); });
 after(async () => { await browser.close(); srv.server.close(); });
 const noErrors = (page) => assert.deepEqual(page.errors || [], [], 'no console/page errors');
 
-const RELAXED = { tutorialDone: true, v3: { warm: true, coached: true, seenVersion: APP_VERSION, prefs: { clock: 'off' } } };
+const RELAXED = { tutorialDone: true, v3: { warm: true, coached: true, seenVersion: APP_VERSION, clock51: true, prefs: { clock: 'off' } } };
 const GAMES = ['spin', 'glow', 'vine', 'sum', 'sudoku', 'ink', 'drift', 'path', 'stones', 'forge', 'odd', 'piece', 'twin', 'nextup', 'chain'];
 
-test('Relaxed: no clock in any game, and a level left alone for 20 s is still running', async () => {
+test('No timer: no clock in any game, and a level left alone for 20 s is still running', async () => {
   const pages = [];
   for (const id of GAMES) {
     const page = await openAt(browser, srv.url, [360, 800], RELAXED);
@@ -34,7 +34,7 @@ test('Relaxed: no clock in any game, and a level left alone for 20 s is still ru
   }
 });
 
-test('Relaxed Spin Hunt: five hearts; the fifth wrong tap ends the level', async () => {
+test('No timer Spin Hunt: five hearts; the fifth wrong tap ends the level', async () => {
   const page = await openAt(browser, srv.url, [360, 800], RELAXED);
   await beginGame(page, 'spin', 5);
   assert.equal(await page.locator('#p-lives .life:not(.lost)').count(), 5);
@@ -50,7 +50,7 @@ test('Relaxed Spin Hunt: five hearts; the fifth wrong tap ends the level', async
   await page.context().close();
 });
 
-test('Relaxed stars come from slips: a clean Glow Grid run is 3 stars', async () => {
+test('No timer stars come from slips: a clean Glow Grid run is 3 stars', async () => {
   const page = await openAt(browser, srv.url, [360, 800], RELAXED);
   await beginGame(page, 'glow', 4);
   for (let guard = 0; guard < 300 && (await page.evaluate(() => window.__tilebloom.shell.state.phase)) === 'play'; guard++) {
@@ -66,34 +66,35 @@ test('Relaxed stars come from slips: a clean Glow Grid run is 3 stars', async ()
   await page.context().close();
 });
 
-test('a save with plays keeps Timed and is asked once; Settings and the pause sheet switch the style', async () => {
-  // a 4.0 save with plays: on the clock, not asked yet
-  const vet = { tutorialDone: true, xp: 900, games: { spin: { level: 6, stars: { 1: 3 }, best: {}, plays: 5, top: [] } }, v3: { warm: true, coached: true, seenVersion: APP_VERSION, prefs: { clock: 'on', clockAsked: false } } };
-  const page = await openAt(browser, srv.url, [360, 800], vet);
-  await page.waitForSelector('#modal:not(.hidden)');
-  assert.equal((await page.textContent('#m-title')).trim(), 'New: Relaxed mode');
-  assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.prefs.clock), 'on', 'kept the clock until asked');
-  await page.click('#m-actions .btn:last-child'); // Keep the clock
-  await page.reload();
-  await page.waitForSelector('#home:not(.hidden)');
-  await page.waitForTimeout(300);
-  assert.equal(await page.isVisible('#modal'), false, 'asked once');
-  // Settings: Relaxed
+test('5.1: a 5.0 save on Relaxed plays Timed, is not asked; No timer lives in Settings only', async () => {
+  // a 5.0 save that chose Relaxed and has not had the 5.1 move yet
+  const old = { tutorialDone: true, xp: 900, games: { spin: { level: 6, stars: { 1: 3 }, best: {}, plays: 5, top: [] } }, v3: { warm: true, coached: true, seenVersion: APP_VERSION, clock51: false, prefs: { clock: 'off', clockAsked: true } } };
+  const page = await openAt(browser, srv.url, [360, 800], old);
+  await page.waitForTimeout(400);
+  assert.equal(await page.isVisible('#modal'), false, 'no question about the clock');
+  assert.deepEqual(await page.evaluate(() => [window.__tilebloom.data.v3.prefs.clock, window.__tilebloom.data.v3.clock51]), ['on', true]);
+  assert.equal(await page.getAttribute('html', 'data-clock'), 'on');
+  // Settings: the No timer switch is off; turning it on removes the clock, and it stays after a reload
   await page.evaluate(() => window.__tilebloom.show('settings'));
-  assert.equal(await page.getAttribute('#set-style [data-v="on"]', 'aria-checked'), 'true');
-  await page.click('#set-style [data-v="off"]');
+  assert.equal(await page.isChecked('[data-pref="notimer"]'), false);
+  assert.match(await page.textContent('#set-notimer'), /No timer.*Accessibility/s);
+  await page.click('#set-notimer');
   assert.equal(await page.getAttribute('html', 'data-clock'), 'off');
   assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.prefs.clock), 'off');
-  // pause sheet: Timed, after a confirm, restarts the level on the clock
+  await page.reload();
+  await page.waitForSelector('#home:not(.hidden)');
+  assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.prefs.clock), 'off', 'the move to Timed runs once');
+  // the pause sheet has no play-style switch
   await beginGame(page, 'sum', 2);
   assert.equal(await page.evaluate(() => !!window.__tilebloom.shell.state.spec.untimed), true);
   await page.evaluate(() => window.__tilebloom.shell.pause());
-  assert.equal(await page.getAttribute('#pause-style [data-v="off"]', 'aria-checked'), 'true');
-  await page.click('#pause-style [data-v="on"]');
-  await page.click('#m-actions .btn:first-child'); // Start again
-  await page.waitForFunction(() => ['ready', 'play'].includes(window.__tilebloom.shell.state.phase));
-  assert.equal(await page.evaluate(() => !!window.__tilebloom.shell.state.spec.untimed), false);
+  assert.equal(await page.locator('#pause [data-v="off"], #pause [data-v="on"]').count(), 0);
+  // and back on: the next level has its clock again
+  await page.evaluate(() => { window.__tilebloom.shell.resume(); window.__tilebloom.show('settings'); });
+  await page.click('#set-notimer');
   assert.equal(await page.getAttribute('html', 'data-clock'), 'on');
+  await beginGame(page, 'sum', 2);
+  assert.equal(await page.evaluate(() => !!window.__tilebloom.shell.state.spec.untimed), false);
   noErrors(page);
   await page.context().close();
 });

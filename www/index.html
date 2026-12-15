@@ -118,11 +118,10 @@
     <header class="topbar"><button class="bar-btn to-stats" id="settings-back"><span class="ic-slot" data-icon="back"></span><span>Back</span></button><div class="title-block"><div class="g-title">Settings</div></div><span class="bar-btn spacer" aria-hidden="true">Back</span></header>
     <div class="list">
       <div class="set-group" id="set-play"><div class="sec-title">Play</div><div class="set-card">
-        <div class="setting set-block" id="set-style"><span class="ic-slot s-ic" data-icon="clock"></span><span class="s-label">Play style<span class="s-sub">Relaxed has no clock</span></span>
-          <div class="seg seg-style" role="radiogroup" aria-label="Play style" data-style-seg><button type="button" role="radio" data-v="off">Relaxed</button><button type="button" role="radio" data-v="on">Timed</button></div></div>
         <label class="setting"><span class="ic-slot s-ic" data-icon="volume"></span><span class="s-label">Sound</span><input type="checkbox" data-set="sound" /><span class="sw-state" aria-hidden="true"></span></label>
         <label class="setting"><span class="ic-slot s-ic" data-icon="vibrate"></span><span class="s-label">Vibration</span><input type="checkbox" data-set="haptics" /><span class="sw-state" aria-hidden="true"></span></label>
         <label class="setting"><span class="ic-slot s-ic" data-icon="sparkle"></span><span class="s-label">Adapt difficulty to me<span class="s-sub">Slower when you are stuck, harder when you fly</span></span><input type="checkbox" data-set="adaptive" /><span class="sw-state" aria-hidden="true"></span></label>
+        <label class="setting" id="set-notimer"><span class="ic-slot s-ic" data-icon="clock"></span><span class="s-label">No timer<span class="s-sub">Accessibility: turns off the clock in every game, for anyone who needs more time</span></span><input type="checkbox" data-pref="notimer" /><span class="sw-state" aria-hidden="true"></span></label>
       </div></div>
       <div class="set-group" id="set-display"><div class="sec-title">Easy to see</div><div class="set-card">
         <div class="setting set-block" id="set-text"><span class="ic-slot s-ic" data-icon="textSize"></span><span class="s-label">Text size</span>
@@ -207,7 +206,6 @@
       <button class="btn primary big" id="pause-resume">Resume</button>
       <button class="btn" id="pause-help"><span class="ic-slot" data-icon="info"></span><span>How to play</span></button>
       <button class="btn" id="pause-levels"><span class="ic-slot" data-icon="map"></span><span>All levels</span></button>
-      <div class="seg seg-style pause-style" id="pause-style" role="radiogroup" aria-label="Play style" data-style-seg><button type="button" role="radio" data-v="off">Relaxed</button><button type="button" role="radio" data-v="on">Timed</button></div>
       <button class="btn" id="pause-restart">Start again</button>
       <button class="btn" id="pause-giveup" hidden><span class="ic-slot" data-icon="flag"></span><span>Give up</span></button>
       <button class="btn ghost" id="pause-quit">Quit</button></div></div>

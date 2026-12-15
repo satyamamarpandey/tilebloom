@@ -49,13 +49,15 @@ const seedScript = (s) => { if (!localStorage.getItem('tilebloom.v1')) localStor
 // A seed with a v3 block and no seenVersion has seen this version (no What's-new sheet over the test);
 // a seed that names an older seenVersion, or has no v3 block (an update from v2), still gets it.
 // A seed with a v3 block and no play style plays Timed, so the 4.0 timing tests keep their meaning
-// (DESIGN-v5 §2.8, WP6); a fresh v5 player is Relaxed. Name prefs.clock to choose.
+// (DESIGN-v5 §2.8, WP6). Name prefs.clock to choose ('off' = the No timer switch of 5.1). Such a seed
+// has also had the 5.1 move to Timed (v3.clock51) unless it names clock51.
 // Likewise Letter Lock keeps the 4.0 QWERTY keys unless the seed names prefs.keys (WP7).
 const seenNow = (s) => {
   if (!s || !s.v3) return s;
   const v3 = { ...s.v3 };
   if (!('seenVersion' in v3)) v3.seenVersion = APP_VERSION;
   if (!v3.prefs || !v3.prefs.clock) v3.prefs = { clockAsked: true, ...(v3.prefs || {}), clock: 'on' };
+  if (!('clock51' in v3)) v3.clock51 = true;
   if (!('keys' in v3.prefs)) v3.prefs = { ...v3.prefs, keys: 'qwerty' };
   return { ...s, v3 };
 };
@@ -142,26 +144,16 @@ export async function openIntro(page, id, level) {
   await page.evaluate(([id, level]) => { const T = window.__tilebloom; T.startGame(id, level || T.data.games[id].level); T.howto.close(true); }, [id, level]);
   await page.waitForSelector('#intro:not(.hidden)');
 }
-// Settings is a row on Me (DESIGN-v5 §2.6.3).
 // An older save sees the one-time What's new sheet on Today; close it so a test can carry on.
-// Also answers the one-time Relaxed question of a save with plays (DESIGN-v5 §2.8) with "Keep the clock",
-// so such a save keeps playing Timed as before.
 export async function closeWhatsNew(page) {
   if (!(await page.isVisible('#modal'))) return;
   if (/What’s new/.test(await page.textContent('#m-title'))) {
     await page.click('#m-actions .btn');
-    // the Relaxed question can follow straight away in the same modal
     await page.waitForFunction(() => document.getElementById('modal').classList.contains('hidden') || !/What’s new/.test(document.getElementById('m-title').textContent));
     await page.waitForTimeout(50);
   }
-  await keepClock(page);
 }
-export async function keepClock(page) {
-  if (!(await page.isVisible('#modal'))) return;
-  if (!/Relaxed mode/.test(await page.textContent('#m-title'))) return;
-  await page.click('#m-actions .btn:has-text("Keep the clock")');
-  await page.waitForSelector('#modal', { state: 'hidden' });
-}
+// Settings is a row on Me (DESIGN-v5 §2.6.3).
 export async function openSettings(page) {
   await page.click('#btn-stats');
   await page.click('#me-settings');

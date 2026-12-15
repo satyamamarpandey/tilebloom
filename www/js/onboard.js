@@ -116,30 +116,15 @@ function renderWhatsNew() {
   if (!env.modal || opened()) return;
   if (env.current && env.current() !== 'home') return;
   if (!$('#modal').classList.contains('hidden')) return;
-  if (v3.seenVersion === APP_VERSION) { askClock(); return; }
+  if (v3.seenVersion === APP_VERSION) return;
   v3.seenVersion = APP_VERSION;
   env.save();
   env.modal({
     title: `What’s new in ${APP_VERSION}`,
     body: `<ul class="wn-list">${whatsNewLines().map((l) => `<li>${l}</li>`).join('')}</ul>`,
-    actions: [['OK', () => setTimeout(askClock, 0), true]],
+    actions: [['OK', null, true]],
   });
 }
-// A save that already played keeps the clock and is asked once (DESIGN-v5 §2.8).
-function askClock() {
-  const pf = env.data.v3.prefs;
-  if (!pf || pf.clock !== 'on' || pf.clockAsked || !env.modal || opened()) return;
-  if (env.current && env.current() !== 'home') return;
-  if (!$('#modal').classList.contains('hidden')) return;
-  pf.clockAsked = true;
-  env.save();
-  env.modal({
-    title: 'New: Relaxed mode',
-    body: 'Play with no clock?',
-    actions: [['Try Relaxed', () => env.setClock && env.setClock('off'), true], ['Keep the clock', null]],
-  });
-}
-
 // Called at start-up after the hub is shown; shows #onboard when shouldShow(data).
 export function init(e) {
   env = e;

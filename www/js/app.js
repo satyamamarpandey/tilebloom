@@ -183,11 +183,9 @@ $('#set-keys .seg').addEventListener('click', (e) => {
   shell.syncKeySegs();
   sfx.tap(); buzz();
 });
-$('#set-style .seg').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-v]');
-  if (!b) return;
-  shell.setClock(b.dataset.v);
-  sfx.tap(); buzz();
+// No timer (5.1): an accessibility switch, off by default; on = prefs.clock 'off'
+$('[data-pref="notimer"]').addEventListener('change', (e) => {
+  shell.setClock(e.target.checked ? 'off' : 'on');
 });
 $('[data-pref="patterns"]').addEventListener('change', (e) => {
   data.v3.prefs.patterns = e.target.checked;
@@ -229,6 +227,7 @@ function migrateAll() {
   meta.migrateUnlocks(data);
   meta.migrateV4(data);
   meta.migrateV5(data);
+  meta.migrateV51(data);
 }
 // asks twice (§2.6.7): a destructive action is never one tap
 function eraseAll() { const s = reset(); Object.assign(data, s); migrateAll(); save(); applySettings(); show('home'); toast('Progress reset'); }

@@ -735,8 +735,6 @@ function finish(r) {
     state.dfinish = df;
   }
   state.summary = summary;
-  const pf = data.v3.prefs;
-  if (state.mode === 'level' && result.relaxed && !pf.timedTip) pf.run = summary.stars === 3 ? (pf.run || 0) + 1 : 0;
   // adaptive pace and help bookkeeping (§4.3, §5.3)
   const id = state.gameId;
   const h = helpOf(data);
@@ -922,14 +920,6 @@ function renderResults(r, s, wsum) {
     const art = banner.kind === 'game' ? (gameById(banner.id) || {}).icon || '' : banner.kind === 'trophy' ? icon('trophy') : icon('crown');
     ban.dataset.kind = banner.kind;
     ban.innerHTML = `<span class="ic-wrap">${art}</span><span>${esc(banner.text)}</span>`;
-  } else if (r.relaxed && (data.v3.prefs.run || 0) >= 5 && !data.v3.prefs.timedTip) {
-    // after five 3-star Relaxed passes in a row, once ever (§2.8)
-    data.v3.prefs.timedTip = true;
-    env.save();
-    ban.hidden = false;
-    ban.dataset.kind = 'timed';
-    ban.innerHTML = `<span class="ic-wrap">${icon('clock')}</span><span class="grow">You are flying. Want to try it on the clock?</span><button class="btn" id="r-try-timed">Try Timed</button>`;
-    $('#r-try-timed').onclick = () => { setClock('on'); ban.hidden = true; };
   }
   const live = $('#sr-live');
   if (live) live.textContent = r.passed ? `${title} ${s.stars} of 3 stars.` : `${title}. ${progressWords(r) || ''}`.trim();
@@ -1548,13 +1538,6 @@ export function init(e) {
   $('#intro-back').onclick = () => back();
   $('#p-pause').onclick = () => pause();
   $('#pause-resume').onclick = () => resume();
-  $('#pause-style').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-v]');
-    if (!b || b.dataset.v === (relaxed() ? 'off' : 'on')) return;
-    const restart = () => { setClock(b.dataset.v); $('#pause').classList.add('hidden'); start(); };
-    if (!env.modal) return restart();
-    env.modal({ title: b.dataset.v === 'off' ? 'Play Relaxed?' : 'Play Timed?', body: 'The level starts again.', actions: [['Start again', restart, true], ['Keep playing', null]] });
-  });
   $('#pause-levels').onclick = () => { $('#pause').classList.add('hidden'); teardown(); state.phase = 'idle'; state.from = 'intro'; env.showGmap(state.gameId); };
   $('#pause-restart').onclick = () => { $('#pause').classList.add('hidden'); start(); };
   const gu = $('#pause-giveup');
@@ -1578,8 +1561,9 @@ export function init(e) {
 
 export { GAMES };
 
-// ---------------------------------------------------------------- play style (DESIGN-v5 §2.8)
-// Sets Relaxed ('off') or Timed ('on'), mirrors it on <html data-clock> and in every Play style segment.
+// ---------------------------------------------------------------- play style (DESIGN-v5 §2.8, 5.1)
+// Timed ('on') is the default; 'off' is the "No timer" accessibility switch in Settings (5.1). Mirrors
+// it on <html data-clock> and on the switch.
 export function setClock(v) {
   const pf = env.data.v3.prefs;
   pf.clock = v === 'on' ? 'on' : 'off';
@@ -1589,11 +1573,8 @@ export function setClock(v) {
   syncStyleSegs();
 }
 export function syncStyleSegs() {
-  const v = relaxed() ? 'off' : 'on';
-  document.querySelectorAll('[data-style-seg] [data-v]').forEach((b) => {
-    b.setAttribute('aria-checked', String(b.dataset.v === v));
-    b.classList.toggle('on', b.dataset.v === v);
-  });
+  const sw = document.querySelector('[data-pref="notimer"]');
+  if (sw) sw.checked = relaxed();
 }
 
 // Word keyboard (DESIGN-v5 §2.7.3): the Settings segments show the choice, or the device's default

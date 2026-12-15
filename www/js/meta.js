@@ -176,6 +176,21 @@ export function migrateV5(data, day = P.today()) {
   return true;
 }
 
+// 5.1 (DESIGN-v5 "5.1 changes"): every game has a clock by default. Runs once, after migrateV5, and
+// moves every player on Relaxed (prefs.clock 'off') to Timed; v3.clock51 marks it done, so a player
+// who then turns on "No timer" in Settings keeps it. The Relaxed question is never asked again.
+export function migrateV51(data) {
+  const v = ensureV3(data);
+  if (v.clock51 === true) return false;
+  v.prefs = { ...PREFS_DEFAULTS(), ...obj(v.prefs) };
+  v.prefs.clock = 'on';
+  v.prefs.clockAsked = true;
+  v.prefs.timedTip = true;
+  v.prefs.run = 0;
+  v.clock51 = true;
+  return true;
+}
+
 // ---------------------------------------------------------------- event handling (pure core)
 const badgeInfo = (id) => { const a = ACH.byId(id); return { id, name: a.name, tier: a.tier, group: a.group, desc: a.desc }; };
 

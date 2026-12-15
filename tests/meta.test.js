@@ -346,6 +346,25 @@ test('migrateV5 step 2 (WP6): Relaxed for a fresh save, Timed for a save with pl
   assert.equal(vet.v3.prefs.clock, 'off', 'the next load keeps the choice');
 });
 
+test('migrateV51 (5.1): every save plays Timed once; a later No timer choice is kept', async () => {
+  const M = await import('../www/js/meta.js');
+  const fresh = { v3: {}, games: {} };
+  M.migrateV5(fresh);
+  assert.equal(M.migrateV51(fresh), true);
+  assert.deepEqual([fresh.v3.prefs.clock, fresh.v3.clock51], ['on', true]);
+  const relaxed = { v3: { gen: 5, prefs: { clock: 'off', clockAsked: true, patterns: true, run: 3 } }, games: { spin: { level: 9, plays: 12 } } };
+  assert.equal(M.migrateV51(relaxed), true);
+  assert.equal(relaxed.v3.prefs.clock, 'on', 'Relaxed moves to Timed');
+  assert.equal(relaxed.v3.prefs.patterns, true, 'other choices kept');
+  assert.equal(relaxed.v3.prefs.clockAsked, true, 'never asked about Relaxed');
+  relaxed.v3.prefs.clock = 'off'; // the player turns on No timer
+  assert.equal(M.migrateV51(relaxed), false);
+  assert.equal(relaxed.v3.prefs.clock, 'off', 'runs once');
+  const raw = {};
+  M.migrateV51(raw);
+  assert.equal(raw.v3.prefs.clock, 'on');
+});
+
 test('migrateV5 steps 3-5 (WP9): goal and daily exist, today\'s 4.0 word and goal carry over, the rain-check gift is not paid twice', async () => {
   const M = await import('../www/js/meta.js');
   const d = { v3: { word: { day: D, done: true, won: true, guesses: ['crane', 'slate', 'plant'] } },
