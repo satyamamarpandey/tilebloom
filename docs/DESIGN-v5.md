@@ -2141,3 +2141,123 @@ Decisions taken while building 5.0.0, where the spec left room or a step had to 
   `com.thinkbloom.braingames`, `window.__tilebloom`, the storage keys, the service-worker cache name,
   file names (`thinkbloom-backup.txt`, the share PNG, the build outputs) and the challenge host
   placeholder. Older design docs keep the old name as history.
+
+## 5.1 changes
+
+Feedback on 5.0: with Relaxed as the default most rounds had no clock and the games felt too easy.
+5.1 puts a clock in every game and makes the early levels harder.
+
+**Timed by default.** `migrateV51` runs once per save (flag `data.v3.clock51`). It sets
+`prefs.clock = 'on'` for everyone, Relaxed players included. The first-run "Relaxed?" question, the
+"Try Timed" banner and the pause-sheet style switch are gone. The only way to turn the clock off is
+the **No timer** switch in Settings. It is off by default, worded as an accessibility option
+("turns off the clock in every game, for anyone who needs more time"), and stored as
+`prefs.clock = 'off'`. `data.schema` stays 2.
+
+**A clock everywhere.** All 15 games, Today's five and challenge rounds are timed unless No timer is
+on. A challenge's `m=r` no longer turns the clock off. Practice rounds stay untimed. When the clock
+reaches zero, the round ends through the existing fail flow: a heart is lost, the round counts as a
+fail for the pace, and the retry offer is shown. Letter Lock is timed at every level (levels 1–3:
+210→200 s; 4–24: 190→160 s; then down to 120→90 s at 150–200; bosses × 0.8). The daily word has a
+whole-puzzle clock of 300 s.
+
+**The HUD clock.** The clock has its own row under hearts and progress: a clock icon, the bar and
+large digits (28 px × text size, capped at 9vw), shown as "2:29" or "42 s". In games without hearts,
+"4 of 12" moves into this row, so the HUD has no extra row. Close to zero (10 s or less when the
+budget is at least 20 s, otherwise the last third), four things change together:
+- the digits read "8 s left";
+- the icon becomes a warning triangle;
+- the bar is striped and ringed;
+- the colour turns red.
+
+None of these animates forever, so a paused screen stays idle for the device suite. On portrait
+screens up to 640 px high the HUD packs tighter and Sudoku's keys are 48 px high. This keeps 6×6
+squares at 48 px at 320×568.
+
+**The clock follows the pace.** `clockFactor(pace, k)` = k × (1 + 0.1 × min(fails in a row, 4)) ×
+(0.92 after 2 wins in a row, 0.85 after 4), clamped to 0.85–1.6. `easeSpec` applies it to every
+clock field (`deadlineMs`, `limit`, `timeMs`, `perLetterMs`, `recallMs` and the per-round and
+per-trial clocks).
+
+**Harder from level 1.** Level n plays effective level e = n + shift + 8 (`HEAD = 8`, `E_MAX = 208`),
+so level 1 is roughly the old level 9. Below level 1 the head start fades out: b 0…7 gives e 9, 8,
+7, 6, 4, 3, 2, 1, which leaves the floor (`build(1, -7)`) as before. Tables keyed on e run to
+`E_MAX`, so levels 193–200 still get harder. Number Chain and Glow Grid round their card times to
+0.1 ms so the curve keeps falling to 200.
+
+New tables for the 5.0 games (e = effective level; clock in seconds):
+
+| Game | Band | Content | Clock |
+|---|---|---|---|
+| Number Forge | e < 9 | 4 tiles, 2 joins, + − | 50 per board, 3 boards |
+| | 9–24 | 5 tiles, 3 joins, + − ×, × required (no + − solution), targets 20–60→99 | 55→50 per board, 3 boards |
+| | 25–49 | 5 tiles (one of 25/50), 3 joins, all signs, 30–200 | 65→55 per board, 2 boards |
+| | 50–99 | 50–300, 3 then 4 joins | 70→60 per board, 2 boards |
+| | 100–149 | 6 tiles | 100→85, 1 board |
+| | 150–208 | 6 tiles, every tile used | 95→75 |
+| Mini Sudoku | e < 9 | 4×4, 2 puzzles, 8→7 givens | 100 |
+| | 9–20 | 4×4, 2 puzzles, 6→5 givens, hidden singles | 80→70 |
+| | 21–49 | 6×6, 17→14 givens | 240→200 |
+| | 50–99 | 14→12 givens, ≥ 4 hidden singles | 220→180 |
+| | 100–149 | 11→10 givens, pairs, diagonals | 190→160 |
+| | 150–208 | 10→9 givens | 160→140 |
+| One Path | e < 9 | 4×4, 2 boards, 5 numbers | 90 |
+| | 9–16 | 5×5, 2 boards, 6→5 numbers | 100→90 |
+| | 17–24 | 5×5, 1 board, 5→4 numbers, 0→2 walls | 55→50 |
+| | 25–49 | 4 numbers, 3→5 walls | 60→50 |
+| | 50–99 | 6×6, 6→5 numbers, 4→6 walls | 110→90 |
+| | 100–149 | 4 numbers, 6→8 walls | 100→85 |
+| | 150–208 | 3 numbers, 8→10 walls | 90→75 |
+| Missing Piece | tiers 1–6 | per grid | 25, 22→20, 20→18, 18→16, 17→15, 16→14 |
+
+Bosses:
+- Mini Sudoku: one given fewer (a 4×4 boss keeps two puzzles). A boss already at the givens floor
+  gets a 10% shorter clock instead.
+- Number Forge: needs e ≥ 9. From b 3 below level 1, × is no longer required.
+- Number Forge's clock restarts on each board. A pass needs every board inside its own clock.
+  Stars use the mean share of time left.
+
+Level 1 now:
+
+| Game | Level 1 | Clock |
+|---|---|---|
+| Spin Hunt | 15 numbers, counter-turning rings | 37 s |
+| Glow Grid | 5×5, 6 lit, one decoy | 6.9 s recall |
+| Letter Lock | 5 letters, 6 guesses, no hint | 181 s |
+| Math Rush | + − × ÷ | 5.0 s a question |
+| Mini Sudoku | two 4×4s, 6 givens | 80 s |
+| Letter Drift | 6 words | 12.7 s a word |
+| Ink Clash | 3 colours | 2.6 s a card |
+| One Path | two 5×5 boards, 6 numbers | 100 s |
+| Number Forge | 5 tiles, 3 joins, × needed, targets 20–60 | 55 s a board |
+| Stepping Stones | 7 stones | 5 s recall |
+| Missing Piece | tier 2, 6 options | 21.8 s a grid |
+| Odd Bloom | 4×4 | 6.0 s a board |
+| Number Chain | 4 steps, 1.67 s cards | 5 s |
+| Twin Turn | tier 2 | 7.8 s |
+| Next Up | tier 2 | 12.2 s |
+
+**Fair clocks.** `tests/clock-budget.test.js` covers levels 1–200 at shifts −7, 0 and +5 and two
+weeks of dailies. It checks that each budget, at the tightest pace factor 0.85, still meets a
+per-step minimum:
+
+| Game | Minimum |
+|---|---|
+| Spin Hunt | 1.25 s a number |
+| Glow Grid | 0.8 s a lit cell |
+| Letter Lock | 2 s a letter over every guess |
+| Math Rush | 2.5 s a question |
+| Mini Sudoku | 2.5 s an empty square |
+| Letter Drift | 1.5 s a letter |
+| Ink Clash | 1.4 s a card |
+| One Path | 1.5 s a square |
+| Number Forge | 10 s a join |
+| Stepping Stones | 1 s a stone |
+| Missing Piece | 11 s a grid |
+| Odd Bloom | 2.5 s a board |
+| Number Chain | 3 s an answer |
+| Twin Turn | 3.5 s a question |
+| Next Up | 6 s a question |
+
+The generators' own tests still check that every puzzle is solvable. `AVG_SECONDS` is re-measured
+with `tools/time-estimate.mjs`, which now counts Forge's clock per board.
