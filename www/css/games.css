@@ -154,6 +154,15 @@ button:focus-visible, [role="button"]:focus-visible { outline: 3px solid var(--a
   #p-stage { margin: var(--sp-2) auto var(--sp-5); width: calc(100% - 2 * var(--gutter)); max-width: 1000px; }
 }
 
+/* short phones in portrait (5.1): the clock row costs height, so the HUD packs tighter */
+@media (orientation: portrait) and (max-height: 640px) {
+  .hud { padding-top: 4px; gap: 4px; }
+  .small-row { min-height: 24px; }
+  .p-clock { min-height: 28px; }
+  .p-timer-secs { line-height: 1; }
+  .p-prompt { font-size: calc(21px * var(--fs)); line-height: 1.15; }
+}
+
 /* phone landscape: HUD in a 168 px column on the left, stage on the right */
 @media (orientation: landscape) and (max-height: 560px) {
   #play { display: grid; grid-template-columns: 168px 1fr; grid-template-rows: 100%; }

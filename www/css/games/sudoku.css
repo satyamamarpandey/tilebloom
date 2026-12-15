@@ -55,6 +55,9 @@
 .sdk-key.sdk-full .sdk-tick { display: inline; }
 .sdk-key:active { transform: translateY(2px); }
 
+/* short phones (5.1, with the clock row): keys 48 high so a 6×6 keeps 48 px squares at 320×568 */
+@media (orientation: portrait) and (max-height: 640px) { .sdk-key { min-height: 48px; } }
+
 .sdk-bar { display: flex; gap: 8px; justify-content: center; flex: 0 0 auto; min-height: 48px; container-type: inline-size; }
 @container (max-width: 330px) { .sdk-notes .sdk-sw { display: none; } }
 .sdk-bar:empty { display: none; }

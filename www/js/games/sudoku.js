@@ -191,7 +191,7 @@ function mount(stage, spec, api) {
       side = Math.floor(Math.min(r.height, r.width - SIDE_W - 16, 480) / g) * g;
       sideEl.style.width = SIDE_W + 'px';
     } else {
-      const keysH = 56, barH = 48, gaps = 2 * 6;
+      const keysH = Math.max(48, keysEl.offsetHeight || 56), barH = 48, gaps = 2 * 6; // keys are 48 high on short screens
       side = Math.floor(Math.min(r.width, r.height - keysH - barH - gaps, 480) / g) * g;
       sideEl.style.width = Math.min(r.width, Math.max(side, g * 52)) + 'px'; // keys ≥ 48 px wide even on a narrow stage
     }
