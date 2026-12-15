@@ -155,7 +155,10 @@ const hud = {
     const el = $('#p-progress');
     const t = `${a} of ${b}${unit ? ' ' + unit : ''}`;
     if (el.textContent !== t && !unit) say(`Round ${a} of ${b}.`);
-    el.textContent = t;
+    if (el.textContent === t) return;
+    // the unit ("squares") is its own span: on a narrow clock row it is read out but not drawn
+    el.textContent = `${a} of ${b}`;
+    if (unit) el.appendChild(Object.assign(document.createElement('span'), { className: 'p-unit', textContent: ' ' + unit }));
   },
   setPrompt(html) { $('#p-prompt').innerHTML = html; },
   setScore(n) {

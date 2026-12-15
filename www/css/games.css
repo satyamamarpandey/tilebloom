@@ -111,6 +111,7 @@ button:focus-visible, [role="button"]:focus-visible { outline: 3px solid var(--a
 /* the bar keeps at least 64 px; a long "Board 1 of 2" at large text wraps to its own line */
 .p-clock .p-timer { flex-basis: 64px; }
 .p-clock .p-progress { min-width: 0; padding-left: 2px; margin-left: auto; }
+@media (max-width: 419px) { .p-clock .p-unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 .p-clock:has(.p-timer-off) .p-timer-secs, .p-clock:has(.p-timer-off) .p-clock-ic { visibility: hidden; }
 @keyframes pulse { 50% { opacity: .55; } }
 @keyframes flashBad { 0%, 100% { box-shadow: none; } 40% { box-shadow: 0 0 0 3px var(--bad); } }
