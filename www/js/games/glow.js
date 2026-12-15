@@ -22,7 +22,7 @@ export const capFor = (g) => Math.floor(0.45 * g * g);
 export const meanLit = (d, e) => 2.2 + 9.5 * d + e / 100;
 export const decoysFor = (e) => (e >= E.decoy3 ? 3 : e >= E.decoy2 ? 2 : e >= E.decoy1 ? 1 : 0);
 export const ringsFor = (d, e) => (e >= E.kinds ? 2 + Math.floor(3 * d) : 0);
-export const showMsFor = (n, d) => Math.round(350 + n * (170 - 80 * d));
+export const showMsFor = (n, d) => +(350 + n * (170 - 80 * d)).toFixed(1); // 5.1: to 0.1 ms, so the late curve still shows
 export const recallMsFor = (n, ts) => Math.round((1.5 + 0.9 * n) * ts * 1000);
 // Lit tiles per round: from mean − 1 to mean + 1, rising, capped by the grid.
 export function roundCounts(d, e, g, rounds) {

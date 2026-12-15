@@ -27,16 +27,17 @@ test('module shape', () => {
 
 test('the bands and the §6.1 table', () => {
   const row = (n) => { const s = build(n); return [s.len, s.guesses, s.hints.length, s.timeMs == null ? null : Math.round(s.timeMs / 1000)]; };
-  // 5.1: a clock at every level (boss levels × 0.8)
-  assert.deepEqual(row(1), [5, 6, 1, 210]);
-  assert.deepEqual(row(10), [5, 6, 0, 144]);
-  assert.deepEqual(row(25), [6, 6, 0, 160]);
-  assert.deepEqual(row(50), [4, 5, 0, 136]);
-  assert.deepEqual(row(100), [6, 5, 0, 120]);
+  // 5.1: a clock at every level (boss levels × 0.8); level n plays e = n + HEAD, so level 1 has no hint
+  assert.deepEqual(row(1), [5, 6, 0, 181]);
+  assert.deepEqual(row(10), [5, 6, 0, 135]);
+  assert.deepEqual(row(25), [6, 6, 0, 152]);
+  assert.deepEqual(row(50), [4, 5, 0, 128]);
+  assert.deepEqual(row(100), [6, 5, 0, 115]);
   assert.equal(build(102).len, 7);
   assert.deepEqual(row(200), [6, 4, 0, 71]);
   assert.equal(build(4).hints.length, 0);
-  assert.equal(build(15).timeMs, 172000, 'a clock between the bosses of levels 4..24 too');
+  assert.equal(build(1, -2).hints.length, 1, 'the hint stays below level 1');
+  assert.equal(build(15).timeMs, 162000, 'a clock between the bosses of levels 4..24 too');
   for (let n = 1; n <= 200; n++) assert.ok(build(n).timeMs > 0, `level ${n} has a clock`);
   for (let e = 1; e <= 200; e++) { const b = bandFor(e); assert.ok(e >= b.from && e <= b.to); }
   assert.equal(BANDS.length, 6);

@@ -7,8 +7,9 @@ export const STAGE = 10;
 export const STAGE_NAMES = ['Seed', 'Sprout', 'Shoot', 'Leaf', 'Stem', 'Bud', 'Bloom', 'Petal', 'Dew', 'Meadow',
   'Grove', 'Orchard', 'Canopy', 'Brook', 'Ridge', 'Summit', 'Aurora', 'Comet', 'Zenith', "Master's Garden"];
 // Average seconds per level including retries and screens (section 5.2; re-measured for 4.0.0 with
-// tools/time-estimate.mjs; 5.0 adds the five new games, measured the same way).
-export const AVG_SECONDS = { spin: 72, glow: 98, vine: 123, sum: 112, sudoku: 228, drift: 83, ink: 56, path: 134, forge: 105, stones: 89, piece: 145, odd: 60, chain: 161, twin: 63, nextup: 89 };
+// tools/time-estimate.mjs; 5.0 adds the five new games, measured the same way; 5.1 re-measured for the
+// harder levels and tighter clocks).
+export const AVG_SECONDS = { spin: 72, glow: 98, vine: 123, sum: 112, sudoku: 199, drift: 83, ink: 56, path: 107, forge: 102, stones: 89, piece: 119, odd: 60, chain: 161, twin: 63, nextup: 89 };
 
 // Display order and player-facing names (4.0: brain games only; Mahjong and Zen Hunt were retired).
 export const CAMPAIGN_IDS = ['spin', 'glow', 'vine', 'sum', 'sudoku', 'drift', 'ink', 'path', 'forge', 'stones', 'piece', 'odd', 'chain', 'twin', 'nextup'];

@@ -25,6 +25,9 @@ const FOCUS = [spin, glow, vine, sum, sudoku, drift, ink, path, forge, stones, p
 const OVER_FIRST = 12; // s per level: intro, the 1 s Ready, results
 const OVER_RETRY = 8; // s per retry (no intro)
 
+// the whole level's clock in seconds (5.1: Number Forge's clock is per board)
+const clockSecs = (s) => (s.timeMs / 1000) * (s.perBoard ? s.boards.length : 1);
+
 // a clean run, play clock only (seconds)
 function cleanRun(g, s) {
   if (g.id === 'spin') return (0.5 + 0.2 * s.d) * s.limit; // a typical pass uses half to 70% of the clock
@@ -44,13 +47,13 @@ function cleanRun(g, s) {
   // One Path: about 2.5 s per square, inside the clock
   if (g.id === 'path') return Math.min(s.boards.length * s.g * s.g * 2.5, (0.55 + 0.2 * s.d) * s.timeMs / 1000);
   // Number Forge: about 9 s per join, inside the clock
-  if (g.id === 'forge') return Math.min(s.boards.length * s.steps * 9, (0.55 + 0.2 * s.d) * s.timeMs / 1000);
+  if (g.id === 'forge') return Math.min(s.boards.length * s.steps * 9, (0.55 + 0.2 * s.d) * clockSecs(s));
   // Number Chain: the cards are shown at a fixed pace, then the answer (and a look-back question)
   if (g.id === 'chain') return s.rounds.reduce((a, r) => a + (0.7 + (r.steps.length + 1) * (s.stepMs + 250) / 1000) + (r.look ? 2 : 1) * ((0.35 + 0.25 * s.d) * s.recallMs / 1000 + 0.45), 0);
   // trial games (a trial may carry its own deadline: Letter Drift)
   return s.trials.reduce((a, t) => a + (0.35 + 0.25 * s.d) * (t.deadlineMs || s.deadlineMs) / 1000 + 0.4, 0);
 }
-const fullRun = (g, s) => (g.id === 'spin' ? s.limit : g.id === 'sudoku' || g.id === 'path' || g.id === 'forge' ? s.timeMs / 1000 : g.id === 'vine' ? (s.timeMs ? s.timeMs / 1000 : s.guesses * (8 + 1.5 * s.len)) : cleanRun(g, s));
+const fullRun = (g, s) => (g.id === 'spin' ? s.limit : g.id === 'sudoku' || g.id === 'path' || g.id === 'forge' ? clockSecs(s) : g.id === 'vine' ? (s.timeMs ? s.timeMs / 1000 : s.guesses * (8 + 1.5 * s.len)) : cleanRun(g, s));
 const passChance = (s) => Math.max(0.5, 0.95 - 0.35 * s.d - (s.boss ? 0.1 : 0));
 
 // seconds for one focus level, with retries and screens

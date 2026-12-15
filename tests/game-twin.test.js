@@ -2,7 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import twin, { build, canon, mirror, isChiral, connected, normalise, rotate90, TIERS, tierFor, topShare } from '../www/js/games/twin.js';
-import { trend } from '../www/js/progress.js';
+import { trend as trendE, effLevel } from '../www/js/progress.js';
+// the curve a level plays at (5.1: level n is effective level n + HEAD)
+const trend = (n) => trendE(effLevel(n));
 
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const SPECS = range(1, 220).map((n) => build(n));
@@ -65,16 +67,18 @@ test('twin: exactly one option is the target turned; all options differ; shapes 
 });
 
 test('twin: tiers and the measured table (§2.4)', () => {
+  // 5.1: level 1 is e 9, in tier 2 (five blocks); tier 1 is only reached below level 1
   const first = (tier) => SPECS.find((s) => s.tier === tier).level;
-  assert.deepEqual([1, 2, 3, 4, 5, 6].map(first), [1, 7, 13, 26, 54, 82]);
+  assert.deepEqual([2, 3, 4, 5, 6].map(first), [1, 5, 18, 46, 74]);
+  assert.equal(build(1, -4).tier, 1);
   for (const s of SPECS) assert.equal(s.tier, tierFor(trend(s.level)));
   const row = (n) => { const s = build(n); return [s.tier, Math.round(s.pTop * 100 + 1e-6) / 100, +(s.deadlineMs / 1000).toFixed(1), s.trials.length]; };
-  assert.deepEqual(row(1), [1, 0.6, 8.4, 10]);
-  assert.deepEqual(row(10), [2, 0.73, 7, 12]);
-  assert.deepEqual(row(25), [3, 0.83, 7, 10]);
-  assert.deepEqual(row(50), [4, 0.81, 5.6, 12]);
-  assert.deepEqual(row(100), [6, 0.66, 4.9, 12]);
+  assert.deepEqual(row(1), [2, 0.68, 7.8, 10]);
+  assert.deepEqual(row(10), [3, 0.7, 6.6, 12]);
+  assert.deepEqual(row(25), [4, 0.66, 6.7, 10]);
+  assert.deepEqual(row(50), [5, 0.64, 5.4, 12]);
+  assert.deepEqual(row(100), [6, 0.69, 4.8, 12]);
   assert.deepEqual(row(200), [6, 1, 4.5, 12]);
   assert.equal(topShare(200), 1);
-  assert.deepEqual(SPECS.filter((s, i) => s.level <= 200 && s.feats.length > (i ? SPECS[i - 1].feats.length : 0)).map((s) => s.level), [7, 13, 26, 54, 82]);
+  assert.deepEqual(SPECS.filter((s, i) => s.level <= 200 && s.feats.length > (i ? SPECS[i - 1].feats.length : 0)).map((s) => s.level), [1, 5, 18, 46, 74]);
 });

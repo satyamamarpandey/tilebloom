@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import sum, { build, practice, evaluate, tierFor, signWorks, TIER_E, SIGNS, featsFor } from '../www/js/games/sum.js';
+import { effLevel } from '../www/js/progress.js';
 
 const NS = [1, 2, 5, 10, 17, 50, 100, 250, 1000];
 
@@ -24,18 +25,19 @@ test('sum: module shape, deterministic and JSON-serialisable', () => {
 test('sum: tiers by effective level, the table', () => {
   assert.deepEqual(TIER_E, [1, 4, 8, 15, 25, 40, 60, 80, 120]);
   const row = (n) => { const s = build(n); return [s.tier, s.deadlineMs, s.trials.filter((t) => t.typed).length]; };
-  assert.deepEqual(row(1), [1, 5294, 0]);
-  assert.deepEqual(row(4), [2, 5178, 0]);
-  assert.deepEqual(row(10), [3, 4970, 0]);
-  assert.deepEqual(row(25), [5, 4563, 0]);
-  assert.deepEqual(row(50), [6, 4136, 0]);
-  assert.deepEqual(row(100), [8, 3748, 5]);
-  assert.deepEqual(row(200), [9, 3464, 13]);
+  // 5.1: level n plays e = n + HEAD, so level 1 already mixes + − × ÷
+  assert.deepEqual(row(1), [3, 5003, 0]);
+  assert.deepEqual(row(4), [3, 4907, 0]);
+  assert.deepEqual(row(10), [4, 4735, 0]);
+  assert.deepEqual(row(25), [5, 4399, 0]);
+  assert.deepEqual(row(50), [6, 4043, 0]);
+  assert.deepEqual(row(100), [8, 3714, 5]);
+  assert.deepEqual(row(200), [9, 3455, 13]);
   for (let e = 1; e <= 200; e++) assert.ok(tierFor(e + 1) >= tierFor(e));
-  for (const n of [1, 30, 77, 150]) for (const sh of [-5, 5]) assert.equal(build(n, sh).tier, tierFor(Math.max(1, n + sh)));
+  for (const n of [1, 30, 77, 150]) for (const sh of [-5, 5]) assert.equal(build(n, sh).tier, tierFor(effLevel(n, sh)));
   // ×/÷ from tier 2/3
-  assert.ok(build(4).trials.some((t) => t.text.includes('×')));
-  assert.ok(build(8).trials.some((t) => t.text.includes('÷')));
+  assert.ok(build(1).trials.some((t) => t.text.includes('×')));
+  assert.ok(build(1).trials.some((t) => t.text.includes('÷')));
   assert.deepEqual(featsFor(9), ['mul', 'div', 'table', 'missing', 'twostep', 'sign', 'order', 'typed', 'percent']);
   for (const k of featsFor(9)) assert.ok(sum.feats[k], k);
 });

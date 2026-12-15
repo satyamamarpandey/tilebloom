@@ -7,6 +7,7 @@
 // Boss levels (every 10th) are the one allowed exception: they are a spike. A boss must be harder
 // than the level before it, and the level after a boss is compared with the level before the boss.
 import { test } from 'node:test';
+import { effLevel } from '../www/js/progress.js';
 import assert from 'node:assert/strict';
 import { build as spinBuild } from '../www/js/games/spin.js';
 import { build as glowBuild } from '../www/js/games/glow.js';
@@ -70,7 +71,7 @@ const GAMES = {
   // for a shorter clock (the clock steps back up at e 50 and 150, where the targets grow)
   forge: { build: forgeBuild, m: (s) => forgeContent(s) * (1 + Math.log10(s.targetHi) / 4) * (s.useAll ? 1.1 : 1) + 20000 / s.timeMs, every: 8,
     // like bosses, the "every tile" levels (ending in 5 from 150) stand above their neighbours
-    special: (n) => n % 10 === 0 || (n >= 150 && n % 10 === 5) },
+    special: (n) => n % 10 === 0 || (effLevel(n) >= 150 && n % 10 === 5) },
   chain: { build: chainBuild, m: (s) => chainM(s) * s.rounds.length / 6, every: 4 },
 };
 function chainM(s) { return s.nSteps * s.opsWeight * 1000 / s.stepMs * (s.typed ? 1.3 : 1); }
@@ -112,7 +113,7 @@ for (const [id, g] of Object.entries(GAMES)) {
       for (let sh = -10; sh <= 10; sh++) {
         const spec = g.build(L, sh);
         assert.equal(spec.level, L, `${id} ${L}/${sh}: level number unchanged`);
-        assert.equal(spec.eff, Math.max(1, L + sh));
+        assert.equal(spec.eff, effLevel(L, sh)); // 5.1: with the head start
         const v = g.m(spec);
         assert.ok(v >= prev - 1e-12, `${id} level ${L}: shift ${sh} (${v}) is easier than ${sh - 1} (${prev})`);
         prev = v;
@@ -122,11 +123,12 @@ for (const [id, g] of Object.entries(GAMES)) {
   });
 }
 
-test('Spin Hunt level 1 plays like the old level 15 (pinned)', () => {
+test('Spin Hunt level 1 plays like the old level 23 (pinned; 5.1 head start of 8)', () => {
   const s = spinBuild(1);
-  assert.equal(s.N, 13);
-  assert.ok(Math.abs(s.limit - 33.886) < 1e-3, `limit ${s.limit}`);
-  assert.ok(Math.abs(s.omega - 29.567) < 1e-3, `omega ${s.omega}`);
+  assert.equal(s.eff, 9);
+  assert.equal(s.N, 15);
+  assert.ok(Math.abs(s.limit - 37.012) < 1e-3, `limit ${s.limit}`);
+  assert.ok(Math.abs(s.omega - 32.523) < 1e-3, `omega ${s.omega}`);
 });
 
 // The content itself (not only the clock) must keep growing where the old curve stalled.
@@ -150,7 +152,7 @@ test('sum and next up: the mix gets harder every level, also past the last tier 
 
 test('ink: the deadline softens instead of hitting a 1.3 s wall', () => {
   assert.ok(inkBuild(200).deadlineMs >= 1650, `level 200: ${inkBuild(200).deadlineMs} ms`);
-  assert.ok(inkBuild(1).deadlineMs > 2700); // 3.3.0 curve: level 1 starts higher
+  assert.ok(inkBuild(1).deadlineMs > 2600); // 3.3.0 curve: level 1 starts higher (5.1: 8 levels on)
 });
 
 // 5.0 (DESIGN-v5 §5.7): below level 1 every game simplifies its content, so a content measure never

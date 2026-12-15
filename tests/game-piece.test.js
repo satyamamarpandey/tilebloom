@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import piece, { build, buildDaily, fits, describe, tileSvg, tierOf, topShare, deadlineFor, ruleWords, slipWords, SHAPES } from '../www/js/games/piece.js';
-import { addDays } from '../www/js/progress.js';
+import { addDays, HEAD, E_MAX } from '../www/js/progress.js';
 
 const LINES = { row: [[0, 1, 2], [3, 4, 5], [6, 7, 8]], col: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
 // every tile there is: 6 shapes × 4 counts × 3 fills × 4 turns × 3 sizes, or 511 dot masks × 6 shapes
@@ -61,10 +61,13 @@ test('tiers, pTop and clocks follow §6.3', () => {
   assert.equal(topShare(1), 1);
   assert.equal(topShare(8), 0.6);
   assert.equal(topShare(19), 0.85);
-  assert.equal(deadlineFor(1), 30000);
-  assert.equal(deadlineFor(19), 27000);
-  assert.equal(deadlineFor(200), 17000);
-  assert.deepEqual([1, 8, 60].map((n) => build(n).nOpt), [4, 6, 6]);
+  // 5.1: tighter clocks per grid, down to 14 s at the top band (e = level + HEAD)
+  assert.equal(deadlineFor(1), 25000);
+  assert.equal(deadlineFor(19), 20000);
+  assert.equal(deadlineFor(E_MAX), 14000);
+  assert.equal(build(1).tier, tierOf(1 + HEAD));
+  assert.equal(build(1).tier, 2, 'level 1 starts on tier 2');
+  assert.deepEqual([1, 8, 60].map((n) => build(n).nOpt), [6, 6, 6]);
   assert.deepEqual([3, 10].map((n) => build(n).trials.length), [8, 10]);
 });
 
@@ -108,14 +111,15 @@ test('a slip names the rule the chosen tile broke', () => {
 });
 
 test('below 1 and the floor: 3 options from b 2, 6 grids from b 3, only "same" rules from b 5', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((k) => build(1, -k).nOpt), [4, 4, 3, 3, 3, 3, 3, 3]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((k) => build(1, -k).nOpt), [6, 6, 3, 3, 3, 3, 3, 3]);
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((k) => build(1, -k).trials.length), [8, 8, 8, 6, 6, 6, 6, 6]);
   const f = build(1, -7);
   for (const t of f.trials) { assert.equal(t.rules.length, 1); assert.equal(t.rules[0].kind, 'same'); assert.equal(t.rules[0].axis, 'row'); }
 });
 
 test('bosses, feats, practice, help, purity', () => {
-  assert.deepEqual(build(3).feats, []);
+  assert.deepEqual(build(1, -2).feats, []);
+  assert.deepEqual(build(1).feats, ['tier2']);
   assert.deepEqual(build(25).feats, ['tier2', 'tier3']);
   assert.deepEqual(build(150).feats, ['tier2', 'tier3', 'tier4', 'tier5', 'tier6']);
   for (const k of ['tier2', 'tier3', 'tier4', 'tier5', 'tier6']) assert.ok(piece.feats[k]);

@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import odd, { build, glyphSvg, shapeKey, cellGlyph, tierFor, petal, leaf, gap } from '../www/js/games/odd.js';
-import { trend, curve, timeScale } from '../www/js/progress.js';
+import { trend as trendE, curve as curveE, timeScale as timeScaleE, effLevel } from '../www/js/progress.js';
+// the curve a level plays at (5.1: level n is effective level n + HEAD)
+const trend = (n) => trendE(effLevel(n)), curve = (n) => curveE(effLevel(n)), timeScale = (n) => timeScaleE(effLevel(n));
 
 const LEVELS = [1, 2, 5, 10, 17, 50, 100, 250, 1000];
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
@@ -77,7 +79,8 @@ test('noise from t >= 0.50 only, rotation from t >= 0.80', () => {
 
 test('grid cells rise and the deadline falls across windows', () => {
   const cells = (a, b) => avg(range(a, b).map((n) => { const tr = build(n).trials[0]; return tr.rows * tr.cols; }));
-  assert.ok(cells(1, 20) < cells(41, 60) && cells(41, 60) < cells(121, 140));
+  // 5.1: with the head start the grids reach 6 × 6 by about level 40
+  assert.ok(cells(1, 20) < cells(21, 40) && cells(21, 40) < cells(41, 60));
   for (const n of LEVELS) assert.ok(Math.abs(build(n).deadlineMs - (7000 - 3500 * curve(n)) * timeScale(n)) < 1e-9);
 });
 

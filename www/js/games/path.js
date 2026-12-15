@@ -3,7 +3,7 @@
 // with the head and the line runs straight to it. No hearts: Timed ends on the clock, Relaxed when
 // solved or with Give up. build(), valid() and run() are pure; mount() reads time only from api.clock.
 import { dailyOf } from '../daily.js';
-import { baseSpec, clamp } from '../progress.js';
+import { baseSpec, clamp, E_MAX } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { svg, box, txt, disc, tap, goalArt, fitBar } from './art.js';
@@ -17,14 +17,16 @@ export const FEATS = {
 };
 
 const lerp = (e, lo, hi, a, b) => Math.round(a + (b - a) * clamp((e - lo) / (hi - lo), 0, 1));
-// The level table of §6.2 for an effective level e.
+// The level table of §6.2 for an effective level e. 5.1: level 1 is e 9 (progress.HEAD); e 1–8 is only
+// reached after misses. The clock covers the whole level.
 export function bandOf(e) {
-  if (e < 8) return { g: 4, boards: 2, dots: 5, walls: 0, clock: 120 };
-  if (e < 25) return { g: 5, boards: e < 15 ? 2 : 1, dots: lerp(e, 8, 24, 6, 5), walls: 0, clock: lerp(e, 8, 24, 150, 110) };
-  if (e < 50) return { g: 5, boards: 1, dots: 4, walls: lerp(e, 25, 49, 3, 5), clock: lerp(e, 25, 49, 110, 90) };
-  if (e < 100) return { g: 6, boards: 1, dots: lerp(e, 50, 99, 6, 5), walls: lerp(e, 50, 99, 4, 6), clock: lerp(e, 50, 99, 150, 125) };
-  if (e < 150) return { g: 6, boards: 1, dots: 4, walls: lerp(e, 100, 149, 6, 8), clock: lerp(e, 100, 149, 130, 110) };
-  return { g: 6, boards: 1, dots: 3, walls: lerp(e, 150, 200, 8, 10), clock: lerp(e, 150, 200, 110, 95) };
+  if (e < 9) return { g: 4, boards: 2, dots: 5, walls: 0, clock: 90 };
+  if (e < 17) return { g: 5, boards: 2, dots: lerp(e, 9, 16, 6, 5), walls: 0, clock: lerp(e, 9, 16, 100, 90) };
+  if (e < 25) return { g: 5, boards: 1, dots: lerp(e, 17, 24, 5, 4), walls: lerp(e, 17, 24, 0, 2), clock: lerp(e, 17, 24, 55, 50) };
+  if (e < 50) return { g: 5, boards: 1, dots: 4, walls: lerp(e, 25, 49, 3, 5), clock: lerp(e, 25, 49, 60, 50) };
+  if (e < 100) return { g: 6, boards: 1, dots: lerp(e, 50, 99, 6, 5), walls: lerp(e, 50, 99, 4, 6), clock: lerp(e, 50, 99, 110, 90) };
+  if (e < 150) return { g: 6, boards: 1, dots: 4, walls: lerp(e, 100, 149, 6, 8), clock: lerp(e, 100, 149, 100, 85) };
+  return { g: 6, boards: 1, dots: 3, walls: lerp(e, 150, E_MAX, 8, 10), clock: lerp(e, 150, E_MAX, 90, 75) };
 }
 
 // ---------------------------------------------------------------- grid helpers

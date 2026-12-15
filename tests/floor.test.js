@@ -1,5 +1,6 @@
 // The floor specs (DESIGN-v5 §5.2): build(1, −7) is the easiest thing each game can ever build. Checked
-// value by value against the table, plus the "Below 1" steps of §5.6 that lead there.
+// value by value against the table, plus the "Below 1" steps of §5.6 that lead there. 5.1: level 1 has
+// a head start of 8 levels that fades out below level 1; the floor itself is unchanged.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { build as spinBuild } from '../www/js/games/spin.js';
@@ -33,8 +34,9 @@ test('Spin Hunt floor: 6 numbers, upright, one colour, all rings one way at 13°
   assert.ok(s.tokens.every((tk) => tk.color === null), 'one colour');
   assert.deepEqual(s.mul, [0, 1, 1, 1]);
   near(s.omega, 13, 0.1, 'speed');
-  // the steps: numbers max(6, 13 − b); tumble off from 2; one colour from 3; one way from 4
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((b) => spinBuild(1, -b).N), [13, 12, 11, 10, 9, 8, 7, 6]);
+  // the steps: numbers max(6, N(e) − b), with e falling from 9 to 1 as the 5.1 head start fades out;
+  // tumble off from 2; one colour from 3; one way from 4
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((b) => spinBuild(1, -b).N), [15, 14, 13, 12, 10, 9, 8, 6]);
   assert.equal(spinBuild(1, -1).f.tumble, true);
   assert.equal(spinBuild(1, -2).f.tumble, false);
   assert.equal(spinBuild(1, -2).f.colors, true);
@@ -48,7 +50,7 @@ test('Glow Grid floor: 3 × 3, 3 tiles lit for 2.5 s, 4 rounds', () => {
   assert.equal(s.rounds.length, 4);
   assert.ok(s.rounds.every((r) => r.cells.length === 3));
   near(s.rounds[0].showMs, 2500, 60, 'first look');
-  assert.equal(glowBuild(1, -1).rounds[0].cells.length, 4, '5 − ceil(1 / 2)');
+  assert.equal(glowBuild(1, -1).rounds[0].cells.length, 5, '6 at e 8, − ceil(1 / 2)');
   assert.equal(glowBuild(1, -3).rounds.length, 5);
   assert.equal(glowBuild(1, -4).rounds.length, 4);
   assert.equal(glowBuild(1, -4).g, 4);
@@ -107,7 +109,7 @@ test('Stepping Stones floor: 4 stones, paths of 2, each step shown for 1.4 s', (
   assert.ok(s.rounds.every((r) => r.path.length === 2));
   near(s.stepMs, 1400, 40, 'step');
   assert.equal(stonesBuild(1, -2).N, 5);
-  assert.equal(stonesBuild(1, -1).N, 6);
+  assert.equal(stonesBuild(1, -1).N, 7, 'e 8 (5.1 head start)');
 });
 
 test('Odd Bloom floor: 8 boards of 3 × 3, the odd bloom has 3 more petals and is 15% bigger', () => {

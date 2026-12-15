@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import glow, { build, practice, gridFor, capFor, rotateIndex, mirrorIndex, moveIndex, E, OFFSET } from '../www/js/games/glow.js';
+import { HEAD } from '../www/js/progress.js';
 
 const LEVELS = [1, 2, 5, 10, 17, 50, 100, 250, 1000];
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
@@ -32,13 +33,14 @@ test('the §6.4 table (levels 1, 10, 25, 50, 100, 200)', () => {
     const s = build(n), c = s.rounds.map((r) => r.cells.length);
     return [s.g, Math.min(...c), Math.max(...c), s.decoys, s.feats.join(',')];
   };
-  assert.deepEqual(row(1), [4, 5, 7, 0, '']);
-  assert.deepEqual(row(10), [5, 6, 8, 1, 'grid5,decoy']);
-  assert.deepEqual(row(25), [5, 7, 9, 2, 'grid5,decoy,turn']);
+  // 5.1: level n plays e = n + HEAD, so level 1 is a 5×5 with a decoy
+  assert.deepEqual(row(1), [5, 6, 8, 1, 'grid5,decoy']);
+  assert.deepEqual(row(10), [5, 7, 9, 1, 'grid5,decoy,turn']);
+  assert.deepEqual(row(25), [6, 8, 10, 2, 'grid5,grid6,decoy,turn']);
   assert.deepEqual(row(50), [6, 9, 11, 2, 'grid5,grid6,decoy,turn,kinds']);
   assert.deepEqual(row(100), [6, 11, 13, 3, 'grid5,grid6,decoy,turn,mirror,kinds,split']);
   assert.deepEqual(row(200), [6, 13, 15, 3, 'grid5,grid6,decoy,turn,mirror,kinds,split,both']);
-  assert.equal(build(1).rounds[2].showMs, 1185, "middle round");
+  assert.equal(build(1).rounds[2].showMs, 1268.9, "middle round");
   assert.equal(build(50).ringCount, 4);
   for (let n = 1; n <= 200; n++) for (const k of build(n).feats) assert.ok(glow.feats[k], `${n}: ${k}`);
 });
@@ -100,6 +102,6 @@ test('shift changes the board, not the seeded level number', () => {
   assert.ok(a.g <= b.g && b.g <= c.g);
   assert.ok(a.decoys <= b.decoys && b.decoys <= c.decoys);
   assert.deepEqual([a.level, b.level, c.level], [40, 40, 40]);
-  assert.equal(b.eff, 40);
-  assert.equal(c.eff, 50);
+  assert.equal(b.eff, 40 + HEAD);
+  assert.equal(c.eff, 50 + HEAD);
 });

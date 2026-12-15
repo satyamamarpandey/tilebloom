@@ -1,9 +1,9 @@
 // Number Forge (DESIGN-v5 §6.5): logic, long game. A target and 3–6 number tiles; join two tiles with
 // + − × or ÷ into one new tile until a tile shows the target. Results are whole numbers from 1 to
-// 999. No hearts: Timed ends on the clock, Relaxed when solved or with Give up. build(), join() and
+// 999. No hearts: Timed ends on the clock (5.1: one clock per board), No timer when solved or with Give up. build(), join() and
 // reachable() are pure; mount() reads time only from api.clock.
 import { dailyOf } from '../daily.js';
-import { baseSpec, clamp } from '../progress.js';
+import { baseSpec, clamp, E_MAX } from '../progress.js';
 import { mulberry32, hashString } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { svg, box, txt, tap, goalArt, fitBar } from './art.js';
@@ -98,17 +98,19 @@ export function replay(tiles, sol) {
 
 // ---------------------------------------------------------------- the table of §6.5
 const lerp = (e, lo, hi, a, b) => Math.round(a + (b - a) * clamp((e - lo) / Math.max(1, hi - lo), 0, 1));
+// 5.1: level 1 is e 9 (progress.HEAD) and already needs ×; e 1–8 is only reached after misses.
+// clock: seconds per board (5.1; the clock starts again on each board).
 export function bandOf(e) {
-  if (e < 8) return { tiles: 4, big: 0, steps: 2, signs: 2, lo: 5, hi: 30, boards: 3, clock: 150 };
-  if (e < 25) return { tiles: 4, big: 0, steps: e < 16 ? 2 : 3, signs: 3, lo: 10, hi: 60, boards: 3, clock: lerp(e, 8, 24, 150, 130) };
-  if (e < 50) return { tiles: 5, big: 1, bigPool: [25, 50], steps: 3, signs: 4, lo: 20, hi: 150, boards: 2, clock: lerp(e, 25, 49, 150, 125) };
-  if (e < 100) return { tiles: 5, big: 1, bigPool: [25, 50], steps: e < 75 ? 3 : 4, signs: 4, lo: 50, hi: 300, boards: 2, clock: lerp(e, 50, 99, 140, 115) };
-  if (e < 150) return { tiles: 6, big: 2, bigPool: [25, 50, 75, 100], steps: 4, signs: 4, lo: 100, hi: 600, boards: 1, clock: lerp(e, 100, 149, 130, 110) };
-  return { tiles: 6, big: 2, bigPool: [25, 50, 75, 100], steps: e < 175 ? 4 : 5, signs: 4, lo: 200, hi: 999, boards: 1, clock: lerp(e, 150, 200, 115, 95) };
+  if (e < 9) return { tiles: 4, big: 0, steps: 2, signs: 2, lo: 5, hi: 30, boards: 3, clock: 50 };
+  if (e < 25) return { tiles: 5, big: 0, steps: 3, signs: 3, lo: 20, hi: lerp(e, 9, 24, 60, 99), needTimes: true, boards: 3, clock: lerp(e, 9, 24, 55, 50) };
+  if (e < 50) return { tiles: 5, big: 1, bigPool: [25, 50], steps: 3, signs: 4, lo: 30, hi: 200, boards: 2, clock: lerp(e, 25, 49, 65, 55) };
+  if (e < 100) return { tiles: 5, big: 1, bigPool: [25, 50], steps: e < 75 ? 3 : 4, signs: 4, lo: 50, hi: 300, boards: 2, clock: lerp(e, 50, 99, 70, 60) };
+  if (e < 150) return { tiles: 6, big: 2, bigPool: [25, 50, 75, 100], steps: 4, signs: 4, lo: 100, hi: 600, boards: 1, clock: lerp(e, 100, 149, 100, 85) };
+  return { tiles: 6, big: 2, bigPool: [25, 50, 75, 100], steps: e < 175 ? 4 : 5, signs: 4, lo: 200, hi: 999, boards: 1, clock: lerp(e, 150, E_MAX, 95, 75) };
 }
 
 const pickI = (rand, n) => Math.floor(rand() * n);
-function makeBoard(rand, { tiles: nT, big, bigPool, steps, signs, lo, hi, useAll }) {
+function makeBoard(rand, { tiles: nT, big, bigPool, steps, signs, lo, hi, useAll, needTimes }) {
   const S = SIGNS.slice(0, signs);
   for (let guard = 0; guard < 4000; guard++) {
     const pool = bigPool ? bigPool.slice() : [];
@@ -141,6 +143,8 @@ function makeBoard(rand, { tiles: nT, big, bigPool, steps, signs, lo, hi, useAll
     if (target < lo || target > hi || tiles.includes(target)) continue;
     if (useAll && t.length !== 1) continue;
     if (steps >= 3 && reachable(tiles, target, steps - 2, S)) continue;
+    // 5.1: from level 1 the target cannot be made with + and − alone
+    if (needTimes && reachable(tiles, target, nT - 1, ['+', '−'])) continue;
     return { tiles, target, sol, useAll: !!useAll };
   }
   throw new Error('forge: no board');
@@ -159,17 +163,18 @@ export function build(level, shift = 0, seed = null) {
   if (useAll) b.steps = b.tiles - 1;
   // bosses: one more join where the tiles allow it, else a 10% shorter clock
   let timeMs = b.clock * 1000;
-  if (spec.boss && !useAll) { if (b.steps < b.tiles - 1 && e >= 8) b.steps++; else timeMs = Math.round(timeMs * 0.9); }
+  if (spec.boss && !useAll) { if (b.steps < b.tiles - 1 && e >= 9) b.steps++; else timeMs = Math.round(timeMs * 0.9); }
   // below level 1 (§6.5): 2 boards from b 2, one join from b 3, 3 tiles from b 5
   if (bl >= 2) b.boards = 2;
-  if (bl >= 3) { b.steps = 1; b.lo = 5; b.hi = 19; }
+  if (bl >= 3) { b.steps = 1; b.lo = 5; b.hi = 19; b.needTimes = false; }
   if (bl >= 5) b.tiles = 3;
   const boards = Array.from({ length: b.boards }, () => makeBoard(rand, { ...b, useAll }));
   const out = {
     ...spec,
-    feats: [e >= 8 && 'times', e >= 25 && 'divide', e >= 100 && 'six', useAll && 'useAll'].filter(Boolean),
+    feats: [e >= 9 && 'times', e >= 25 && 'divide', e >= 100 && 'six', useAll && 'useAll'].filter(Boolean),
     nTiles: b.tiles, steps: b.steps, targetHi: b.hi, signs: SIGNS.slice(0, b.signs), useAll,
-    boards, timeMs,
+    // 5.1: timeMs is the clock of each board
+    boards, timeMs, perBoard: true,
   };
   memo.set(key, out);
   return out;
@@ -232,6 +237,7 @@ function mount(stage, spec, api) {
 
   let index = 0, slots = [], history = [], sel = -1, op = null, undos = 0, restarts = 0, solvedBoards = 0;
   let destroyed = false, done = false, start = null, adj = 0, hintCtl = null, msgUntil = 0;
+  const fracs = []; // 5.1: the share of each board's clock left when it was solved
   const board = () => boards[index];
   const timed = () => !spec.untimed;
   const coach = !!api.coach && (spec.level === 1 || !!spec.practice);
@@ -245,6 +251,8 @@ function mount(stage, spec, api) {
   function loadBoard() {
     const b = board();
     slots = b.tiles.slice(); history = []; sel = -1; op = null;
+    // 5.1: every board has its own clock
+    if (start != null) { start = T(); adj = 0; }
     tnum.textContent = String(b.target);
     root.querySelector('.fg-target').setAttribute('aria-label', `Make ${b.target}${b.useAll ? ', using every tile' : ''}`);
     root.classList.toggle('fg-all', !!b.useAll);
@@ -311,6 +319,7 @@ function mount(stage, spec, api) {
   function solved() {
     done = true;
     solvedBoards++;
+    fracs.push(left() / spec.timeMs);
     paint();
     api.feedback('good', index + 1, tilesEl);
     root.classList.add('fg-solved');
@@ -376,7 +385,7 @@ function mount(stage, spec, api) {
     done = true;
     paint();
     api.setTimer(0, 0);
-    const q = timed() ? clamp((left() / spec.timeMs) / 0.35, 0, 1) : 1;
+    const q = timed() ? clamp((fracs.length ? fracs.reduce((a, b) => a + b, 0) / fracs.length : 0) / 0.35, 0, 1) : 1;
     const togo = total - solvedBoards;
     const oneAway = !passed && reachable(compact(), board().target, 1, spec.signs);
     // Relaxed stars (§2.8): 3 with no hint and at most 2 undos (a fresh start counts as one)
@@ -423,9 +432,10 @@ function mount(stage, spec, api) {
     }
     if (msgUntil && now >= msgUntil) say('');
     if (!timed()) { api.setTimer(1, spec.timeMs / 1000); return; }
+    if (done) return; // a solved board: its clock stops while the next one comes in
     const l = left();
     api.setTimer(l / spec.timeMs, l / 1000);
-    if (l <= 0 && !done) finish(false);
+    if (l <= 0) finish(false);
   });
 
   return {

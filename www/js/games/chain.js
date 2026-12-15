@@ -135,9 +135,10 @@ export function build(level, shift = 0, seed = null) {
   const e = spec.eff, d = spec.d, bl = spec.below || 0;
   // the knob k of §6.4 is spec.nSteps (spec.k is the shell's clock scale)
   const k = bl >= 2 ? 2 : clamp(Math.round(2.6 + 4.6 * d), 3, 7);
-  const stepMs = Math.round((2000 - 1100 * d) * (1 + 0.15 * bl));
+  const stepMs = +((2000 - 1100 * d) * (1 + 0.15 * bl)).toFixed(1); // 5.1: to 0.1 ms, so the late curve still shows
   const typed = e >= 20;
-  const recallMs = Math.round(((4 + 0.5 * k) * spec.ts + (typed ? 2 : 0)) * 1000);
+  // answer clock (5.1: a second shorter than 5.0's)
+  const recallMs = Math.round(((3 + 0.5 * k) * spec.ts + (typed ? 2 : 0)) * 1000);
   const n = bl >= 3 ? 5 : spec.boss ? 8 : 6;
   const fams = opsFor(e, bl);
   const lookShare = e >= 60 ? +(0.2 + 0.3 * d).toFixed(4) : 0;

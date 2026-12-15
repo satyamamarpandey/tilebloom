@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import stones, { build, pathLengths, placeOf, expected, stonesFor, COLS, ROWS } from '../www/js/games/stones.js';
-import { trend, curve, firstLevelWith } from '../www/js/progress.js';
+import { trend, curve, firstLevelWith, HEAD } from '../www/js/progress.js';
 
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const SPECS = range(1, 250).map((n) => build(n));
@@ -22,10 +22,12 @@ test('stones: module contract, deterministic and JSON-serialisable', () => {
 });
 
 test('stones: N by level, paths valid, never longer than 8, no stone twice in a path', () => {
-  const firstN = (n) => SPECS.find((s) => s.N === n).level;
-  assert.deepEqual([6, 7, 8, 9, 10].map(firstN), [1, 7, 13, 26, 54]);
+  // 5.1: thresholds are on the effective level e = level + HEAD; level 1 (e 9) has 7 stones
+  const firstN = (n) => SPECS.find((s) => s.N === n)?.eff;
+  assert.deepEqual([6, 7, 8, 9, 10].map(firstN), [undefined, 1 + HEAD, 13, 26, 54]);
+  assert.equal(stonesFor(trend(1)), 6);
   for (const s of SPECS) {
-    assert.equal(s.N, stonesFor(trend(s.level)));
+    assert.equal(s.N, stonesFor(trend(s.eff)));
     assert.equal(s.stones.length, s.N);
     const lens = s.rounds.map((r) => r.path.length);
     assert.deepEqual(lens, pathLengths(s.d, s.rounds.length));
@@ -58,7 +60,7 @@ test('stones: places stay on the pond and apart (>= 64 px at a 304 px wide board
 });
 
 test('stones: features start where §2.3 says', () => {
-  const first = (key) => SPECS.find((s) => s[key]).level;
+  const first = (key) => SPECS.find((s) => s[key]).eff;
   assert.equal(first('reverse'), firstLevelWith(0.45));
   assert.equal(first('reverse'), 21);
   assert.equal(first('ripples'), 38);
@@ -69,7 +71,7 @@ test('stones: features start where §2.3 says', () => {
     else assert.ok(s.rounds.every((r) => r.ripples.length >= 1 && r.ripples.length <= 2));
     assert.ok(s.rounds.every((r) => !!r.drift === s.drifting));
   }
-  const news = SPECS.filter((s, i) => s.feats.length > (i ? SPECS[i - 1].feats.length : 0)).map((s) => s.level);
+  const news = SPECS.filter((s, i) => s.feats.length > (i ? SPECS[i - 1].feats.length : 0)).map((s) => s.eff);
   assert.deepEqual(news, [21, 38, 65]);
   for (const k of build(200).feats) assert.ok(stones.feats[k], k);
   const reversed = SPECS.filter((s) => s.reverse).flatMap((s) => s.rounds).filter((r) => r.reverse).length;
@@ -81,15 +83,15 @@ test('stones: features start where §2.3 says', () => {
 
 test('stones: measured table (§2.3)', () => {
   const row = (n) => { const s = build(n); return [s.N, s.rounds.length, s.rounds[0].path.length, s.rounds.at(-1).path.length, Math.round(s.stepMs)]; };
-  assert.deepEqual(row(1), [6, 5, 3, 4, 669]);
-  assert.deepEqual(build(1).rounds.map((r) => r.path.length), [3, 3, 4, 4, 4]);
-  assert.deepEqual(row(10), [7, 7, 3, 6, 620]);
-  assert.deepEqual(row(25), [8, 5, 4, 7, 558]);
-  assert.deepEqual(row(50), [9, 7, 5, 7, 494]);
-  assert.deepEqual(row(100), [10, 7, 5, 8, 436]);
-  assert.deepEqual(row(200), [10, 7, 7, 8, 402]);
+  assert.deepEqual(row(1), [7, 5, 3, 6, 625]);
+  assert.deepEqual(build(1).rounds.map((r) => r.path.length), [3, 4, 4, 4, 6]);
+  assert.deepEqual(row(10), [8, 7, 3, 6, 584]);
+  assert.deepEqual(row(25), [9, 5, 4, 7, 533]);
+  assert.deepEqual(row(50), [10, 7, 5, 8, 480]);
+  assert.deepEqual(row(100), [10, 7, 5, 8, 431]);
+  assert.deepEqual(row(200), [10, 7, 7, 8, 401]);
   // step time falls every level
-  for (let n = 2; n <= 200; n++) assert.ok(build(n).stepMs < build(n - 1).stepMs || curve(n) === curve(n - 1));
+  for (let n = 2; n <= 200; n++) assert.ok(build(n).stepMs < build(n - 1).stepMs || curve(n + HEAD) === curve(n + HEAD - 1));
 });
 
 test('stones: practice is untimed with short paths; shift changes difficulty, not the level', () => {

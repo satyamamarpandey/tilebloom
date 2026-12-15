@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import ink, { build, COLOURS, PATTERNS } from '../www/js/games/ink.js';
-import { trend, curve, timeScale } from '../www/js/progress.js';
+import { trend as trendE, curve as curveE, timeScale as timeScaleE, effLevel } from '../www/js/progress.js';
+// the curve a level plays at (5.1: level n is effective level n + HEAD)
+const trend = (n) => trendE(effLevel(n)), curve = (n) => curveE(effLevel(n)), timeScale = (n) => timeScaleE(effLevel(n));
 
 const LEVELS = [1, 2, 5, 10, 17, 50, 100, 250, 1000];
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
@@ -53,11 +55,11 @@ test('the rule never changes when t < 0.30, and does switch later', () => {
 });
 
 test('buttons are fixed per level below t 0.70 and reshuffle above', () => {
-  for (const n of [1, 17, 40, 53]) {
+  for (const n of [1, 9, 32, 45]) {
     const s = build(n);
     for (const tr of s.trials) assert.deepEqual(tr.buttons, s.trials[0].buttons);
   }
-  for (const n of [54, 100, 250]) {
+  for (const n of [46, 100, 250]) {
     const s = build(n);
     assert.ok(new Set(s.trials.map((tr) => tr.buttons.join())).size > 1);
   }

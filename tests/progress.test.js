@@ -437,12 +437,13 @@ test('5.1: every game has a clock at every level, and easeSpec reaches it', asyn
 // ---------------------------------------------------------------- adaptive pace (DESIGN-v4 §5)
 test('baseSpec with shift: eff, k, boss and tag by the real level', () => {
   const a = P.baseSpec('spin', 20, -5);
-  assert.deepEqual([a.level, a.shift, a.eff, a.boss, a.tag, a.k], [20, -5, 15, true, 'Boss', 1]);
-  assert.equal(a.d, P.curve(15));
-  assert.equal(a.t, P.trend(15));
-  assert.equal(a.ts, P.timeScale(15));
+  // 5.1: eff = level + shift + HEAD from level 1 up
+  assert.deepEqual([a.level, a.shift, a.eff, a.boss, a.tag, a.k], [20, -5, 15 + P.HEAD, true, 'Boss', 1]);
+  assert.equal(a.d, P.curve(23));
+  assert.equal(a.t, P.trend(23));
+  assert.equal(a.ts, P.timeScale(23));
   const b = P.baseSpec('glow', 3, -8);
-  assert.deepEqual([b.eff, b.k, b.boss], [1, 1.36, false]);
+  assert.deepEqual([b.eff, b.k, b.boss, b.below], [2, 1.36, false, 6]);
   assert.deepEqual(P.baseSpec('sum', 7), { ...P.baseSpec('sum', 7, 0) });
   assert.equal(P.baseSpec('sum', 7).shift, 0);
 });
@@ -453,8 +454,13 @@ test('shiftBounds, effLevel, clockScale', () => {
   assert.deepEqual(P.shiftBounds(40), [-30, 16]);
   assert.deepEqual(P.shiftBounds(51), [-30, 20]);
   assert.deepEqual(P.shiftBounds(500), [-30, 20]);
+  assert.equal(P.HEAD, 8);
+  assert.equal(P.E_MAX, 208);
   assert.equal(P.effLevel(6, -12), 1);
-  assert.equal(P.effLevel(6, 3), 9);
+  assert.equal(P.effLevel(6, 3), 17);
+  assert.equal(P.effLevel(1, 0), 9, 'level 1 plays the old level 9');
+  // below level 1 the head start fades out: b 0..7 → e 9, 8, 7, 6, 4, 3, 2, 1, so the floor is unchanged
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((b) => P.effLevel(1, -b)), [9, 8, 7, 6, 4, 3, 2, 1]);
   assert.equal(P.clockScale(6, 0), 1);
   assert.equal(P.clockScale(6, -5), 1);
   assert.equal(P.clockScale(6, -6), 1.06);
@@ -509,16 +515,16 @@ test('nextPace: clamps', () => {
 test('nextPace: the worked examples (level 6, shift 0)', () => {
   const pick = (r) => r.map((x) => [x.level, x.shift, x.eff, x.k]);
   const fff = run([fail(), fail(), fail()]);
-  assert.deepEqual(pick(fff), [[6, -2, 4, 1], [6, -6, 1, 1.06], [6, -12, 1, 1.42]]);
+  assert.deepEqual(pick(fff), [[6, -2, 12, 1], [6, -6, 8, 1.06], [6, -12, 1, 1.42]]);
   const then2 = run([fail(), fail(), fail(), pass(2)]);
-  assert.deepEqual(pick(then2).at(-1), [7, -11, 1, 1.3]);
+  assert.deepEqual(pick(then2).at(-1), [7, -11, 3, 1.3]);
   const then33 = run([fail(), fail(), fail(), pass(2), pass(3), pass(3)]);
-  assert.deepEqual(pick(then33).slice(-2), [[8, -10, 1, 1.18], [9, -8, 1, 1]]);
+  assert.deepEqual(pick(then33).slice(-2), [[8, -10, 6, 1.18], [9, -8, 9, 1]]);
   const up = run([pass(3), pass(3), pass(3)]);
-  assert.deepEqual(pick(up).map((x) => x.slice(0, 3)), [[7, 1, 8], [8, 3, 11], [9, 5, 14]]);
+  assert.deepEqual(pick(up).map((x) => x.slice(0, 3)), [[7, 1, 16], [8, 3, 19], [9, 5, 22]]);
   const near = P.nextPace({ ...P.freshPace(), shift: 4 }, fail(0.8), 40);
   assert.equal(near.shift, 3);
-  assert.equal(P.effLevel(40, near.shift), 43);
+  assert.equal(P.effLevel(40, near.shift), 43 + P.HEAD);
 });
 
 // mulberry32, local so the test does not depend on the game RNG

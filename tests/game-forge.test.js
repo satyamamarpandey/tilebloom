@@ -48,39 +48,46 @@ test('levels 1–200 at shifts −7 … +5 and 400 daily boards: the stored join
   for (let i = 0; i < 400; i++) { const k = addDays('2026-12-14', i); checkSpec(buildDaily(k), k); }
 });
 
-test('the table of §6.5', () => {
-  assert.deepEqual([1, 8, 16, 25, 50, 75, 100, 150, 175].map((e) => { const b = bandOf(e); return [b.tiles, b.steps, b.signs, b.boards]; }),
-    [[4, 2, 2, 3], [4, 2, 3, 3], [4, 3, 3, 3], [5, 3, 4, 2], [5, 3, 4, 2], [5, 4, 4, 2], [6, 4, 4, 1], [6, 4, 4, 1], [6, 5, 4, 1]]);
+test('the table of §6.5 (5.1: level 1 is e 9 and needs ×; the clock is per board)', () => {
+  assert.deepEqual([1, 8, 9, 16, 24, 25, 50, 75, 100, 150, 175].map((e) => { const b = bandOf(e); return [b.tiles, b.steps, b.signs, b.boards, b.clock]; }),
+    [[4, 2, 2, 3, 50], [4, 2, 2, 3, 50], [5, 3, 3, 3, 55], [5, 3, 3, 3, 53], [5, 3, 3, 3, 50], [5, 3, 4, 2, 65], [5, 3, 4, 2, 70], [5, 4, 4, 2, 65], [6, 4, 4, 1, 100], [6, 4, 4, 1, 95], [6, 5, 4, 1, 86]]);
   for (const n of [1, 12, 33, 61, 111, 161]) {
     const s = build(n), b = bandOf(s.eff);
     for (const bd of s.boards) assert.ok(bd.target >= b.lo && bd.target <= b.hi, `level ${n}: target ${bd.target}`);
   }
-  assert.deepEqual(build(3).signs, ['+', '−']);
-  assert.deepEqual(build(12).signs, ['+', '−', '×']);
+  assert.deepEqual(build(1, -1).signs, ['+', '−']);
+  assert.deepEqual(build(1).signs, ['+', '−', '×']);
   assert.deepEqual(build(30).signs, SIGNS);
-  assert.equal(build(1).timeMs, 150000);
-  assert.equal(build(200).timeMs, Math.round(95000 * 0.9), 'a boss at the top: 10% less time');
+  assert.equal(build(1).timeMs, 55000);
+  assert.equal(build(1).perBoard, true);
+  assert.equal(build(200).timeMs, Math.round(75000 * 0.9), 'a boss at the top: 10% less time');
   // six tiles from e 100: four small and two big
   for (const bd of build(120).boards) assert.equal(bd.tiles.filter((v) => v >= 25).length, 2);
+  // levels 1–16 (e 9–24): five tiles, and no board can be made with + and − alone
+  for (let n = 1; n <= 16; n++) for (const bd of build(n).boards) {
+    assert.equal(bd.tiles.length, 5);
+    assert.equal(reachable(bd.tiles, bd.target, 4, ['+', '−']), false, `level ${n}: ${bd.tiles} → ${bd.target} needs ×`);
+    assert.ok(bd.sol.some(([, op]) => op === '×'), `level ${n}: the stored joins use ×`);
+  }
 });
 
 test('levels ending in 5 from e 150: every tile must be used', () => {
-  for (const n of [155, 165, 175, 185, 195]) {
+  for (const n of [145, 155, 165, 175, 185, 195]) {
     const s = build(n);
     assert.equal(s.useAll, true);
     assert.equal(s.steps, 5);
     assert.ok(s.boards.every((b) => b.useAll));
     assert.ok(s.feats.includes('useAll'));
   }
-  assert.equal(build(145).useAll, false);
+  assert.equal(build(135).useAll, false, 'level 135 is e 143');
   assert.equal(build(156).useAll, false);
 });
 
 test('below 1 and the floor: 2 boards from b 2, one join from b 3, 3 tiles from b 5', () => {
   const at = (b) => build(1, -b);
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((b) => at(b).boards.length), [3, 3, 2, 2, 2, 2, 2, 2]);
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((b) => at(b).steps), [2, 2, 2, 1, 1, 1, 1, 1]);
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((b) => at(b).nTiles), [4, 4, 4, 4, 4, 3, 3, 3]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((b) => at(b).steps), [3, 2, 2, 1, 1, 1, 1, 1]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((b) => at(b).nTiles), [5, 4, 4, 4, 4, 3, 3, 3]);
   const f = at(7);
   for (const b of f.boards) { assert.equal(b.tiles.length, 3); assert.equal(b.sol.length, 1); assert.ok(['+', '−'].includes(b.sol[0][1])); }
 });
@@ -93,7 +100,8 @@ test('build is fast: under 20 ms a level on average', () => {
 });
 
 test('feats, practice, help, purity', () => {
-  assert.deepEqual(build(3).feats, []);
+  assert.deepEqual(build(1, -1).feats, []);
+  assert.deepEqual(build(1).feats, ['times']);
   assert.deepEqual(build(30).feats, ['times', 'divide']);
   assert.deepEqual(build(155).feats, ['times', 'divide', 'six', 'useAll']);
   for (const k of ['times', 'divide', 'six', 'useAll']) assert.ok(forge.feats[k]);

@@ -1,6 +1,6 @@
 // Next Up (DESIGN-v2 §4.5): find the number that fills the gap in a sequence. Trial runner game.
 import { dailyOf } from '../daily.js';
-import { baseSpec, firstLevelWith, trend } from '../progress.js';
+import { baseSpec, firstLevelWith, trend, E_MAX } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { runTrials, GOAL, GOAL_TIMED, practiceOf } from './trials.js';
@@ -38,7 +38,7 @@ export function topShare(level, tier = tierFor(trend(level))) {
     const end = firstLevelWith(TIER_T[tier - 1]);
     return +(0.6 + 0.25 * (level - start) / (end - start)).toFixed(4);
   }
-  return +(0.6 + 0.4 * Math.min(1, (level - start) / Math.max(1, 200 - start))).toFixed(4);
+  return +(0.6 + 0.4 * Math.min(1, (level - start) / Math.max(1, E_MAX - start))).toFixed(4);
 }
 
 export function tierFor(t) {

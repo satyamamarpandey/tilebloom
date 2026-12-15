@@ -2,7 +2,7 @@
 // (later the columns) follow rules. Tap the option that belongs in the empty place. Trial runner
 // game. build(), fits(), tileSvg() and describe() are pure.
 import { dailyOf } from '../daily.js';
-import { baseSpec, clamp } from '../progress.js';
+import { baseSpec, clamp, E_MAX } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { runTrials, GOAL, GOAL_TIMED } from './trials.js';
@@ -22,7 +22,8 @@ const ORDINAL = new Set(['count', 'fill', 'turn', 'size']);
 // tiers (§6.3): from e
 export const TIER_E = [1, 8, 20, 40, 70, 110];
 export const tierOf = (e) => TIER_E.filter((x) => e >= x).length;
-const CLOCK = [[30, 30], [30, 27], [27, 24], [24, 21], [22, 19], [20, 17]];
+// seconds per grid, by tier (5.1: tighter; level 1 is e 9, tier 2)
+const CLOCK = [[25, 25], [22, 20], [20, 18], [18, 16], [17, 15], [16, 14]];
 export const NEWS = {
   2: 'Two rules at once now.',
   3: 'One of each: every row holds each value once.',
@@ -37,12 +38,12 @@ const lerp = (e, lo, hi, a, b) => a + (b - a) * clamp((e - lo) / Math.max(1, hi 
 export function topShare(e) {
   const t = tierOf(e);
   if (t === 1) return 1;
-  const lo = TIER_E[t - 1], hi = t < TIER_E.length ? TIER_E[t] - 1 : 200;
+  const lo = TIER_E[t - 1], hi = t < TIER_E.length ? TIER_E[t] - 1 : E_MAX;
   return +lerp(e, lo, hi, 0.6, 0.85).toFixed(4);
 }
 export function deadlineFor(e) {
   const t = tierOf(e);
-  const lo = TIER_E[t - 1], hi = t < TIER_E.length ? TIER_E[t] - 1 : 200;
+  const lo = TIER_E[t - 1], hi = t < TIER_E.length ? TIER_E[t] - 1 : E_MAX;
   return Math.round(lerp(e, lo, hi, CLOCK[t - 1][0], CLOCK[t - 1][1]) * 1000);
 }
 

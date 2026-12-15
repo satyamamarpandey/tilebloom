@@ -12,6 +12,10 @@ const legacyMahjongD = (n) => Math.min(1, 0.82 * (1 - Math.exp(-(n - 1) / 130)) 
 // 3.3.0 (DESIGN-v3.3 §4.1): starts higher (0.16, about old level 7) and climbs faster (40 levels, was
 // 45); the ceiling stays 0.90, so the late game is unchanged.
 export const TREND_START = 0.16, TREND_SPAN = 0.74, TREND_TAU = 40;
+// 5.1 (DESIGN-v5 "5.1 changes"): a head start of HEAD levels (see baseSpec); the level tables run to
+// E_MAX, the effective level of level 200 at shift 0.
+export const HEAD = 8;
+export const E_MAX = 200 + HEAD;
 export const trend = (n) => TREND_START + TREND_SPAN * (1 - Math.exp(-(n - 1) / TREND_TAU));
 export const ramp = (n) => 0.10 * Math.min(1, (n - 1) / 199);
 export const curve = (n) => Math.max(0, Math.min(1, trend(n) + ramp(n)));
@@ -30,8 +34,11 @@ export function firstLevelWith(th) {
 // the real level; k is the clock scale for shifts below effective level 1 (the shell applies it).
 // below (DESIGN-v5 §5.2): how far under effective level 1 the position is (0..7); each game
 // simplifies its content by it.
+// 5.1 (DESIGN-v5 "5.1 changes"): a head start. Level 1 at shift 0 plays like 5.0's level 9: the
+// effective level is level + shift + HEAD. Below level 1 the head start fades out step by step, so the
+// floor build(1, −7) is exactly 5.0's (§5.2) and each miss still makes the next try easier.
 export function baseSpec(id, level, shift = 0) {
-  const eff = Math.max(1, level + (shift || 0));
+  const eff = effLevel(level, shift || 0);
   return { id, level, shift: shift || 0, eff, below: belowOf(level, shift || 0), d: curve(eff), t: trend(eff), ts: timeScale(eff),
     boss: level % 10 === 0, tag: levelTag(level), k: clockScale(level, shift || 0) };
 }
@@ -513,7 +520,10 @@ export function shiftBounds(level) {
   const L = Math.max(1, level | 0);
   return [Math.max(PACE.min, -PACE.belowOne - L), Math.min(PACE.max, 3 + Math.floor(L / 3))];
 }
-export const effLevel = (level, shift = 0) => Math.max(1, level + shift);
+export const effLevel = (level, shift = 0) => {
+  const p = level + (shift || 0);
+  return p >= 1 ? p + HEAD : 1 + Math.round(HEAD * (1 - belowOf(level, shift) / PACE.belowOne));
+};
 // below effective level 1 the game cannot get simpler: every step adds 6% to every clock (× 1 … 1.48)
 export const clockScale = (level, shift = 0) => +(1 + PACE.easePerLevel * Math.max(0, 1 - (level + shift))).toFixed(4);
 const clampShift = (shift, level) => { const [lo, hi] = shiftBounds(level); return Math.max(lo, Math.min(hi, shift)); };

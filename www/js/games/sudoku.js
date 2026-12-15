@@ -4,7 +4,7 @@
 // mount() reads time only from api.clock.
 import { dailyOf } from '../daily.js';
 import { pressable } from './press.js';
-import { baseSpec, clamp, starsFor } from '../progress.js';
+import { baseSpec, clamp, starsFor, E_MAX } from '../progress.js';
 import { mulberry32, hashString } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { svg, box, txt, tap, cross, goalArt } from './art.js';
@@ -22,14 +22,15 @@ export const FEATS = {
 
 // a value that moves from a to b across levels lo..hi (rounded), and stays at b after
 const lerp = (e, lo, hi, a, b) => Math.round(a + (b - a) * clamp((e - lo) / (hi - lo), 0, 1));
-// The level table of §6.1 for an effective level e.
+// The level table of §6.1 for an effective level e. 5.1: level 1 is e 9 (progress.HEAD); e 1–8 is only
+// reached after misses. The clock covers the whole level (both 4×4 puzzles).
 export function bandOf(e) {
-  if (e < 8) return { g: 4, puzzles: 2, givens: lerp(e, 1, 7, 8, 7), allow: { hidden: false, pairs: false }, minHidden: 0, clock: 150 };
-  if (e < 25) return { g: 4, puzzles: 2, givens: lerp(e, 8, 24, 6, 5), allow: { hidden: true, pairs: false }, minHidden: 0, clock: lerp(e, 8, 24, 140, 120) };
-  if (e < 50) return { g: 6, puzzles: 1, givens: lerp(e, 25, 49, 18, 15), allow: { hidden: true, pairs: false }, minHidden: 0, clock: lerp(e, 25, 49, 300, 260) };
-  if (e < 100) return { g: 6, puzzles: 1, givens: lerp(e, 50, 99, 14, 12), allow: { hidden: true, pairs: false }, minHidden: 4, clock: lerp(e, 50, 99, 260, 220) };
-  if (e < 150) return { g: 6, puzzles: 1, givens: lerp(e, 100, 149, 11, 10), allow: { hidden: true, pairs: true }, minHidden: 0, clock: lerp(e, 100, 149, 220, 190), diag: e % 10 === 5 };
-  return { g: 6, puzzles: 1, givens: lerp(e, 150, 200, 10, 9), allow: { hidden: true, pairs: true }, minHidden: 0, clock: lerp(e, 150, 200, 190, 160), diag: e % 2 === 1 };
+  if (e < 9) return { g: 4, puzzles: 2, givens: lerp(e, 1, 8, 8, 7), allow: { hidden: false, pairs: false }, minHidden: 0, clock: 100 };
+  if (e < 21) return { g: 4, puzzles: 2, givens: lerp(e, 9, 20, 6, 5), allow: { hidden: true, pairs: false }, minHidden: 0, clock: lerp(e, 9, 20, 80, 70) };
+  if (e < 50) return { g: 6, puzzles: 1, givens: lerp(e, 21, 49, 17, 14), allow: { hidden: true, pairs: false }, minHidden: 0, clock: lerp(e, 21, 49, 240, 200) };
+  if (e < 100) return { g: 6, puzzles: 1, givens: lerp(e, 50, 99, 14, 12), allow: { hidden: true, pairs: false }, minHidden: 4, clock: lerp(e, 50, 99, 220, 180) };
+  if (e < 150) return { g: 6, puzzles: 1, givens: lerp(e, 100, 149, 11, 10), allow: { hidden: true, pairs: true }, minHidden: 0, clock: lerp(e, 100, 149, 190, 160), diag: e % 10 === 5 };
+  return { g: 6, puzzles: 1, givens: lerp(e, 150, E_MAX, 10, 9), allow: { hidden: true, pairs: true }, minHidden: 0, clock: lerp(e, 150, E_MAX, 160, 140), diag: e % 2 === 1 };
 }
 // A plain 6×6 from this generator cannot go below 9 givens and stay unique for these techniques,
 // so a boss never asks for fewer than 9 there (diagonal grids can).
@@ -47,8 +48,12 @@ export function build(level, shift = 0, seed = null) {
   let givens = band.givens, puzzles = band.puzzles;
   // below level 1 (§6.1): givens 9 from b 1, 10 from b 3, 11 from b 5; one puzzle from b 2
   if (bl) { givens = bl >= 5 ? 11 : bl >= 3 ? 10 : 9; if (bl >= 2) puzzles = 1; }
-  // bosses: 3 puzzles on 4×4; on 6×6 one puzzle with one given fewer
-  else if (spec.boss) { if (g === 4) puzzles = 3; else givens = Math.max(band.diag ? MIN_GIVENS.diag : MIN_GIVENS[6], givens - 1); }
+  // bosses: one given fewer (5.1: also on 4×4, which keeps its two puzzles), never under the floor
+  let clock = band.clock;
+  if (!bl && spec.boss) {
+    const floor = g === 4 ? MIN_GIVENS[4] : band.diag ? MIN_GIVENS.diag : MIN_GIVENS[6];
+    if (givens - 1 >= floor) givens -= 1; else clock = Math.round(clock * 0.9); // at the floor: a 10% shorter clock
+  }
   const list = [];
   for (let i = 0; i < puzzles; i++) list.push(carve(rand, g, givens, { diag: !!band.diag, allow: band.allow, minHidden: band.minHidden, tries: 400 }));
   const out = {
@@ -56,7 +61,7 @@ export function build(level, shift = 0, seed = null) {
     feats: [g === 6 && 'six', g === 6 && 'notes', band.diag && 'diag'].filter(Boolean),
     g, box: BOX[g], givens, allow: band.allow, minHidden: band.minHidden, diag: !!band.diag,
     puzzles: list,
-    timeMs: band.clock * 1000,
+    timeMs: clock * 1000,
   };
   if (memo.size > 400) memo.clear();
   memo.set(key, out);

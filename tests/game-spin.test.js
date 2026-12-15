@@ -6,7 +6,7 @@ import spin, {
   build, practice, positions, ringAngles, swapEvent, blinkSet, FEATURES, TWISTS, OFFSET, SLOT_COUNT,
   targetCount, ghostCount, omegaFor, timeLimit,
 } from '../www/js/games/spin.js';
-import { curve, trend, timeScale } from '../www/js/progress.js';
+import { curve, trend, timeScale, HEAD } from '../www/js/progress.js';
 
 const LEVELS = [1, 2, 5, 10, 17, 50, 100, 250, 1000];
 
@@ -33,29 +33,31 @@ test('build is deterministic and JSON round-trips', () => {
 
 test('the §6.2 table (levels 1, 10, 25, 50, 100, 200)', () => {
   const row = (n) => { const s = build(n); return [s.N, s.ghosts, +(360 / s.omega).toFixed(1), Math.round(s.limit * 10) / 10]; };
-  assert.deepEqual(row(1), [13, 0, 12.2, 33.9]);
-  assert.deepEqual(row(10), [17, 1, 11, 41.3]);
-  assert.deepEqual(row(25), [18, 3, 9.7, 40.9]);
-  assert.deepEqual(row(50), [24, 7, 8.7, 49.6]);
-  assert.deepEqual(row(100), [27, 10, 7.3, 49.3]);
-  assert.deepEqual(row(200), [28, 9, 6, 42.5]);
-  // seconds per number fall from 2.6 to 1.5
-  assert.ok(Math.abs(build(1).limit / 13 - 2.61) < 0.01);
-  assert.ok(Math.abs(build(200).limit / 28 - 1.52) < 0.01);
-  assert.deepEqual(build(1).feats, ['counter', 'colors', 'tumble']);
+  // 5.1: level n plays e = n + HEAD
+  assert.deepEqual(row(1), [15, 0, 11.1, 37]);
+  assert.deepEqual(row(10), [19, 2, 10.2, 44.2]);
+  assert.deepEqual(row(25), [19, 4, 9.3, 41.8]);
+  assert.deepEqual(row(50), [24, 7, 8.4, 48.8]);
+  assert.deepEqual(row(100), [28, 9, 7.1, 50.2]);
+  assert.deepEqual(row(200), [28, 9, 6, 42.4]);
+  // seconds per number fall from 2.5 to 1.5
+  assert.ok(Math.abs(build(1).limit / 15 - 2.47) < 0.01);
+  assert.ok(Math.abs(build(200).limit / 28 - 1.51) < 0.01);
+  assert.deepEqual(build(1).feats, ['counter', 'colors', 'tumble', 'ghosts']);
   for (const k of ['swap', 'blink', 'flip', 'ghosts', 'sway', 'speeds']) assert.ok(build(200).feats.includes(k), k);
   for (let n = 1; n <= 200; n++) for (const k of build(n).feats) assert.ok(spin.feats[k], `${n}: ${k} has a line`);
 });
 
-test('parameters follow the §6.2 formulas on b = e + 14', () => {
+test('parameters follow the §6.2 formulas on b = e + 14 (5.1: e = level + HEAD)', () => {
   assert.equal(OFFSET, 14);
   for (let n = 1; n <= 300; n++) {
-    const s = build(n), b = n + OFFSET, d = curve(b), t = trend(b);
-    assert.equal(s.N, targetCount(d, n % 10 === 0, n), `N at ${n}`);
+    const s = build(n), e = n + HEAD, b = e + OFFSET, d = curve(b), t = trend(b);
+    assert.equal(s.eff, e);
+    assert.equal(s.N, targetCount(d, n % 10 === 0, e), `N at ${n}`);
     assert.ok(s.N <= 28);
-    assert.ok(Math.abs(s.omega - omegaFor(d, n)) < 1e-3, `omega ${n}`);
-    assert.ok(Math.abs(s.limit - timeLimit(s.N, d, timeScale(b), n)) < 1e-2, `limit ${n}`);
-    if (s.ghosts) assert.equal(s.ghosts, ghostCount(t, n, s.N));
+    assert.ok(Math.abs(s.omega - omegaFor(d, e)) < 1e-3, `omega ${n}`);
+    assert.ok(Math.abs(s.limit - timeLimit(s.N, d, timeScale(b), e)) < 1e-2, `limit ${n}`);
+    if (s.ghosts) assert.equal(s.ghosts, ghostCount(t, e, s.N));
     assert.ok(s.N + s.ghosts <= SLOT_COUNT, `N + G <= 37 at ${n}`);
   }
 });
@@ -71,8 +73,8 @@ test('spin validity: slots, numbers, ghosts, order', () => {
     assert.deepEqual(real, want, `real numbers at ${n}`);
     // the order the player must tap: up, down, or the times table
     assert.deepEqual(s.order, s.f.down ? want.slice().reverse() : want, `order at ${n}`);
-    assert.equal(s.f.down, n >= TWISTS.down && n % 5 === 3, `down at ${n}`);
-    assert.equal(s.m > 1, n >= TWISTS.step && n % 5 === 1, `step at ${n}`);
+    assert.equal(s.f.down, n + HEAD >= TWISTS.down && n % 5 === 3, `down at ${n}`);
+    assert.equal(s.m > 1, n + HEAD >= TWISTS.step && n % 5 === 1, `step at ${n}`);
     if (s.m > 1) assert.ok([2, 3, 5].includes(s.m));
     const ghosts = s.tokens.filter((t) => t.ghost);
     assert.equal(ghosts.length, s.ghosts);
@@ -112,7 +114,8 @@ test('motion model: centre fixed, continuous turn', () => {
 test('swap: two unfound tokens trade places; positions() glides them there', () => {
   const s = build(150);
   assert.ok(s.f.swap && s.f.blink);
-  assert.ok(!build(109).f.swap && !build(149).f.blink);
+  assert.ok(!build(TWISTS.swap - HEAD - 1).f.swap && !build(TWISTS.blink - HEAD - 1).f.blink);
+  assert.ok(build(TWISTS.swap - HEAD).f.swap && build(TWISTS.blink - HEAD).f.blink);
   const found = new Set([0, 1, 2]);
   for (let k = 0; k < 8; k++) {
     const [a, b] = swapEvent(s, k, found);

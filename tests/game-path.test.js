@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path, { build, buildDaily, bandOf, valid, run, step, hamiltonian, makeBoard } from '../www/js/games/path.js';
 import { mulberry32 } from '../www/js/rng.js';
-import { addDays } from '../www/js/progress.js';
+import { addDays, HEAD } from '../www/js/progress.js';
 
 const adj = (g, a, b) => Math.abs(a - b) === g || (Math.abs(a - b) === 1 && Math.floor(a / g) === Math.floor(b / g));
 function checkBoard(b, where) {
@@ -29,8 +29,10 @@ function checkSpec(s, where) {
 
 test('the table of §6.2', () => {
   assert.deepEqual([1, 7, 8, 14, 15, 24, 25, 49, 50, 99, 100, 149, 150, 200].map((e) => { const b = bandOf(e); return [b.g, b.boards, b.dots, b.walls, b.clock]; }),
-    [[4, 2, 5, 0, 120], [4, 2, 5, 0, 120], [5, 2, 6, 0, 150], [5, 2, 6, 0, 135], [5, 1, 6, 0, 133], [5, 1, 5, 0, 110], [5, 1, 4, 3, 110], [5, 1, 4, 5, 90],
-      [6, 1, 6, 4, 150], [6, 1, 5, 6, 125], [6, 1, 4, 6, 130], [6, 1, 4, 8, 110], [6, 1, 3, 8, 110], [6, 1, 3, 10, 95]]);
+    [[4, 2, 5, 0, 90], [4, 2, 5, 0, 90], [4, 2, 5, 0, 90], [5, 2, 5, 0, 93], [5, 2, 5, 0, 91], [5, 1, 4, 2, 50], [5, 1, 4, 3, 60], [5, 1, 4, 5, 50],
+      [6, 1, 6, 4, 110], [6, 1, 5, 6, 90], [6, 1, 4, 6, 100], [6, 1, 4, 8, 85], [6, 1, 3, 8, 90], [6, 1, 3, 10, 77]]);
+  // 5.1: level n plays band e = n + HEAD, so level 1 is already a 5×5 with two boards
+  assert.deepEqual([build(1).g, build(1).boards.length, build(1).nDots, build(1).timeMs], [5, 2, 6, 100000]);
 });
 
 test('levels 1–200 at shifts −7, 0, +5 and 400 daily boards: the stored path solves each board', () => {
@@ -83,7 +85,7 @@ test('run: straight runs, blocked runs, cut back', () => {
 });
 
 test('below 1 and the floor: 6 numbers from b 2, 8 from b 4, one board from b 2, a 3×3 with 5 numbers from b 6', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((k) => build(1, -k).nDots), [5, 5, 6, 6, 8, 8, 5, 5]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((k) => build(1, -k).nDots), [6, 5, 6, 6, 8, 8, 5, 5]);
   assert.deepEqual([0, 1, 2].map((k) => build(1, -k).boards.length), [2, 2, 1]);
   const f = build(1, -7);
   assert.equal(f.g, 3);
@@ -92,10 +94,10 @@ test('below 1 and the floor: 6 numbers from b 2, 8 from b 4, one board from b 2,
 });
 
 test('bosses, feats, practice and help', () => {
-  assert.equal(build(10).nDots, bandOf(10).dots - 1);
-  assert.equal(build(30).nWalls, bandOf(30).walls + 2);
-  assert.deepEqual(build(3).feats, []);
-  assert.deepEqual(build(12).feats, ['five']);
+  assert.equal(build(10).nDots, bandOf(10 + HEAD).dots - 1);
+  assert.equal(build(30).nWalls, bandOf(30 + HEAD).walls + 2);
+  assert.deepEqual(build(1, -1).feats, []);
+  assert.deepEqual(build(3).feats, ['five']);
   assert.deepEqual(build(30).feats, ['five', 'walls']);
   assert.deepEqual(build(60).feats, ['six', 'walls']);
   for (const k of ['five', 'six', 'walls']) assert.ok(path.feats[k]);

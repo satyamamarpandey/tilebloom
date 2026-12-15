@@ -3,7 +3,7 @@
 // arrive early, deeper problem types later. Answers are whole numbers ≥ 0; division is always exact.
 // Trial runner game; build() is pure. The id, CSS prefix and save key stay `sum`.
 import { dailyOf } from '../daily.js';
-import { baseSpec, clamp, curve, trend, timeScale } from '../progress.js';
+import { baseSpec, clamp, curve, trend, timeScale, E_MAX } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { runTrials, GOAL, GOAL_TIMED } from './trials.js';
@@ -39,7 +39,7 @@ const pick = (rand, arr) => arr[Math.floor(rand() * arr.length)];
 export function topShare(e, tier = tierFor(e)) {
   const start = TIER_E[tier - 1];
   if (tier < TIER_E.length) return +(0.6 + 0.25 * clamp((e - start) / (TIER_E[tier] - start), 0, 1)).toFixed(4);
-  return +(0.6 + 0.4 * clamp((e - start) / Math.max(1, 200 - start), 0, 1)).toFixed(4);
+  return +(0.6 + 0.4 * clamp((e - start) / Math.max(1, E_MAX - start), 0, 1)).toFixed(4);
 }
 
 // ---------------------------------------------------------------- problem forms

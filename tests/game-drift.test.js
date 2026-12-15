@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import drift, { build, solutions, accepts, tierFor, topShare, perLetterFor } from '../www/js/games/drift.js';
 import { isWord } from '../www/js/words/valid.js';
 import { isAnswer } from '../www/js/words/answers.js';
-import { trend } from '../www/js/progress.js';
+import { trend as trendE, effLevel } from '../www/js/progress.js';
+// the curve a level plays at (5.1: level n is effective level n + HEAD)
+const trend = (n) => trendE(effLevel(n));
 
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const SPECS = range(1, 250).map((n) => build(n));
@@ -66,7 +68,7 @@ test('drift: accepts any valid anagram of the tiles, nothing else', () => {
 
 test('drift: tiers by level as in §2.2, word lengths follow the tier', () => {
   const firstOf = (tier) => SPECS.find((s) => s.tier === tier).level;
-  assert.deepEqual([1, 2, 3, 4, 5].map(firstOf), [1, 10, 26, 54, 82]);
+  assert.deepEqual([1, 2, 3, 4, 5].map(firstOf), [1, 2, 18, 46, 74]); // 5.1: level n is e n + 8
   for (const s of SPECS) {
     assert.equal(s.tier, tierFor(trend(s.level)));
     const lens = s.trials.map((t) => t.len);
@@ -76,18 +78,18 @@ test('drift: tiers by level as in §2.2, word lengths follow the tier', () => {
     if (s.tier === 5) assert.ok(s.trials.every((t) => t.decoy));
   }
   const withNews = SPECS.filter((s, i) => s.level <= 200 && s.feats.length > (i ? SPECS[i - 1].feats.length : 0)).map((s) => s.level);
-  assert.deepEqual(withNews, [10, 26, 54, 82]);
-  assert.deepEqual(build(82).feats, ['tier2', 'tier3', 'tier4', 'tier5']);
+  assert.deepEqual(withNews, [2, 18, 46, 74]);
+  assert.deepEqual(build(74).feats, ['tier2', 'tier3', 'tier4', 'tier5']);
   for (const k of build(200).feats) assert.ok(drift.feats[k], k);
 });
 
 test('drift: measured table (§2.2)', () => {
   const row = (n) => { const s = build(n); return [s.tier, +s.pTop.toFixed(2), +(s.perLetterMs / 1000).toFixed(2), s.trials.length]; };
-  assert.deepEqual(row(1), [1, 0.6, 3.38, 6]);
-  assert.deepEqual(row(10), [2, 0.6, 2.85, 8]);
-  assert.deepEqual(row(25), [2, 0.83, 2.89, 6]);
-  assert.deepEqual(row(50), [3, 0.81, 2.35, 8]);
-  assert.deepEqual(row(100), [5, 0.66, 2.12, 8]);
+  assert.deepEqual(row(1), [1, 0.82, 3.18, 6]);
+  assert.deepEqual(row(10), [2, 0.72, 2.71, 8]);
+  assert.deepEqual(row(25), [3, 0.66, 2.78, 6]);
+  assert.deepEqual(row(50), [4, 0.64, 2.29, 8]);
+  assert.deepEqual(row(100), [5, 0.69, 2.1, 8]);
   assert.deepEqual(row(200), [5, 1, 1.96, 8]);
   assert.equal(topShare(200), 1);
   assert.equal(perLetterFor(build(1)), build(1).perLetterMs);
