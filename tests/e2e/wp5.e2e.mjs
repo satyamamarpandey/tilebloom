@@ -39,7 +39,9 @@ const dbg = (page, expr, arg) => page.evaluate(([e, a]) => {
 async function tapAt(page, x, y) { await page.touchscreen.tap(x, y); }
 async function waitResults(page) { await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 }); }
 async function playGlow(page) {
-  for (let guard = 0; guard < 200 && (await phase(page)) === 'play'; guard++) {
+  // 5.1 levels are longer: play until the round ends (time-based, for slow CI runners)
+  const until = Date.now() + 240000;
+  while (Date.now() < until && (await phase(page)) === 'play') {
     if ((await dbg(page, 'd.phase()')) === 'recall') {
       for (const i of await dbg(page, 'd.pattern()')) {
         const box = await page.locator(`.cell[data-i="${i}"]`).boundingBox();
