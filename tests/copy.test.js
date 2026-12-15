@@ -167,22 +167,27 @@ test('UI sentences are at most 14 words', () => {
   assert.deepEqual(long, []);
 });
 
-test('5.0.0 everywhere: package, app, settings row, Android fallback, iOS, What\'s new lines', async () => {
-  const V = '5.0.0';
+test('5.1.0 everywhere: package, app, settings row, Android fallback, iOS, What\'s new lines', async () => {
+  const V = '5.1.0';
   assert.equal(JSON.parse(read('package.json')).version, V);
   assert.equal(JSON.parse(read('package-lock.json')).version, V);
-  assert.match(read('www/js/native.js'), /APP_VERSION = '5\.0\.0'/);
-  assert.match(read('www/index.html'), /id="app-version">5\.0\.0</);
-  assert.match(read('android/app/build.gradle'), /VERSION_NAME'\) \?: '5\.0\.0'/);
-  assert.match(read('.github/workflows/build.yml'), /VERSION_NAME: 5\.0\.0/);
-  assert.match(read('ios/App/App.xcodeproj/project.pbxproj'), /MARKETING_VERSION = 5\.0\.0;/);
+  assert.equal(JSON.parse(read('package-lock.json')).packages[''].version, V);
+  assert.match(read('www/js/native.js'), /APP_VERSION = '5\.1\.0'/);
+  assert.match(read('www/index.html'), /id="app-version">5\.1\.0</);
+  assert.match(read('android/app/build.gradle'), /VERSION_NAME'\) \?: '5\.1\.0'/);
+  assert.match(read('android/app/build.gradle'), /VERSION_CODE'\) \?: '3'\)/);
+  assert.match(read('.github/workflows/build.yml'), /VERSION_NAME: 5\.1\.0/);
+  assert.match(read('ios/App/App.xcodeproj/project.pbxproj'), /MARKETING_VERSION = 5\.1\.0;/);
+  assert.doesNotMatch(read('ios/App/App.xcodeproj/project.pbxproj'), /MARKETING_VERSION = 5\.0\.0;|CURRENT_PROJECT_VERSION = 2;/);
   assert.match(read('android/app/build.gradle'), /applicationId "com\.thinkbloom\.braingames"/);
-  const { WHATS_NEW } = await import('../www/js/onboard.js');
-  assert.deepEqual(WHATS_NEW[V], [
-    'Easier to read: bigger text, bigger buttons, three text sizes',
-    'Relaxed mode: play with no clock',
-    'Today: five new puzzles every day and a calendar',
-    'Five new games: Mini Sudoku, One Path, Missing Piece, Number Chain, Number Forge',
-    'Hints, and a gentler game when a level will not give',
-  ]);
+  const { WHATS_NEW, whatsNewLines } = await import('../www/js/onboard.js');
+  assert.deepEqual(WHATS_NEW[V], ['Every game now has a clock. Turn it off in Settings if you need to.']);
+  assert.deepEqual(whatsNewLines('5.0.0'), WHATS_NEW[V]);
+  // a player coming from 4.x also hears about 5.0, but not about Relaxed (5.1 is timed)
+  const from4 = whatsNewLines('4.0.0');
+  assert.equal(from4[0], WHATS_NEW[V][0]);
+  assert.equal(from4.length, 5);
+  assert.ok(from4.includes('Five new games: Mini Sudoku, One Path, Missing Piece, Number Chain, Number Forge'));
+  assert.ok(!from4.some((l) => /Relaxed/.test(l)));
+  assert.deepEqual(WHATS_NEW['5.0.0'].length, 5, '5.0.0 kept as history');
 });

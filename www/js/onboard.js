@@ -69,6 +69,9 @@ function bind() {
 
 // ---------------------------------------------------------------- what's new (§8.6)
 export const WHATS_NEW = {
+  '5.1.0': [
+    'Every game now has a clock. Turn it off in Settings if you need to.',
+  ],
   '5.0.0': [
     'Easier to read: bigger text, bigger buttons, three text sizes',
     'Relaxed mode: play with no clock',
@@ -106,7 +109,13 @@ export const WHATS_NEW = {
     'Backup, reminders and bigger text in Settings',
   ],
 };
-export const whatsNewLines = () => (WHATS_NEW[APP_VERSION] || []).slice(0, 5);
+// A player coming from before 5.0 also sees 5.0's lines (not the Relaxed one: 5.1 is timed).
+const before = (a, b) => { const x = String(a).split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== y[i]) return (x[i] || 0) < y[i]; return false; };
+export const whatsNewLines = (seen = APP_VERSION) => {
+  const lines = [...(WHATS_NEW[APP_VERSION] || [])];
+  if (APP_VERSION !== '5.0.0' && (!seen || before(seen, '5.0.0'))) lines.push(...WHATS_NEW['5.0.0'].filter((l) => !/Relaxed/.test(l)));
+  return lines.slice(0, 5);
+};
 const isFreshSave = (data) => !((data.v3.sessions || 0) > 0 || (+data.xp || 0) > 0);
 
 // After an update, a sheet (#modal) lists the new things once, with one button OK (§2.6.1).
@@ -117,11 +126,12 @@ function renderWhatsNew() {
   if (env.current && env.current() !== 'home') return;
   if (!$('#modal').classList.contains('hidden')) return;
   if (v3.seenVersion === APP_VERSION) return;
+  const seen = v3.seenVersion;
   v3.seenVersion = APP_VERSION;
   env.save();
   env.modal({
     title: `What’s new in ${APP_VERSION}`,
-    body: `<ul class="wn-list">${whatsNewLines().map((l) => `<li>${l}</li>`).join('')}</ul>`,
+    body: `<ul class="wn-list">${whatsNewLines(seen).map((l) => `<li>${l}</li>`).join('')}</ul>`,
     actions: [['OK', null, true]],
   });
 }

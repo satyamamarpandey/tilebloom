@@ -1,5 +1,5 @@
 // Offline support for the web version (the native apps bundle everything).
-const CACHE = 'tilebloom-v21';
+const CACHE = 'tilebloom-v22';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/app.js',
   'js/rng.js', 'js/audio.js', 'js/storage.js', 'js/progress.js', 'js/shell.js', 'js/hub.js', 'js/icons.js',
   ...['events', 'campaigns', 'journey', 'meta', 'achievements', 'calendar', 'daily', 'trophies', 'onboard', 'rate', 'remind', 'share', 'backup', 'native', 'settings2', 'themes', 'howto', 'sharecard', 'challenge', 'flowcopy'].map((m) => `js/${m}.js`),
