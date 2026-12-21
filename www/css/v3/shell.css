@@ -215,3 +215,5 @@ html[data-text="xl"] .theme-swatches { grid-template-columns: repeat(3, minmax(0
 .setting > .s-label { flex: 1 1 0; }
 .setting.set-block > .s-label { flex: 1 1 auto; }
 @media (max-width: 419px) { #settings-more .topbar span.bar-btn.spacer { display: none; } }
+/* a row scrolled flush to the top stays 12 px from Back (B13) */
+#settings > .topbar, #settings-more > .topbar { padding-bottom: 12px; }
