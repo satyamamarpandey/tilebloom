@@ -85,3 +85,6 @@
 #backup-panel .bk-close { flex: none; width: auto; padding: 0 16px; }
 .trophy-grid { gap: 12px; }
 @media (max-width: 359px) { .trophy-grid { gap: 12px; } }
+/* the sheet's title and Close share a line when they fit, and wrap rather than spill (XL text, 320 wide) */
+#backup-panel .bk-head { flex-wrap: wrap; }
+#backup-panel .bk-head .h2 { flex: 1 1 auto; min-width: 0; }
