@@ -273,17 +273,19 @@ function mount(stage, spec, api) {
     for (const i of missed) { cells[i].className = 'cell glow-cell glow-missed'; cells[i].innerHTML = BANG; cells[i].setAttribute('aria-label', `Tile ${i + 1}, missed`); }
     for (const i of wrong) cells[i].setAttribute('aria-label', `Tile ${i + 1}, wrong`);
     const clean = !missed.length && !wrong.size;
-    let shown, spoken;
+    let shown, spoken, html;
     if (clean) {
-      shown = spoken = `All ${right} right!`;
+      shown = spoken = html = `All ${right} right!`;
     } else {
       const parts = [[right, '✓', 'right'], [missed.length, '!', 'missed'], [wrong.size, '✕', 'wrong']].filter(([n]) => n > 0);
-      shown = parts.map(([n, g, w]) => `${g} ${n} ${w}`).join(' · ');
-      spoken = parts.map(([n, , w]) => `${n} ${w}`).join(', ');
-      if (timeUp) { shown = `Time is up · ${shown}`; spoken = `Time is up, ${spoken}`; }
+      const words = [...(timeUp ? ['Time is up'] : []), ...parts.map(([n, g, w]) => `${g} ${n} ${w}`)];
+      shown = words.join(' · ');
+      // a long line breaks between the parts, never inside one ("! 4 missed" stays together)
+      html = words.map((w, i) => `<span class="glow-part">${w}${i < words.length - 1 ? ' ·' : ''}</span>`).join(' ');
+      spoken = [...(timeUp ? ['Time is up'] : []), ...parts.map(([n, , w]) => `${n} ${w}`)].join(', ');
     }
     if (clean && roundClean) { perfect++; score += 20; setScore(score); root.classList.add('glow-perfect'); }
-    api.setPrompt(shown);
+    api.setPrompt(html);
     reviewPrompt = shown;
     if (api.say) api.say(spoken + (spoken.endsWith('!') ? '' : '.'));
     api.setTimer(0, 0); // review time is never on the clock
