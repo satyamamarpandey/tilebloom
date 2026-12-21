@@ -143,3 +143,11 @@ html[data-text="xl"] .rec-grid { grid-template-columns: minmax(0, 1fr); }
   #btn-workout { grid-column: 2; grid-row: 2; }
   #wk-reward { grid-column: 2; grid-row: 3; }
 }
+
+/* 5.2 (DESIGN-v5.2 §2.3): a returning player sees the goal row, Play and all five rows without
+   scrolling at 360×800, whatever the phone's font. The streak chip stays beside the title (the date
+   may wrap under it); the puzzles' heading never breaks inside itself, its count may move under it. */
+#hub-head { flex-wrap: nowrap; }
+#hub-head .title-block { flex: 1 1 0; }
+.df-head { flex-wrap: wrap; row-gap: 0; align-items: baseline; }
+.df-title { white-space: nowrap; font-size: calc(20px * var(--fs)); }
