@@ -388,7 +388,8 @@ async function continueGoal(page) {
 async function answerRemind(page, label) {
   await page.waitForFunction((t) => document.getElementById('m-title').textContent === t && !document.getElementById('modal').classList.contains('hidden'), REMIND);
   await page.click(`#m-actions .btn:text-is("${label}")`);
-  await page.waitForSelector('#modal', { state: 'hidden' });
+  // the sheet closes, or (after Yes) answers on a sheet of its own
+  await page.waitForFunction((t) => document.getElementById('modal').classList.contains('hidden') || document.getElementById('m-title').textContent !== t, REMIND);
 }
 // Continue on the goal sheet (and No thanks if asked), then on to the stage-complete screen
 async function leaveGoal(page) {
