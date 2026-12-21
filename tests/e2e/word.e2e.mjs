@@ -63,6 +63,7 @@ test('daily word: New today → Guess 2 of 6 after a reload → Solved; XP once;
   assert.equal(after.level, before.level, 'the Letter Lock level is not touched');
   assert.deepEqual([after.word.done, after.word.won, after.word.n, after.word.best], [true, true, 1, 2]);
   // share: the mark rows and the link
+  await page.click('#r-more'); // 5.2: Share is in More
   assert.ok(await page.isVisible('#r-share'));
   await page.click('#r-share');
   await page.waitForFunction(() => window.__copied.length === 1);

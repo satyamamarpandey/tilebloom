@@ -863,7 +863,7 @@ function renderResults(r, s, wsum) {
   const det = $('#r-details'), more = $('#r-more');
   det.hidden = true;
   more.setAttribute('aria-expanded', 'false');
-  more.hidden = isWord() && !(r.stats || []).length;
+  more.hidden = false; // 5.2: Share lives in More, so More is always there
   more.onclick = () => { const open = det.hidden; det.hidden = !open; more.setAttribute('aria-expanded', String(open)); };
   $('#r-levels').hidden = state.mode !== 'level';
   $('#r-levels').onclick = () => { seqStop(); state.phase = 'idle'; state.from = 'intro'; state.level = data.games[r.game].level; env.showGmap(r.game); };
