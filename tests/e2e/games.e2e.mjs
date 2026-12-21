@@ -629,11 +629,11 @@ test('Me: the rank card and five rows; each row opens its screen and Back return
   const page = await openAt(browser, srv.url, [390, 844], veteranSave());
   await page.click('#btn-stats');
   await page.waitForSelector('#stats:not(.hidden)');
-  assert.match(await page.textContent('#st-rank'), /^Rank 13 · Bud$/);
+  assert.match(await page.textContent('#st-rank'), /^Rank 13$/);
   assert.match(await page.textContent('#stats-v2'), /points to rank 14/);
   assert.deepEqual(await page.$$eval('.me-rows .row', (els) => els.map((e) => e.querySelector('.row-text > span').textContent)), ['Calendar', 'Trophies', 'My skills', 'Records', 'Settings']);
   assert.match(await page.textContent('#me-cal-sub'), /23 days in a row/);
-  assert.match(await page.textContent('#me-fs-sub'), /^Focus Score \d/);
+  assert.match(await page.textContent('#me-fs-sub'), /^Brain score \d/);
   assert.equal(await page.locator('#quests').count(), 0, 'no quests');
   // the calendar
   await page.click('#me-calendar');
@@ -663,10 +663,10 @@ test('Me: the rank card and five rows; each row opens its screen and Back return
   await page.context().close();
 });
 
-test('Me for a new player: Rank 1 · Seedling and one line', async () => {
+test('Me for a new player: Rank 1 and one line', async () => {
   const page = await open(browser, srv.url);
   await page.click('#btn-stats');
-  assert.match(await page.textContent('#st-rank'), /^Rank 1 · Seedling$/);
+  assert.match(await page.textContent('#st-rank'), /^Rank 1$/);
   assert.match(await page.textContent('#stats-v2'), /Play your first game to start growing\./);
   noErrors(page);
   await page.context().close();

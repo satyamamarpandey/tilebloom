@@ -1,5 +1,5 @@
 // How-to sheet (DESIGN-v4 §4.2, DESIGN-v5 §2.6.8): up to three illustrated steps per game, then a page
-// "Twists so far" with the features the player has already met in that game. Opened by the "i" buttons and, by the
+// "Good to know" with the features the player has already met in that game. Opened by the "i" buttons and, by the
 // shell, on a first play and after repeated fails (§4.3).
 import { gameById, isLoaded, withGame } from './games/index.js';
 
@@ -23,7 +23,7 @@ export function featLines(id, data = env && env.data) {
   return seen.filter((k) => g.feats[k]).map((k) => g.feats[k]);
 }
 
-// Pages (DESIGN-v5 §2.6.8): the steps, plus a last page "Twists so far" when the player has met any.
+// Pages (DESIGN-v5 §2.6.8): the steps, plus a last page "Good to know" when the player has met any.
 export const pageCount = (steps, feats) => (steps ? steps.length : 0) + (feats && feats.length ? 1 : 0);
 
 function draw() {
@@ -39,7 +39,7 @@ function draw() {
   $('#ht-next').textContent = last ? 'Got it' : 'Next';
   $('#ht-show').hidden = !(last && (S.onShow || canPractice()));
   if (twists) {
-    $('#ht-step').innerHTML = '<b class="ht-twists">Twists so far</b>';
+    $('#ht-step').innerHTML = '<b class="ht-twists">Good to know</b>';
     fl.innerHTML = S.feats.map((t) => `<li>${esc(t)}</li>`).join('');
     return;
   }

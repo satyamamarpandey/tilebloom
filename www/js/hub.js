@@ -41,7 +41,7 @@ export function campInfo(data, id) {
   try { si = campaigns.stageInfo(id, cur); } catch { si = null; }
   if (!si || !si.stages) {
     const stage = Math.floor((cur - 1) / 10);
-    si = { stage, name: campaigns.STAGE_NAMES[stage] || '', first: stage * 10 + 1, last: stage * 10 + 10, inStage: ((cur - 1) % 10) + 1, stages: total / 10, endless: cur > total };
+    si = { stage, name: campaigns.groupName(stage), first: stage * 10 + 1, last: stage * 10 + 10, inStage: ((cur - 1) % 10) + 1, stages: total / 10, endless: cur > total };
   }
   return { cur, total, cp, si, endless: cur > total || !!si.endless };
 }
@@ -58,7 +58,7 @@ export function dailyLine(data, D = P.today()) {
     const st = data.streak || {};
     const missed = Math.max(0, P.daysBetween(st.last, D) - 1);
     const covered = (st.freezes || 0) - missed >= 1;
-    return `${games} make${left === 1 ? 's' : ''} day ${s + 1}.${covered ? ' A rain check has you covered if not.' : ''}`;
+    return `${games} make${left === 1 ? 's' : ''} day ${s + 1}.${covered ? ' A spare day has you covered if not.' : ''}`;
   }
   if (P.streakBroken(data, D)) return `Welcome back. ${P.GOAL} games today start a new run.`;
   return `Play ${P.GOAL} games today to start a streak.`;
@@ -84,7 +84,7 @@ export function trailView(data) {
   const done = P.stageDone(trail);
   return { trail, complete, done, stage: trail.stage, next: complete ? -1 : trail.slots.findIndex((x) => !x.done) };
 }
-// Today's five (§3.1): open once stage 1 is finished.
+// Today's 5 puzzles (§3.1): open once stage 1 is finished.
 export const fiveOpen = (data) => P.stagesDone(data) >= 1;
 export const fiveRows = (data, D = P.today()) => daily.view(data, D, haveGame);
 const haveGame = (id) => !!gameById(id);
@@ -102,17 +102,17 @@ export function heroCopy(data) {
   if (!P.dailyDone(data)) return { state: 'G', label: 'Play a game', line, tv };
   return { state: 'K', label: 'Keep playing', line, tv };
 }
-// One row of Today's five: { meta (under the title), end (right side), done }
+// One row of Today's 5 puzzles: { meta (under the title), end (right side), done }
 export function rowCopy(r) {
   if (r.state === 'done') {
     if (!r.won) return { meta: 'Missed', end: '', done: true };
-    return { meta: `${r.stars} of 3 stars${r.second ? ' · 2nd try' : ''}`, end: '', done: true };
+    return { meta: `${r.stars} of 3 stars`, end: '', done: true };
   }
   if (r.state === 'play') {
     if (r.slot === 'word') return { meta: `Guess ${r.guesses + 1} of 6`, end: 'Play', done: false };
-    return { meta: 'One more try', end: '2nd try', done: false };
+    return { meta: '1 try left', end: 'Try again', done: false };
   }
-  return { meta: 'New today', end: 'Play', done: false };
+  return { meta: '', end: 'Play', done: false }; // 5.2: no sub-line on an untouched puzzle
 }
 // The stage card on Games (§2.6.2) and the stage row on Today.
 export function stageCopy(data) {
@@ -149,14 +149,14 @@ export function render() {
     gr.classList.toggle('done', P.dailyDone(data));
   }
 
-  // Today's five (§3.1): hidden until stage 1 is finished
+  // Today's 5 puzzles (§3.1): hidden until stage 1 is finished
   const five = $('#daily-five');
   five.hidden = !fiveOpen(data);
   if (!five.hidden) {
     const rows = fiveRows(data);
     const n = daily.left(rows);
-    $('#df-title').textContent = n ? "Today's five" : "Today's five · all done";
-    $('#df-left').textContent = n ? `${n} left` : '';
+    $('#df-title').textContent = "Today's 5 puzzles";
+    $('#df-left').textContent = `${rows.length - n} of ${rows.length} done`;
     $('#daily-list').innerHTML = rows.map((r) => {
       const g = gameById(r.game);
       const c = rowCopy(r);
@@ -292,8 +292,8 @@ function recordsHTML(data) {
     return `<div class="rec-row"><span class="ic-wrap" style="color:var(--sk-${g.skill})">${g.icon}</span><span class="grow">${esc(g.name)}</span><b>${fmtN(best)}</b></div>`;
   }).join('');
   return `<div class="rec-grid">${cell('flame', 'Best streak', daysWord(bestStreak))}${cell('calendar', 'Days with the goal done', fmtN(goalDays))}
-    ${cell('bolt', 'Best Focus Score', fmtN(focusBest))}${cell('star', 'Most stars in a day', fmtN(starsDay))}
-    ${cell('vine', 'Daily words solved', fmtN(words))}${cell('flag', 'Levels done', `${fmtN(o.cleared)} of ${fmtN(o.total)}`)}</div>
+    ${cell('bolt', 'Best Brain score', fmtN(focusBest))}${cell('star', 'Most stars in a day', fmtN(starsDay))}
+    ${cell('vine', 'Words of the day solved', fmtN(words))}${cell('flag', 'Levels done', `${fmtN(o.cleared)} of ${fmtN(o.total)}`)}</div>
     <h2 class="sec-title rec-title">Best score per game</h2><div class="rec-scores">${scores}</div>`;
 }
 export const trophyCount = (data) => ({ earned: earnedCount(data), total: totalCount(data) });
@@ -304,7 +304,7 @@ export function renderStats() {
   const pl = P.playerLevel(data.xp);
   const isNew = !data.xp && !Object.values(data.games).some((g) => g.plays);
   const nu = P.nextUnlock(pl.level);
-  $('#stats-v2').innerHTML = `<div class="card2 st-head"><div class="h2" id="st-rank">Rank ${pl.level} · ${P.rankTitle(pl.level)}</div>`
+  $('#stats-v2').innerHTML = `<div class="card2 st-head"><div class="h2" id="st-rank">Rank ${pl.level}</div>`
     + (isNew ? '<p class="t-body">Play your first game to start growing.</p>'
       : `<div class="bar st-bar"><i style="width:${(pl.frac * 100).toFixed(0)}%"></i></div><div class="small">${fmtN(pl.into)} of ${fmtN(pl.need)} points to rank ${pl.level + 1}</div>`
       + `<div class="small hub-next" id="hub-next"><span class="ic-wrap">${ICONS.lock}</span><span>${esc(nu.text)}</span></div>`)
@@ -314,14 +314,14 @@ export function renderStats() {
   const tc = trophyCount(data);
   $('#me-trophy-count').textContent = `${tc.earned} of ${tc.total}`;
   $('#me-trophy-dot').hidden = !hasNew(data);
-  $('#me-fs-sub').textContent = `Focus Score ${fmtN(P.focus(data))}`;
+  $('#me-fs-sub').textContent = `Brain score ${fmtN(P.focus(data))}`;
   const st = $('#st-start');
   if (st) st.onclick = () => env.startWorkout();
 }
 export function renderSkills() {
   const data = env.data;
   const sk = P.skills(data);
-  $('#skills-card').innerHTML = `<div class="st-fs"><h2 class="sec-title">Focus Score</h2><div class="display">${fmtN(P.focus(data))}</div></div>
+  $('#skills-card').innerHTML = `<div class="st-fs"><h2 class="sec-title">Brain score</h2><div class="display">${fmtN(P.focus(data))}</div></div>
     <div id="skill-bars">${P.SKILLS.map((x) => `<div class="skill-row" data-skill="${x.key}"><span class="ic-wrap" style="color:var(--sk-${x.key})">${ICONS[x.icon]}</span><span class="sk-name">${x.name}</span><div class="bar"><i style="width:${sk[x.key] / 10}%;background:var(--sk-${x.key})"></i></div><b>${sk[x.key]}</b></div>`).join('')}</div>`;
 }
 export function renderRecords() { $('#records').innerHTML = recordsHTML(env.data); }

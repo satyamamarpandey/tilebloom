@@ -1,5 +1,5 @@
 // Shared progression for the focus games: difficulty curve, stars, XP and player
-// level, Focus Score, streaks, the daily workout and unlocks.
+// level, Brain score, streaks, the daily workout and unlocks.
 // Pure module (no DOM) so node --test can import it. See docs/DESIGN-v2.md §2.
 import { mulberry32, hashString, shuffle, todayKey } from './rng.js';
 // Mahjong's difficulty number (the retired levels.js), kept only for backfill() of 1.x saves (DESIGN-v4 §2.3).
@@ -96,7 +96,7 @@ export const LEGACY = { mahjong: 'logic' };
 // A skill's rating is the mean of its best K game ratings, K = how many games it had in 3.2, so
 // adding a game to a skill can only raise it (DESIGN-v3.3 §5.1).
 export const SKILL_K = { attention: 2, memory: 1, speed: 1, flex: 1, logic: 2, words: 1 };
-export const FOCUS_BEST = 5; // Focus Score: mean of the best five of the six skills
+export const FOCUS_BEST = 5; // Brain score: mean of the best five of the six skills
 
 export function freshGame() { return { level: 1, stars: {}, best: {}, plays: 0, top: [] }; }
 export function ensureGames(data) {
@@ -110,17 +110,17 @@ export function ensureGames(data) {
 
 // ---------------------------------------------------------------- stars, XP, levels
 export function starsFor(passed, q) { return !passed ? 0 : q >= 0.8 ? 3 : q >= 0.5 ? 2 : 1; }
-// Relaxed (DESIGN-v5 §2.8): stars come from slips only, and q stays at or under 0.85, so the fastest
-// pace steps and the top of the Focus Score are reached only on the clock. A fail keeps its q.
-// r: { passed, q, slips, hint }; game: the game id (Letter Lock and Spin Hunt have their own rules).
+// Relaxed (DESIGN-v5 §2.8): stars come from mistakes only, and q stays at or under 0.85, so the fastest
+// pace steps and the top of the Brain score are reached only on the clock. A fail keeps its q.
+// r: { passed, q, mistakes, hint }; game: the game id (Letter Lock and Spin Hunt have their own rules).
 export const RELAXED_Q = [0.85, 0.65, 0.4];
 export function relaxedQ(r, game) {
   if (!r || !r.passed) return (r && r.q) || 0;
-  const slips = Math.max(0, +r.slips || 0);
+  const mistakes = Math.max(0, +r.mistakes || 0);
   if (game === 'vine') return Math.min(+r.q || 0, RELAXED_Q[0]); // the guess rule, no clock term
-  if (game === 'spin') return slips === 0 ? RELAXED_Q[0] : slips <= 2 ? RELAXED_Q[1] : RELAXED_Q[2];
-  if (slips >= 2) return RELAXED_Q[2];
-  if (slips === 1 || r.hint) return RELAXED_Q[1];
+  if (game === 'spin') return mistakes === 0 ? RELAXED_Q[0] : mistakes <= 2 ? RELAXED_Q[1] : RELAXED_Q[2];
+  if (mistakes >= 2) return RELAXED_Q[2];
+  if (mistakes === 1 || r.hint) return RELAXED_Q[1];
   return RELAXED_Q[0];
 }
 export const qForStars = (s) => ({ 1: 0.4, 2: 0.7, 3: 1.0 }[s] || 0);
@@ -132,14 +132,11 @@ export function playerLevel(xp = 0) {
   const base = xpForLevel(L), next = xpForLevel(L + 1);
   return { level: L, into: xp - base, need: next - base, frac: (xp - base) / (next - base), next };
 }
-export function rankTitle(L) {
-  return L >= 40 ? 'Grove' : L >= 25 ? 'Garden' : L >= 15 ? 'Bloom' : L >= 10 ? 'Bud' : L >= 5 ? 'Sprout' : 'Seedling';
-}
 
 // ---------------------------------------------------------------- unlocks
 export const THEME_PLV = { jade: 1, night: 1, lavender: 5, sunset: 7, ocean: 9, sakura: 12, ink: 15, gold: 20 };
 const THEME_NAMES = { lavender: 'Lavender', sunset: 'Sunset', ocean: 'Ocean', sakura: 'Sakura', ink: 'Ink & Paper', gold: 'Imperial Gold' };
-// Themes unlock by player level; games by Mind Trail stages (DESIGN-v3.3 §4.2).
+// Themes unlock by rank; games by Mind Trail stages (DESIGN-v3.3 §4.2).
 export const UNLOCKS = Object.entries(THEME_PLV).filter(([, v]) => v > 1)
   .map(([id, plv]) => ({ plv, kind: 'theme', id, label: `${THEME_NAMES[id]} theme` }))
   .sort((a, b) => a.plv - b.plv);
@@ -201,11 +198,11 @@ export function nextUnlock(L) {
   const nextRank = Math.ceil((L + 1) / 5) * 5;
   const ranks = [5, 10, 15, 25, 40];
   const r = ranks.find((x) => x > L);
-  if (r) return { plv: r, label: rankTitle(r), text: `${rankTitle(r)} at rank ${r}` };
+  if (r) return { plv: r, label: `Rank ${r}`, text: `Rank ${r}` };
   return { plv: L + 1, label: `Level ${L + 1}`, text: `Rank ${L + 1}`, nextRank };
 }
 
-// ---------------------------------------------------------------- Focus Score
+// ---------------------------------------------------------------- Brain score
 export function perf(d, q, passed, progress = 0) {
   return passed ? Math.round(1000 * d * (0.5 + 0.5 * q)) : Math.round(1000 * d * 0.4 * progress);
 }
@@ -253,10 +250,10 @@ export function addDays(k, n) {
 }
 export function freshStreak() { return { count: 0, best: 0, last: null, freezes: 0, days: {} }; }
 
-// Rain checks (DESIGN-v5 §3.3): a gift at day 2 (once ever), then one every 5th day; at most 3, and
+// Spare days (DESIGN-v5 §3.3): a gift at day 2 (once ever), then one every 5th day; at most 3, and
 // they cover up to 3 missed days in a row. Days are kept for 400 days (the calendar shows a year).
 export const RAIN = { gift: 2, every: 5, cap: 3, keepDays: 400 };
-// Returns { count, milestone, changed, rain } after marking day D as done (rain: a rain check earned).
+// Returns { count, milestone, changed, rain } after marking day D as done (rain: a spare day earned).
 export function completeWorkoutDay(data, D = today()) {
   const s = (data.streak = { ...freshStreak(), ...(data.streak || {}) });
   s.days = { ...(s.days || {}) };
@@ -343,7 +340,7 @@ export function record(data, r) {
   const focusBefore = focus(data);
   let xp = 0, stars = 0, newBest = false, firstClear = false;
   if (r.mode === 'daily' && r.slot && r.slot !== 'word') {
-    // one of Today's five (DESIGN-v5 §3.1): 20 + 10 per star for a solve (2 stars at most on a second
+    // one of Today's 5 puzzles (DESIGN-v5 §3.1): 20 + 10 per star for a solve (2 stars at most on a second
     // try), 5 for a miss; no level, record, pace or top list. daily.finish keeps the day's state.
     stars = r.passed ? starsFor(true, r.q || 0) : 0;
     if (r.second) stars = Math.min(2, stars);
@@ -362,7 +359,7 @@ export function record(data, r) {
       focusBefore, focusAfter: focusBefore, player: playerLevel(data.xp), challenge: true };
   }
   if (r.mode === 'daily') {
-    // the daily word (DESIGN-v4 §6.1): +30 XP for a solve, +5 for a miss; no level, stars or streak
+    // the word of the day (DESIGN-v4 §6.1): +30 XP for a solve, +5 for a miss; no level, stars or streak
     data.v3 = data.v3 || {};
     const w = data.v3.word = { day: null, guesses: [], done: false, won: false, n: 0, best: 0, ...(data.v3.word || {}) };
     const used = r.guesses || (w.guesses || []).length;

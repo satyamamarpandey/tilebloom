@@ -346,8 +346,8 @@ async function releaseSuite() {
   adb('logcat -c');
   await launchApp();
   // 4.0: a fresh install opens the welcome sheet (an aria-modal dialog that hides Home from the
-  // accessibility tree); tap "Skip" first
-  const sk = await waitFor(/^Skip$/, 40000);
+  // accessibility tree); tap "Skip the practice" first
+  const sk = await waitFor(/^Skip the practice$/, 40000);
   shot('10-release-welcome');
   adb(`shell input tap ${sk.x} ${sk.y}`);
   step('release build shows the welcome sheet; Skip closes it');

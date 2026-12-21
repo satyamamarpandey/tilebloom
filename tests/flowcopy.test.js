@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { resultLine, bannerFor, resultTitle, progressWords } from '../www/js/flowcopy.js';
 
 test('resultLine: one fixed sentence per case', () => {
-  assert.equal(resultLine({ passed: true }, { stars: 3 }), 'No slips. Lovely.');
-  assert.equal(resultLine({ passed: true }, { stars: 2 }), 'One slip. A clean run gets 3.');
-  assert.equal(resultLine({ passed: true }, { stars: 1 }), 'You made it. Fewer slips earn more stars.');
+  assert.equal(resultLine({ passed: true }, { stars: 3 }), 'No mistakes. Lovely.');
+  assert.equal(resultLine({ passed: true }, { stars: 2 }), 'One mistake. No mistakes earns 3 stars.');
+  assert.equal(resultLine({ passed: true }, { stars: 1 }), 'You made it. Fewer mistakes earn more stars.');
   assert.equal(resultLine({ passed: true, hint: true }, { stars: 2 }), 'Solved with a hint: 2 stars at most.');
   assert.equal(resultLine({ passed: false }, { eased: true }), 'The next try will be a little gentler.');
   assert.equal(resultLine({ passed: false, count: { done: 4, of: 5, unit: 'rounds' } }), 'One more round to go. Try once more?');
@@ -28,7 +28,7 @@ test('bannerFor: a new game first, then a trophy, then a rank; null when nothing
 
 test('resultTitle and progress words', () => {
   assert.equal(resultTitle({ passed: true, level: 34 }), 'Level 34 done!');
-  assert.equal(resultTitle({ passed: true, level: 40, boss: true }), 'Boss beaten!');
+  assert.equal(resultTitle({ passed: true, level: 40, boss: true }), 'Level 40 done!'); // 5.2
   assert.equal(resultTitle({ passed: false, progress: 0.8 }), 'So close!');
   assert.equal(resultTitle({ passed: false, progress: 0.2 }), 'Not this time');
   assert.equal(resultTitle({ passed: false, progress: 0.2, timeUp: true }), 'Time ran out');

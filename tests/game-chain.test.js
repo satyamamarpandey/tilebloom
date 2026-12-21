@@ -97,6 +97,6 @@ test('feats, practice, help, purity', () => {
   const p = chain.practice();
   assert.equal(p.practice, true);
   for (const r of p.rounds) checkRound(r, 'practice', false);
-  assert.deepEqual(chain.help.steps.map((s) => s.text), ['Start with a number. Steps appear one at a time.', 'Keep the running total in your head.', '3 stars: no slips.']);
+  assert.deepEqual(chain.help.steps.map((s) => s.text), ['Start with a number. Steps appear one at a time.', 'Keep the running total in your head.', '3 stars: no mistakes.']);
   assert.deepEqual(JSON.parse(JSON.stringify(build(77, 0, 'x'))), build(77, 0, 'x'));
 });

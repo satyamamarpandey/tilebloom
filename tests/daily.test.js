@@ -18,13 +18,13 @@ test('setFor over 28 days: the weekday rota for Mix, fallbacks until the new gam
     assert.deepEqual(set.map((r) => r.slot), D.SLOTS);
     assert.deepEqual(set.slice(0, 4).map((r) => r.game), ['vine', 'sudoku', 'path', 'forge'], k);
     assert.equal(set[4].game, MIX_NOW[i % 7], k);
-    assert.equal(set[4].title, `Daily Mix · ${gameById(set[4].game).name}`);
+    assert.equal(set[4].title, gameById(set[4].game).name); // 5.2: the game's own name
     assert.equal(D.dailyLevel(k), D.DAILY_LEVEL[i % 7]);
   }
   // with the real games present
   const all = D.setFor(addDays(MON, 6), () => true);
   assert.deepEqual(all.map((r) => r.game), ['vine', 'sudoku', 'path', 'forge', 'piece']);
-  assert.deepEqual(all.map((r) => r.title), ['Daily Word', 'Daily Grid', 'Daily Path', 'Daily Forge', 'Daily Mix · Missing Piece']);
+  assert.deepEqual(all.map((r) => r.title), ['Letter Lock', 'Mini Sudoku', 'One Path', 'Number Forge', 'Missing Piece']);
 });
 
 test('buildDaily: the same puzzle for a day, a different one across 400 days, for every game', () => {
@@ -109,6 +109,6 @@ test('shareText: per-slot marks, no streak line under 2', () => {
   D.finish(d, MON, 'forge', { passed: true, stars: 3 });
   D.finish(d, MON, 'mix', { passed: false });
   D.finish(d, MON, 'mix', { passed: false });
-  assert.equal(D.shareText(d, MON, 24), 'Brain Games Daily · 14 Dec\n4 of 5 solved · 10 stars\nWord 4/6 · Grid ★★★ · Path ★★☆↻ · Forge ★★★ · Mix ✕\n24 days in a row');
-  assert.equal(D.shareText(fresh(), MON, 1), 'Brain Games Daily · 14 Dec\n0 of 5 solved · 0 stars\nWord – · Grid – · Path – · Forge – · Mix –');
+  assert.equal(D.shareText(d, MON, 24), "Brain Games · Today's 5 puzzles · 14 Dec\n4 of 5 solved · 10 stars\nLetter Lock 4/6\nMini Sudoku ★★★\nOne Path ★★☆↻\nNumber Forge ★★★\nSpin Hunt ✕\n24 days in a row");
+  assert.equal(D.shareText(fresh(), MON, 1), "Brain Games · Today's 5 puzzles · 14 Dec\n0 of 5 solved · 0 stars\nLetter Lock –\nMini Sudoku –\nOne Path –\nNumber Forge –\nSpin Hunt –");
 });

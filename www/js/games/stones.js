@@ -107,7 +107,7 @@ function practice() {
     rounds: spec.rounds.slice(0, 2).map((r) => ({ ...r, path: r.path.slice(0, 3), reverse: false, ripples: [], drift: null })) };
 }
 
-// Today's five (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
+// Today's 5 puzzles (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
 export const buildDaily = (dayKey) => dailyOf(build, 'stones', dayKey);
 
 export default {
@@ -119,7 +119,7 @@ export default {
     steps: [
       { text: 'Stones light up one by one. Watch the path.', art: (f) => pondArt(PATH[f ? 1 : 0], {}, null) },
       { text: 'Then tap the same stones in the same order.', art: (f) => pondArt(null, f ? { 4: 1, 1: 2 } : { 4: 1 }, PATH[f ? 2 : 1]) },
-      { text: '3 stars: a flawless run, no slips.', art: goalArt('Every round right') },
+      { text: '3 stars: a flawless run, no mistakes.', art: goalArt('Every round right') },
     ],
   },
   feats: FEATS,
@@ -151,7 +151,7 @@ function mount(stage, spec, api) {
   });
 
   let phase = 'wait'; // wait | ready | show | drift | recall | replay | feedback | done
-  let index = 0, lives = spec.lives || 3, score = 0, perfect = 0, slips = 0;
+  let index = 0, lives = spec.lives || 3, score = 0, perfect = 0, mistakes = 0;
   const lives0 = spec.lives || 3; // 3, plus the safety ladder's extra hearts (DESIGN-v5 §5.3)
   let phaseStart = 0, phaseLen = 0;
   let step = 0, lit = false;      // show / replay progress
@@ -230,9 +230,9 @@ function mount(stage, spec, api) {
     enter('recall', r.recallMs);
   }
 
-  function slip(el) {
+  function mistake(el) {
     if (!spec.practice) lives--;
-    slips++;
+    mistakes++;
     api.setLives(lives);
     api.feedback('bad', 0, el || null);
     if (el) el.classList.add('st-bad');
@@ -260,7 +260,7 @@ function mount(stage, spec, api) {
         root.classList.add('st-perfect');
         enter('feedback', GOOD_MS);
       }
-    } else slip(el);
+    } else mistake(el);
   }
   pressable(pond);
   // Show again (DESIGN-v5 §5.5): once per level during recall, the round starts over; no heart lost
@@ -276,7 +276,7 @@ function mount(stage, spec, api) {
     const stars = starsFor(passed, q);
     let tip = null;
     if (stars < 3) {
-      tip = passed ? '3 stars needs a flawless run: every round right, no slips.'
+      tip = passed ? '3 stars needs a flawless run: every round right, no mistakes.'
         : 'Say the path to yourself as a shape: up, across, down.';
     }
     const left = total - index;
@@ -312,7 +312,7 @@ function mount(stage, spec, api) {
       if ((coach && index === 0) || spec.untimed) { api.setTimer(1, phaseLen / 1000); return; }
       const left = phaseLen - el;
       api.setTimer(Math.max(0, left / phaseLen), Math.max(0, left / 1000));
-      if (left <= 0) slip(null);
+      if (left <= 0) mistake(null);
       return;
     }
     if (el < phaseLen) return;

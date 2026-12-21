@@ -271,7 +271,7 @@ test('settings: Rate Brain Games opens the listing (never the review API); backu
   await page.waitForSelector('#backup-code');
   const code = await page.inputValue('#backup-code');
   assert.ok(code.startsWith('TB1.'), code.slice(0, 10));
-  assert.match(await page.textContent('#backup-panel'), /Player level \d+ · 36 levels · 4-day streak/);
+  assert.match(await page.textContent('#backup-panel'), /Rank \d+ · 36 levels · 4 days in a row/);
   // reset everything
   await page.click('#btn-reset');
   await page.locator('#m-actions .btn', { hasText: 'Reset' }).click();

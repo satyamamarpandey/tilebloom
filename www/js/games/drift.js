@@ -357,7 +357,7 @@ const driftArt = (letters, picked, f) => svg(timer(f ? 0.6 : 0.85)
     return disc(x, y, 22, on ? '#d9e86a' : 'rgba(255,255,255,.16)') + txt(x, y, c, 18, on ? '#1a1a1a' : '#fff'); }).join('')
   + (f && picked.length < letters.length ? tap(40 + [...letters.keys()].find((i) => !picked.includes(i)) * 54, 64) : ''));
 
-// Today's five (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
+// Today's 5 puzzles (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
 export const buildDaily = (dayKey) => dailyOf(build, 'drift', dayKey);
 
 export default {
@@ -369,7 +369,7 @@ export default {
     steps: [
       { text: 'Letters float on the water.', art: (f) => driftArt(['T', 'A', 'C', 'O'], [], f) },
       { text: 'Tap them in order to make a real word.', art: (f) => driftArt(['C', 'A', 'T', 'S'], f ? [0, 1] : [0], f) },
-      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No slips, answer fast') },
+      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No mistakes, answer fast') },
     ],
   },
   feats: FEATS,

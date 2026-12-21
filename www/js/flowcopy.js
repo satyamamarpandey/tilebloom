@@ -3,7 +3,7 @@
 // The results title. r: { passed, level, boss, mode, guesses, progress, timeUp }; timed: the Timed mode.
 export function resultTitle(r, { timed = true } = {}) {
   if (r.mode === 'daily') return r.passed ? `Solved in ${r.guesses}` : 'Not this time';
-  if (r.passed) return r.boss ? 'Boss beaten!' : `Level ${r.level} done!`;
+  if (r.passed) return `Level ${r.level} done!`; // 5.2: a 10th level is "done" like any other
   if (r.timeUp && timed) return 'Time ran out';
   if ((r.progress || 0) >= 0.75) return 'So close!';
   return 'Not this time';
@@ -21,9 +21,9 @@ export function resultLine(r, s = {}) {
   if (r.passed) {
     if (r.hint) return 'Solved with a hint: 2 stars at most.';
     const stars = s.stars || 0;
-    if (stars >= 3) return 'No slips. Lovely.';
-    if (stars === 2) return 'One slip. A clean run gets 3.';
-    return 'You made it. Fewer slips earn more stars.';
+    if (stars >= 3) return 'No mistakes. Lovely.';
+    if (stars === 2) return 'One mistake. No mistakes earns 3 stars.';
+    return 'You made it. Fewer mistakes earn more stars.';
   }
   if (s.eased) return 'The next try will be a little gentler.';
   const c = r.count;
@@ -36,7 +36,7 @@ export function resultLine(r, s = {}) {
   return 'Try once more?';
 }
 
-// One banner at most, in this order: a new game, a trophy, a rank (§2.6.6). The others go to Details.
+// One banner at most, in this order: a new game, a trophy, a rank (§2.6.6). The others go to More.
 // outcome: { games: [{ id, name }], badges: [{ id, name } | id], rankUp: number }
 export function bannerFor(outcome = {}) {
   const games = outcome.games || [];

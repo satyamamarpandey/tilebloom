@@ -15,8 +15,8 @@
 //   accept(trial, value)             optional: is this answer right? (default: value === trial.answer)
 //   softMiss(trial, value, el)       optional: return true when a wrong value is only a soft miss
 //                                    (the game shows why; no life is lost and the deadline runs on)
-//   onMiss(trial, root)              optional: show the answer after a slip (default: mark answerEl)
-//   missMs                           optional: how long the slip feedback stays (default 700 ms)
+//   onMiss(trial, root)              optional: show the answer after a mistake (default: mark answerEl)
+//   missMs                           optional: how long the mistake feedback stays (default 700 ms)
 //   coachText                        optional coach bubble text (default COACH_TEXT[spec.id])
 //
 // finish() also reports `near` on a fail ("1 more answer"), used by the results near-miss line.
@@ -32,11 +32,11 @@ export function defaultPad(trial, el, choose) {
   };
 }
 
-// 3 stars needs no slips and a mean answer under this fraction of the deadline (DESIGN-v2 §4).
+// 3 stars needs no mistakes and a mean answer under this fraction of the deadline (DESIGN-v2 §4).
 export const FAST_FRAC = 0.73;
-export const GOAL_TIMED = `3 stars: no slips and ${Math.round(100 - FAST_FRAC * 100)}% of the time left.`;
+export const GOAL_TIMED = `3 stars: no mistakes and ${Math.round(100 - FAST_FRAC * 100)}% of the time left.`;
 // the last how-to step: Relaxed text, and the Timed one (DESIGN-v5 §2.8)
-export const GOAL = '3 stars: no slips.';
+export const GOAL = '3 stars: no mistakes.';
 // Practice spec helper (DESIGN-v4 §4.4): a few trials, untimed.
 export const practiceOf = (spec, n = 3) => ({ ...spec, level: 1, boss: false, practice: true, untimed: true, trials: spec.trials.slice(0, n), feats: [] });
 

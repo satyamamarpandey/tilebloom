@@ -1,5 +1,5 @@
 // Per-game level map (#gmap): the path renderer. DESIGN-v3 §3.3. 4.0 (DESIGN-v4 §3.3): the Journey tab
-// and the Mahjong map are gone; the 10-level groups are called zones. Renders only into #gmap-list
+// and the Mahjong map are gone. 5.2: the 10-level groups are named by their numbers only. Renders only into #gmap-list
 // (+ #gmap-title / #gmap-campaign).
 import * as C from './campaigns.js';
 import * as P from './progress.js';
@@ -171,7 +171,7 @@ function drawGmap(id, scroll) {
   if (strip) {
     const s = C.stageInfo(id, cur);
     const text = p.complete ? `${total} of ${total} · Endless · Level ${fmt(cur)}`
-      : `${p.cleared} of ${total} · Zone ${s.stage + 1} of ${stages} · ${C.formatLeft(C.secondsLeft(data, id))}`;
+      : `Level ${fmt(cur)} of ${fmt(total)}`;
     strip.innerHTML = `<span class="gc-strip-text">${esc(text)}</span>${bar(p.frac, 'gc-strip-bar')}`;
     strip.hidden = false;
   }
@@ -182,7 +182,7 @@ function drawGmap(id, scroll) {
     const state = ss.complete || cur > last ? (ss.perfect ? 'perfect' : 'complete') : cur >= first ? 'current' : 'locked';
     const canToggle = state !== 'locked';
     const open = !canToggle || (toggled.has(k) ? toggled.get(k) : k >= curStage - 1);
-    const name = endless ? `Zone ${k + 1} · Endless` : `Zone ${k + 1} · ${esc(C.STAGE_NAMES[k])}`;
+    const name = `Levels ${first}–${last}`;
     let h = `<section class="stage st-${state}${open ? ' open' : ''}${endless ? ' endless' : ''}" data-gstage="${k}">`
       + header({ key: k, badge: k + 1, name, meta: `Levels ${first}–${last} · ★ ${ss.earned} / ${ss.max}`, state, open, canToggle });
     if (open) h += nodes(first, C.STAGE, cur, stars, ` data-stub-top data-stub-bottom${cur > last ? ' data-all-done' : ''}`);
@@ -190,7 +190,7 @@ function drawGmap(id, scroll) {
   };
   const gate = (k, endless) => {
     const locked = k * C.STAGE + 1 > cur;
-    return `<div class="gate${locked ? ' locked' : ''}" aria-hidden="true"><span class="gate-plaque">${icon(locked ? 'lock' : 'sparkle')}<span>${endless ? `Zone ${k + 1}` : esc(C.STAGE_NAMES[k])}</span></span></div>`;
+    return `<div class="gate${locked ? ' locked' : ''}" aria-hidden="true"><span class="gate-plaque">${icon(locked ? 'lock' : 'sparkle')}</span></div>`;
   };
 
   let html = '';
@@ -198,10 +198,10 @@ function drawGmap(id, scroll) {
   for (let k = 0; k <= fullTo; k++) html += (k ? gate(k) : '') + section(k);
   if (fullTo < stages - 1) {
     html += '<div class="far-list">';
-    for (let k = fullTo + 1; k < stages; k++) html += farRow(`Zone ${k + 1} · ${esc(C.STAGE_NAMES[k])}`, `Levels ${k * 10 + 1}–${k * 10 + 10}`, ` data-gstage="${k}"`);
+    for (let k = fullTo + 1; k < stages; k++) html += farRow(`Levels ${k * 10 + 1}–${k * 10 + 10}`, '', ` data-gstage="${k}"`);
     html += '</div>';
   }
-  html += finish('gmap-finish', total, p.complete, p.complete ? 'You finished the campaign.' : C.formatLeft(C.secondsLeft(data, id)));
+  html += finish('gmap-finish', total, p.complete, p.complete ? 'You finished the campaign.' : '');
   if (cur > total) {
     html += endlessHead();
     const from = Math.max(stages, curStage - 3);

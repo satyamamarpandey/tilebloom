@@ -241,7 +241,7 @@ function twinArt(f, mirrorStep) {
     + (f ? tap(42 + ans * 54, 106) : ''));
 }
 
-// Today's five (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
+// Today's 5 puzzles (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
 export const buildDaily = (dayKey) => dailyOf(build, 'twin', dayKey);
 
 export default {
@@ -253,7 +253,7 @@ export default {
     steps: [
       { text: 'One shape below is the top shape, only turned.', art: (f) => twinArt(f, false) },
       { text: 'Mirror images do not count. Tap the twin.', art: (f) => twinArt(f, true) },
-      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No slips, answer fast') },
+      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No mistakes, answer fast') },
     ],
   },
   feats: FEATS,

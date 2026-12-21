@@ -2,7 +2,7 @@
 // guess on the on-screen keyboard; every letter is marked Locked (right letter, right place), Close
 // (in the word, other place) or Out (not in the word). Our own look: circular dials on a rail, marks
 // by shape first, our palette. build() is pure and deterministic; mount() reads time only from
-// api.clock. The daily word (buildDaily) is the same for every player on a day.
+// api.clock. The word of the day (buildDaily) is the same for every player on a day.
 import { pressable } from './press.js';
 import { baseSpec, clamp, curve } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
@@ -25,7 +25,7 @@ export const BANDS = [
   { from: 150, to: 200, lens: [6, 7, 6, 5, 7, 4], G: 4, H: 0, tierB: true, repeatsFrom: 150, clock: [120, 90], keep: true },
 ];
 export const bandFor = (e) => BANDS.find((b) => e >= b.from && e <= b.to) || BANDS[BANDS.length - 1];
-// 5.1: a whole-puzzle clock for the daily word, generous but real
+// 5.1: a whole-puzzle clock for the word of the day, generous but real
 export const DAILY_CLOCK = 300; // s
 
 // The rules a level plays by: length, guesses, hint, pool, repeats, clock (s; 5.1: every band), keep.
@@ -184,7 +184,7 @@ export function build(level, shift = 0) {
   };
 }
 
-// ---------------------------------------------------------------- daily word
+// ---------------------------------------------------------------- word of the day
 // One word a day, the same for everyone: 5 letters, 6 guesses, no hint, a whole-puzzle clock (5.1), no repeated
 // letters. The days walk a fixed seeded order of the distinct 5-letter answers (tier A first, then
 // tier B), so a word never comes back within a year (the order is longer than 365 days).
@@ -615,7 +615,7 @@ function mount(stage, spec, api) {
     if (left <= 0) lose();
   });
 
-  // daily word: replay the guesses already made today (DESIGN-v4 §6.1)
+  // word of the day: replay the guesses already made today (DESIGN-v4 §6.1)
   for (const w of spec.prior || []) {
     if (phase !== 'play' || used >= G) break;
     accept(w, true);

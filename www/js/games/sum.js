@@ -268,7 +268,7 @@ function mount(stage, spec, api) {
   return handle;
 }
 
-// Today's five (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
+// Today's 5 puzzles (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
 export const buildDaily = (dayKey) => dailyOf(build, 'sum', dayKey);
 
 export default {
@@ -280,7 +280,7 @@ export default {
     steps: [
       { text: 'Solve the problem: + − × and ÷.', art: sumArt('14 − 6 = ?', [7, 8, 9, 20], 8) },
       { text: 'Tap the answer, or type it, before the bar runs out.', art: sumArt('4 × 5 = ?', [9, 20, 25, 15], 20) },
-      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No slips, answer fast') },
+      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No mistakes, answer fast') },
     ],
   },
   feats: FEATS,

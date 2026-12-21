@@ -172,7 +172,7 @@ function practice() {
   return { ...s, level: 1, boss: false, practice: true, untimed: true, feats: [], nSteps: 2, rounds };
 }
 
-// Today's five (DESIGN-v5 §3.1)
+// Today's 5 puzzles (DESIGN-v5 §3.1)
 export const buildDaily = (dayKey) => dailyOf(build, ID, dayKey);
 
 // how-to scenes: a start card, then a step card; the running total in a thought bubble
@@ -191,7 +191,7 @@ export default {
     steps: [
       { text: 'Start with a number. Steps appear one at a time.', art: chainArt(1) },
       { text: 'Keep the running total in your head.', art: chainArt(2) },
-      { text: '3 stars: no slips.', art: goalArt('Every total right') },
+      { text: '3 stars: no mistakes.', art: goalArt('Every total right') },
     ],
   },
   feats: FEATS,
@@ -225,7 +225,7 @@ function mount(stage, spec, api) {
   const unpress = pressable(root);
 
   let phase = 'wait'; // wait | ready | show | gap | answer | look | replay | feedback | done
-  let index = 0, lives = spec.lives || 3, score = 0, perfect = 0, slips = 0, step = -1, typed = '';
+  let index = 0, lives = spec.lives || 3, score = 0, perfect = 0, mistakes = 0, step = -1, typed = '';
   const lives0 = spec.lives || 3;
   let phaseStart = 0, phaseLen = 0, destroyed = false, missed = false;
   const coach = !!api.coach && (spec.level === 1 || !!spec.practice);
@@ -321,7 +321,7 @@ function mount(stage, spec, api) {
     if ((phase !== 'answer' && phase !== 'look') || destroyed) return;
     const r = R();
     const right = phase === 'answer' ? v === r.answer : v === r.look.answer;
-    if (!right) return slip(el);
+    if (!right) return mistake(el);
     if (coachTip) { coachTip = false; if (api.coachDone) api.coachDone(); }
     if (el) el.classList.add('is-good');
     api.feedback('good', 0, el || null);
@@ -338,9 +338,9 @@ function mount(stage, spec, api) {
     enter('feedback', GOOD_MS);
   }
 
-  function slip(el) {
+  function mistake(el) {
     if (!spec.practice) lives--;
-    slips++;
+    mistakes++;
     missed = true;
     api.setLives(lives);
     api.feedback('bad', 0, el || null);
@@ -380,10 +380,10 @@ function mount(stage, spec, api) {
     const q = 0.5 * Math.max(0, 3 - (lives0 - lives)) / 3 + 0.5 * perfect / total;
     const left = total - index;
     api.finish({
-      passed, q, score, slips, progress: passed ? 1 : index / total, count: { done: passed ? total : index, of: total, unit: 'rounds' },
+      passed, q, score, mistakes, progress: passed ? 1 : index / total, count: { done: passed ? total : index, of: total, unit: 'rounds' },
       near: passed ? null : `${left} ${left === 1 ? 'round' : 'rounds'} to go`,
       stats: [['Perfect rounds', `${perfect}/${total}`], ['Steps per chain', String(spec.nSteps)]],
-      tip: starsFor(passed, q) < 3 ? (passed ? '3 stars needs every total right, no slips.' : 'Say the new total to yourself after each card.') : null,
+      tip: starsFor(passed, q) < 3 ? (passed ? '3 stars needs every total right, no mistakes.' : 'Say the new total to yourself after each card.') : null,
     });
   }
   function nextRound() {
@@ -412,7 +412,7 @@ function mount(stage, spec, api) {
       if (untimed()) { api.setTimer(1, phaseLen / 1000); return; }
       const left = phaseLen - el;
       api.setTimer(Math.max(0, left / phaseLen), Math.max(0, left / 1000));
-      if (left <= 0) slip(null);
+      if (left <= 0) mistake(null);
       return;
     }
     if (el < phaseLen) return;

@@ -37,7 +37,7 @@ export function layout(kind, info = {}) {
       boxes.push(line(`${r.label} ${mark}`, 256 + i * 92, 84, 64, r.won ? 'accent' : 'ink'));
     });
     const dt = new Date(`${info.day || '2026-01-01'}T12:00:00Z`);
-    boxes.push(line(`Brain Games Daily · ${dt.getUTCDate()} ${MON[dt.getUTCMonth()]} · ${info.solved || 0} of 5`, 728, 68, 48, 'muted', 700));
+    boxes.push(line(`Today's 5 puzzles · ${dt.getUTCDate()} ${MON[dt.getUTCMonth()]} · ${info.solved || 0} of 5`, 728, 68, 48, 'muted', 700));
   } else {
     let big, small;
     if (kind === 'session') { big = `${stars(info.stars)} ${fmtN(info.score)}`; small = `${info.name || 'Brain Games'} · level ${fmtN(info.level || 1)}`; }

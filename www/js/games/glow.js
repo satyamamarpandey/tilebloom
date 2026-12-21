@@ -124,7 +124,7 @@ function gridArt(lit, opts = {}) {
   return svg(h + tg);
 }
 
-// Today's five (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
+// Today's 5 puzzles (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
 export const buildDaily = (dayKey) => dailyOf(build, 'glow', dayKey);
 
 export default {
@@ -160,7 +160,7 @@ function mount(stage, spec, api) {
   const cells = [...grid.children];
 
   let phase = 'wait'; // wait | ready | show | gap | turn | recall | review | done
-  let index = 0, lives = spec.lives || 3, score = 0, perfect = 0, slips = 0;
+  let index = 0, lives = spec.lives || 3, score = 0, perfect = 0, mistakes = 0;
   const lives0 = spec.lives || 3; // 3, plus the safety ladder's extra hearts (DESIGN-v5 §5.3)
   let phaseStart = 0, phaseLen = 0;
   let pattern = [];         // current round's cells, in current on-screen index terms
@@ -175,7 +175,7 @@ function mount(stage, spec, api) {
   // Coach mode (DESIGN-v3 §7.3): round 1 recall is untimed at level 1 of the guided first workout
   const coach = !!api.coach && (spec.level === 1 || !!spec.practice);
   let coachTip = coach;
-  let rings = [];           // ring tiles of the current round (a tap on one is a slip)
+  let rings = [];           // ring tiles of the current round (a tap on one is a mistake)
   let half = 0;
 
   function layout() {
@@ -293,7 +293,7 @@ function mount(stage, spec, api) {
 
   function loseLife() {
     if (!spec.practice) lives--;
-    slips++;
+    mistakes++;
     roundClean = false;
     api.setLives(lives);
   }
@@ -347,7 +347,7 @@ function mount(stage, spec, api) {
     api.finish({
       passed, q, score, progress: passed ? 1 : index / total, count: { done: passed ? total : index, of: total, unit: 'rounds' },
       near: passed ? null : `${total - index} ${total - index === 1 ? 'round' : 'rounds'} to go`,
-      stats: [['Perfect rounds', `${perfect}/${total}`], ['Mistakes', String(slips)]],
+      stats: [['Perfect rounds', `${perfect}/${total}`], ['Mistakes', String(mistakes)]],
       tip,
     });
   }

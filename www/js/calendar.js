@@ -1,6 +1,6 @@
 // Month calendar sheet (DESIGN-v5 §3.4). monthGrid is pure; open() fills #calendar.
 // Marks, shape first: tick in a filled circle = goal done; flower = all five daily puzzles solved;
-// drop = covered by a rain check; ring = today; a plain number = no play.
+// drop = covered by a spare day; ring = today; a plain number = no play.
 import * as P from './progress.js';
 import { ICONS } from './icons.js';
 
@@ -43,8 +43,8 @@ export function monthGrid(year, month, data, D = P.today()) {
     const mark = flower ? 'flower' : v === 1 ? 'goal' : v === 2 ? 'rain' : null;
     const today = k === D;
     const wd = WEEKDAYS[(lead + d - 1) % 7];
-    const what = mark === 'flower' ? 'goal done, all five solved' : mark === 'goal' ? 'goal done'
-      : mark === 'rain' ? 'covered by a rain check' : k > D ? '' : today ? 'not played yet' : 'not played';
+    const what = mark === 'flower' ? 'played, all 5 puzzles' : mark === 'goal' ? 'played'
+      : mark === 'rain' ? 'spare day' : k > D ? '' : today ? 'not played yet' : 'not played';
     const label = `${wd} ${d} ${MONTHS[month]}${today ? ', today' : ''}${what ? `: ${what}` : ''}`;
     cells.push({ key: k, n: d, mark, today, future: k > D, label });
   }
@@ -62,9 +62,9 @@ export function streakLine(data, D = P.today()) {
   const s = P.shownStreak(data, D), best = (data.streak || {}).best || 0;
   return s > 0 ? `${s} day${s === 1 ? '' : 's'} in a row · best ${Math.max(best, s)}` : `No streak yet · best ${best}`;
 }
-export const rainLine = (data) => `Rain checks: ${Math.min(P.RAIN.cap, (data.streak || {}).freezes || 0)} of ${P.RAIN.cap}. One covers a day you miss. You earn one every ${P.RAIN.every} days.`;
+export const rainLine = (data) => `Spare days: ${Math.min(P.RAIN.cap, (data.streak || {}).freezes || 0)} of ${P.RAIN.cap}. A spare day covers a day you miss.`;
 
-const markIcon = (m) => (m === 'flower' ? ICONS.bloom : m === 'goal' ? ICONS.check : m === 'rain' ? ICONS.drop : '');
+const markIcon = (m) => (m === 'flower' ? ICONS.star : m === 'goal' ? ICONS.check : m === 'rain' ? ICONS.drop : '');
 export function gridHTML(g) {
   const head = DOW.map((d, i) => `<span><i class="d3">${d}</i><i class="d2">${DOW2[i]}</i></span>`).join('');
   const cells = g.cells.map((c) => (c
@@ -114,7 +114,7 @@ export function init(e) {
   const el = $('#calendar');
   if (!el) return;
   for (const [sel, ic] of [['#cal-prev .cal-ic', 'back'], ['#cal-next .cal-ic', 'chevronR'], ['#cal-rain .ic-wrap', 'drop'],
-    ['.cal-legend .lg-goal', 'check'], ['.cal-legend .lg-flower', 'bloom'], ['.cal-legend .lg-rain', 'drop']]) {
+    ['.cal-legend .lg-goal', 'check'], ['.cal-legend .lg-flower', 'star'], ['.cal-legend .lg-rain', 'drop']]) {
     const t = el.querySelector(sel);
     if (t) t.innerHTML = ICONS[ic];
   }

@@ -64,11 +64,11 @@ export function levelsCleared(data) {
 }
 const fmtN = (n) => Math.round(n).toLocaleString('en-US');
 
-// → "Player level 13 · 1,284 levels · 23-day streak" (shown before restoring)
+// → "Rank 13 · 1,284 levels · 23 days in a row" (shown before restoring)
 export function summary(data) {
   const d = data || {};
   const lv = playerLevel(+d.xp || 0).level;
   const levels = levelsCleared(d);
   const streak = (d.streak && +d.streak.count) || 0;
-  return `Player level ${lv} · ${fmtN(levels)} level${levels === 1 ? '' : 's'} · ${streak}-day streak`;
+  return `Rank ${lv} · ${fmtN(levels)} level${levels === 1 ? '' : 's'} · ${streak} day${streak === 1 ? '' : 's'} in a row`;
 }

@@ -54,7 +54,7 @@
         </div>
         <div class="hub-col hub-col-b">
           <section class="daily-five" id="daily-five" aria-labelledby="df-title" hidden>
-            <div class="df-head"><h2 class="t-h2 df-title" id="df-title">Today's five</h2><span class="df-left" id="df-left"></span></div>
+            <div class="df-head"><h2 class="t-h2 df-title" id="df-title">Today's 5 puzzles</h2><span class="df-left" id="df-left"></span></div>
             <div class="daily-list" id="daily-list"></div>
             <button class="btn tonal" id="btn-share-today" hidden><span class="ic-slot" data-icon="share"></span><span>Share today</span></button>
           </section>
@@ -120,15 +120,15 @@
       <div class="set-group" id="set-play"><div class="sec-title">Play</div><div class="set-card">
         <label class="setting"><span class="ic-slot s-ic" data-icon="volume"></span><span class="s-label">Sound</span><input type="checkbox" data-set="sound" /><span class="sw-state" aria-hidden="true"></span></label>
         <label class="setting"><span class="ic-slot s-ic" data-icon="vibrate"></span><span class="s-label">Vibration</span><input type="checkbox" data-set="haptics" /><span class="sw-state" aria-hidden="true"></span></label>
-        <label class="setting"><span class="ic-slot s-ic" data-icon="sparkle"></span><span class="s-label">Adapt difficulty to me<span class="s-sub">Slower when you are stuck, harder when you fly</span></span><input type="checkbox" data-set="adaptive" /><span class="sw-state" aria-hidden="true"></span></label>
-        <label class="setting" id="set-notimer"><span class="ic-slot s-ic" data-icon="clock"></span><span class="s-label">No timer<span class="s-sub">Accessibility: turns off the clock in every game, for anyone who needs more time</span></span><input type="checkbox" data-pref="notimer" /><span class="sw-state" aria-hidden="true"></span></label>
+        <label class="setting"><span class="ic-slot s-ic" data-icon="sparkle"></span><span class="s-label">Adjust to me<span class="s-sub">Easier after misses, harder after wins</span></span><input type="checkbox" data-set="adaptive" /><span class="sw-state" aria-hidden="true"></span></label>
+        <label class="setting" id="set-notimer"><span class="ic-slot s-ic" data-icon="clock"></span><span class="s-label">Play without a clock<span class="s-sub">For anyone who needs more time</span></span><input type="checkbox" data-pref="notimer" /><span class="sw-state" aria-hidden="true"></span></label>
       </div></div>
       <div class="set-group" id="set-display"><div class="sec-title">Easy to see</div><div class="set-card">
         <div class="setting set-block" id="set-text"><span class="ic-slot s-ic" data-icon="textSize"></span><span class="s-label">Text size</span>
           <div class="seg seg-text" role="radiogroup" aria-label="Text size" data-seg="textSize"><button type="button" role="radio" data-v="m">Normal</button><button type="button" role="radio" data-v="l">Large</button><button type="button" role="radio" data-v="xl">Extra large</button></div>
           <select class="vh" data-set="textSize" aria-hidden="true" tabindex="-1"><option value="m">Normal</option><option value="l">Large</option><option value="xl">Extra large</option></select></div>
         <label class="setting"><span class="ic-slot s-ic" data-icon="contrast"></span><span class="s-label">High contrast</span><input type="checkbox" data-set="highContrast" /><span class="sw-state" aria-hidden="true"></span></label>
-        <label class="setting" id="set-patterns"><span class="ic-slot s-ic" data-icon="grid"></span><span class="s-label">Patterns on colours<span class="s-sub">Adds stripes and dots so colours are never the only clue</span></span><input type="checkbox" data-pref="patterns" /><span class="sw-state" aria-hidden="true"></span></label>
+        <label class="setting" id="set-patterns"><span class="ic-slot s-ic" data-icon="grid"></span><span class="s-label">Patterns on colours<span class="s-sub">Adds stripes and dots to colours</span></span><input type="checkbox" data-pref="patterns" /><span class="sw-state" aria-hidden="true"></span></label>
         <label class="setting"><span class="ic-slot s-ic" data-icon="motion"></span><span class="s-label">Reduce motion</span><input type="checkbox" data-set="reduceMotion" /><span class="sw-state" aria-hidden="true"></span></label>
         <div class="setting set-block" id="set-keys"><span class="ic-slot s-ic" data-icon="text"></span><span class="s-label">Word keyboard</span>
           <div class="seg" role="radiogroup" aria-label="Word keyboard" data-keys-seg><button type="button" role="radio" data-v="az">A to Z</button><button type="button" role="radio" data-v="qwerty">QWERTY</button></div></div>
@@ -206,7 +206,7 @@
       <button class="btn primary big" id="pause-resume">Resume</button>
       <button class="btn" id="pause-help"><span class="ic-slot" data-icon="info"></span><span>How to play</span></button>
       <button class="btn" id="pause-levels"><span class="ic-slot" data-icon="map"></span><span>All levels</span></button>
-      <button class="btn" id="pause-restart">Start again</button>
+      <button class="btn" id="pause-restart">Restart level</button>
       <button class="btn" id="pause-giveup" hidden><span class="ic-slot" data-icon="flag"></span><span>Give up</span></button>
       <button class="btn ghost" id="pause-quit">Quit</button></div></div>
     <div id="pdone" class="pause pdone hidden" role="dialog" aria-modal="true" aria-labelledby="pd-title"><div class="card2 sheet pause-card"><div class="h1" id="pd-title">Got it!</div>
@@ -235,7 +235,7 @@
         <button class="btn" id="r-practice" hidden>Try a practice round</button>
         <button class="btn ghost" id="r-home">Home</button>
       </div>
-      <button class="link-btn r-more" id="r-more" aria-expanded="false" aria-controls="r-details"><span>Details</span><span class="ic-slot" data-icon="chevronD"></span></button>
+      <button class="link-btn r-more" id="r-more" aria-expanded="false" aria-controls="r-details"><span>More</span><span class="ic-slot" data-icon="chevronD"></span></button>
       <div id="r-details" class="r-details" hidden>
         <div class="r-score-line"><span>Score</span> <b id="r-score">0</b> <span class="badge-new" id="r-best" hidden>New best</span></div>
         <div id="r-stats" class="r-stats"></div>
@@ -287,7 +287,7 @@
       <p class="t-body" id="gs-line">Day 1. See you tomorrow?</p>
       <div class="small gs-xp" id="gs-xp"></div>
       <div id="gs-milestone" class="r-banner gs-banner" hidden></div>
-      <div id="gs-rain" class="r-banner gs-banner" hidden><span class="ic-slot" data-icon="drop"></span><span>You earned a rain check</span></div>
+      <div id="gs-rain" class="r-banner gs-banner" hidden><span class="ic-slot" data-icon="drop"></span><span>You earned a spare day.</span></div>
       <div id="wd-remind" class="wd-remind" hidden></div>
       <div class="actions"><button class="btn primary big" id="gs-continue">Continue</button><button class="btn" id="gs-share" hidden><span class="ic-slot" data-icon="share"></span><span>Share</span></button></div>
     </div>
@@ -302,7 +302,7 @@
         <button class="bar-btn" id="cal-next"><span class="cal-mname">Next</span><span class="cal-ic"></span></button>
       </div>
       <div id="cal-body"></div>
-      <div class="cal-legend"><span><span class="lg lg-goal"></span>Goal done</span><span><span class="lg lg-flower"></span>All five solved</span><span><span class="lg lg-rain"></span>Rain check</span><span><span class="lg lg-today"></span>Today</span></div>
+      <div class="cal-legend"><span><span class="lg lg-goal"></span>Played</span><span><span class="lg lg-flower"></span>All 5 puzzles</span><span><span class="lg lg-rain"></span>Spare day</span></div>
       <p class="t-body cal-streak" id="cal-streak"></p>
       <p class="small cal-rain" id="cal-rain"><span class="ic-wrap"></span><span id="cal-rain-t"></span></p>
       <div class="actions"><button class="btn big" id="cal-close">Close</button></div>
@@ -343,7 +343,7 @@
       <h2 class="ob-title">Brain Games</h2>
       <p class="ob-body">Quick brain games for words, math, memory and logic.</p>
       <button class="btn primary big" id="ob-start">Play</button>
-      <button class="btn ghost" id="ob-skip">Skip</button>
+      <button class="btn ghost" id="ob-skip">Skip the practice</button>
     </div>
   </div>
 

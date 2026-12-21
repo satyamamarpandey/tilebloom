@@ -118,7 +118,7 @@ function mount(stage, spec, api) {
   return { destroy: handle.destroy, debug: handle.debug };
 }
 
-// Today's five (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
+// Today's 5 puzzles (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
 export const buildDaily = (dayKey) => dailyOf(build, 'ink', dayKey);
 
 export default {
@@ -132,7 +132,7 @@ export default {
         + ['#4db2ff', '#ffa000', '#ff7fc0'].map((c, i) => box(30 + i * 64, 90, 52, 36, c, 10)).join('') + (f ? tap(120, 108) : '')) },
       { text: 'When the card says WORD, tap what it says.', art: (f) => svg(box(84, 22, 72, 24, 'rgba(255,255,255,.16)', 12) + txt(120, 34, f ? 'WORD' : 'INK', 13)
         + txt(120, 66, 'PINK', 24, '#4db2ff', 800) + ['#4db2ff', '#ffa000', '#ff7fc0'].map((c, i) => box(30 + i * 64, 90, 52, 36, c, 10)).join('') + tap(f ? 184 : 56, 108)) },
-      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No slips, answer fast') },
+      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No mistakes, answer fast') },
     ],
   },
   feats: FEATS,

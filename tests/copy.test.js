@@ -192,3 +192,28 @@ test('5.1.0 everywhere: package, app, settings row, Android fallback, iOS, What\
   assert.deepEqual(whatsNewLines(null), from4, 'the Settings row shows the same five');
   assert.deepEqual(WHATS_NEW['5.0.0'].length, 5, '5.0.0 kept as history');
 });
+
+// 5.2 (DESIGN-v5.2 §2.1, WP3): one set of plain words. None of these appears anywhere in the app code or
+// pages (comments included), case-insensitive.
+const BANNED = ['rain check', 'Focus Score', 'Zone ', 'slip', "Today's five", 'Today’s five', 'Daily Grid', 'Daily Forge', 'Daily Mix',
+  'Daily Word', 'Daily Path', '2nd try', 'Adapt difficulty', 'No timer', 'Boss beaten', 'Twists so far', 'Player level', 'h left',
+  ' · Seedling', ' · Sprout', ' · Bud', ' · Bloom', ' · Garden', ' · Grove'];
+test('5.2: banned words are gone from www (WP3)', () => {
+  const files = [...walk('www', ['.html']), ...walk('www/js', ['.js']).filter((f) => !f.startsWith(path.join('www', 'js', 'words')))];
+  const hits = [];
+  for (const f of files) {
+    read(f).split('\n').forEach((line, i) => {
+      const low = line.toLowerCase();
+      for (const w of BANNED) if (low.includes(w.toLowerCase())) hits.push(`${f}:${i + 1}: "${w}" in ${line.trim().slice(0, 90)}`);
+    });
+  }
+  assert.deepEqual(hits, []);
+});
+
+test('5.2: the new words are used (spare day, Brain score, Today\'s 5 puzzles, Adjust to me, Play without a clock)', () => {
+  const html = read('www/index.html');
+  for (const w of ["Today's 5 puzzles", 'Adjust to me', 'Easier after misses, harder after wins', 'Play without a clock', 'For anyone who needs more time',
+    'Adds stripes and dots to colours', 'Skip the practice', 'Restart level', '>More<', 'Spare day', 'All 5 puzzles']) assert.ok(html.includes(w), w);
+  assert.match(read('www/js/calendar.js'), /Spare days: /);
+  assert.match(read('www/js/hub.js'), /Brain score /);
+});

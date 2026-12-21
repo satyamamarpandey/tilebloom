@@ -21,7 +21,7 @@ test('monthGrid: Monday first, padded to whole weeks, one cell per day', () => {
   assert.equal(real[30].key, '2026-12-31');
 });
 
-test('monthGrid marks: goal, flower, rain check, today; a plain number otherwise', () => {
+test('monthGrid marks: played, all 5 puzzles, spare day, today; a plain number otherwise', () => {
   const g = C.monthGrid(2026, 11, save(), D);
   const at = (n) => g.cells.find((c) => c && c.n === n);
   assert.equal(at(1).mark, 'goal');
@@ -31,8 +31,8 @@ test('monthGrid marks: goal, flower, rain check, today; a plain number otherwise
   assert.equal(at(4).mark, null);
   assert.equal(at(14).today, true);
   assert.equal(at(20).future, true);
-  assert.equal(at(3).label, 'Thursday 3 December: goal done, all five solved');
-  assert.equal(at(5).label, 'Saturday 5 December: covered by a rain check');
+  assert.equal(at(3).label, 'Thursday 3 December: played, all 5 puzzles');
+  assert.equal(at(5).label, 'Saturday 5 December: spare day');
   assert.equal(at(4).label, 'Friday 4 December: not played');
   assert.equal(at(14).label, 'Monday 14 December, today: not played yet');
   assert.equal(at(20).label, 'Sunday 20 December');
@@ -52,8 +52,8 @@ test('month limits: back to the month of firstDay, at most 12 months shown; no n
   assert.deepEqual(C.limits({ streak: {}, v3: {} }, D).min, { year: 2026, month: 11 }, 'a new player: this month only');
 });
 
-test('streak and rain-check lines', () => {
+test('streak and spare-day lines', () => {
   assert.equal(C.streakLine(save(), D), '5 days in a row · best 9');
   assert.equal(C.streakLine({ streak: { count: 0, best: 3 } }, D), 'No streak yet · best 3');
-  assert.equal(C.rainLine(save()), 'Rain checks: 2 of 3. One covers a day you miss. You earn one every 5 days.');
+  assert.equal(C.rainLine(save()), 'Spare days: 2 of 3. A spare day covers a day you miss.');
 });

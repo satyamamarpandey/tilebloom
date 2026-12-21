@@ -28,7 +28,7 @@ const DEFAULTS = {
     week: { key: null, paid: false },   // 4.x weekly goal; unused from 5.0
     goal: { day: null, n: 0 },          // 5.0 daily goal: finished games today
     daily: { day: null, slots: {}, log: {}, full: 0 },
-    rcGift: false,                      // the one-time day-2 rain check gift
+    rcGift: false,                      // the one-time day-2 spare day gift
     campaignsDone: {},    // campaign id -> day
     rate: { asks: [], lastVersion: null },
     remind: { on: false, hour: 19, minute: 0, asked: 0, lapses: 0, lastOpen: null, paused: false, timeSet: false },
@@ -40,7 +40,7 @@ const DEFAULTS = {
     pace: {},             // §5: game id -> { shift, fr, wr, last }
     help: { seen: {}, auto: {} }, // §4: how-to seen per game; fail count at the last auto-open
     feats: {},            // §5.4: game id -> [feature keys already announced]
-    word: { day: null, guesses: [], done: false, won: false, n: 0, best: 0 }, // §6.1 daily word
+    word: { day: null, guesses: [], done: false, won: false, n: 0, best: 0 }, // §6.1 word of the day
     // 5.0 (DESIGN-v5 §6.11): play and display preferences; keys null = by device
     // clock ('off' Relaxed | 'on' Timed) is left out: meta.migrateV5 decides it from the save
     prefs: { clockAsked: false, timedTip: false, patterns: false, keys: null, run: 0 },

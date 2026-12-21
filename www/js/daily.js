@@ -1,11 +1,11 @@
-// Today's five (DESIGN-v5 §3.1, §3.5): five daily puzzles, the same for every player on a date,
+// Today's 5 puzzles (DESIGN-v5 §3.1, §3.5): five daily puzzles, the same for every player on a date,
 // built on the device from the date. Pure: no DOM, no game modules (they import this file).
 export const SLOTS = ['word', 'grid', 'path', 'forge', 'mix'];
 export const SHORT = { word: 'Word', grid: 'Grid', path: 'Path', forge: 'Forge', mix: 'Mix' };
 // the real game of each slot, and the one it uses until that game ships
 const REAL = { word: 'vine', grid: 'sudoku', path: 'path', forge: 'forge' };
 const FALLBACK = { grid: 'twin', path: 'nextup', forge: 'sum' };
-// Daily Mix by weekday, Monday first; Sunday's Missing Piece falls back to Spin Hunt
+// Today's Mix puzzle by weekday, Monday first; Sunday's Missing Piece falls back to Spin Hunt
 export const MIX = ['spin', 'glow', 'stones', 'odd', 'ink', 'drift', 'piece'];
 const MIX_FALLBACK = 'spin';
 // The week climbs like a crossword week: Monday is friendly, Sunday is a fight.
@@ -25,7 +25,7 @@ export const weekday = (dayKey) => (new Date(dayKey + 'T00:00:00Z').getUTCDay() 
 export const dailyLevel = (dayKey) => DAILY_LEVEL[weekday(dayKey)];
 export const dailySeed = (dayKey, id) => `daily-${dayKey}-${id}`;
 // The spec of a daily puzzle from a game's build(level, shift, seed): no pace shift. 5.1: on the clock
-// like any level (the shell sets untimed only when the No timer switch is on).
+// like any level (the shell sets untimed only when the Play without a clock switch is on).
 export function dailyOf(build, id, dayKey) {
   return { ...build(dailyLevel(dayKey), 0, dailySeed(dayKey, id)), daily: true, day: dayKey, seed: dailySeed(dayKey, id) };
 }
@@ -35,7 +35,8 @@ export function slotGame(slot, dayKey, have = shipped) {
   const id = REAL[slot];
   return have(id) ? id : FALLBACK[slot];
 }
-export const slotTitle = (slot, game) => (slot === 'mix' ? `Daily Mix · ${NAMES[game] || game}` : `Daily ${SHORT[slot]}`);
+// 5.2 (DESIGN-v5.2 §2.3): every slot is called by its game's own name
+export const slotTitle = (slot, game) => NAMES[game] || game;
 export function setFor(dayKey, have = shipped) {
   return SLOTS.map((slot) => { const game = slotGame(slot, dayKey, have); return { slot, game, title: slotTitle(slot, game) }; });
 }
@@ -49,7 +50,7 @@ export function ensure(data, dayKey) {
   d.slots = { ...(d.slots || {}) };
   return d;
 }
-// Daily Word stars: 3 in 1–3 guesses, 2 in 4–5, 1 in 6.
+// Word of the day stars: 3 in 1–3 guesses, 2 in 4–5, 1 in 6.
 export const wordStars = (n) => (n <= 3 ? 3 : n <= 5 ? 2 : 1);
 const wordState = (data, dayKey) => {
   const w = ((data.v3 || {}).word) || {};
@@ -74,11 +75,11 @@ export function view(data, dayKey, have = shipped) {
 }
 export const left = (rows) => rows.filter((r) => r.state !== 'done').length;
 export const nextRow = (rows) => rows.find((r) => r.state !== 'done') || null;
-// A miss earns a second try, except for Daily Word (its answer is shown after a miss).
+// A miss earns a second try, except for Word of the day (its answer is shown after a miss).
 export const secondTryOpen = (row) => !!row && row.slot !== 'word' && row.state === 'play' && row.tries === 1;
 
 // Records a finished attempt → { points, bonus, stars, second, done, allDone, firstFull }.
-// result: { passed, stars (0..3, before the cap), guesses (Daily Word) }
+// result: { passed, stars (0..3, before the cap), guesses (Word of the day) }
 export function finish(data, dayKey, slot, result) {
   const d = ensure(data, dayKey);
   const s = { tries: 0, done: false, won: false, stars: 0, ...(d.slots[slot] || {}) };
@@ -116,7 +117,7 @@ export function cardInfo(data, dayKey, have = shipped) {
   return {
     day: dayKey,
     solved: rows.filter((r) => r.state === 'done' && r.won).length,
-    rows: rows.map((r) => ({ label: SHORT[r.slot], stars: r.won ? r.stars : 0, state: r.state, won: r.won, tries: r.tries })),
+    rows: rows.map((r) => ({ label: r.title, stars: r.won ? r.stars : 0, state: r.state, won: r.won, tries: r.tries })),
   };
 }
 export function shareText(data, dayKey, streak = 0, have = shipped) {
@@ -125,12 +126,13 @@ export function shareText(data, dayKey, streak = 0, have = shipped) {
   const solved = rows.filter((r) => r.state === 'done' && r.won).length;
   const stars = rows.reduce((a, r) => a + (r.won ? r.stars : 0), 0);
   const cell = (r) => {
-    if (r.slot === 'word') return `${SHORT.word} ${r.state === 'done' ? (r.won ? `${r.guesses}/6` : '✕') : '–'}`;
-    if (!r.tries) return `${SHORT[r.slot]} –`;
-    if (!r.won) return `${SHORT[r.slot]} ✕`;
-    return `${SHORT[r.slot]} ${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}${r.second ? '↻' : ''}`;
+    if (r.slot === 'word') return `${r.title} ${r.state === 'done' ? (r.won ? `${r.guesses}/6` : '✕') : '–'}`;
+    if (!r.tries) return `${r.title} –`;
+    if (!r.won) return `${r.title} ✕`;
+    return `${r.title} ${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}${r.second ? '↻' : ''}`;
   };
-  const lines = [`Brain Games Daily · ${dt.getUTCDate()} ${MON[dt.getUTCMonth()]}`, `${solved} of 5 solved · ${stars} star${stars === 1 ? '' : 's'}`, rows.map(cell).join(' · ')];
+  // 5.2: the puzzles go by their games' names, one to a line (DESIGN-v5.2 §2.3)
+  const lines = [`Brain Games · Today's 5 puzzles · ${dt.getUTCDate()} ${MON[dt.getUTCMonth()]}`, `${solved} of 5 solved · ${stars} star${stars === 1 ? '' : 's'}`, ...rows.map(cell)];
   if (streak >= 2) lines.push(`${streak} days in a row`);
   return lines.join('\n');
 }

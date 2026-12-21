@@ -14,7 +14,8 @@ const T = (page, fn, arg) => page.evaluate(fn, arg);
 const seed = { ...FRESH, settings: { sound: false, haptics: false }, games: { vine: { level: 4, stars: { 1: 3, 2: 3, 3: 2 }, best: {}, plays: 3, top: [] } },
   v3: { ...FRESH.v3, help: { seen: { vine: true }, auto: {}, repeat: {} }, trail: { stage: 2, slots: null, prev: ['spin', 'glow', 'vine'], bonus: false } } };
 const WORD = '#daily-list [data-slot="word"]';
-const meta = (page) => page.textContent(`${WORD} .row-sub`).then((t) => t.trim());
+// the row's sub-line (5.2: an untouched puzzle has none)
+const meta = (page) => page.evaluate((sel) => ((document.querySelector(`${sel} .row-sub`) || {}).textContent || '').trim(), WORD);
 const answerOf = (page) => T(page, () => { const T = window.__tilebloom; return T.games.find((g) => g.id === 'vine').buildDaily(T.progress.today()).answer; });
 async function openWord(page) {
   await page.click(WORD);
@@ -30,12 +31,12 @@ test('daily word: New today → Guess 2 of 6 after a reload → Solved; XP once;
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.__copied.push(t); } }, configurable: true });
   });
   assert.ok(await page.isVisible(WORD), 'the row shows once stage 1 is finished');
-  assert.equal(await meta(page), 'New today');
+  assert.equal(await meta(page), '', 'an untouched puzzle has no sub-line');
   const answer = await answerOf(page);
   assert.equal(answer.length, 5);
   const before = await T(page, () => ({ xp: window.__tilebloom.data.xp, streak: JSON.stringify(window.__tilebloom.data.streak), level: window.__tilebloom.data.games.vine.level }));
   await openWord(page);
-  assert.match(await page.textContent('#p-title'), /Daily word/);
+  assert.match(await page.textContent('#p-title'), /^Letter Lock · Today$/);
   assert.equal(await dbg(page, 'd.answer()'), answer);
   // one wrong (real) guess, then leave
   const other = await T(page, async (answer) => { const { answersOf } = await import('./js/words/answers.js'); return answersOf(5).find((w) => w !== answer); }, answer);
@@ -67,13 +68,13 @@ test('daily word: New today → Guess 2 of 6 after a reload → Solved; XP once;
   await page.waitForFunction(() => window.__copied.length === 1);
   const text = await T(page, () => window.__copied[0]);
   const lines = text.split('\n');
-  assert.match(lines[0], /^Brain Games daily word · \d{1,2} [A-Z][a-z]{2} · 2\/6$/);
+  assert.match(lines[0], /^Brain Games · Letter Lock · \d{1,2} [A-Z][a-z]{2} · 2\/6$/);
   assert.equal(lines.length, 4, JSON.stringify(text));
   for (const row of lines.slice(1, 3)) assert.equal([...row].length, 5, `mark row ${row}`);
   assert.match(lines[3], /^https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.thinkbloom\.braingames$/);
   assert.doesNotMatch(text, new RegExp(answer, 'i'), 'the answer is not given away');
   // Home: solved; opening it again shows the done card, and pays nothing
-  assert.equal((await page.textContent('#r-next')).trim(), 'Next: Daily Grid');
+  assert.equal((await page.textContent('#r-next')).trim(), 'Next: Mini Sudoku');
   await page.click('#r-home');
   await page.waitForSelector('#home:not(.hidden)');
   assert.equal(await meta(page), '3 of 3 stars');

@@ -204,7 +204,7 @@ function mount(stage, spec, api) {
   root.className = 'path-root';
   root.innerHTML = `<div class="path-board" style="--g:${g}"><div class="path-grid"></div><svg class="path-line" aria-hidden="true"><polyline/><circle r="0"/></svg></div>
     <p class="path-msg" role="status" aria-live="polite"></p>
-    <div class="path-bar"><button type="button" class="btn path-undo">Undo</button><button type="button" class="btn path-again">Start again</button></div>`;
+    <div class="path-bar"><button type="button" class="btn path-undo">Undo</button><button type="button" class="btn path-again">Clear</button></div>`;
   stage.appendChild(root);
   const boardEl = root.querySelector('.path-board');
   const gridEl = root.querySelector('.path-grid');
@@ -390,7 +390,7 @@ function mount(stage, spec, api) {
       passed, q, score: covered * 10 + (passed ? 100 : 0),
       progress: covered / all,
       // Relaxed stars (§2.8): 3 with no hint and at most one fresh start
-      slips: Math.max(0, restarts - 1),
+      mistakes: Math.max(0, restarts - 1),
       count: { done: covered, of: all, unit: 'squares' },
       near: passed ? null : `${togo} ${togo === 1 ? 'square' : 'squares'} to go`,
       stats: [['Board', `${g} × ${g}`], ['Fresh starts', String(restarts)]],

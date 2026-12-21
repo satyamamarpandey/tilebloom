@@ -77,7 +77,7 @@ test('5.1: a 5.0 save on Relaxed plays Timed, is not asked; No timer lives in Se
   // Settings: the No timer switch is off; turning it on removes the clock, and it stays after a reload
   await page.evaluate(() => window.__tilebloom.show('settings'));
   assert.equal(await page.isChecked('[data-pref="notimer"]'), false);
-  assert.match(await page.textContent('#set-notimer'), /No timer.*Accessibility/s);
+  assert.match(await page.textContent('#set-notimer'), /Play without a clock.*For anyone who needs more time/s);
   await page.click('#set-notimer');
   assert.equal(await page.getAttribute('html', 'data-clock'), 'off');
   assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.prefs.clock), 'off');

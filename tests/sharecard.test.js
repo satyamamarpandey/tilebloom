@@ -43,7 +43,7 @@ test('the lines of each kind (§6.8 table), the name and the listing lines; no p
   const d = texts('daily', { rows: rows(4), day: '2026-12-14', solved: 4 });
   assert.equal(d.length, 8);
   assert.deepEqual(d.slice(0, 5), ['Word ★★★', 'Grid ★★☆', 'Path ★☆☆', 'Forge ★★★', 'Mix –']);
-  assert.equal(d[5], 'Brain Games Daily · 14 Dec · 4 of 5');
+  assert.equal(d[5], "Today's 5 puzzles · 14 Dec · 4 of 5");
   for (const [k, i] of CASES) for (const t of texts(k, i)) assert.doesNotMatch(t, /\bIQ\b|smarter|health|@|https?:/i, t);
 });
 
@@ -57,7 +57,7 @@ test('daily.cardInfo gives five rows from the day\'s state', () => {
   assert.equal(c.day, day);
   assert.equal(c.solved, 1);
   const L = S.layout('daily', c).boxes.filter((b) => b.type === 'text').map((b) => b.text);
-  assert.ok(L.includes('Grid ★★☆'), L.join('|'));
-  assert.ok(L.includes('Path ✕'), L.join('|'));
+  assert.ok(L.includes('Mini Sudoku ★★☆'), L.join('|')); // 5.2: the game's own name
+  assert.ok(L.includes('One Path ✕'), L.join('|'));
   assert.equal(gameNameOf('forge'), 'Number Forge');
 });

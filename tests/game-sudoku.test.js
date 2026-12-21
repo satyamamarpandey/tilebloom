@@ -94,5 +94,5 @@ test('practice: an untimed 4×4 with two empty squares', () => {
   assert.equal(p.puzzles.length, 1);
   assert.equal(p.puzzles[0].givens.filter((v) => !v).length, 2);
   assert.equal(sudoku.help.steps.length, 3);
-  assert.equal(sudoku.help.steps[2].text, '3 stars: no slips.');
+  assert.equal(sudoku.help.steps[2].text, '3 stars: no mistakes.');
 });

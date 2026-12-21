@@ -1,6 +1,6 @@
 // Number Forge (DESIGN-v5 §6.5): logic, long game. A target and 3–6 number tiles; join two tiles with
 // + − × or ÷ into one new tile until a tile shows the target. Results are whole numbers from 1 to
-// 999. No hearts: Timed ends on the clock (5.1: one clock per board), No timer when solved or with Give up. build(), join() and
+// 999. No hearts: Timed ends on the clock (5.1: one clock per board), Play without a clock when solved or with Give up. build(), join() and
 // reachable() are pure; mount() reads time only from api.clock.
 import { dailyOf } from '../daily.js';
 import { baseSpec, clamp, E_MAX } from '../progress.js';
@@ -185,7 +185,7 @@ function practice() {
   return { ...s, level: 1, boss: false, practice: true, untimed: true, feats: [], nTiles: 3, steps: 1,
     boards: [{ tiles: [2, 3, 5], target: 8, sol: [[1, '+', 2]], useAll: false }] };
 }
-// Today's five (DESIGN-v5 §3.1): the Daily Forge
+// Today's 5 puzzles (DESIGN-v5 §3.1): today's Forge puzzle
 export const buildDaily = (dayKey) => dailyOf(build, ID, dayKey);
 
 // how-to scenes: tiles 3, 5, 2 and the target 16
@@ -225,7 +225,7 @@ function mount(stage, spec, api) {
     <div class="fg-tiles"></div>
     <div class="fg-signs">${spec.signs.map((op) => `<button type="button" class="fg-op" data-op="${op}" aria-label="${SAY[op]}">${op}</button>`).join('')}</div>
     <p class="fg-msg" role="status" aria-live="polite"></p>
-    <div class="fg-bar"><button type="button" class="btn fg-undo">Undo</button><button type="button" class="btn fg-again">Start again</button></div>`;
+    <div class="fg-bar"><button type="button" class="btn fg-undo">Undo</button><button type="button" class="btn fg-again">Clear</button></div>`;
   stage.appendChild(root);
   const tilesEl = root.querySelector('.fg-tiles');
   const tnum = root.querySelector('.fg-tnum');
@@ -389,9 +389,9 @@ function mount(stage, spec, api) {
     const togo = total - solvedBoards;
     const oneAway = !passed && reachable(compact(), board().target, 1, spec.signs);
     // Relaxed stars (§2.8): 3 with no hint and at most 2 undos (a fresh start counts as one)
-    const slips = Math.max(0, undos + restarts - 2);
+    const mistakes = Math.max(0, undos + restarts - 2);
     api.finish({
-      passed, q, score: solvedBoards * 100 + (passed ? 100 : 0), slips,
+      passed, q, score: solvedBoards * 100 + (passed ? 100 : 0), mistakes,
       progress: solvedBoards / total,
       count: { done: solvedBoards, of: total, unit: total === 1 ? 'board' : 'boards' },
       near: passed ? null : oneAway ? '1 join away' : 'Not this time',

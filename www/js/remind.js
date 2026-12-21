@@ -16,14 +16,14 @@ export const RANGE = { min: 7 * 60, max: 21 * 60, step: 30 };
 
 // §4.5: position in the plan decides the text; the first rotates by dayNum over the eligible ones.
 export const TEXTS = {
-  A1: { title: "Today's five are ready", body: 'Five fresh puzzles, the same for everyone. No rush.' },
-  A2: { title: 'A new daily word is waiting', body: 'Six guesses, no clock. Take your time.' },
+  A1: { title: "Today's 5 puzzles are ready", body: 'Five fresh puzzles, the same for everyone. No rush.' },
+  A2: { title: "Today's Letter Lock is waiting", body: 'Six guesses to find the word. Take your time.' },
   A3: { title: 'Three games make a day', body: 'A few quiet minutes is all it takes.' },
   A4: { title: 'Day {n} of your streak', body: 'Play any three games today to keep it going.' },
-  B1: { title: 'Your streak is safe', body: 'A rain check covered yesterday. Fancy a quick game today?' },
-  B2: { title: 'Your puzzles are waiting', body: "Today's five are new. Start with the one you like best." },
+  B1: { title: 'Your streak is safe', body: 'A spare day covered yesterday. Fancy a quick game today?' },
+  B2: { title: 'Your puzzles are waiting', body: "Today's 5 puzzles are new. Start with the one you like best." },
   C: { title: 'A quiet moment for a puzzle?', body: 'Pick up where you left off. Your progress is saved.' },
-  D: { title: 'Still here when you want us', body: 'No hurry. A new daily word is ready whenever you are.' },
+  D: { title: 'Still here when you want us', body: 'No hurry. A new word is ready whenever you are.' },
   E: { title: 'Last reminder for now', body: 'We will stop nudging. Come back any time; your games will be here.' },
 };
 export function textFor(pos, ctx = {}) {

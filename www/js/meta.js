@@ -4,7 +4,7 @@
 // handleWorkout, records) run under node --test.
 import * as P from './progress.js';
 import * as ACH from './achievements.js';
-import { CAMPAIGNS, STAGE, STAGE_NAMES } from './campaigns.js';
+import { CAMPAIGNS, STAGE, groupName } from './campaigns.js';
 import { APP_VERSION } from './native.js';
 import { gameById } from './games/index.js';
 import { medal, updateDot } from './trophies.js';
@@ -158,7 +158,7 @@ export function migrateV5(data, day = P.today()) {
     v.prefs.clock = played ? 'on' : 'off';
     v.prefs.clockAsked = false;
   }
-  // 3 (WP9): goal and daily exist (ensureV3); today's 4.0 daily word carries over
+  // 3 (WP9): goal and daily exist (ensureV3); today's 4.0 word of the day carries over
   const w = obj(v.word);
   if (w.day === day && w.done && !obj(v.daily.slots).word) {
     v.daily = { ...v.daily, day, slots: { ...obj(v.daily.slots), word: { tries: 1, won: !!w.won, guesses: (w.guesses || []).length } } };
@@ -166,7 +166,7 @@ export function migrateV5(data, day = P.today()) {
   // 4: a day already done in 4.0 counts as the goal reached (the goal sheet is not shown again)
   const days = obj(obj(data.streak).days);
   if (days[day] === 1 && v.goal.day !== day) v.goal = { day, n: P.GOAL };
-  // 5: no late day-2 gift for a player who already had a streak; rain checks kept
+  // 5: no late day-2 gift for a player who already had a streak; spare days kept
   if (!v.rcGift && (obj(data.streak).best || 0) >= 2) v.rcGift = true;
   // 6 (WP17): games the finished stages have earned under the 5.0 table (nobody loses a game)
   P.grantUnlocks(data);
@@ -178,7 +178,7 @@ export function migrateV5(data, day = P.today()) {
 
 // 5.1 (DESIGN-v5 "5.1 changes"): every game has a clock by default. Runs once, after migrateV5, and
 // moves every player on Relaxed (prefs.clock 'off') to Timed; v3.clock51 marks it done, so a player
-// who then turns on "No timer" in Settings keeps it. The Relaxed question is never asked again.
+// who then turns on "Play without a clock" in Settings keeps it. The Relaxed question is never asked again.
 export function migrateV51(data) {
   const v = ensureV3(data);
   if (v.clock51 === true) return false;
@@ -211,7 +211,7 @@ function updateRecords(data, ev = null, day = P.today()) {
   r.starsDay = Math.max(r.starsDay || 0, r.dayStars || 0);
   r.focusBest = Math.max(r.focusBest || 0, ACH.focusScore(data));
 }
-// Zone / campaign completion: a first clear of a boss level (every 10th).
+// Group of ten / campaign completion: a first clear of a boss level (every 10th).
 function stageOutcome(data, ev) {
   const id = ev.game;
   if (!(id in CAMPAIGNS) || !ev.passed || !ev.firstClear || (ev.mode || 'level') !== 'level') return null;
@@ -221,7 +221,7 @@ function stageOutcome(data, ev) {
   const stars = obj(obj(obj(data.games)[id]).stars);
   let earned = 0, perfect = true;
   for (let i = n - STAGE + 1; i <= n; i++) { const s = +stars[i] || 0; earned += s; if (s < 3) perfect = false; }
-  const name = STAGE_NAMES[k] || `Levels ${n - STAGE + 1} to ${n}`;
+  const name = groupName(k);
   return {
     game: id, stage: k, number: k + 1, name, first: n - STAGE + 1, last: n, earned, max: 30, perfect,
     stages: CAMPAIGNS[id] / STAGE, endless: n > CAMPAIGNS[id], campaignComplete: n === CAMPAIGNS[id],

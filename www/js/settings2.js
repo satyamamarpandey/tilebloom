@@ -189,7 +189,7 @@ function wireShareButtons() {
     const card = sharecard.make('streak', { streak: n });
     b.onclick = () => doShare(resultText('workout', { streak: n }), card);
   });
-  // daily word (DESIGN-v4 §6.1): the mark rows, then the link
+  // word of the day (DESIGN-v4 §6.1): the mark rows, then the link
   // Share today (§6.8) sends the five-puzzle card with it
   ev.on('share-daily', (p) => { if (p && p.text) doShare(`${p.text}\n${LISTING_URL}`, p.card ? sharecard.make(p.card.kind, p.card.info) : null); });
 }

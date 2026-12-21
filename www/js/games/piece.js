@@ -298,16 +298,16 @@ const RULE_WORDS = {
   overlay: () => 'Lay two together, shared dots go',
 };
 export const ruleWords = (r) => RULE_WORDS[r.kind](r.attr).replace(/\brow\b/, r.axis === 'col' ? 'column' : 'row');
-// the rule a slip broke: the first rule on a property where the chosen tile differs from the answer
+// the rule a mistake broke: the first rule on a property where the chosen tile differs from the answer
 // (a timeout, or no such rule, names the first rule; a property no rule governs is the same everywhere)
-export function slipWords(trial, chosen = null) {
+export function mistakeWords(trial, chosen = null) {
   const ans = trial.options[trial.answer], o = chosen == null ? null : trial.options[chosen];
   const diff = o ? Object.keys(ans).filter((k) => o[k] !== ans[k]) : [];
   const rule = trial.rules.find((r) => diff.includes(r.attr)) || (diff.length ? null : trial.rules[0]);
   return rule ? ruleWords(rule) : `Every tile has the same ${diff[0]}`;
 }
 
-// Today's five (DESIGN-v5 §3.1): Sunday's Daily Mix
+// Today's 5 puzzles (DESIGN-v5 §3.1): Sunday's Today's Mix puzzle
 export const buildDaily = (dayKey) => dailyOf(build, ID, dayKey);
 
 // how-to scenes: a 3×3 of counts going up, gap bottom right
@@ -334,7 +334,7 @@ export default {
     steps: [
       { text: 'Eight tiles follow a rule. One is missing.', art: (f) => pieceArt(f, 1) },
       { text: 'Tap the tile that completes the pattern.', art: (f) => pieceArt(f, 2) },
-      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No slips') },
+      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No mistakes') },
     ],
   },
   feats: FEATS,
@@ -357,12 +357,12 @@ export default {
         el.innerHTML = trial.options.map((o, i) => `<button class="pc-opt" data-v="${i}" aria-label="${describe(o)}">${tileSvg(o)}</button>`).join('');
         el.onclick = (e) => { const b = e.target.closest('.pc-opt'); if (b && !b.disabled) choose(+b.dataset.v, b); };
       },
-      // after a slip: ring the right tile and name the rule (§6.3: the game teaches)
+      // after a mistake: ring the right tile and name the rule (§6.3: the game teaches)
       onMiss(trial, root) {
         const a = root.querySelector(`.pc-opt[data-v="${trial.answer}"]`);
         if (a) a.classList.add('is-answer');
         const p = root.querySelector('.pc-rule'), bad = root.querySelector('.pc-opt.is-bad');
-        if (p) p.textContent = slipWords(trial, bad ? +bad.dataset.v : null);
+        if (p) p.textContent = mistakeWords(trial, bad ? +bad.dataset.v : null);
       },
       // removes two wrong options (§5.5)
       hint: { use(trial, root) {

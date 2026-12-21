@@ -1,7 +1,7 @@
 // Missing Piece (DESIGN-v5 §6.3): an independent checker walks the whole tile space of every grid.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import piece, { build, buildDaily, fits, describe, tileSvg, tierOf, topShare, deadlineFor, ruleWords, slipWords, SHAPES } from '../www/js/games/piece.js';
+import piece, { build, buildDaily, fits, describe, tileSvg, tierOf, topShare, deadlineFor, ruleWords, mistakeWords, SHAPES } from '../www/js/games/piece.js';
 import { addDays, HEAD, E_MAX } from '../www/js/progress.js';
 
 const LINES = { row: [[0, 1, 2], [3, 4, 5], [6, 7, 8]], col: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
@@ -97,16 +97,16 @@ test('describe() is distinct for distinct tiles; tileSvg draws every tile', () =
   assert.equal(ruleWords({ attr: 'shape', kind: 'same', axis: 'col' }), 'Same shape along each column');
 });
 
-test('a slip names the rule the chosen tile broke', () => {
+test('a mistake names the rule the chosen tile broke', () => {
   for (let n = 1; n <= 200; n += 7) for (const t of build(n).trials) {
     const ans = t.options[t.answer];
     for (const [i, o] of t.options.entries()) {
       if (i === t.answer) continue;
-      const w = slipWords(t, i), diff = Object.keys(ans).filter((k) => o[k] !== ans[k]);
+      const w = mistakeWords(t, i), diff = Object.keys(ans).filter((k) => o[k] !== ans[k]);
       const broken = t.rules.filter((r) => diff.includes(r.attr)).map(ruleWords);
       assert.ok(broken.length ? broken.includes(w) : w === `Every tile has the same ${diff[0]}`, `level ${n}: ${w}`);
     }
-    assert.equal(slipWords(t, null), ruleWords(t.rules[0]));
+    assert.equal(mistakeWords(t, null), ruleWords(t.rules[0]));
   }
 });
 
@@ -129,7 +129,7 @@ test('bosses, feats, practice, help, purity', () => {
   assert.equal(piece.help.steps.length, 3);
   assert.equal(piece.help.steps[0].text, 'Eight tiles follow a rule. One is missing.');
   assert.equal(piece.help.steps[1].text, 'Tap the tile that completes the pattern.');
-  assert.equal(piece.help.steps[2].text, '3 stars: no slips.');
+  assert.equal(piece.help.steps[2].text, '3 stars: no mistakes.');
   assert.deepEqual(JSON.parse(JSON.stringify(build(77))), build(77));
   assert.deepEqual(build(77), build(77));
 });

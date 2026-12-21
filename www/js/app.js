@@ -183,7 +183,7 @@ $('#set-keys .seg').addEventListener('click', (e) => {
   shell.syncKeySegs();
   sfx.tap(); buzz();
 });
-// No timer (5.1): an accessibility switch, off by default; on = prefs.clock 'off'
+// Play without a clock (5.1): an accessibility switch, off by default; on = prefs.clock 'off'
 $('[data-pref="notimer"]').addEventListener('change', (e) => {
   shell.setClock(e.target.checked ? 'off' : 'on');
 });

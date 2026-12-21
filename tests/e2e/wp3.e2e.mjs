@@ -47,16 +47,17 @@ test('the map opens from the pause sheet (All levels) and back returns to the in
   await page.context().close();
 });
 
-test('level map: campaign strip, zones, finish plaque and endless', async () => {
+test('level map: one header line, groups of ten by number, finish plaque and endless', async () => {
   const page = await open(browser, srv.url);
   await gmap(page, 'spin', 34, stars(33));
   assert.match(await page.textContent('#gmap-campaign'), /of 200/);
-  assert.match(await page.textContent('#gmap-campaign'), /Zone 4 of 20/);
+  assert.equal((await page.textContent('#gmap-campaign')).trim(), 'Level 34 of 200');
+  assert.doesNotMatch(await page.textContent('#gmap'), /Zone|Leaf|Stem| h left/);
   assert.equal(await page.locator('#gmap-finish').count(), 1);
   assert.match(await page.textContent('#gmap-finish'), /Level 200 · Campaign complete/);
-  assert.match(await page.textContent('[data-gstage="3"] .stage-head'), /Zone 4 · Leaf/);
+  assert.match(await page.textContent('[data-gstage="3"] .stage-head'), /Levels 31–40/);
   assert.match(await page.textContent('[data-gstage="3"] .stage-head'), /Current/);
-  assert.match(await page.textContent('[data-gstage="19"]'), /Master's Garden/);
+  assert.match(await page.textContent('[data-gstage="19"]'), /Levels 191–200/);
   assert.equal(await page.locator('.lvl.current').count(), 1);
   assert.match(await page.textContent('.lvl[data-glevel="40"] small'), /Boss/);
   assert.ok(await page.locator('.lvl[data-glevel="35"]').isDisabled());

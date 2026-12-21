@@ -78,9 +78,9 @@ test('summary', () => {
   const d = veteran();
   // mahjong 86 + hunt 11 + spin 33 + glow 11 + sum 0
   assert.equal(levelsCleared(d), 141);
-  assert.match(summary(d), /^Player level \d+ · 141 levels · 23-day streak$/);
-  assert.equal(summary({}), 'Player level 1 · 0 levels · 0-day streak');
-  assert.equal(summary({ level: 2 }), 'Player level 1 · 1 level · 0-day streak');
+  assert.match(summary(d), /^Rank \d+ · 141 levels · 23 days in a row$/);
+  assert.equal(summary({}), 'Rank 1 · 0 levels · 0 days in a row');
+  assert.equal(summary({ level: 2 }), 'Rank 1 · 1 level · 0 days in a row');
   assert.match(summary({ xp: 999999, level: 1300 }), /1,299 levels/);
 });
 

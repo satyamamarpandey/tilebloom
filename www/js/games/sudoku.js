@@ -77,7 +77,7 @@ function practice() {
   return { ...s, level: 1, boss: false, practice: true, untimed: true, feats: [], puzzles: [{ ...p, givens }] };
 }
 
-// Today's five (DESIGN-v5 §3.1): the Daily Grid
+// Today's 5 puzzles (DESIGN-v5 §3.1): today's Grid puzzle
 export const buildDaily = (dayKey) => dailyOf(build, ID, dayKey);
 
 // ---------------------------------------------------------------- how-to art
@@ -112,7 +112,7 @@ export default {
     steps: [
       { text: 'Fill every empty square with a number.', art: (f) => boardArt(f, 1) },
       { text: 'Each row, column and box holds each number once.', art: (f) => boardArt(f, 2) },
-      { text: '3 stars: no slips.', art: goalArt('No slips') },
+      { text: '3 stars: no mistakes.', art: goalArt('No mistakes') },
     ],
   },
   feats: FEATS,
@@ -162,7 +162,7 @@ function mount(stage, spec, api) {
   });
 
   const lives0 = spec.lives || 3;
-  let lives = lives0, slips = 0, score = 0, index = 0, destroyed = false, done = false;
+  let lives = lives0, mistakes = 0, score = 0, index = 0, destroyed = false, done = false;
   let grid = [], given = [], notes = [], sel = -1, chosen = 0, notesOn = false, start = null, adj = 0;
   let solvedCells = 0;
   const totalEmpty = puzzles.reduce((a, p) => a + p.givens.filter((v) => !v).length, 0);
@@ -244,9 +244,9 @@ function mount(stage, spec, api) {
     });
   }
 
-  function slip(i) {
+  function mistake(i) {
     if (!spec.practice) lives--;
-    slips++;
+    mistakes++;
     api.setLives(lives);
     const b = cells[i];
     b.classList.add('sdk-bad');
@@ -263,7 +263,7 @@ function mount(stage, spec, api) {
       sel = i; paint();
       return;
     }
-    if (n !== sol()[i]) { sel = i; slip(i); paint(); return; }
+    if (n !== sol()[i]) { sel = i; mistake(i); paint(); return; }
     grid[i] = n;
     notes[i].clear();
     for (const u of units) if (u.includes(i)) for (const j of u) notes[j].delete(n);
@@ -350,12 +350,12 @@ function mount(stage, spec, api) {
     const q = 0.5 * Math.min(3, Math.max(0, lives)) / 3 + 0.5 * (timed() ? clamp((left() / time) / 0.3, 0, 1) : 1);
     const togo = totalEmpty - solvedCells;
     let tip = null;
-    if (starsFor(passed, q) < 3) tip = passed ? '3 stars needs no slips.' : 'Look for a row, column or box with only one empty square.';
+    if (starsFor(passed, q) < 3) tip = passed ? '3 stars needs no mistakes.' : 'Look for a row, column or box with only one empty square.';
     api.finish({
       passed, q, score, progress: passed ? 1 : solvedCells / totalEmpty,
       count: { done: solvedCells, of: totalEmpty, unit: 'squares' },
       near: passed ? null : `${togo} ${togo === 1 ? 'square' : 'squares'} to go`,
-      stats: [['Grid', `${g} × ${g}`], ['Slips', String(slips)]],
+      stats: [['Grid', `${g} × ${g}`], ['Mistakes', String(mistakes)]],
       tip,
     });
   }

@@ -206,7 +206,7 @@ export default {
     steps: [
       { text: 'The numbers follow a rule.', art: (f) => seqArt([2, 4, 6, 8], [], null, f) },
       { text: 'Tap the number that fills the gap.', art: (f) => seqArt([3, 6, null, 12], [8, 9, 10, 11], 9, f) },
-      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No slips, answer fast') },
+      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No mistakes, answer fast') },
     ],
   },
   feats: FEATS,

@@ -109,7 +109,7 @@ test('stage and campaign outcome', () => {
   for (let n = 1; n <= 10; n++) d.games.spin.stars[n] = 2;
   d.games.spin.level = 11;
   let o = M.handleSession(d, sess({ game: 'spin', level: 10, stars: 2 }));
-  assert.equal(o.stage.name, 'Seed');
+  assert.equal(o.stage.name, 'Levels 1–10');
   assert.equal(o.stage.number, 1);
   assert.equal(o.stage.earned, 20);
   assert.equal(o.stage.max, 30);
@@ -121,7 +121,7 @@ test('stage and campaign outcome', () => {
   o = M.handleSession(d, sess({ game: 'spin', level: 200, stars: 1 }));
   assert.equal(o.campaign, 'spin');
   assert.equal(o.stage.campaignComplete, true);
-  assert.equal(o.stage.name, "Master's Garden");
+  assert.equal(o.stage.name, 'Levels 191–200');
   assert.equal(d.v3.campaignsDone.spin, D);
   o = M.handleSession(d, sess({ game: 'mahjong', level: 20 }));
   assert.equal(o.stage, null, 'a retired game never completes a zone');

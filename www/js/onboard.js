@@ -81,7 +81,7 @@ export const WHATS_NEW = {
   ],
   '4.0.0': [
     'New name: Brain Games',
-    'Letter Lock: the word game now has a full keyboard and a daily word',
+    'Letter Lock: the word game now has a full keyboard and a word of the day',
     'Math Rush has + − × ÷, and Spin Hunt and Glow Grid are tougher',
     'Levels adapt to you, and every game has an ⓘ how-to',
     'Mahjong and Zen Hunt have been retired. Your XP, streak, themes and trophies are safe.',

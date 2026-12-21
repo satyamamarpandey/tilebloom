@@ -361,10 +361,10 @@ function mount(stage, spec, api) {
     const stars = !passed ? 0 : q >= 0.8 ? 3 : q >= 0.5 ? 2 : 1;
     const need = (0.25 * limit).toFixed(1);
     api.finish({
-      passed, q: +q.toFixed(4), score, progress: found / N, count: { done: found, of: N, unit: 'numbers' }, timeUp: !passed && !hearts, slips: wrong,
+      passed, q: +q.toFixed(4), score, progress: found / N, count: { done: found, of: N, unit: 'numbers' }, timeUp: !passed && !hearts, mistakes: wrong,
       near: passed ? null : `${N - found} ${N - found === 1 ? 'number' : 'numbers'} left`,
-      stats: [...(untimed ? [] : [['Time left', `${left.toFixed(1)} s`]]), ['Slips', String(wrong)]],
-      tip: stars < 3 ? `3 stars needs about ${need} s left with no slips. You had ${left.toFixed(1)} s.` : null,
+      stats: [...(untimed ? [] : [['Time left', `${left.toFixed(1)} s`]]), ['Mistakes', String(wrong)]],
+      tip: stars < 3 ? `3 stars needs about ${need} s left with no mistakes. You had ${left.toFixed(1)} s.` : null,
     });
   }
 
@@ -493,7 +493,7 @@ function boardArt(f, turn, mark) {
     + (target && !turn ? tapRing(target[0], target[1]) : '') + (turn ? timer(f ? 0.55 : 0.8, 6) : ''));
 }
 
-// Today's five (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
+// Today's 5 puzzles (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
 export const buildDaily = (dayKey) => dailyOf(build, 'spin', dayKey);
 
 export default {
@@ -505,7 +505,7 @@ export default {
     steps: [
       { text: 'Tap 1, 2, 3 … in order.', art: (f) => boardArt(f, false, f ? 2 : 1) },
       { text: 'The board keeps turning. A wrong tap costs 2 seconds.', art: (f) => boardArt(f, true, 1) },
-      { text: '3 stars: no wrong taps.', textTimed: '3 stars: no slips and a quarter of the time left.', art: goalArt('No slips, beat the clock') },
+      { text: '3 stars: no wrong taps.', textTimed: '3 stars: no mistakes and a quarter of the time left.', art: goalArt('No mistakes, beat the clock') },
     ],
   },
   feats: FEATS,

@@ -101,10 +101,10 @@ test('the calendar opens from Today and Me; month buttons stop at the limits; th
   assert.equal((await page.textContent('#cal-title')).trim(), `${MONTHS[now.getMonth()]} ${now.getFullYear()}`);
   assert.equal(await page.isDisabled('#cal-next'), true, 'no next month in the current month');
   assert.equal(await page.locator('#cal-grid .cal-cell.today').count(), 1);
-  assert.match(await page.getAttribute(`[data-day="${TODAY}"]`, 'aria-label'), /, today: goal done$/);
-  assert.match(await page.textContent('.cal-legend'), /Goal done.*All five solved.*Rain check.*Today/);
+  assert.match(await page.getAttribute(`[data-day="${TODAY}"]`, 'aria-label'), /, today: played$/);
+  assert.match(await page.textContent('.cal-legend'), /^Played\s*All 5 puzzles\s*Spare day$/);
   assert.equal((await page.textContent('#cal-streak')).trim(), '2 days in a row · best 4');
-  assert.equal((await page.textContent('#cal-rain-t')).trim(), 'Rain checks: 1 of 3. One covers a day you miss. You earn one every 5 days.');
+  assert.equal((await page.textContent('#cal-rain-t')).trim(), 'Spare days: 1 of 3. A spare day covers a day you miss.');
   const prevName = MONTHS[(now.getMonth() + 11) % 12];
   assert.match(await page.textContent('#cal-prev'), new RegExp(prevName));
   for (let k = 0; k < 3; k++) {
@@ -148,7 +148,7 @@ test('a two-day gap with one rain check keeps the streak and shows the drop', as
   const y = daysAgo(1);
   if (y.slice(0, 7) !== TODAY.slice(0, 7)) await page.click('#cal-prev');
   assert.match(await page.getAttribute(`[data-day="${y}"]`, 'class'), /\bm-rain\b/);
-  assert.match(await page.getAttribute(`[data-day="${y}"]`, 'aria-label'), /covered by a rain check$/);
+  assert.match(await page.getAttribute(`[data-day="${y}"]`, 'aria-label'), /: spare day$/);
   assert.equal(await page.locator(`[data-day="${y}"] .cal-mark svg`).count(), 1, 'the drop is drawn');
   noErrors(page);
   await page.context().close();
@@ -188,13 +188,13 @@ test('a daily puzzle: on the clock (5.1), no level or pace change; a miss earns 
   const page = await openAt(browser, srv.url, [360, 800], FIVE);
   await T(page, (d) => { window.__tilebloom.progress.setToday(() => d); window.__tilebloom.show('home'); }, MONDAY);
   const mix = page.locator('#daily-list [data-slot="mix"]');
-  assert.match(await mix.textContent(), /Daily Mix · Spin Hunt/);
+  assert.match(await mix.textContent(), /Spin Hunt/);
   const before = await T(page, () => ({ g: JSON.stringify(window.__tilebloom.data.games.spin), pace: window.__tilebloom.pace('spin') }));
   await openSlot(page, 'mix');
   const s = await T(page, () => ({ untimed: window.__tilebloom.shell.state.spec.untimed, level: window.__tilebloom.shell.state.spec.level, cls: document.getElementById('play').classList.contains('untimed'), title: document.getElementById('p-title').textContent }));
-  assert.deepEqual(s, { untimed: false, level: 4, cls: false, title: 'Daily Mix · Spin Hunt' }, 'Monday: level 4, on the clock');
+  assert.deepEqual(s, { untimed: false, level: 4, cls: false, title: 'Spin Hunt · Today' }, 'Monday: level 4, on the clock');
   await spinWrong(page);
-  assert.equal((await page.textContent('#r-next')).trim(), 'Second try');
+  assert.equal((await page.textContent('#r-next')).trim(), 'Try again');
   assert.equal(await T(page, () => window.__tilebloom.data.v3.daily.log['2026-12-14']), '----0');
   await page.click('#r-next');
   await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
@@ -202,7 +202,7 @@ test('a daily puzzle: on the clock (5.1), no level or pace change; a miss earns 
   const r = await T(page, () => ({ stars: window.__tilebloom.shell.state.summary.stars, slot: window.__tilebloom.data.v3.daily.slots.mix }));
   assert.ok(r.stars >= 1 && r.stars <= 2, `second-try stars ${r.stars}`);
   assert.deepEqual([r.slot.tries, r.slot.done, r.slot.won, r.slot.second], [2, true, true, true]);
-  assert.equal((await page.textContent('#r-next')).trim(), 'Next: Daily Word');
+  assert.equal((await page.textContent('#r-next')).trim(), 'Next: Letter Lock');
   const after = await T(page, () => ({ g: window.__tilebloom.data.games.spin, pace: window.__tilebloom.pace('spin') }));
   const g0 = JSON.parse(before.g);
   assert.deepEqual([after.g.level, after.g.plays, JSON.stringify(after.g.stars)], [g0.level, g0.plays, JSON.stringify(g0.stars)], 'the game\'s level, plays and stars are untouched');
@@ -210,7 +210,7 @@ test('a daily puzzle: on the clock (5.1), no level or pace change; a miss earns 
   // Today: the row shows its result; opening it again shows the result read-only
   await page.click('#r-home');
   await page.waitForSelector('#home:not(.hidden)');
-  assert.match(await mix.textContent(), new RegExp(`${r.stars} of 3 stars · 2nd try`));
+  assert.match(await mix.textContent(), new RegExp(`${r.stars} of 3 stars`));
   await mix.click();
   await page.waitForSelector('#pdone:not(.hidden)');
   assert.equal((await page.textContent('#pd-go')).trim(), 'Share today');
@@ -222,7 +222,7 @@ test('rows keep their states after a reload; the primary button follows the tabl
   const page = await openAt(browser, srv.url, [360, 800], FIVE);
   const label = () => page.textContent('#bt-label').then((t) => t.trim());
   assert.equal(await label(), "Play today's word");
-  assert.equal((await page.textContent('#df-left')).trim(), '5 left');
+  assert.equal((await page.textContent('#df-left')).trim(), '0 of 5 done');
   await T(page, async () => {
     const D = await import('./js/daily.js');
     const T = window.__tilebloom, k = T.progress.today();
@@ -234,8 +234,8 @@ test('rows keep their states after a reload; the primary button follows the tabl
   assert.equal(await label(), "Play today's grid", 'the first unfinished row: the grid has its second try');
   await page.reload();
   await page.waitForSelector('#home:not(.hidden)');
-  const states = await page.$$eval('#daily-list .row-sub', (els) => els.map((e) => e.textContent.trim()));
-  assert.deepEqual(states, ['3 of 3 stars', 'One more try', 'New today', 'New today', 'New today']);
+  const states = await page.$$eval('#daily-list .daily-row', (els) => els.map((e) => ((e.querySelector('.row-sub') || {}).textContent || '').trim()));
+  assert.deepEqual(states, ['3 of 3 stars', '1 try left', '', '', '']);
   assert.equal(await label(), "Play today's grid");
   await T(page, async () => {
     const D = await import('./js/daily.js');
@@ -244,7 +244,8 @@ test('rows keep their states after a reload; the primary button follows the tabl
     T.show('games'); T.show('home');
   });
   assert.equal(await label(), 'Play a game', 'all five done, goal not met');
-  assert.equal((await page.textContent('#df-title')).trim(), "Today's five · all done");
+  assert.equal((await page.textContent('#df-title')).trim(), "Today's 5 puzzles");
+  assert.equal((await page.textContent('#df-left')).trim(), '5 of 5 done');
   await T(page, () => { const T = window.__tilebloom, k = T.progress.today(); T.data.v3.goal = { day: k, n: 2 }; T.progress.tickGoal(T.data, k); T.show('games'); T.show('home'); });
   assert.equal(await label(), 'Keep playing', 'goal met');
   await page.click('#btn-today');

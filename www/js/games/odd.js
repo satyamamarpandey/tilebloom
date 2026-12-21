@@ -192,7 +192,7 @@ function mount(stage, spec, api) {
   };
 }
 
-// Today's five (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
+// Today's 5 puzzles (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
 export const buildDaily = (dayKey) => dailyOf(build, 'odd', dayKey);
 
 export default {
@@ -204,7 +204,7 @@ export default {
     steps: [
       { text: 'All the blooms match, except one.', art: (f) => artGrid(f ? 5 : 5, 0) },
       { text: 'Tap the odd one out before the bar runs out.', art: (f) => artGrid(7, f, true) },
-      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No slips, answer fast') },
+      { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No mistakes, answer fast') },
     ],
   },
   feats: FEATS,

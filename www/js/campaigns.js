@@ -4,8 +4,8 @@
 
 export const CAMPAIGNS = { spin: 200, glow: 200, vine: 200, sum: 200, sudoku: 200, drift: 200, ink: 200, path: 200, forge: 200, stones: 200, piece: 200, odd: 200, chain: 200, twin: 200, nextup: 200 };
 export const STAGE = 10;
-export const STAGE_NAMES = ['Seed', 'Sprout', 'Shoot', 'Leaf', 'Stem', 'Bud', 'Bloom', 'Petal', 'Dew', 'Meadow',
-  'Grove', 'Orchard', 'Canopy', 'Brook', 'Ridge', 'Summit', 'Aurora', 'Comet', 'Zenith', "Master's Garden"];
+// 5.2 (DESIGN-v5.2 §2.1): a group of ten levels has no name of its own, only its numbers
+export const groupName = (stage) => `Levels ${stage * STAGE + 1}–${stage * STAGE + STAGE}`;
 // Average seconds per level including retries and screens (section 5.2; re-measured for 4.0.0 with
 // tools/time-estimate.mjs; 5.0 adds the five new games, measured the same way; 5.1 re-measured for the
 // harder levels and tighter clocks).
@@ -40,7 +40,7 @@ export function stageInfo(id, level) {
   const stages = total(id) / STAGE;
   const endless = level > total(id);
   const info = { stage, name: '', first, last: first + STAGE - 1, inStage: level - first + 1, stages, endless };
-  info.name = endless ? 'Endless' : STAGE_NAMES[stage] || 'Endless';
+  info.name = endless ? 'Endless' : groupName(stage);
   return info;
 }
 
@@ -113,30 +113,15 @@ export function secondsLeft(data, id) { return (total(id) - clearedLevels(data, 
 // Whole-app play time for the campaigns, in seconds.
 export function totalSeconds() { return CAMPAIGN_IDS.reduce((a, id) => a + total(id) * AVG_SECONDS[id], 0); }
 
-// Rounds to the nearest half hour above 2 h, to 10 minutes below.
-// → "about 3 h left" | "about 3.5 h left" | "about 1 h 20 min left" | "about 40 min left" | ""
-export function formatLeft(seconds) {
-  if (!(seconds > 0)) return '';
-  if (seconds > 7200) {
-    const h = Math.round(seconds / 1800) / 2;
-    return `about ${h % 1 ? h.toFixed(1) : fmt(h)} h left`;
-  }
-  const min = Math.max(10, Math.round(seconds / 600) * 10);
-  if (min < 60) return `about ${min} min left`;
-  const h = Math.floor(min / 60), m = min % 60;
-  return `about ${h} h${m ? ` ${m} min` : ''} left`;
-}
-
 // Player-facing level label: "Level 34 of 200" inside the campaign, "Endless · Level 214" after.
 export function levelLabel(id, level) {
   return level > total(id) ? `Endless · Level ${fmt(level)}` : `Level ${fmt(level)} of ${fmt(total(id))}`;
 }
 
-// Short zone line: "Zone 4 of 20: Leaf" (the 10-level groups were called stages before 4.0); "" when endless.
+// Short group line: "Levels 31–40"; "" when endless.
 export function stageLabel(id, level) {
   const s = stageInfo(id, level);
-  if (s.endless) return '';
-  return `Levels ${s.stage * 10 + 1} to ${s.stage * 10 + 10}: ${s.name}`;
+  return s.endless ? '' : s.name;
 }
 
 // Accepts a level number or a save object.

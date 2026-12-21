@@ -1,6 +1,6 @@
 // Game shell: intro → play (HUD, clock, pause) → results → stage complete. DESIGN-v3 §3.4–3.7;
 // stage flow DESIGN-v3.2 §3.6; 4.0 (DESIGN-v4): adaptive pace (§5), how-to sheet and auto-help (§4),
-// practice rounds and the warm-up (§4.4, §4.5), instant next and the results buttons (§3.5), daily word (§6.1).
+// practice rounds and the warm-up (§4.4, §4.5), instant next and the results buttons (§3.5), word of the day (§6.1).
 import { GAMES, gameById, isLoaded, withGame } from './games/index.js';
 import * as P from './progress.js';
 import { ICONS } from './icons.js';
@@ -24,7 +24,7 @@ let env = null; // { data, save, show, confetti, toast, sfx, buzz, current(), sh
 export const state = {
   phase: 'idle', gameId: null, level: 0, spec: null, result: null, summary: null, handle: null, slot: null, wsum: null, from: null,
   coach: false,
-  mode: 'level',  // 'level' | 'daily' (one of Today's five) | 'practice' (a practice round or the warm-up)
+  mode: 'level',  // 'level' | 'daily' (one of Today's 5 puzzles) | 'practice' (a practice round or the warm-up)
   dslot: null,    // the daily slot ('word', 'grid', 'path', 'forge', 'mix') while mode is 'daily'
   dday: null,     // its day key
   practice: null, // { id, warm } while a practice round runs
@@ -97,7 +97,7 @@ function markOn(el, good) {
 }
 // One polite live region (§2.10). Words said in the same moment are joined, not overwritten.
 let srAt = 0, said10 = false, secsMax = 0;
-let livesTop = null, livesLeft = null; // the hearts a level started with and has left (slips = the difference)
+let livesTop = null, livesLeft = null; // the hearts a level started with and has left (mistakes = the difference)
 // Hints and Show again (DESIGN-v5 §5.5): one bar button under the board, registered by the game
 let hintCfg = null, hintsUsed = 0, hintCapped = false, hintFree = false;
 export function say(text) {
@@ -222,7 +222,7 @@ function makeApi(spec) {
     feedback(kind, combo = 0, el = null) {
       if (el && kind !== 'soft') markOn(el, kind === 'good');
       if (kind === 'good') { env.sfx.good(combo); env.buzz('light'); setCombo(++streakRun); say('Correct.'); }
-      else if (kind === 'soft') { env.sfx.bad(); env.buzz('light'); } // not counted: no slip, the run goes on
+      else if (kind === 'soft') { env.sfx.bad(); env.buzz('light'); } // not counted: no mistake, the run goes on
       else {
         env.sfx.bad(); env.buzz('error'); streakRun = 0; setCombo(0); say('Not quite.');
         const b = $('#p-timer'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash');
@@ -234,7 +234,7 @@ function makeApi(spec) {
     coach: !!state.coach, // DESIGN-v3 §7.3: guided first workout (games honour it at level 1)
     coachHint,
     coachDone,
-    // daily word: each accepted guess is saved, so the board resumes after a reload (DESIGN-v4 §6.1)
+    // word of the day: each accepted guess is saved, so the board resumes after a reload (DESIGN-v4 §6.1)
     guessMade: isWord() ? (word, all) => {
       const w = wordOf(env.data);
       w.day = spec.day; w.guesses = all.slice();
@@ -399,7 +399,7 @@ export function openIntro(id, level, opts = {}) {
   let si = null;
   try { si = campaigns.stageInfo(id, state.level); } catch { si = null; }
   const stage = si && si.stages ? si.stage : Math.floor((state.level - 1) / 10);
-  const sname = (si && si.name) || campaigns.STAGE_NAMES[stage] || '';
+  const sname = (si && si.name) || campaigns.groupName(stage);
   const inStage = ((state.level - 1) % 10) + 1;
   const stEl = $('#intro-stage');
   stEl.hidden = true; // 5.0: the level line says it (§2.6.5)
@@ -458,7 +458,7 @@ function featsOf(data, id) {
   data.v3.feats = data.v3.feats || {};
   return data.v3.feats[id] || [];
 }
-// Is pace on for this play? Frontier level, setting on, a real level (not the daily word or practice).
+// Is pace on for this play? Frontier level, setting on, a real level (not the word of the day or practice).
 export function paceOn(id, level, data = env.data, mode = state.mode) {
   const gs = (data.games || {})[id];
   return !!gs && data.settings.adaptive !== false && level === gs.level && mode === 'level';
@@ -475,10 +475,10 @@ function buildSpec(g, level) {
   state.paceOn = false;
   state.chip = null;
   if (state.mode === 'practice') return { ...g.practice(), practice: true };
-  // 5.1: the daily word, Today's five and challenge rounds have their clock too, unless No timer is on
+  // 5.1: the word of the day, Today's 5 puzzles and challenge rounds have their clock too, unless Play without a clock is on
   const noTimer = relaxed(data);
   if (isWord()) { const w = wordOf(data); return { ...g.buildDaily(w.day), prior: w.guesses.slice(), untimed: noTimer }; }
-  // Today's five (§3.1): built from the date, no pace shift, three hearts
+  // Today's 5 puzzles (§3.1): built from the date, no pace shift, three hearts
   if (state.mode === 'daily') return { ...g.buildDaily(state.dday), bonus: 0, lives: 3, untimed: noTimer };
   // a friend's challenge (§6.9): their level with shift 0, on the clock (whatever style the link names)
   if (state.mode === 'challenge') {
@@ -570,7 +570,7 @@ function mount() {
   t = 0; paused = false; finished = false;
   state.result = null; state.summary = null;
   lastScore = 0;
-  $('#p-title').textContent = state.mode === 'practice' ? `${g.name} · Practice` : state.mode === 'daily' ? (isWord() ? `${g.name} · Daily word` : dailyTitle())
+  $('#p-title').textContent = state.mode === 'practice' ? `${g.name} · Practice` : state.mode === 'daily' ? `${g.name} · Today`
     : state.mode === 'challenge' ? `${g.name} · Beat ${fmtN(state.challenge.score)}` : `${g.name} · Level ${state.level}`;
   const beat = $('#p-beat');
   if (beat) { beat.hidden = state.mode !== 'challenge'; beat.innerHTML = state.mode === 'challenge' ? `<span class="ic-wrap">${icon('trophy')}</span>${esc(`Beat ${fmtN(state.challenge.score)}`)}` : ''; }
@@ -640,7 +640,7 @@ function ready(resume = false) {
   const pi = $('#p-ready .pr-icon');
   if (pi) { pi.innerHTML = g.icon; pi.style.color = `var(--sk-${g.skill})`; }
   const pl = $('#p-ready .pr-level');
-  if (pl) pl.textContent = state.mode === 'practice' ? 'Practice' : state.mode === 'daily' ? (isWord() ? 'Daily word' : dailyTitle())
+  if (pl) pl.textContent = state.mode === 'practice' ? 'Practice' : state.mode === 'daily' ? 'Today’s puzzle'
     : state.mode === 'challenge' ? `Level ${state.level} · Beat ${fmtN(state.challenge.score)}` : `Level ${state.level}`;
   const pr = $('#p-ready .pr-relaxed');
   if (pr) pr.hidden = !(state.spec && state.spec.untimed);
@@ -737,7 +737,7 @@ function finish(r) {
     result.second = !!row && row.slot !== 'word' && row.tries === 1;
   }
   if (spec.untimed) {
-    if (result.slips == null && livesTop != null) result.slips = Math.max(0, livesTop - livesLeft);
+    if (result.mistakes == null && livesTop != null) result.mistakes = Math.max(0, livesTop - livesLeft);
     result.q = P.relaxedQ(result, state.gameId);
     if (result.passed) result.tip = null; // the timed tips talk about the clock
   }
@@ -815,7 +815,7 @@ function stageHTML(id, level, stageIdx, campaignDone, data) {
   if (campaignDone) {
     return `<div class="rs-crown">${icon('crown')}</div><div class="h2">Campaign complete: ${total} levels</div><div class="small">Endless mode is open. Levels keep getting faster.</div>`;
   }
-  let name = campaigns.STAGE_NAMES[stageIdx] || '';
+  let name = campaigns.groupName(stageIdx);
   try { const si = campaigns.stageInfo(id, level); if (si && si.name) name = si.name; } catch { /* stub */ }
   const gs = data.games[id];
   const first = stageIdx * 10 + 1;
@@ -880,7 +880,7 @@ function renderResults(r, s, wsum) {
     $('#r-line').textContent = r.passed && (r.score || 0) > goal ? `You beat ${fmtN(goal)}!` : r.passed ? `Level done. ${fmtN(goal)} still to beat.` : `${fmtN(goal)} to beat. Try again?`;
   } else $('#r-line').textContent = isWord() ? (r.passed ? 'See you tomorrow for a new word.' : 'A new word comes tomorrow.') : state.mode === 'daily' ? dailyLine(r, s) : resultLine(r, { ...s, eased: !!state.eased });
 
-  // Details: score, the game's stats, points, rank bar, next unlock, Focus Score, All levels
+  // Details: score, the game's stats, points, rank bar, next unlock, Brain score, All levels
   const scoreEl = $('#r-score');
   scoreEl.textContent = fmtN(r.score || 0);
   $('#r-best').hidden = !s.newBest;
@@ -899,7 +899,7 @@ function renderResults(r, s, wsum) {
   const fu = $('#r-focus');
   const fDelta = s.focusAfter - s.focusBefore;
   fu.hidden = fDelta <= 0;
-  fu.innerHTML = `Focus Score <b>${s.focusAfter}</b> <span class="up">▲ <span class="fd">${fDelta}</span></span>`;
+  fu.innerHTML = `Brain score <b>${s.focusAfter}</b> <span class="up">▲ <span class="fd">${fDelta}</span></span>`;
   const un = P.unlocksBetween(from.level, to.level);
   const unEl = $('#r-unlock');
   const ng = P.nextGameUnlock(data);
@@ -964,14 +964,14 @@ function renderResults(r, s, wsum) {
   const again = () => { seqStop(); state.level = r.level; start(); }; // keeps state.slot: the run goes on
   state.autoNext = null;
   if (state.mode === 'daily') {
-    // a miss earns one second try (not Daily Word); otherwise on to the next unfinished puzzle
+    // a miss earns one second try (not Word of the day); otherwise on to the next unfinished puzzle
     const day = r.day, slot = state.dslot;
     const rows = daily.view(data, day, haveGame);
     const me = rows.find((x) => x.slot === slot);
     const nx = daily.nextRow(rows);
     retry.hidden = true; home.hidden = true;
     if (daily.secondTryOpen(me)) {
-      next.textContent = 'Second try';
+      next.textContent = 'Try again';
       next.onclick = () => { seqStop(); openDailySlot(slot); };
       home.hidden = false;
     } else if (nx) {
@@ -1082,7 +1082,7 @@ function renderResults(r, s, wsum) {
     const sb = $('#r-share');
     if (sb) {
       sb.hidden = false;
-      // Daily Word keeps its own mark rows; the other four share the day (§3.5)
+      // Word of the day keeps its own mark rows; the other four share the day (§3.5)
       sb.onclick = () => (isWord() ? events.emit('share-daily', { text: dailyShareText(data) }) : shareToday());
     }
   }
@@ -1143,7 +1143,7 @@ export function playGame(id) {
   if (needsIntro(id, level)) openIntro(id, level);
   else playNow(id, level);
 }
-// ---------------------------------------------------------------- Today's five (DESIGN-v5 §3.1)
+// ---------------------------------------------------------------- Today's 5 puzzles (DESIGN-v5 §3.1)
 const haveGame = (id) => !!gameById(id);
 const isWord = () => state.mode === 'daily' && state.dslot === 'word';
 const dailyRow = (slot, day = P.today()) => daily.view(env.data, day, haveGame).find((x) => x.slot === slot) || null;
@@ -1157,7 +1157,7 @@ export function shareToday() {
   const data = env.data;
   events.emit('share-daily', { text: daily.shareText(data, P.today(), P.shownStreak(data), haveGame), card: { kind: 'daily', info: daily.cardInfo(data, P.today(), haveGame) } });
 }
-// Opens a slot: Daily Word, a finished puzzle's result (read-only, with Share), or the puzzle itself.
+// Opens a slot: Word of the day, a finished puzzle's result (read-only, with Share), or the puzzle itself.
 // Open to every player once stage 1 is done, including games not yet unlocked (their how-to first).
 export function openDailySlot(slot) {
   if (slot === 'word') return openDaily();
@@ -1215,7 +1215,7 @@ function dailyResult(row) {
   box.classList.remove('hidden');
 }
 
-// Daily word (§6.1): Letter Lock's word of the day, no pace, no level change
+// Word of the day (§6.1): Letter Lock's word of the day, no pace, no level change
 export function wordOf(data) {
   data.v3 = data.v3 || {};
   const w = data.v3.word = { day: null, guesses: [], done: false, won: false, n: 0, best: 0, ...(data.v3.word || {}) };
@@ -1230,7 +1230,7 @@ export function dailyShareText(data = env.data) {
   const d = new Date(w.day + 'T12:00:00');
   const date = `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]}`;
   const score = w.won ? `${w.guesses.length}/6` : 'X/6';
-  return `Brain Games daily word · ${date} · ${score}\n${g.shareRows ? g.shareRows(w.guesses, answer) : ''}`;
+  return `Brain Games · Letter Lock · ${date} · ${score}\n${g.shareRows ? g.shareRows(w.guesses, answer) : ''}`;
 }
 function dailyDone() {
   const data = env.data;
@@ -1245,7 +1245,7 @@ function dailyDone() {
   go2.textContent = 'Share';
   go2.onclick = () => events.emit('share-daily', { text: dailyShareText(data) });
   env.show('play');
-  $('#p-title').textContent = 'Letter Lock · Daily word';
+  $('#p-title').textContent = 'Letter Lock · Today';
   box.classList.remove('hidden');
 }
 export function openDaily() {
@@ -1588,7 +1588,7 @@ export function init(e) {
 export { GAMES };
 
 // ---------------------------------------------------------------- play style (DESIGN-v5 §2.8, 5.1)
-// Timed ('on') is the default; 'off' is the "No timer" accessibility switch in Settings (5.1). Mirrors
+// Timed ('on') is the default; 'off' is the "Play without a clock" accessibility switch in Settings (5.1). Mirrors
 // it on <html data-clock> and on the switch.
 export function setClock(v) {
   const pf = env.data.v3.prefs;

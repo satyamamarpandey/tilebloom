@@ -16,8 +16,10 @@ test('constants match the spec', () => {
   const ids = GAME_META.map((g) => g.id);
   assert.deepEqual(C.CAMPAIGNS, Object.fromEntries(ids.map((id) => [id, 200])));
   assert.equal(C.STAGE, 10);
-  assert.equal(C.STAGE_NAMES.length, 20);
-  assert.equal(C.STAGE_NAMES[19], "Master's Garden");
+  // 5.2: groups of ten have no names, only numbers
+  assert.equal(C.STAGE_NAMES, undefined);
+  assert.equal(C.groupName(0), 'Levels 1–10');
+  assert.equal(C.groupName(19), 'Levels 191–200');
   assert.deepEqual(Object.keys(C.AVG_SECONDS), ids);
   for (const [id, v] of Object.entries({ spin: 72, glow: 111, vine: 123, sum: 112, ink: 56, drift: 83, stones: 89, odd: 60, twin: 63, nextup: 89 })) assert.equal(C.AVG_SECONDS[id], v, id);
   assert.deepEqual(C.CAMPAIGN_IDS, ids);
@@ -43,15 +45,15 @@ test('stage maths for focus games', () => {
   assert.equal(C.stageOf(10), 0);
   assert.equal(C.stageOf(11), 1);
   assert.equal(C.stageInfo('spin', 1).stage, 0);
-  assert.equal(C.stageInfo('spin', 1).name, 'Seed');
+  assert.equal(C.stageInfo('spin', 1).name, 'Levels 1–10');
   assert.equal(C.stageInfo('spin', 10).inStage, 10);
-  assert.equal(C.stageInfo('spin', 11).name, 'Sprout');
+  assert.equal(C.stageInfo('spin', 11).name, 'Levels 11–20');
   assert.equal(C.stageInfo('spin', 11).inStage, 1);
   assert.equal(C.stageInfo('spin', 34).first, 31);
   assert.equal(C.stageInfo('spin', 34).last, 40);
-  assert.equal(C.stageInfo('spin', 34).name, 'Leaf');
+  assert.equal(C.stageInfo('spin', 34).name, 'Levels 31–40');
   assert.equal(C.stageInfo('spin', 200).stage, 19);
-  assert.equal(C.stageInfo('spin', 200).name, "Master's Garden");
+  assert.equal(C.stageInfo('spin', 200).name, 'Levels 191–200');
   assert.equal(C.stageInfo('spin', 200).endless, false);
   assert.equal(C.stageInfo('spin', 201).endless, true);
   assert.equal(C.stageInfo('spin', 1).stages, 20);
@@ -127,35 +129,26 @@ test('overall sums the campaigns and never exceeds their total', () => {
   assert.equal(e.frac, 1);
 });
 
-test('time left and formatLeft boundaries', () => {
-  assert.equal(C.formatLeft(0), '');
-  assert.equal(C.formatLeft(-5), '');
-  assert.equal(C.formatLeft(2400), 'about 40 min left');
-  assert.equal(C.formatLeft(10000), 'about 3 h left');
-  assert.equal(C.formatLeft(60), 'about 10 min left');
-  assert.equal(C.formatLeft(4200), 'about 1 h 10 min left');
-  assert.equal(C.formatLeft(3600), 'about 1 h left');
-  assert.equal(C.formatLeft(7200), 'about 2 h left');
-  assert.equal(C.formatLeft(12600), 'about 3.5 h left');
+test('time left (5.2: no "about 3.5 h left" line on screen; the seconds stay for the estimates)', () => {
+  assert.equal(C.formatLeft, undefined);
   const d = fresh();
   assert.equal(C.secondsLeft(d, 'spin'), 200 * 72);
   d.games.spin.level = 201;
   assert.equal(C.secondsLeft(d, 'spin'), 0);
-  assert.equal(C.formatLeft(C.secondsLeft(d, 'spin')), '');
-  assert.equal(C.formatLeft(C.secondsLeft(fresh(), 'spin')), 'about 4 h left');
+  assert.equal(C.secondsLeft(fresh(), 'spin'), 200 * C.AVG_SECONDS.spin);
 });
 
 test('labels', () => {
   assert.equal(C.levelLabel('spin', 34), 'Level 34 of 200');
   assert.equal(C.levelLabel('spin', 214), 'Endless · Level 214');
-  assert.equal(C.stageLabel('spin', 34), 'Levels 31 to 40: Leaf');
+  assert.equal(C.stageLabel('spin', 34), 'Levels 31–40');
   assert.equal(C.stageLabel('spin', 201), '');
 });
 
 test('justCompletedStage / justCompletedCampaign', () => {
   // level numbers
   assert.equal(C.justCompletedStage(10, 11, 'spin').stage, 0);
-  assert.equal(C.justCompletedStage(10, 11, 'spin').name, 'Seed');
+  assert.equal(C.justCompletedStage(10, 11, 'spin').name, 'Levels 1–10');
   assert.equal(C.justCompletedStage(9, 10, 'spin'), null);
   assert.equal(C.justCompletedStage(11, 11, 'spin'), null);
   const end = C.justCompletedStage(200, 201, 'spin');
@@ -171,7 +164,7 @@ test('justCompletedStage / justCompletedCampaign', () => {
   after.games.ink.level = 21; after.games.ink.stars[20] = 1;
   const s = C.justCompletedStage(before, after, 'ink');
   assert.equal(s.stage, 1);
-  assert.equal(s.name, 'Sprout');
+  assert.equal(s.name, 'Levels 11–20');
   assert.equal(s.campaign, false);
   // replaying a cleared level completes nothing
   const again = structuredClone(after); again.games.ink.stars[5] = 3;
