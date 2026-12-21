@@ -183,7 +183,7 @@ button.setting:active, a.setting:active { background: var(--glass-3); }
 html[data-text="xl"] .theme-swatches { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #set-data > .btn.danger { margin-top: 4px; }
 #btn-reset { width: 100%; }
-#settings .about { margin-top: 0; }
+#settings .about, #settings-more .about { margin-top: 0; }
 
 /* phones held sideways and wide screens: settings stays one readable column */
 @media (orientation: landscape) and (max-height: 560px) {
@@ -197,3 +197,16 @@ html[data-text="xl"] .theme-swatches { grid-template-columns: repeat(3, minmax(0
 /* narrow phones with Large or Extra large text: the invisible twin of Back gives its room to the title,
    so a one-word title ("Settings") never breaks inside the word */
 @media (max-width: 419px) { html[data-text="l"] span.bar-btn.spacer, html[data-text="xl"] span.bar-btn.spacer { display: none; } }
+
+/* ---------------------------------------------------------------- 5.2 Settings (DESIGN-v5.2 §2.10, B7) */
+#settings [hidden], #settings-more [hidden] { display: none !important; }
+#settings-more { --page-w: 640px; }
+#settings-more > .list { gap: 24px; padding-bottom: 32px; }
+/* a sub-line has its own line under the label and the switch, the full width of the row */
+.setting { flex-wrap: wrap; row-gap: 2px; }
+.setting > .s-sub { flex: 1 1 100%; order: 3; margin: 0 0 0 40px; }
+.set-sub-group > * + * { box-shadow: inset 0 1px 0 var(--stroke); }
+.set-theme .set-head { min-height: calc(56px * var(--ui)); padding-bottom: 0; }
+.setting > .s-label { flex: 1 1 0; }
+.setting.set-block > .s-label { flex: 1 1 auto; }
+@media (max-width: 419px) { #settings-more .topbar span.bar-btn.spacer { display: none; } }

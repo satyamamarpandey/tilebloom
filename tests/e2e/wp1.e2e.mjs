@@ -74,7 +74,7 @@ const SCREENS = {
   howto: (p) => p.evaluate(() => window.__tilebloom.howto.open('vine')),
   'play-vine': async (p) => { await quit(p); await beginGame(p, 'vine', 1); },
   'play-sum': async (p) => { await quit(p); await beginGame(p, 'sum', 120); },
-  modal: async (p) => { await quit(p); await p.evaluate(() => window.__tilebloom.show('settings')); await p.click('#btn-reset'); },
+  modal: async (p) => { await quit(p); await p.evaluate(() => window.__tilebloom.show('settings-more')); await p.click('#btn-reset'); },
 };
 
 for (const vp of VIEWPORTS) {
@@ -190,6 +190,7 @@ test('a theme set from Settings survives a reload and a backup restore (theme-la
   await page.waitForSelector('#home:not(.hidden)');
   assert.equal(await page.evaluate(() => document.body.className), 'theme-lavender');
   await openSettings(page);
+  await page.evaluate(() => window.__tilebloom.show('settings-more'));
   await page.click('#btn-export');
   await page.waitForSelector('#backup-code', { state: 'visible' });
   const code = await page.inputValue('#backup-code');
@@ -199,6 +200,7 @@ test('a theme set from Settings survives a reload and a backup restore (theme-la
   await page.waitForSelector('#home:not(.hidden)');
   assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
   await openSettings(page);
+  await page.evaluate(() => window.__tilebloom.show('settings-more'));
   await page.click('#btn-import');
   await page.fill('#import-code', code);
   await page.click('#import-check');
@@ -214,11 +216,13 @@ test('settings persist and reset clears progress', async () => {
   const page = await open([390, 844], { ...FRESH, xp: 400, games: { spin: { level: 6, stars: { 1: 3 }, best: {}, plays: 5, top: [] } } });
   await openSettings(page);
   await page.uncheck('input[data-set=sound]');
+  await page.evaluate(() => window.__tilebloom.show('settings-more'));
   await page.uncheck('input[data-set=adaptive]');
   await page.reload();
   await page.waitForSelector('#home:not(.hidden)');
   await openSettings(page);
   assert.equal(await page.isChecked('input[data-set=sound]'), false);
+  await page.evaluate(() => window.__tilebloom.show('settings-more'));
   assert.equal(await page.isChecked('input[data-set=adaptive]'), false);
   await page.click('#btn-reset');
   await page.locator('#m-actions .btn', { hasText: 'Reset' }).click();
@@ -229,6 +233,7 @@ test('settings persist and reset clears progress', async () => {
   assert.equal(d.games.spin.level, 1);
   await openSettings(page);
   assert.equal(await page.isChecked('input[data-set=sound]'), true);
+  await page.evaluate(() => window.__tilebloom.show('settings-more'));
   assert.equal(await page.isChecked('input[data-set=adaptive]'), true);
   noErrors(page);
   await page.context().close();

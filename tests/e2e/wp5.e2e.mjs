@@ -263,6 +263,7 @@ test('settings: Rate Brain Games opens the listing (never the review API); backu
     window.__tilebloom.native.requestReview = async () => { window.__reviews++; };
   });
   await openSettings(page);
+  await page.evaluate(() => window.__tilebloom.show('settings-more'));
   assert.equal((await page.textContent('#btn-rate')).trim(), 'Rate Brain Games');
   assert.equal((await page.textContent('#btn-share-app')).trim(), 'Share Brain Games');
   await page.click('#btn-rate');
@@ -284,6 +285,7 @@ test('settings: Rate Brain Games opens the listing (never the review API); backu
   assert.equal(await sumLevel(), 1);
   // import: a damaged code is refused with the reason
   await openSettings(page);
+  await page.evaluate(() => window.__tilebloom.show('settings-more'));
   await page.click('#btn-import');
   await page.fill('#import-code', code.slice(0, 30) + (code[30] === 'A' ? 'B' : 'A') + code.slice(31));
   await page.click('#import-check');
@@ -312,12 +314,14 @@ test('share: app share copies on the web and toasts "Copied"; result share text'
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.__copied.push(t); } }, configurable: true });
   });
   await openSettings(page);
+  await page.evaluate(() => window.__tilebloom.show('settings-more'));
   await page.click('#btn-share-app');
   await page.waitForFunction(() => window.__copied.length === 1);
   assert.match(await page.evaluate(() => window.__copied[0]), /^Brain Games: quick puzzles for words, math, memory and logic\. Offline, no ads\.\nhttps:\/\/play\.google\.com\/store\/apps\/details\?id=com\.thinkbloom\.braingames$/);
   assert.match(await page.textContent('#toast'), /Copied/);
   await beginFree(page, 'glow', 1);
   await playGlow(page);
+  await page.click('#r-more'); // 5.2: Share is in More
   assert.equal(await visible(page, '#r-share'), true);
   await page.click('#r-share');
   await page.waitForFunction(() => window.__copied.length === 2);
@@ -336,6 +340,7 @@ test('share cards (WP18): with canShare true the share gets a PNG over 20 KB and
   await stub(true);
   await beginFree(page, 'glow', 1);
   await playGlow(page);
+  await page.click('#r-more'); // 5.2: Share is in More
   await page.click('#r-share');
   await page.waitForFunction(() => window.__shared.length === 1);
   const a = await page.evaluate(() => window.__shared[0]);
@@ -448,7 +453,7 @@ test('reminders: the question comes after Continue on the first goal sheet; two 
   assert.deepEqual([first.getHours(), first.getMinutes()], [r.hour, r.minute], 'the time the question named');
   assert.ok(first.toDateString() !== new Date().toDateString(), 'goal done today: the first one is tomorrow');
   assert.ok((await page.evaluate(() => window.__cancel.flat())).includes(1007), 'the 4.0 ids are cancelled too');
-  assert.match(await page.textContent('#toast'), /^Reminder set for /);
+  await page.waitForFunction(() => /^Reminder set for /.test(document.getElementById('toast').textContent));
   await leaveGoal(page);
   // Settings: the switch and the picker; turning it off cancels
   await page.click('#wd-home');
@@ -569,6 +574,7 @@ test('what’s new: a sheet for an updated player, once, closed with OK; never f
   assert.equal(await visible(page, '#modal'), false);
   // the same content from settings, as a sheet
   await openSettings(page);
+  await page.evaluate(() => window.__tilebloom.show('settings-more'));
   await page.click('#btn-whatsnew');
   await page.waitForSelector('#modal:not(.hidden)');
   assert.ok(await page.locator('#m-body li').count() >= 3);

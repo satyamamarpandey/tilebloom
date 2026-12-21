@@ -159,6 +159,12 @@ export async function openSettings(page) {
   await page.click('#me-settings');
   await page.waitForSelector('#settings:not(.hidden)');
 }
+// 5.2 (DESIGN-v5.2 §2.10): the rarer rows are one tap deeper, under More settings
+export async function openMoreSettings(page) {
+  await openSettings(page);
+  await page.click('#btn-settings-more');
+  await page.waitForSelector('#settings-more:not(.hidden)');
+}
 // The level map (5.2): results → More → All levels only. From an open intro, the level is played
 // and lost at once (Spin Hunt's clock runs out), then More opens and All levels is tapped. Back from
 // the map returns to the intro.
@@ -229,7 +235,9 @@ export const STATES = {
   'trophy-sheet': { run: async (p) => { await STATES.trophies.run(p); await p.waitForTimeout(250); await p.locator('.trophy').first().click(); await p.waitForSelector('#modal:not(.hidden)'); } },
   settings: { run: T(() => window.__tilebloom.show('settings')) },
   'settings-bottom': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.waitForTimeout(250); await scrollEnd('#settings, #settings .list')(p); } },
-  'backup-sheet': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.click('#btn-export'); await p.waitForSelector('#backup-code', { state: 'visible' }); } },
+  'settings-more': { run: T(() => window.__tilebloom.show('settings-more')) },
+  'settings-more-bottom': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings-more')); await p.waitForTimeout(250); await scrollEnd('#settings-more, #settings-more .list')(p); } },
+  'backup-sheet': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings-more')); await p.click('#btn-export'); await p.waitForSelector('#backup-code', { state: 'visible' }); } },
   // 5.2: the reminder question, its own sheet (as after Continue on a first goal sheet)
   'remind-sheet': { primary: '#m-actions .btn.primary', run: async (p) => {
     await p.evaluate(async () => {
@@ -241,7 +249,7 @@ export const STATES = {
     });
     await p.waitForSelector('#modal:not(.hidden)');
   } },
-  'modal-reset': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.click('#btn-reset'); await p.waitForSelector('#modal:not(.hidden)'); } },
+  'modal-reset': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings-more')); await p.click('#btn-reset'); await p.waitForSelector('#modal:not(.hidden)'); } },
   gmap: { run: async (p) => { await openIntro(p, 'spin'); await p.waitForTimeout(250); await levelsFromResults(p); } },
   intro: { primary: '#intro-start', run: (p) => openIntro(p, 'glow', 41) },
   'intro-spin1': { primary: '#intro-start', run: (p) => openIntro(p, 'spin', 1) },

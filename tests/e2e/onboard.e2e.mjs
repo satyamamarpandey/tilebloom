@@ -108,7 +108,7 @@ test('never shown to existing players; Settings replays the warm-up only', async
   await page.waitForSelector('#modal:not(.hidden)');
   await page.click('#m-actions .btn');
   await page.waitForSelector('#modal', { state: 'hidden' });
-  await T(page, () => window.__tilebloom.show('settings'));
+  await T(page, () => window.__tilebloom.show('settings-more'));
   await page.click('#btn-tour');
   await page.waitForSelector('#onboard:not(.hidden)');
   await page.click('#ob-start');

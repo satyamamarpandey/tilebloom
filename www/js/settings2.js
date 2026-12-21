@@ -42,6 +42,7 @@ function remindNote(text) {
 async function renderRemind() {
   const r = env.data.v3.remind;
   $('#remind-on').checked = !!r.on;
+  $('#set-remind-time').hidden = !r.on; // 5.2: the time shows only while the reminder is on
   const box = $('#remind-picker-box');
   box.innerHTML = remind.pickerHTML('remind', remind.clampTime(r));
   remind.wirePicker(box.querySelector('.rm-picker'), r, (t) => remind.setTime(t));
@@ -76,8 +77,8 @@ function openExport() {
     <textarea id="backup-code" readonly rows="4" aria-label="Backup code"></textarea>
     <div class="bk-row">
       <button class="btn tonal" id="backup-copy">Copy</button>
-      <button class="btn tonal" id="backup-share">Share / save</button>
-      ${native.isNative ? '' : '<a class="btn tonal" id="backup-download" download="thinkbloom-backup.txt">Download .txt</a>'}
+      <button class="btn tonal" id="backup-share">Share or save</button>
+      ${native.isNative || (typeof navigator !== 'undefined' && navigator.share) ? '' : '<a class="btn tonal" id="backup-download" download="thinkbloom-backup.txt">Download .txt</a>'}
     </div>
     <textarea id="import-code" hidden></textarea>`);
   const ta = p.querySelector('#backup-code');
@@ -182,6 +183,7 @@ export function init(e) {
     remindNote('');
     const res = await remind.setOn(el.checked);
     el.checked = res.on;
+    $('#set-remind-time').hidden = !res.on;
     if (!res.on && res.perm && res.perm !== 'granted') remindNote(res.perm === 'unsupported' ? 'Reminders are not available on this device.' : remind.DENIED_LINE);
   });
   $('#remind-test').onclick = async () => { const ok = await remind.sendTest(); env.toast(ok ? 'A test reminder comes in 5 seconds' : 'Allow notifications first'); };

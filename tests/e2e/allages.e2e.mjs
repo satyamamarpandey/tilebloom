@@ -22,6 +22,7 @@ export const SCREENS = {
   skills: async (p) => { await quit(p); await p.evaluate(() => window.__tilebloom.show('skills')); },
   calendar: async (p) => { await quit(p); await p.evaluate(() => window.__tilebloom.show('stats')); await p.click('#me-calendar'); },
   settings: async (p) => { await quit(p); await p.evaluate(() => window.__tilebloom.show('settings')); },
+  'settings-more': async (p) => { await quit(p); await p.evaluate(() => window.__tilebloom.show('settings-more')); },
   intro: async (p) => { await quit(p); await openIntro(p, 'glow', 41); },
   howto: async (p) => { await quit(p); await p.evaluate(() => window.__tilebloom.howto.open('vine')); },
   results: async (p) => { await quit(p); await passSpin(p, 1); await settle(p); await skipSequence(p); },
@@ -103,7 +104,7 @@ test('Patterns on colours: the switch persists; each Ink Clash button carries th
   const { PATTERNS } = await import('../../www/js/games/ink.js');
   const page = await openAt(browser, srv.url, [360, 800], VET);
   assert.equal(await page.getAttribute('html', 'data-patterns'), 'off');
-  await page.evaluate(() => window.__tilebloom.show('settings'));
+  await page.evaluate(() => window.__tilebloom.show('settings-more'));
   await page.click('#set-patterns');
   assert.equal(await page.getAttribute('html', 'data-patterns'), 'on');
   await page.reload();
@@ -129,6 +130,7 @@ test('Patterns on colours: the switch persists; each Ink Clash button carries th
   // high contrast: always on, the switch shows on and cannot be turned off
   await page.evaluate(() => { const T = window.__tilebloom; T.data.v3.prefs.patterns = false; T.show('settings'); });
   await page.click('label:has([data-set="highContrast"])');
+  await page.evaluate(() => window.__tilebloom.show('settings-more'));
   assert.equal(await page.getAttribute('html', 'data-patterns'), 'on');
   assert.equal(await page.isChecked('[data-pref="patterns"]'), true);
   assert.equal(await page.isDisabled('[data-pref="patterns"]'), true);

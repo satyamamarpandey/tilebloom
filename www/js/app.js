@@ -66,7 +66,7 @@ function show(id) {
   if (id === 'games') hub.renderGames();
   if (id === 'stats') hub.renderStats();
   if (id === 'skills') hub.renderScores();
-  if (id === 'settings') { renderSettings(); settings2.render(); }
+  if (id === 'settings' || id === 'settings-more') { renderSettings(); settings2.render(); }
   if (id === 'trophies') trophies.render();
   $('#tabbar .tab-dot').hidden = !trophies.hasNew(data);
   events.emit('screen', { id, from });
@@ -245,6 +245,8 @@ $('#tab-games').onclick = () => show('games');
 $('#trophies-back').onclick = () => show('stats');
 $$('.to-stats').forEach((b) => (b.onclick = () => show('stats')));
 $$('.to-settings').forEach((b) => (b.onclick = () => show('settings')));
+$('#btn-settings-more').onclick = () => show('settings-more');
+$('#settings-more-back').onclick = () => show('settings');
 $('#app-version').textContent = native.APP_VERSION;
 $$('[data-home]').forEach((b) => (b.onclick = () => show('home')));
 $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal' && !ghostClick(e) && $('#m-actions').children.length <= 2) closeModal(); });
@@ -257,6 +259,7 @@ function goBack() {
   if (modalOpen() && shell.leavePending()) { closeModal(); return shell.leaveByBack(); }
   if (modalOpen()) return closeModal();
   if (shell.back()) return;
+  if (current === 'settings-more') return show('settings'); // 5.2
   if (ME_SUB.has(current) || current === 'settings') return show('stats');
   if (current !== 'home') return show('home');
   try { AppPlugin?.exitApp(); } catch { /* web */ }

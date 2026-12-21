@@ -217,3 +217,53 @@ test('instant next: Ready without #intro when nothing is new; the how-to alone w
   assert.equal((await page.textContent('#ht-title')).trim(), 'Letter Lock');
   noErrors(page); await close(page);
 });
+
+// 5.2 (DESIGN-v5.2 §2.10, WP8): Settings is one card of everyday rows; the rest is under More settings.
+test('Settings at 360 wide: the everyday rows on one level under 1,300 px, sub-lines at most two lines; More settings holds the rest', async () => {
+  const page = await openAt(360, 800);
+  // the reminder rows show where notifications exist (native); stub that so the first level is complete
+  await page.evaluate(() => { window.__tilebloom.native.notifPermission = async () => 'prompt'; window.__tilebloom.show('settings'); });
+  await page.waitForSelector('#set-remind:not([hidden])');
+  const labels = (scr) => page.$$eval(`#${scr} .setting .s-label`, (els) => els.filter((e) => e.getClientRects().length).map((e) => e.textContent.trim()));
+  assert.deepEqual(await labels('settings'), ['Sound', 'Vibration', 'Text size', 'High contrast', 'Play without a clock', 'Daily reminder', 'Theme', 'More settings']);
+  assert.equal(await page.isVisible('#set-remind-time'), false, 'the time shows only while the reminder is on');
+  const h = await page.evaluate(() => document.querySelector('#settings > .list').scrollHeight + document.querySelector('#settings .topbar').getBoundingClientRect().height);
+  assert.ok(h <= 1300, `first level ${h} px tall`);
+  const tall = async (scr) => page.$$eval(`#${scr} .s-sub`, (els) => els.filter((e) => e.getClientRects().length).map((e) => [e.textContent, Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))]).filter(([, n]) => n > 2));
+  assert.deepEqual(await tall('settings'), []);
+  // the sub-line sits under the label and the switch, the full width of the row
+  const row = await page.evaluate(() => { const l = document.querySelector('#set-notimer'); const sub = l.querySelector('.s-sub').getBoundingClientRect(), sw = l.querySelector('input').getBoundingClientRect(), lab = l.querySelector('.s-label').getBoundingClientRect(); return { subTop: sub.top, swBottom: sw.bottom, labTop: lab.top, swTop: sw.top, subW: sub.width }; });
+  assert.ok(row.subTop >= row.swBottom - 1 && Math.abs(row.labTop - row.swTop) < 24, JSON.stringify(row));
+  assert.ok(row.subW > 250, `sub-line ${row.subW} px wide`);
+  await page.click('#btn-settings-more');
+  await page.waitForSelector('#settings-more:not(.hidden)');
+  assert.equal((await page.textContent('#settings-more .g-title')).trim(), 'More settings');
+  assert.deepEqual((await labels('settings-more')).slice(0, 7), ['Adjust to me', 'Patterns on colours', 'Reduce motion', 'Word keyboard', 'Back up', 'Restore', 'Share Brain Games']);
+  for (const id of ['#btn-reset', '#btn-rate', '#btn-whatsnew', '#btn-tour', '#privacy-link', '#licenses-link', '#app-version']) assert.equal(await page.locator(`#settings-more ${id}`).count(), 1, id);
+  assert.deepEqual(await tall('settings-more'), []);
+  // Back returns to Settings, then to Me
+  await page.click('#settings-more-back');
+  await page.waitForSelector('#settings:not(.hidden)');
+  noErrors(page); await close(page);
+});
+
+test('every Settings switch keeps its id and survives a reload', async () => {
+  const page = await openAt(360, 800);
+  await page.evaluate(() => window.__tilebloom.show('settings'));
+  const flips = [['settings', 'input[data-set="haptics"]'], ['settings', 'input[data-set="highContrast"]'], ['settings', 'input[data-pref="notimer"]'],
+    ['settings-more', 'input[data-set="adaptive"]'], ['settings-more', 'input[data-set="reduceMotion"]']];
+  const before = {};
+  for (const [scr, sel] of flips) {
+    await page.evaluate((s) => window.__tilebloom.show(s), scr);
+    before[sel] = await page.isChecked(sel);
+    await page.click(`label:has(${sel})`);
+    assert.equal(await page.isChecked(sel), !before[sel], `${sel} flips`);
+  }
+  await page.reload();
+  await page.waitForSelector('#home:not(.hidden)');
+  for (const [scr, sel] of flips) {
+    await page.evaluate((s) => window.__tilebloom.show(s), scr);
+    assert.equal(await page.isChecked(sel), !before[sel], `${sel} after a reload`);
+  }
+  noErrors(page); await close(page);
+});
