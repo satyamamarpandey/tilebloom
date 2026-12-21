@@ -178,17 +178,17 @@ async function playStage(page, stage, { failFirst = false } = {}) {
 test('new player: Play, three games, Stage 1 complete, Play stage 2 at once (Math Rush, then Mini Sudoku); daily bonus once', async () => {
   const page = await open(browser, srv.url, 'Pixel 7', { seed: { ...FRESH, settings: { sound: false, haptics: false } } });
   await T(page, () => { window.__tilebloom.progress.setToday(() => '2026-03-02'); window.__tilebloom.show('home'); });
-  assert.equal((await page.textContent('#bt-label')).trim(), 'Play stage 1');
-  assert.equal((await page.textContent('#sr-title')).trim(), 'Stage 1');
-  assert.equal((await page.textContent('#wk-line')).trim(), 'Play 3 games today to start a streak.');
-  assert.equal((await page.textContent('#goal-row .gr-text')).trim(), '0 of 3 games today');
+  assert.equal((await page.textContent('#bt-label')).trim(), 'Play');
+  assert.equal(await page.locator('#stage-row').count(), 0);
+  assert.equal((await page.textContent('#wk-line')).trim(), '');
+  assert.equal((await page.textContent('#goal-row .gr-text')).trim(), '0 of 3 games played today');
   // a new player owns the three starters and stage 1 is Spin Hunt, Glow Grid, Letter Lock
   assert.deepEqual(await T(page, () => window.__tilebloom.data.v3.trail.slots.map((x) => x.game)), ['spin', 'glow', 'vine']);
   assert.deepEqual(await T(page, () => window.__tilebloom.data.v3.owned), ['spin', 'glow', 'vine']);
   await T(page, () => window.__tilebloom.show('games'));
   assert.equal((await page.textContent('#wk-stage')).trim(), 'Stage 1');
-  assert.equal((await page.textContent('#bw-l1')).trim(), 'Play stage 1');
-  assert.match(await page.textContent('#wk-reward'), /Finish this stage to open Math Rush/);
+  assert.equal((await page.textContent('#bw-l1')).trim(), 'Play');
+  assert.match(await page.textContent('#wk-reward'), /New game after this stage: Math Rush/);
   await tapDrawn(page, '#btn-workout');
   const sheets1 = await playStage(page, 1);
   assert.deepEqual(sheets1, ['Day 1. See you tomorrow?'], 'the third game makes the day: the goal sheet once');
@@ -228,10 +228,8 @@ test('new player: Play, three games, Stage 1 complete, Play stage 2 at once (Mat
   // Home: state D, never told to wait
   await tapDrawn(page, '#wd-home');
   await page.waitForSelector('#home:not(.hidden)');
-  assert.equal((await page.textContent('#bt-label')).trim(), "Play today's word", 'Today\'s five comes first after stage 1');
-  assert.equal((await page.textContent('#sr-title')).trim(), 'Stage 2 done');
-  assert.match(await page.textContent('#stage-row'), /Play/);
-  assert.equal((await page.textContent('#wk-line')).trim(), "Today's goal done. 1 day in a row.");
+  assert.equal((await page.textContent('#bt-label')).trim(), 'Play Letter Lock', 'Today\'s 5 puzzles come first after stage 1');
+  assert.equal((await page.textContent('#wk-line')).trim(), '');
   assert.equal((await page.textContent('#goal-row')).trim(), "Today's goal done");
   assert.doesNotMatch(await page.textContent('#home'), /New workout in|Come back/);
   noErrors(page);
@@ -242,16 +240,13 @@ test('daily goal already done: Today and Games still offer a playable Play / Con
   const trail = { stage: 4, slots: null, prev: ['spin', 'glow', 'sum'], bonus: false };
   const seed = { ...FRESH, xp: 300, streak: { count: 2, best: 2, last: TODAY, freezes: 0, days: { [TODAY]: 1 } }, v3: { onboarded: true, warm: true, seenVersion: APP_VERSION, firstDay: TODAY, sessions: 9, counters: { workouts: 2 }, trail } };
   const page = await open(browser, srv.url, 'Pixel 7', { seed });
-  assert.equal((await page.textContent('#bt-label')).trim(), "Play today's word");
-  assert.equal((await page.textContent('#sr-title')).trim(), 'Stage 4');
-  assert.equal((await page.textContent('#wk-line')).trim(), "Today's goal done. 2 days in a row.");
+  assert.equal((await page.textContent('#bt-label')).trim(), 'Play Letter Lock');
+  assert.equal((await page.textContent('#wk-line')).trim(), '');
   // a game of the stage done: Continue, and the tap opens game 2
   await T(page, () => { const T = window.__tilebloom; const t = T.progress.planStage(T.data); t.slots[0].done = true; t.slots[0].stars = 2; T.show('home'); });
-  assert.equal((await page.textContent('#sr-sub')).trim(), '1 of 3 done');
-  assert.equal((await page.textContent('#stage-row .row-end')).trim(), 'Continue');
   await T(page, () => window.__tilebloom.show('games'));
-  const next = await T(page, () => window.__tilebloom.games.find((g) => g.id === window.__tilebloom.data.v3.trail.slots[1].game).name);
-  assert.equal((await page.textContent('#bw-l1')).trim(), `Continue: ${next}`);
+  assert.equal((await page.textContent('#wk-count')).trim(), '1 of 3');
+  assert.equal((await page.textContent('#bw-l1')).trim(), 'Continue');
   assert.match(await page.getAttribute('#wk-slot-0', 'aria-label'), /, done$/);
   assert.match(await page.getAttribute('#wk-slot-1', 'aria-label'), /, next$/);
   await tapDrawn(page, '#btn-workout');
@@ -275,9 +270,8 @@ test('a 3.1 save that finished today’s workout opens on "Stage 1 ✓ · Play s
   assert.deepEqual(d.streak, seed.streak);
   assert.equal(d.v3.warm, true, 'an existing player gets no warm-up');
   assert.equal(await T(page, () => document.body.className), 'theme-jade');
-  assert.equal((await page.textContent('#bt-label')).trim(), "Play today's word");
-  assert.equal((await page.textContent('#sr-title')).trim(), 'Stage 1 done');
-  assert.equal((await page.textContent('#wk-line')).trim(), "Today's goal done. 1 day in a row.");
+  assert.equal((await page.textContent('#bt-label')).trim(), 'Play Letter Lock');
+  assert.equal((await page.textContent('#wk-line')).trim(), '');
   // the what's-new sheet shows once over it; OK closes it and the button is reachable
   assert.match(await page.textContent('#modal'), new RegExp(`What’s new in ${APP_VERSION.replace(/\./g, '\\.')}`));
   await tapDrawn(page, '#m-actions .btn');
@@ -309,7 +303,7 @@ for (const [w, h] of [[320, 568], [360, 800], [390, 844]]) {
     assert.equal(s.doc, false, 'no sideways scroll');
     assert.ok(s.play.top >= 0 && s.play.bottom <= s.tabTop + 0.5 && s.play.left >= 0 && s.play.right <= s.vw, `Play inside the viewport ${JSON.stringify(s.play)}, tab bar at ${s.tabTop}`);
     assert.deepEqual(s.primaries, ['btn-today']);
-    for (const id of ['#btn-today', '#stage-row', '#tab-games', '#btn-stats']) { const p = await probe(page, id); assert.ok(p.ok, `${id} ${p.why}`); }
+    for (const id of ['#btn-today', '#tab-games', '#btn-stats']) { const p = await probe(page, id); assert.ok(p.ok, `${id} ${p.why}`); }
     await page.click('#tab-games');
     const g = await page.evaluate(() => [...document.querySelectorAll('#games .btn.primary')].filter((e) => e.getClientRects().length).map((e) => e.id));
     assert.deepEqual(g, ['btn-workout']);

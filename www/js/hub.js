@@ -47,30 +47,20 @@ export function campInfo(data, id) {
 }
 
 // ---------------------------------------------------------------- Today (DESIGN-v5 §2.6.1)
-// #wk-line: the daily goal, independent of the stage row. Facts only, no waiting, no countdown.
-// The table of §3.2: what today's goal means for the streak.
+// #wk-line (5.2, DESIGN-v5.2 §2.3): shown in two states only, a new player ("3 short games to
+// start", see heroCopy) and a broken streak. The goal row says the rest.
 export function dailyLine(data, D = P.today()) {
-  const s = P.shownStreak(data, D);
-  if (P.dailyDone(data, D)) return `Today's goal done. ${daysWord(s)} in a row.`;
-  const left = Math.max(1, P.GOAL - P.goalOf(data, D));
-  const games = `${left} more game${left === 1 ? '' : 's'} today`;
-  if (s > 0) {
-    const st = data.streak || {};
-    const missed = Math.max(0, P.daysBetween(st.last, D) - 1);
-    const covered = (st.freezes || 0) - missed >= 1;
-    return `${games} make${left === 1 ? 's' : ''} day ${s + 1}.${covered ? ' A spare day has you covered if not.' : ''}`;
-  }
-  if (P.streakBroken(data, D)) return `Welcome back. ${P.GOAL} games today start a new run.`;
-  return `Play ${P.GOAL} games today to start a streak.`;
+  if (!P.dailyDone(data, D) && !(P.shownStreak(data, D) > 0) && P.streakBroken(data, D)) return 'Welcome back!';
+  return '';
 }
-// The goal row on Today: a ring and words ("2 of 3 games today"), then a tick and "Today's goal done".
+// The goal row on Today: a ring and words ("2 of 3 games played today"), then a tick and "Today's goal done".
 export function goalRowHTML(data, D = P.today()) {
   const done = P.dailyDone(data, D);
   const n = done ? P.GOAL : Math.min(P.GOAL, P.goalOf(data, D));
   const c = 2 * Math.PI * 18;
   const ring = `<svg class="pring gr-ring" viewBox="0 0 44 44" width="40" height="40" aria-hidden="true"><circle class="ring-bg" cx="22" cy="22" r="18"/><circle class="ring-fg" cx="22" cy="22" r="18" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - n / P.GOAL)).toFixed(1)}"/></svg>`;
   if (done) return `<span class="gr-mark done">${ICONS.check}</span><span class="gr-text">Today's goal done</span>`;
-  return `<span class="gr-mark">${ring}<b>${n}</b></span><span class="gr-text">${n} of ${P.GOAL} games today</span>`;
+  return `<span class="gr-mark">${ring}<b>${n}</b></span><span class="gr-text">${n} of ${P.GOAL} games played today</span>`;
 }
 export const isNewPlayer = (data) => {
   const v3 = data.v3 || {};
@@ -88,17 +78,17 @@ export function trailView(data) {
 export const fiveOpen = (data) => P.stagesDone(data) >= 1;
 export const fiveRows = (data, D = P.today()) => daily.view(data, D, haveGame);
 const haveGame = (id) => !!gameById(id);
-const LABEL = { word: "Play today's word", grid: "Play today's grid", path: "Play today's path", forge: "Play today's forge", mix: "Play today's mix" };
-// Today's primary button (§2.6.1, first matching rule wins): A a new player (warm-up first);
-// S stage 1 not finished; P a daily puzzle unfinished; G all five done, goal not met; K goal met.
+// Today's primary button (DESIGN-v5.2 §2.3, first matching rule wins): A a new player (warm-up
+// first); S stage 1 not finished; P a daily puzzle unfinished ("Play Letter Lock"); G all five done,
+// goal not met; K goal met.
 export function heroCopy(data) {
   const tv = trailView(data);
   const v3 = data.v3 || {};
-  if (!v3.warm && isNewPlayer(data) && tv.stage === 1 && tv.done === 0) return { state: 'A', label: 'Play', line: '3 quick games to start', tv };
+  if (!v3.warm && isNewPlayer(data) && tv.stage === 1 && tv.done === 0) return { state: 'A', label: 'Play', line: '3 short games to start', tv };
   const line = dailyLine(data);
-  if (!fiveOpen(data)) return { state: 'S', label: tv.done > 0 ? 'Continue stage 1' : 'Play stage 1', line, tv };
+  if (!fiveOpen(data)) return { state: 'S', label: tv.done > 0 ? 'Continue' : 'Play', line, tv };
   const nx = daily.nextRow(fiveRows(data));
-  if (nx) return { state: 'P', label: LABEL[nx.slot], slot: nx.slot, line, tv };
+  if (nx) return { state: 'P', label: `Play ${nx.title}`, slot: nx.slot, line, tv };
   if (!P.dailyDone(data)) return { state: 'G', label: 'Play a game', line, tv };
   return { state: 'K', label: 'Keep playing', line, tv };
 }
@@ -114,13 +104,13 @@ export function rowCopy(r) {
   }
   return { meta: '', end: 'Play', done: false }; // 5.2: no sub-line on an untouched puzzle
 }
-// The stage card on Games (§2.6.2) and the stage row on Today.
+// The stage card on Games (DESIGN-v5.2 §2.4): the button says Play or Continue, nothing more.
 export function stageCopy(data) {
   const tv = trailView(data);
   const n = fmtN(tv.stage);
-  if (tv.complete) return { title: `Stage ${n} done`, button: `Play stage ${fmtN(tv.stage + 1)}`, row: `All 3 done. Next: stage ${fmtN(tv.stage + 1)}`, end: 'Play', tv };
-  if (tv.done > 0) return { title: `Stage ${n}`, button: `Continue: ${gameById(tv.trail.slots[tv.next].game).name}`, row: `${tv.done} of 3 done`, end: 'Continue', tv };
-  return { title: `Stage ${n}`, button: `Play stage ${n}`, row: '0 of 3 done', end: 'Play', tv };
+  if (tv.complete) return { title: `Stage ${n} done`, button: 'Play', tv };
+  if (tv.done > 0) return { title: `Stage ${n}`, button: 'Continue', tv };
+  return { title: `Stage ${n}`, button: 'Play', tv };
 }
 export const daysWord = (n) => `${n} day${n === 1 ? '' : 's'}`;
 export const todayDate = (d = new Date()) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -133,7 +123,8 @@ export function render() {
   $('#hub-streak-n').textContent = streak;
   $('#hub-streak-u').textContent = streak === 1 ? 'day' : 'days';
   $('#hub-streak').classList.toggle('on', streak > 0);
-  $('#hub-streak').setAttribute('aria-label', `Streak: ${daysWord(streak)}. Open the calendar`);
+  $('#hub-streak').hidden = !(streak > 0); // 5.2: no "0 days" chip
+  $('#hub-streak').setAttribute('aria-label', `${daysWord(streak)} in a row. Open the calendar`);
 
   const hc = heroCopy(data);
   env.save();
@@ -161,18 +152,13 @@ export function render() {
       const g = gameById(r.game);
       const c = rowCopy(r);
       const end = c.done ? `<span class="df-tick${r.won ? '' : ' miss'}">${r.won ? ICONS.check : ICONS.close}</span>` : `<span>${c.end}</span>${ICONS.chevronR}`;
-      return `<button class="row daily-row${c.done ? ' done' : ''}" data-slot="${r.slot}" style="--skc:var(--sk-${g.skill})" aria-label="${esc(r.title)}, ${esc(c.meta)}${c.done ? '' : `. ${c.end}`}">`
-        + `<span class="row-ic df-ic">${g.icon}</span><span class="row-text"><span>${esc(r.title)}</span><span class="row-sub">${esc(c.meta)}</span></span><span class="row-end">${end}</span></button>`;
+      const label = [r.title, c.meta].filter(Boolean).join(', ') + (c.done ? '' : `. ${c.end}`);
+      return `<button class="row daily-row${c.done ? ' done' : ''}" data-slot="${r.slot}" style="--skc:var(--sk-${g.skill})" aria-label="${esc(label)}">`
+        + `<span class="row-ic df-ic">${g.icon}</span><span class="row-text"><span>${esc(r.title)}</span>${c.meta ? `<span class="row-sub">${esc(c.meta)}</span>` : ''}</span><span class="row-end">${end}</span></button>`;
     }).join('');
-    $('#btn-share-today').hidden = !rows.some((r) => r.state === 'done');
+    // 5.2: Share today once all five are done
+    $('#btn-share-today').hidden = n > 0;
   }
-  const sc = stageCopy(data);
-  const row = $('#stage-row');
-  row.hidden = fresh;
-  $('#sr-title').textContent = sc.title;
-  $('#sr-sub').textContent = sc.row;
-  row.querySelector('.row-end span').textContent = sc.end;
-  row.setAttribute('aria-label', `${sc.title}, ${sc.row}. ${sc.end}`);
 }
 
 // ---------------------------------------------------------------- Games (DESIGN-v5 §2.6.2)
@@ -221,11 +207,14 @@ export function renderGames() {
   if (ng) {
     const left = Math.max(1, ng.stage - P.stagesDone(data));
     const g = gameById(ng.id);
-    rw.innerHTML = `<span class="ic-wrap" style="color:var(--sk-${g.skill})">${g.icon}</span><span>${left === 1 ? `Finish this stage to open <b>${esc(ng.name)}</b>` : `${left} stages to <b>${esc(ng.name)}</b>`}</span>`;
+    rw.innerHTML = `<span class="ic-wrap" style="color:var(--sk-${g.skill})">${g.icon}</span><span>${left === 1 ? `New game after this stage: <b>${esc(ng.name)}</b>` : `New game in ${left} stages: <b>${esc(ng.name)}</b>`}</span>`;
   }
+  // 5.2 (DESIGN-v5.2 §2.4): owned games, the next two locked ones, then one line for the rest
   const owned = GAMES.filter((g) => P.isUnlocked(g.id, data));
   const locked = GAMES.filter((g) => !P.isUnlocked(g.id, data));
-  $('#game-grid').innerHTML = [...owned, ...locked].map((g) => cardHTML(data, g)).join('');
+  const more = locked.length - 2;
+  $('#game-grid').innerHTML = [...owned, ...locked.slice(0, 2)].map((g) => cardHTML(data, g)).join('')
+    + (more > 0 ? `<p class="gc-more" id="gc-more">+ ${more} more game${more === 1 ? '' : 's'} to unlock</p>` : '');
 }
 
 function pulsePlay() {
@@ -342,7 +331,6 @@ export function init(e) {
     if (b && env.openDailySlot) env.openDailySlot(b.dataset.slot);
   });
   $('#btn-share-today').onclick = () => env.shareToday && env.shareToday();
-  $('#stage-row').onclick = () => env.startWorkout();
   $('#btn-workout').onclick = () => env.startWorkout();
   $('#hub-streak').onclick = () => openCalendar();
   $('#me-calendar').onclick = () => openCalendar();

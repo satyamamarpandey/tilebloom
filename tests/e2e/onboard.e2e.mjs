@@ -83,7 +83,7 @@ test('Skip lands on Today with a clickable Play that starts stage 1', async () =
   assert.equal(await page.isVisible('#onboard'), false);
   const v3 = await T(page, () => window.__tilebloom.data.v3);
   assert.deepEqual([v3.onboarded, v3.warm], [true, true]);
-  assert.equal((await page.textContent('#bt-label')).trim(), 'Play stage 1');
+  assert.equal((await page.textContent('#bt-label')).trim(), 'Play');
   await tapDrawn(page, '#btn-today');
   await page.waitForSelector('#intro:not(.hidden)');
   assert.match(await page.textContent('#intro-wk'), /Stage 1 · Game 1 of 3/);

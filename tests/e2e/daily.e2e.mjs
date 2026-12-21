@@ -1,6 +1,6 @@
 // The day's goal, streak v2 and the month calendar (DESIGN-v5 §3.2–3.4, WP9). Part 1.
 // Three finished games of any kind make the day; the goal sheet shows once a day; the calendar shows
-// up to 12 months with its marks and a legend; a rain check covers a missed day.
+// up to 12 months with its marks and a legend; a spare day covers a missed day.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { serve, launch, openAt, FRESH, failSpin, passSpin, dbg, phase } from './harness.mjs';
@@ -25,15 +25,18 @@ const home = (page) => T(page, () => { const T = window.__tilebloom; T.shell.sta
 test('three Games-list rounds (misses count) make the day; the goal sheet shows once', async () => {
   const page = await openAt(browser, srv.url, [360, 800], FRESH);
   await home(page);
-  assert.equal((await page.textContent('#wk-line')).trim(), 'Play 3 games today to start a streak.');
+  // 5.2: the goal row says it; no sentence under the button, no "0 days" chip
+  assert.equal((await page.textContent('#wk-line')).trim(), '');
+  assert.equal((await page.textContent('#goal-row .gr-text')).trim(), '0 of 3 games played today');
+  assert.equal(await page.isVisible('#hub-streak'), false, 'no chip at 0');
   for (let k = 1; k <= 3; k++) {
     await failSpin(page, 3);
     assert.equal(await T(page, () => window.__tilebloom.data.v3.goal.n), k);
     if (k < 3) {
       assert.equal(await goalVisible(page), false, `no sheet after game ${k}`);
       await home(page);
-      assert.equal((await page.textContent('#goal-row .gr-text')).trim(), `${k} of 3 games today`);
-      assert.equal((await page.textContent('#wk-line')).trim(), 'Play 3 games today to start a streak.');
+      assert.equal((await page.textContent('#goal-row .gr-text')).trim(), `${k} of 3 games played today`);
+      assert.equal((await page.textContent('#wk-line')).trim(), '');
     }
   }
   await page.waitForSelector('#goal:not(.hidden)');
@@ -51,8 +54,9 @@ test('three Games-list rounds (misses count) make the day; the goal sheet shows 
   assert.equal(await goalVisible(page), false, 'once a day');
   await home(page);
   assert.equal((await page.textContent('#goal-row .gr-text')).trim(), "Today's goal done");
-  assert.equal((await page.textContent('#wk-line')).trim(), "Today's goal done. 1 day in a row.");
+  assert.equal((await page.textContent('#wk-line')).trim(), '');
   assert.equal((await page.textContent('#hub-streak-n')).trim(), '1');
+  assert.equal(await page.getAttribute('#hub-streak', 'aria-label'), '1 day in a row. Open the calendar');
   noErrors(page);
   await page.context().close();
 });
@@ -135,7 +139,7 @@ test('a two-day gap with one rain check keeps the streak and shows the drop', as
   const page = await openAt(browser, srv.url, [360, 800], seed);
   await home(page);
   assert.equal((await page.textContent('#hub-streak-n')).trim(), '5', 'alive: yesterday is covered');
-  assert.equal((await page.textContent('#wk-line')).trim(), '3 more games today make day 6.');
+  assert.equal((await page.textContent('#wk-line')).trim(), '', 'no spare-day talk on Today');
   for (let k = 0; k < 3; k++) await passSpin(page, 1);
   await page.waitForSelector('#goal:not(.hidden)');
   assert.equal((await page.textContent('#gs-line')).trim(), 'Day 6. See you tomorrow?');
@@ -221,7 +225,7 @@ test('a daily puzzle: on the clock (5.1), no level or pace change; a miss earns 
 test('rows keep their states after a reload; the primary button follows the table', async () => {
   const page = await openAt(browser, srv.url, [360, 800], FIVE);
   const label = () => page.textContent('#bt-label').then((t) => t.trim());
-  assert.equal(await label(), "Play today's word");
+  assert.equal(await label(), 'Play Letter Lock');
   assert.equal((await page.textContent('#df-left')).trim(), '0 of 5 done');
   await T(page, async () => {
     const D = await import('./js/daily.js');
@@ -231,12 +235,12 @@ test('rows keep their states after a reload; the primary button follows the tabl
     D.finish(T.data, k, 'grid', { passed: false });
     T.show('games'); T.show('home');
   });
-  assert.equal(await label(), "Play today's grid", 'the first unfinished row: the grid has its second try');
+  assert.equal(await label(), 'Play Mini Sudoku', 'the first unfinished row: the grid has its second try');
   await page.reload();
   await page.waitForSelector('#home:not(.hidden)');
   const states = await page.$$eval('#daily-list .daily-row', (els) => els.map((e) => ((e.querySelector('.row-sub') || {}).textContent || '').trim()));
   assert.deepEqual(states, ['3 of 3 stars', '1 try left', '', '', '']);
-  assert.equal(await label(), "Play today's grid");
+  assert.equal(await label(), 'Play Mini Sudoku');
   await T(page, async () => {
     const D = await import('./js/daily.js');
     const T = window.__tilebloom, k = T.progress.today();
@@ -282,13 +286,67 @@ test('Share today copies the day in marks, with no letters or numbers from a puz
     D.finish(T.data, k, 'path', { passed: false });
     T.show('games'); T.show('home');
   });
-  assert.ok(await page.isVisible('#btn-share-today'));
+  // 5.2: Share today waits until all five are done
+  assert.equal(await page.isVisible('#btn-share-today'), false, 'not after two');
+  await T(page, async () => {
+    const D = await import('./js/daily.js');
+    const T = window.__tilebloom, k = T.progress.today();
+    T.data.v3.word = { ...T.data.v3.word, day: k, guesses: ['a', 'b', 'c', 'd', 'e', 'f'], done: true, won: false };
+    D.finish(T.data, k, 'word', { passed: false, guesses: 6 });
+    D.finish(T.data, k, 'forge', { passed: false });
+    D.finish(T.data, k, 'forge', { passed: false });
+    D.finish(T.data, k, 'mix', { passed: false });
+    D.finish(T.data, k, 'mix', { passed: false });
+    T.show('games'); T.show('home');
+  });
+  assert.ok(await page.isVisible('#btn-share-today'), 'all five done');
   await page.click('#btn-share-today');
   await page.waitForFunction(() => window.__copied.length === 1);
   const text = await T(page, () => window.__copied[0]);
   const d = new Date();
   const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
-  assert.equal(text, `Brain Games Daily · ${d.getDate()} ${mon}\n1 of 5 solved · 3 stars\nWord – · Grid ★★★ · Path ✕ · Forge – · Mix –\n3 days in a row\nhttps://play.google.com/store/apps/details?id=com.thinkbloom.braingames`);
+  const mix = await T(page, async () => { const D = await import('./js/daily.js'); return D.setFor(window.__tilebloom.progress.today())[4].title; });
+  assert.equal(text, `Brain Games · Today's 5 puzzles · ${d.getDate()} ${mon}\n1 of 5 solved · 3 stars\nLetter Lock ✕\nMini Sudoku ★★★\nOne Path ✕\nNumber Forge ✕\n${mix} ✕\n3 days in a row\nhttps://play.google.com/store/apps/details?id=com.thinkbloom.braingames`);
+  noErrors(page);
+  await page.context().close();
+});
+
+// 5.2 (DESIGN-v5.2 §2.3, WP4): one primary button, no stage row, the sentence only in two states,
+// rows 12 px apart, and a returning player sees the goal row, the button and all five rows at once.
+test('Today at 360×800: one primary button, no stage row, five rows 12 px apart, nothing to scroll', async () => {
+  const seed = { ...FIVE, streak: { count: 4, best: 6, last: daysAgo(1), freezes: 0, days: { [daysAgo(1)]: 1 } } };
+  const page = await openAt(browser, srv.url, [360, 800], seed);
+  await home(page);
+  assert.equal(await page.locator('#home .btn.primary').count(), 1, 'one primary button');
+  assert.equal(await page.locator('#stage-row').count(), 0, 'no stage row');
+  assert.equal((await page.textContent('#wk-line')).trim(), '');
+  assert.equal((await page.textContent('#hub-streak')).replace(/\s+/g, ' ').trim(), '4 days');
+  const boxes = await page.$$eval('#daily-list .daily-row', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; }));
+  assert.equal(boxes.length, 5);
+  for (let i = 1; i < 5; i++) assert.ok(Math.abs(boxes[i].top - boxes[i - 1].bottom - 12) < 1, `rows ${i} and ${i + 1}: ${boxes[i].top - boxes[i - 1].bottom} px apart`);
+  const tab = await page.locator('#tabbar').boundingBox();
+  for (const sel of ['#goal-row', '#btn-today']) { const b = await page.locator(sel).boundingBox(); assert.ok(b.y >= 0 && b.y + b.height <= tab.y, `${sel} in view`); }
+  assert.ok(boxes[4].bottom <= tab.y + 0.5, `the fifth row ends at ${boxes[4].bottom}, the tab bar starts at ${tab.y}`);
+  assert.equal(await page.evaluate(() => document.getElementById('home').scrollHeight <= document.getElementById('home').clientHeight + 1), true, 'nothing to scroll');
+  assert.equal(await page.isVisible('#btn-share-today'), false);
+  noErrors(page);
+  await page.context().close();
+});
+
+test('Today label table: Play, Continue, Play <game>, Play a game, Keep playing; Welcome back! after a broken streak', async () => {
+  const label = (page) => page.textContent('#bt-label').then((t) => t.trim());
+  // stage 1 not finished: Play, then Continue
+  let page = await openAt(browser, srv.url, [360, 800], FRESH);
+  await home(page);
+  assert.equal(await label(page), 'Play');
+  await T(page, () => { const T = window.__tilebloom, tr = T.progress.ensureTrail(T.data); T.progress.planStage(T.data); tr.slots[0].done = true; T.show('games'); T.show('home'); });
+  assert.equal(await label(page), 'Continue');
+  await page.context().close();
+  // a broken streak
+  page = await openAt(browser, srv.url, [360, 800], { ...FIVE, streak: { count: 3, best: 6, last: daysAgo(9), freezes: 0, days: { [daysAgo(9)]: 1 } } });
+  await home(page);
+  assert.equal(await label(page), 'Play Letter Lock');
+  assert.equal((await page.textContent('#wk-line')).trim(), 'Welcome back!');
   noErrors(page);
   await page.context().close();
 });
