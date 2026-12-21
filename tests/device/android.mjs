@@ -369,7 +369,8 @@ async function releaseSuite() {
   shot('12-release-howto');
   for (let i = 0; i < 4; i++) {
     const nodes = ui();
-    const go = nodes.find((n) => n.label === 'Play');
+    // Today's own Play button stays in the tree under the sheet: take the lowest one (the sheet's)
+    const go = nodes.filter((n) => n.label === 'Play').sort((a, b) => b.y - a.y)[0];
     if (go && nodes.some((n) => n.label === 'Try a practice round')) { adb(`shell input tap ${go.x} ${go.y}`); break; }
     const next = await waitFor(/^Next$/);
     adb(`shell input tap ${next.x} ${next.y}`);
