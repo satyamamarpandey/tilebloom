@@ -279,9 +279,7 @@ test('B13: no two targets closer than 12 px on Today, pause, reset, backup and T
     await STATES[name].run(page);
     await page.waitForTimeout(350);
     const t = await page.evaluate(targetAudit, {});
-    // rows of one card (Back up / Restore, settings rows) are one list
-    const close = t.close.filter((c) => !/\.setting/.test(c));
-    for (const c of close) bad.push(`${name}: ${c}`);
+    for (const c of t.close) bad.push(`${name}: ${c}`);
     if (name === 'backup-sheet') {
       const b = await page.evaluate(() => { const c = document.querySelector('#backup-panel .bk-close'); const r = c.getBoundingClientRect(); return { w: r.width, sw: c.scrollWidth, cw: c.clientWidth, ic: [...c.children].every((k) => { const q = k.getBoundingClientRect(); return q.left >= r.left - 0.5 && q.right <= r.right + 0.5; }) }; });
       if (!(b.ic && b.sw <= b.cw + 1)) bad.push(`backup Close spills: ${JSON.stringify(b)}`);

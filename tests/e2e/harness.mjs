@@ -437,6 +437,8 @@ export function targetAudit({ gap = 12, min = 47.5 } = {}) {
     if (a.part || b.part) continue; // cut by its scroller: the edge, not a neighbour
     if (a.el.closest('.seg') && a.el.closest('.seg') === b.el.closest('.seg')) continue; // segments of one control touch
     if (a.el.closest('.no-gap') && a.el.closest('.no-gap') === b.el.closest('.no-gap')) continue;
+    // 5.2 (DESIGN-v5.2 B13): the rows of one settings card are one list (Back up / Restore)
+    if (a.el.closest('.set-card .setting') && b.el.closest('.set-card .setting') && a.el.closest('.set-card') === b.el.closest('.set-card')) continue;
     // board cells inside a game touch by design (their hit areas meet half way, §2.7); answer buttons keep 12 px
     if (a.el.closest('#p-stage') && b.el.closest('#p-stage') && !(a.el.matches('.ans') && b.el.matches('.ans'))) continue;
     const dx = Math.max(a.v.left - b.v.right, b.v.left - a.v.right);

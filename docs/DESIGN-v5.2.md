@@ -692,3 +692,104 @@ Tests: the layout audit over `backup-sheet`, `modal-reset`, `pause`, `home-five`
 - The level map is now two taps deeper (results → More → All levels). If replaying old levels turns
   out to be common, add an **All levels** row at the bottom of the Games tab rather than putting it
   back on the pause sheet.
+
+---
+
+## Implementation notes
+
+Where this document left a choice open, the simplest option for a senior or a child was taken.
+
+**Glow Grid (WP1, WP2)**
+
+- No decoys anywhere: `E.decoy*`, `decoysFor`, `FLICKER_MS`, `FEATS.decoy`, the `flicker` phase and
+  `.glow-flick` are gone. The lit count is `spec.lit`; `spec.k` is the shell's clock scale for every
+  game (`tests/spec-k.test.js`). Level 1 round 1 now has an 8.0 s recall clock with Adjust to me on
+  or off, on a replay and from a challenge link (checked in the running app).
+- A tap after 500 ms ends a review early, except on the last heart: that review always runs its full
+  2000 ms before the results card.
+- When the clock runs out, the prompt also names wrong taps if there were any
+  ("Time is up · ✓ 2 right · ! 4 missed · ✕ 1 wrong"). The prompt is drawn as parts that break
+  between each other, never inside one ("! 4 missed" stays on one line); its text is unchanged.
+- The shell's tap mark (the round ✓ or ✕ badge on a tapped tile, 600 ms) can still show during the
+  first moments of a review; it is the same mark the tile carries.
+- The game API gained `say()` (the shell's polite live region) for the review sentence.
+- `AVG_SECONDS.glow` is 111 (was 98): `tools/time-estimate.mjs` now counts 1.05 s a round for the
+  review.
+
+**Words (WP3)**
+
+- "Daily word" became "word of the day" in the few places it was a concept (trophies, reminders);
+  the play title of a daily puzzle is the game's name and "Today" ("Letter Lock · Today"), and the
+  Ready overlay says "Today's puzzle".
+- Share text for Today's 5 puzzles: "Brain Games · Today's 5 puzzles · 14 Dec", the count, then one
+  game per line ("Mini Sudoku ★★★"). The share card's footer is "Today's 5 puzzles · 14 Dec · 4 of 5"
+  and its rows carry the game names.
+- The three rank trophies are named "Rank 10", "Rank 25" and "Rank 40" (they were Bud, Garden and
+  Grove). Groups of ten have no names: `campaigns.groupName(k)` gives "Levels 31–40" and replaces
+  `STAGE_NAMES`; `formatLeft` (the time-left line) is gone.
+- Calendar legend marks: a tick, a star and a drop (the star replaces the flower on the grid too).
+
+**Today and Games (WP4)**
+
+- The goal row stays hidden for a brand-new player before the warm-up (state A), as in 5.1.
+- A new save owns 3 of 15 games, so Games shows two locked rows and "+ 10 more games to unlock"
+  (the spec's "+ 9" assumed 14 games). The count is computed.
+- The stage card's button is "Play" when the stage is done as well (it starts the next stage).
+
+**Me, My scores, level map (WP5)**
+
+- "Days played" counts days with the goal done (spare-day days excluded). The three records are one
+  row each (icon, words, number), which reads better at 360 wide than three narrow tiles.
+- On the level map every group is open and its header is one line; the gate plaques between groups
+  are removed entirely; a locked group shows a lock before its header; a tenth level is no wider than
+  the others (its crown marks it), so buttons stay 8 px apart. Its "Boss" word under the number
+  stays.
+
+**Play flow (WP6)**
+
+- Close on a first play's how-to returns the player to where they were (Today or Games) and counts
+  the how-to as seen; the next tap plays. The first play of a daily puzzle or a challenge keeps its
+  5.1 behaviour (the sheet, then the round) and its last page also says Play.
+- A game never played records its level's twists as seen without a "New:" line, both on the intro
+  and when the round mounts. "Next level" on results follows the same intro rule as a Games row.
+- One Path's counter always counts boards, so a one-board level shows "1 of 1".
+- More stays at the end of the card's scrolling part, just above the action row (Next level, Play
+  again, Home), so its list scrolls with the card instead of opening under a fixed bar. More is
+  always there, because Share now lives in it (the word of the day included).
+- More also drops the group-of-ten / campaign-complete box.
+- The stage-done screen keeps its one "New game: …" banner (no button), as the results card does.
+- Quit on a level asks "Leave this game?"; a daily puzzle still asks "Leave this puzzle?".
+- Give up is gone from pause; One Path and Number Forge keep their `giveUp()` handle, unused.
+
+**Sheets (WP7)**
+
+- The goal sheet's milestone banner and its Share (at 7, 30 and 100 days) are removed: the
+  "N days in a row" line says it, and the sheet has one button.
+- After "Yes, remind me" a toast says "Reminder set for 6:30 PM." (or why it could not be set). The
+  question opens only when no other sheet is open; if Continue moves on to the stage screen, the
+  question sits over that screen.
+- "Visit": a rating moment that comes with or after a goal sheet waits until the player next
+  arrives on Today; it is then asked after the usual delay, and a tap still cancels it
+  (`rate.route()`).
+
+**Settings (WP8, WP9)**
+
+- Theme has its own header line in the card. On phones under 420 px the invisible twin of Back is
+  dropped on More settings so the title stays on one line.
+- Download .txt shows only where there is neither the native app nor a share sheet.
+- B13: rows of one settings card are one list in the target audit (Back up / Restore).
+- The `.setting` sub-line rule uses a full-width third line, indented under the label.
+
+**Tests**
+
+- New: `tests/spec-k.test.js`; Glow Grid's no-flicker sweep (levels 1–200, three shifts, 14 days);
+  e2e checks for no light after the pattern (levels 1, 10, 17, 32, 52), the four recall-clock cases,
+  the review (marks, glyphs, labels, prompt, live region, 2000 ms and 700 ms, early exit, last heart)
+  and marks after a turn and a mirror (levels 10, 52, 122); banned words; Today's label table and
+  no-scroll check; first play in four taps; prompts and counters at level 1 of all 15 games; the
+  pause sheet; the reminder sheet; the rating gate; Settings heights and switches; B6 and B13.
+- Audit states added: `glow-review`, `scores`, `scores-bottom`, `remind-sheet`, `settings-more`,
+  `settings-more-bottom`; `records` removed. Test hooks: Glow Grid's `debug.lit/found/wrong/reviews/
+  holdReview`, `remind._askNow()`, the harness's `levelsFromResults()` and `openMoreSettings()`.
+- The Android device suite reads static screens only: the welcome sheet's "Skip the practice", Today's
+  "Play" and "Continue", the how-to's Next … Play on a first play, and the pause question.

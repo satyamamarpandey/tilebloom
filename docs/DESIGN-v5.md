@@ -2261,3 +2261,20 @@ per-step minimum:
 
 The generators' own tests still check that every puzzle is solvable. `AVG_SECONDS` is re-measured
 with `tools/time-estimate.mjs`, which now counts Forge's clock per board.
+
+## 5.2 changes
+
+5.2 follows `DESIGN-v5.2.md`; its Implementation notes list every choice made on the way. In short:
+
+- **Glow Grid**: no decoys at any level; the clock-scale bug is fixed (level 1 recall 8.0 s in every
+  case); the difficulty moves to a shorter flash, more lit tiles and the 6×6 grid from level 17;
+  every round ends with a review of right (✓), missed (!) and wrong (✕) tiles, none amber.
+- **Words**: spare days, Brain score, Today's 5 puzzles, Mistakes, Adjust to me, Play without a
+  clock; no zone or rank names; daily puzzles go by their games' names.
+- **Screens**: one primary button on Today with a label table and no stage row; two locked rows on
+  Games; four rows on Me and one My scores screen; a two-line level map reached from results → More;
+  a first play that is the how-to and then Play; four pause buttons; More holding Share; a goal
+  sheet with one button and a separate reminder question; one sheet at a time; Settings in one card
+  with More settings.
+- **Release**: 5.2.0, Android versionCode 4, iOS build 4, cache `tilebloom-v23`. `data.schema` stays
+  2 and new state stays under `data.v3`; `body.className` stays `theme-<id>`.
