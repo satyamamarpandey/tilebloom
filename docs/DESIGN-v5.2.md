@@ -765,8 +765,9 @@ Where this document left a choice open, the simplest option for a senior or a ch
 
 - The goal sheet's milestone banner and its Share (at 7, 30 and 100 days) are removed: the
   "N days in a row" line says it, and the sheet has one button.
-- After "Yes, remind me" a toast says "Reminder set for 6:30 PM." (or why it could not be set). The
-  question opens only when no other sheet is open; if Continue moves on to the stage screen, the
+- After "Yes, remind me" the same sheet answers: "Reminder set" ("One reminder a day, at 6:30 PM. You
+  can change the time in Settings.") or "Reminder not set" with the reason, and OK (toasts stay off the
+  results screens). The question opens only when no other sheet is open; if Continue moves on to the stage screen, the
   question sits over that screen.
 - "Visit": a rating moment that comes with or after a goal sheet waits until the player next
   arrives on Today; it is then asked after the usual delay, and a tap still cancels it

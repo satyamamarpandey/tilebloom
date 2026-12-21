@@ -236,9 +236,10 @@ async function offer(first) {
     actions: [
       ['Yes, remind me', async () => {
         const res = await setOn(true, t);
-        if (!env.toast) return;
-        if (res.on) env.toast(`Reminder set for ${timeLabel(t)}.`);
-        else env.toast(res.perm === 'unsupported' ? 'Reminders are not available on this device.' : DENIED_LINE);
+        // the answer, on the same sheet (toasts stay off the results screens)
+        env.modal(res.on
+          ? { title: 'Reminder set', body: `One reminder a day, at ${timeLabel(t)}. You can change the time in Settings.`, actions: [['OK', null, true]] }
+          : { title: 'Reminder not set', body: res.perm === 'unsupported' ? 'Reminders are not available on this device.' : DENIED_LINE, actions: [['OK', null, true]] });
       }, true],
       ['No thanks', null, false],
     ],

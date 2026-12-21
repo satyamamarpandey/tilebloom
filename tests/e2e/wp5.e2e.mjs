@@ -453,7 +453,11 @@ test('reminders: the question comes after Continue on the first goal sheet; two 
   assert.deepEqual([first.getHours(), first.getMinutes()], [r.hour, r.minute], 'the time the question named');
   assert.ok(first.toDateString() !== new Date().toDateString(), 'goal done today: the first one is tomorrow');
   assert.ok((await page.evaluate(() => window.__cancel.flat())).includes(1007), 'the 4.0 ids are cancelled too');
-  await page.waitForFunction(() => /^Reminder set for /.test(document.getElementById('toast').textContent));
+  // the answer on the same sheet, then OK
+  await page.waitForFunction(() => document.getElementById('m-title').textContent === 'Reminder set' && !document.getElementById('modal').classList.contains('hidden'));
+  assert.match(await page.textContent('#m-body'), /^One reminder a day, at .+\. You can change the time in Settings\.$/);
+  await page.click('#m-actions .btn');
+  await page.waitForSelector('#modal', { state: 'hidden' });
   await leaveGoal(page);
   // Settings: the switch and the picker; turning it off cancels
   await page.click('#wd-home');
@@ -535,7 +539,8 @@ test('reminders: not asked on the web when unsupported; denied permission says s
   await finishWorkoutQuick(page);
   await continueGoal(page);
   await answerRemind(page, 'Yes, remind me');
-  await page.waitForFunction(() => /Notifications are off for Brain Games/.test(document.getElementById('toast').textContent));
+  await page.waitForFunction(() => document.getElementById('m-title').textContent === 'Reminder not set' && !document.getElementById('modal').classList.contains('hidden'));
+  assert.match(await page.textContent('#m-body'), /Notifications are off for Brain Games/);
   noErrors(page);
   await page.context().close();
 });
