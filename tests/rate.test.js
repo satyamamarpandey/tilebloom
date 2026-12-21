@@ -87,3 +87,28 @@ test('5.0 never rules: not in the first session, not when the player struggled t
   assert.equal(eligible(v3(), ctx({ struggled: true })), false);
   assert.equal(eligible(v3(), ctx({ firstSession: false, struggled: false })), true);
 });
+
+// 5.2 (DESIGN-v5.2 §2.9): one sheet at a time. A rating moment that comes with or after a goal sheet
+// in the same visit waits for the next visit to Today.
+test('route: the rating prompt waits when a goal sheet opened in the same visit', async () => {
+  const { route } = await import('../www/js/rate.js');
+  let st = { sheet: false, deferred: null };
+  // no goal sheet: a moment asks at once
+  assert.equal(route(st, { type: 'moment', moment: 'boss3' }).ask, 'boss3');
+  // a moment on the results the goal sheet opens over: waits
+  let r = route(st, { type: 'moment', moment: 'daily5', goal: true });
+  assert.equal(r.ask, null);
+  assert.equal(r.st.deferred, 'daily5');
+  // the goal sheet, then its closing moment: waits too, and the first waiting moment is kept
+  r = route(r.st, { type: 'goal-shown' });
+  r = route(r.st, { type: 'moment', moment: 'goal' });
+  assert.equal(r.ask, null);
+  r = route(r.st, { type: 'moment', moment: 'unlock' });
+  assert.equal(r.ask, null, 'the stage screen after the goal sheet: still waiting');
+  // the next visit to Today asks once, then all is clear
+  r = route(r.st, { type: 'home' });
+  assert.equal(r.ask, 'daily5');
+  assert.deepEqual(r.st, { sheet: false, deferred: null });
+  assert.equal(route(r.st, { type: 'home' }).ask, null);
+  assert.equal(route(r.st, { type: 'moment', moment: 'goal' }).ask, 'goal');
+});

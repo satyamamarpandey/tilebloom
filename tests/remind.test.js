@@ -100,3 +100,18 @@ test('lapses: two absences of 8 days or more pause the reminder; seven goal days
   R.noteOpen(off, '2026-11-30');
   assert.equal(off.lapses, 0, 'only counts while reminders are on');
 });
+
+// 5.2 (DESIGN-v5.2 §2.9): the question is its own sheet after the goal sheet; the offer rule is the same
+test('the reminder question: at most twice (the first goal day, then streak day 3), and its words', async () => {
+  const R = await import('../www/js/remind.js');
+  assert.equal(R.shouldOffer({ asked: 0 }, 1, true), true, 'the first goal day');
+  assert.equal(R.shouldOffer({ asked: 0 }, 1, false), false, 'not on a later goal day before the first');
+  assert.equal(R.shouldOffer({ asked: 1 }, 2, false), false, 'streak day 2: no');
+  assert.equal(R.shouldOffer({ asked: 1 }, 3, false), true, 'once more at streak day 3');
+  assert.equal(R.shouldOffer({ asked: 2 }, 9, true), false, 'never a third time');
+  assert.equal(R.shouldOffer({ asked: 0, on: true }, 1, true), false, 'not when it is on');
+  assert.equal(R.MAX_OFFERS, 2);
+  const q = R.offerText({ hour: 18, minute: 30 }, 'en-US');
+  assert.equal(q.title, 'Want a reminder tomorrow?');
+  assert.equal(q.body, 'One reminder a day, at 6:30 PM. You can change the time in Settings.');
+});

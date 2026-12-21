@@ -147,7 +147,8 @@ test('rate: a 3-star boss asks; a 3-star level that is not a boss does not', asy
   await page.context().close();
 });
 
-test('rate: the goal sheet on the second day in a row asks after Continue, on the screen underneath', async () => {
+// 5.2 (DESIGN-v5.2 §2.9): one sheet at a time. The goal moment waits for the next visit to Today.
+test('rate: the goal sheet on the second day in a row asks on the next visit to Today, not straight after', async () => {
   const seed = { tutorialDone: true, xp: 2000, v3: eligibleV3(), streak: { count: 1, best: 1, last: daysAgo(1), freezes: 0, days: { [daysAgo(1)]: 1 } } };
   const page = await openWith(seed);
   await stubReview(page);
@@ -156,7 +157,10 @@ test('rate: the goal sheet on the second day in a row asks after Continue, on th
   assert.equal(await reviews(page), 0, 'not while the sheet is open');
   await page.click('#gs-continue');
   await page.waitForSelector('#goal', { state: 'hidden' });
-  await page.waitForFunction(() => window.__reviews > 0, null, { timeout: 4000 });
+  await page.waitForTimeout(3000);
+  assert.equal(await reviews(page), 0, 'not back to back with the goal sheet');
+  await page.evaluate(() => { const T = window.__tilebloom; T.shell.state.phase = 'idle'; T.show('home'); });
+  await page.waitForFunction(() => window.__reviews > 0, null, { timeout: 5000 });
   assert.equal(await reviews(page), 1);
   noErrors(page);
   await page.context().close();
@@ -368,10 +372,23 @@ async function finishWorkoutQuick(page) {
   assert.equal((await page.textContent('#r-next')).trim(), 'Continue');
   await page.waitForSelector('#goal:not(.hidden)');
 }
-// Continue on the goal sheet, then on to the stage-complete screen
-async function leaveGoal(page) {
+// 5.2 (DESIGN-v5.2 §2.9): the reminder question is its own sheet (#modal), after Continue
+const REMIND = 'Want a reminder tomorrow?';
+const remindShown = (page) => page.evaluate((t) => !document.getElementById('modal').classList.contains('hidden') && document.getElementById('m-title').textContent === t, REMIND);
+async function continueGoal(page) {
   await page.click('#gs-continue');
   await page.waitForSelector('#goal', { state: 'hidden' });
+  await page.waitForTimeout(300); // the question waits for the permission check
+}
+async function answerRemind(page, label) {
+  await page.waitForFunction((t) => document.getElementById('m-title').textContent === t && !document.getElementById('modal').classList.contains('hidden'), REMIND);
+  await page.click(`#m-actions .btn:text-is("${label}")`);
+  await page.waitForSelector('#modal', { state: 'hidden' });
+}
+// Continue on the goal sheet (and No thanks if asked), then on to the stage-complete screen
+async function leaveGoal(page) {
+  if (await visible(page, '#goal')) await continueGoal(page);
+  if (await remindShown(page)) await answerRemind(page, 'No thanks');
   if (await visible(page, '#results')) await page.click('#r-next');
   await page.waitForSelector('#wdone:not(.hidden)');
 }
@@ -389,53 +406,56 @@ async function stubNotifs(page, granted = true) {
   }, granted);
 }
 
-test('reminders: the card shows on the first goal sheet, not before; time buttons; permission only on "Yes"; five notifications', async () => {
+test('reminders: the question comes after Continue on the first goal sheet; two buttons, no picker; permission only on "Yes"; five notifications', async () => {
   const page = await openWith({ tutorialDone: true, v3: { prefs: { clock: 'on', clockAsked: true } } });
   await stubNotifs(page);
-  // two games: no goal yet, no card anywhere
+  // two games: no goal yet, no question anywhere
   for (let k = 0; k < 2; k++) {
     await page.evaluate(() => { const T = window.__tilebloom; T.startGame('spin', 3); T.howto.close(true); T.shell.begin(); });
     await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
     await dbg(page, 'd.setTimeLeft(0.1)');
     await waitResults(page);
     assert.equal(await visible(page, '#goal'), false);
-    assert.equal(await visible(page, '#wd-remind'), false);
+    assert.equal(await remindShown(page), false);
   }
   assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.remind.asked), 0);
   await finishWorkoutQuick(page);
-  await page.waitForSelector('#wd-remind:not([hidden])');
-  assert.match(await page.textContent('#wd-remind'), /Want a gentle reminder tomorrow\?/);
-  assert.deepEqual(await page.$$eval('#wd-remind .rm-seg button', (els) => els.map((e) => e.textContent.trim())), ['Morning', 'Midday', 'Evening', 'Night']);
-  await page.click('#wd-remind .rm-seg [data-t="18:30"]');
-  assert.equal(await page.getAttribute('#wd-remind-time', 'data-v'), '18:30');
-  await page.click('#wd-remind [data-step="30"]');
-  assert.equal(await page.getAttribute('#wd-remind-time', 'data-v'), '19:00');
-  // the sheet's Continue stays the primary; "Yes, remind me" is secondary
-  assert.match(await page.getAttribute('#gs-continue', 'class'), /\bprimary\b/);
-  assert.doesNotMatch(await page.getAttribute('#wd-remind-yes', 'class'), /\bprimary\b/);
+  // the goal sheet: one button, no points, and nothing else open over it
+  assert.deepEqual(await page.$$eval('#goal .btn', (b) => b.filter((x) => x.getClientRects().length).map((x) => x.textContent.trim())), ['Continue']);
+  assert.equal((await page.textContent('#gs-title')).trim(), "Today's goal done");
+  assert.match((await page.textContent('#gs-line')).trim(), /^\d+ days? in a row$/);
+  assert.doesNotMatch(await page.textContent('#goal'), /points/);
+  await page.waitForTimeout(400);
+  assert.equal(await visible(page, '#modal'), false, 'one sheet at a time');
+  await continueGoal(page);
+  await page.waitForFunction(() => !document.getElementById('modal').classList.contains('hidden'));
+  assert.equal((await page.textContent('#m-title')).trim(), REMIND);
+  assert.match((await page.textContent('#m-body')).trim(), /^One reminder a day, at .+\. You can change the time in Settings\.$/);
+  assert.deepEqual(await page.$$eval('#m-actions .btn', (b) => b.map((x) => [x.textContent.trim(), x.classList.contains('primary')])), [['Yes, remind me', true], ['No thanks', false]]);
+  assert.equal(await page.locator('#modal .rm-picker, #modal [data-t]').count(), 0, 'no time picker');
   assert.equal(await page.evaluate(() => window.__perm.asks), 0, 'no permission request before the tap');
-  await page.click('#wd-remind-yes');
+  await answerRemind(page, 'Yes, remind me');
   await page.waitForFunction(() => window.__sched.length > 0);
   assert.equal(await page.evaluate(() => window.__perm.asks), 1);
   const r = await page.evaluate(() => window.__tilebloom.data.v3.remind);
-  assert.deepEqual({ on: r.on, hour: r.hour, minute: r.minute, asked: r.asked }, { on: true, hour: 19, minute: 0, asked: 1 });
+  assert.deepEqual({ on: r.on, asked: r.asked }, { on: true, asked: 1 });
   const list = await page.evaluate(() => window.__sched.at(-1));
   assert.deepEqual(list.map((n) => n.id), [1001, 1002, 1003, 1004, 1005]);
   assert.ok(list.every((n) => n.channelId === 'daily'));
   const days = list.map((n) => new Date(n.at).toDateString());
   assert.equal(new Set(days).size, 5, 'never two on one day');
   const first = new Date(list[0].at);
-  assert.equal(first.getHours(), 19); assert.equal(first.getMinutes(), 0);
+  assert.deepEqual([first.getHours(), first.getMinutes()], [r.hour, r.minute], 'the time the question named');
   assert.ok(first.toDateString() !== new Date().toDateString(), 'goal done today: the first one is tomorrow');
   assert.ok((await page.evaluate(() => window.__cancel.flat())).includes(1007), 'the 4.0 ids are cancelled too');
-  assert.match(await page.textContent('#wd-remind'), /Reminder set for/);
+  assert.match(await page.textContent('#toast'), /^Reminder set for /);
   await leaveGoal(page);
-  // Settings: the switch and the same picker; turning it off cancels
+  // Settings: the switch and the picker; turning it off cancels
   await page.click('#wd-home');
   await openSettings(page);
   await page.waitForSelector('#set-remind:not([hidden])');
   assert.equal(await page.isChecked('#remind-on'), true);
-  assert.equal(await page.getAttribute('#remind-time', 'data-v'), '19:00');
+  assert.equal(await page.getAttribute('#remind-time', 'data-v'), `${String(r.hour).padStart(2, '0')}:${String(r.minute).padStart(2, '0')}`);
   await page.click('#remind-picker-box [data-t="09:00"]');
   await page.waitForFunction(() => window.__tilebloom.data.v3.remind.hour === 9);
   await page.evaluate(() => { window.__cancel = []; });
@@ -447,14 +467,13 @@ test('reminders: the card shows on the first goal sheet, not before; time button
   await page.context().close();
 });
 
-test('reminders: "Not now" → once more at streak day 3 → never again', async () => {
+test('reminders: "No thanks" → once more at streak day 3 → never again', async () => {
   const page = await openWith({ tutorialDone: true });
   await stubNotifs(page);
   await finishWorkoutQuick(page);
-  await page.waitForSelector('#wd-remind:not([hidden])');
-  await page.click('#wd-remind-no');
-  assert.equal(await visible(page, '#wd-remind'), false);
-  // the same day can not show it again; streak day 2: no card; day 3: the card
+  await continueGoal(page);
+  await answerRemind(page, 'No thanks');
+  // the same day can not show it again; streak day 2: no question; day 3: the question
   const goalDay = async (count) => {
     await page.evaluate((count) => {
       const T = window.__tilebloom, k = T.progress.today();
@@ -465,31 +484,29 @@ test('reminders: "Not now" → once more at streak day 3 → never again', async
     }, count);
     await page.evaluate(() => { const T = window.__tilebloom; T.data.v3.trail = null; });
     await finishWorkoutQuick(page);
+    await continueGoal(page);
   };
   await leaveGoal(page);
   await goalDay(2);
-  await page.waitForTimeout(400);
-  assert.equal(await visible(page, '#wd-remind'), false, 'streak day 2: not offered');
+  assert.equal(await remindShown(page), false, 'streak day 2: not asked');
   await leaveGoal(page);
   await goalDay(3);
-  await page.waitForSelector('#wd-remind:not([hidden])');
-  await page.click('#wd-remind-no');
+  await answerRemind(page, 'No thanks');
   await leaveGoal(page);
   await goalDay(4);
-  await page.waitForTimeout(400);
-  assert.equal(await visible(page, '#wd-remind'), false, 'never a third time');
+  assert.equal(await remindShown(page), false, 'never a third time');
   assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.remind.asked), 2);
   noErrors(page);
   await page.context().close();
 });
 
-test('reminders: hidden on the web when unsupported; denied permission shows the line', async () => {
+test('reminders: not asked on the web when unsupported; denied permission says so', async () => {
   const page = await openWith({ tutorialDone: true });
   await finishWorkoutQuick(page); // real native module on the web: 'unsupported'
-  await page.waitForTimeout(400);
-  assert.equal(await visible(page, '#wd-remind'), false);
+  await continueGoal(page);
+  assert.equal(await remindShown(page), false);
   await leaveGoal(page);
-  assert.equal(await visible(page, '#wd-share'), true);
+  assert.equal(await page.locator('#wd-share').count(), 0, '5.2: no Share on the stage screen');
   await page.click('#wd-home');
   await openSettings(page);
   await page.waitForTimeout(200);
@@ -505,16 +522,15 @@ test('reminders: hidden on the web when unsupported; denied permission shows the
   assert.equal(await page.isChecked('#remind-on'), false);
   assert.equal((await page.textContent('#remind-note')).trim(), 'Notifications are off for Brain Games. You can allow them in your phone’s settings.');
   assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.remind.on), false);
-  // on the goal sheet card too
+  // from the question too
   await page.evaluate(() => { const r = window.__tilebloom.data.v3.remind; r.asked = 0; });
   await page.click('#settings-back');
   await page.evaluate(() => { const T = window.__tilebloom; T.data.streak = { count: 0, best: 0, last: null, freezes: 0, days: {} }; T.data.v3.trail = null; });
   await page.evaluate(() => { window.__perm.state = 'prompt'; });
   await finishWorkoutQuick(page);
-  await page.waitForSelector('#wd-remind:not([hidden])');
-  await page.click('#wd-remind-yes');
-  await page.waitForSelector('#wd-remind-note:not([hidden])');
-  assert.match(await page.textContent('#wd-remind-note'), /Notifications are off for Brain Games/);
+  await continueGoal(page);
+  await answerRemind(page, 'Yes, remind me');
+  await page.waitForFunction(() => /Notifications are off for Brain Games/.test(document.getElementById('toast').textContent));
   noErrors(page);
   await page.context().close();
 });

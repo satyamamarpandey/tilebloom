@@ -51,6 +51,21 @@ export function recordAsk(v3, today, version) {
   return v3;
 }
 
+// One sheet at a time (DESIGN-v5.2 §2.9): after a result at most one of the goal sheet (then its
+// reminder question), the rating prompt and What's new opens. A rating moment that comes while a goal
+// sheet is up, or after one in the same visit, waits for the next visit to Today. Pure:
+// st { sheet, deferred }, ev { type: 'goal-shown' | 'moment' | 'home', moment, goal } → { st, ask }.
+export function route(st, ev) {
+  const s = { sheet: !!(st && st.sheet), deferred: (st && st.deferred) || null };
+  if (ev.type === 'goal-shown') { s.sheet = true; return { st: s, ask: null }; }
+  if (ev.type === 'moment') {
+    if (s.sheet || ev.goal) { s.deferred = s.deferred || ev.moment; return { st: s, ask: null }; }
+    return { st: s, ask: ev.moment };
+  }
+  if (ev.type === 'home') { const ask = s.deferred; return { st: { sheet: false, deferred: null }, ask }; }
+  return { st: s, ask: null };
+}
+
 // ---------------------------------------------------------------- runtime (browser only)
 let env = null;
 let platformOverride = null;
@@ -109,22 +124,36 @@ export function init(e) {
   });
   ev.on('howto-auto', () => { struggled = true; });
   const coach = () => !!(lastSession && lastSession.coach);
+  let gate = { sheet: false, deferred: null };
+  const moment = (m, screen, goal = false) => {
+    const r = route(gate, { type: 'moment', moment: m, goal });
+    gate = r.st;
+    if (r.ask) schedule(r.ask, () => onScreen(screen));
+  };
+  ev.on('goal-shown', () => { gate = route(gate, { type: 'goal-shown' }).st; });
   ev.on('results-shown', (p) => {
     if (!p || !p.passed || coach()) return;
-    if (p.daily5) schedule('daily5', () => onScreen('results'));
-    else if (p.boss && p.stars === 3) schedule('boss3', () => onScreen('results'));
+    if (p.daily5) moment('daily5', 'results', !!p.goal);
+    else if (p.boss && p.stars === 3) moment('boss3', 'results', !!p.goal);
   });
   ev.on('wdone-shown', (p) => {
     if (!p || !p.newGame || coach()) return;
-    schedule('unlock', () => onScreen('wdone'));
+    moment('unlock', 'wdone');
   });
   ev.on('goal-closed', (p) => {
     if (!p || !(p.streak >= 2) || coach()) return;
-    // the screen underneath may move on by itself (results → stage complete); a tap still cancels
-    schedule('goal', () => true);
+    moment('goal', 'home'); // 5.2: never straight after the goal sheet; it waits for Today
   });
-  // leaving a trigger screen or pressing anything cancels a pending ask
-  ev.on('screen', () => { if (pendingMoment === 'goal') return; clearTimeout(pending); pending = null; pendingMoment = null; });
+  // leaving a trigger screen or pressing anything cancels a pending ask; arriving on Today asks a
+  // moment that waited (after the usual delay, cancelled by a tap)
+  ev.on('screen', (p) => {
+    clearTimeout(pending); pending = null; pendingMoment = null;
+    if (p && p.id === 'home') {
+      const r = route(gate, { type: 'home' });
+      gate = r.st;
+      if (r.ask) schedule(r.ask, () => onScreen('home'));
+    }
+  });
   const mark = () => { lastInputAt = Date.now(); };
   document.addEventListener('pointerdown', mark, true);
   document.addEventListener('keydown', mark, true);

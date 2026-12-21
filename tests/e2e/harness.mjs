@@ -230,6 +230,17 @@ export const STATES = {
   settings: { run: T(() => window.__tilebloom.show('settings')) },
   'settings-bottom': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.waitForTimeout(250); await scrollEnd('#settings, #settings .list')(p); } },
   'backup-sheet': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.click('#btn-export'); await p.waitForSelector('#backup-code', { state: 'visible' }); } },
+  // 5.2: the reminder question, its own sheet (as after Continue on a first goal sheet)
+  'remind-sheet': { primary: '#m-actions .btn.primary', run: async (p) => {
+    await p.evaluate(async () => {
+      const T = window.__tilebloom;
+      T.native.notifPermission = async () => 'prompt';
+      T.data.v3.remind = { ...(T.data.v3.remind || {}), on: false, asked: 0 };
+      const R = await import('./js/remind.js');
+      await R._askNow(true);
+    });
+    await p.waitForSelector('#modal:not(.hidden)');
+  } },
   'modal-reset': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.click('#btn-reset'); await p.waitForSelector('#modal:not(.hidden)'); } },
   gmap: { run: async (p) => { await openIntro(p, 'spin'); await p.waitForTimeout(250); await levelsFromResults(p); } },
   intro: { primary: '#intro-start', run: (p) => openIntro(p, 'glow', 41) },

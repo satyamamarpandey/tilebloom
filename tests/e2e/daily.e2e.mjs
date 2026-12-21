@@ -41,8 +41,12 @@ test('three Games-list rounds (misses count) make the day; the goal sheet shows 
   }
   await page.waitForSelector('#goal:not(.hidden)');
   assert.equal((await page.textContent('#gs-title')).trim(), "Today's goal done");
-  assert.equal((await page.textContent('#gs-line')).trim(), 'Day 1. See you tomorrow?');
+  assert.equal((await page.textContent('#gs-line')).trim(), '1 day in a row');
   assert.equal(await page.isVisible('#gs-rain'), false, 'the day-2 gift comes on day 2');
+  // 5.2: one button, no points, and no confetti over a failed result
+  assert.deepEqual(await page.$$eval('#goal .btn', (b) => b.filter((x) => x.getClientRects().length).map((x) => x.textContent.trim())), ['Continue']);
+  assert.doesNotMatch(await page.textContent('#goal'), /points/);
+  assert.equal(await page.evaluate(() => document.querySelectorAll('#confetti > i:not(.spark)').length), 0, 'no confetti over a fail');
   assert.ok(await page.isVisible('#results'), 'the sheet sits over the results');
   const s = await T(page, () => ({ st: window.__tilebloom.data.streak, w: window.__tilebloom.data.v3.counters.workouts }));
   assert.deepEqual([s.st.count, s.st.days[TODAY], s.w], [1, 1, 1]);
@@ -141,7 +145,7 @@ test('a two-day gap with one rain check keeps the streak and shows the drop', as
   assert.equal((await page.textContent('#wk-line')).trim(), '', 'no spare-day talk on Today');
   for (let k = 0; k < 3; k++) await passSpin(page, 1);
   await page.waitForSelector('#goal:not(.hidden)');
-  assert.equal((await page.textContent('#gs-line')).trim(), 'Day 6. See you tomorrow?');
+  assert.equal((await page.textContent('#gs-line')).trim(), '6 days in a row');
   const st = await T(page, () => window.__tilebloom.data.streak);
   assert.deepEqual([st.count, st.freezes, st.days[daysAgo(1)], st.days[TODAY]], [6, 0, 2, 1]);
   await continueGoal(page);

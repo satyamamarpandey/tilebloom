@@ -169,16 +169,6 @@ function wireShareButtons() {
     b.onclick = () => doShare(text, card);
   });
   // 5.2: the stage-done screen has no Share (DESIGN-v5.2 §2.8)
-  // the goal sheet on 7, 30 and 100 days in a row
-  ev.on('goal-shown', (p) => {
-    const b = $('#gs-share');
-    if (!b) return;
-    const n = (p && p.streak) || 0;
-    b.hidden = ![7, 30, 100].includes(n);
-    if (b.hidden) return;
-    const card = sharecard.make('streak', { streak: n });
-    b.onclick = () => doShare(resultText('workout', { streak: n }), card);
-  });
   // word of the day (DESIGN-v4 §6.1): the mark rows, then the link
   // Share today (§6.8) sends the five-puzzle card with it
   ev.on('share-daily', (p) => { if (p && p.text) doShare(`${p.text}\n${LISTING_URL}`, p.card ? sharecard.make(p.card.kind, p.card.info) : null); });

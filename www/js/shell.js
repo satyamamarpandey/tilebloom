@@ -1282,23 +1282,20 @@ function openGoal(g) {
   if (!el) return;
   goalAfter = null;
   const n = g.streak || P.shownStreak(data);
+  // 5.2 (DESIGN-v5.2 §2.9): the flame and number, "Today's goal done", "24 days in a row", Continue;
+  // "You earned a spare day." when it applies. No points. Confetti only over a pass.
   $('#gs-count').textContent = String(n);
-  $('#gs-line').textContent = `Day ${fmtN(n)}. See you tomorrow?`;
-  $('#gs-xp').textContent = g.xp ? `+${fmtN(g.xp)} points${g.levelUp ? ` · New rank! ${g.levelUp}` : ''}` : '';
-  const ms = $('#gs-milestone');
-  ms.hidden = !g.milestone;
-  if (g.milestone) ms.innerHTML = `<span class="ic-wrap">${ICONS.flame}</span><span>${g.milestone} days in a row!</span>`;
+  $('#gs-line').textContent = `${fmtN(n)} day${n === 1 ? '' : 's'} in a row`;
   $('#gs-rain').hidden = !g.rain;
-  const rmd = $('#wd-remind');
-  if (rmd) { rmd.hidden = true; rmd.innerHTML = ''; }
   el.classList.remove('hidden');
   const cont = $('#gs-continue');
   cont.onclick = closeGoal;
   setTimeout(() => cont.focus({ preventScroll: true }), 0);
-  if (!reducedMotion()) { burst($('#gs-count')); confettiOnce(); }
+  const passed = !!(state.result && state.result.passed);
+  if (!reducedMotion()) { burst($('#gs-count')); if (passed) confettiOnce(); }
   env.sfx.badge();
   const first = Object.values((data.streak || {}).days || {}).filter((v) => v === 1).length === 1;
-  events.emit('goal-shown', { first, streak: n, milestone: g.milestone || 0 });
+  events.emit('goal-shown', { first, streak: n, milestone: g.milestone || 0, passed });
 }
 function dropGoal() { const el = $('#goal'); if (el) el.classList.add('hidden'); goalAfter = null; }
 export function closeGoal() {

@@ -195,7 +195,7 @@ test('new player: Play, three games, Stage 1 complete, Play stage 2 at once (Mat
   assert.match(await page.textContent('#wk-reward'), /New game after this stage: Math Rush/);
   await tapDrawn(page, '#btn-workout');
   const sheets1 = await playStage(page, 1);
-  assert.deepEqual(sheets1, ['Day 1. See you tomorrow?'], 'the third game makes the day: the goal sheet once');
+  assert.deepEqual(sheets1, ['1 day in a row'], 'the third game makes the day: the goal sheet once');
   // the reward: Math Rush is unlocked, and the next stage opens with it
   assert.ok(await page.isVisible('#wd-reward'), 'the reward banner shows');
   assert.equal((await page.textContent('#wd-reward')).trim(), 'New game: Math Rush');

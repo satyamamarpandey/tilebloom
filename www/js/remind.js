@@ -9,7 +9,7 @@ export const NOTIF_IDS = [1001, 1002, 1003, 1004, 1005];
 export const OLD_IDS = [1006, 1007]; // 4.0 planned seven
 export const TEST_ID = 1009;
 export const OFFSETS = [0, 1, 2, 4, 6];
-export const MAX_OFFERS = 2; // the card on the goal sheet: the first goal day, then once more at streak day 3
+export const MAX_OFFERS = 2; // the reminder question: the first goal day, then once more at streak day 3
 export const CHANNEL = { id: 'daily', name: 'Daily reminder' };
 export const PRESETS = [['Morning', 9, 0], ['Midday', 12, 30], ['Evening', 18, 30], ['Night', 20, 0]];
 export const RANGE = { min: 7 * 60, max: 21 * 60, step: 30 };
@@ -204,62 +204,59 @@ export function wirePicker(box, t0, onPick) {
   return () => t;
 }
 
-// ---------------------------------------------------------------- the offer on the goal sheet (§4.2)
-function shouldOffer(first) {
-  const r = R(), d = env.data;
+// ---------------------------------------------------------------- the reminder question (§4.2; 5.2 §2.9)
+// Its own sheet, after Continue on the goal sheet: at most twice in a save's life (the first goal
+// day, then once more at streak day 3 after "No thanks"). Two buttons, no time picker: the time is
+// defaultTime() and the picker stays in Settings.
+export function shouldOffer(r, streak, first) {
   if (r.on || (r.asked || 0) >= MAX_OFFERS) return false;
   if (first && !r.asked) return true;
-  // once more on the goal sheet of streak day 3, after "Not now"
-  return (r.asked || 0) === 1 && (d.streak && d.streak.count) >= 3;
+  return (r.asked || 0) === 1 && streak >= 3;
 }
+export const offerText = (t, locale) => ({
+  title: 'Want a reminder tomorrow?',
+  body: `One reminder a day, at ${timeLabel(t, locale)}. You can change the time in Settings.`,
+});
 async function offer(first) {
-  const box = $('#wd-remind');
-  if (!box) return;
-  box.hidden = true;
-  box.innerHTML = '';
-  if (!shouldOffer(first)) return;
+  const d = env.data;
+  if (!shouldOffer(R(), (d.streak && d.streak.count) || 0, first)) return;
   let perm = 'unsupported';
   try { perm = await native.notifPermission(false); } catch { /* ignore */ }
-  if (perm !== 'prompt' && perm !== 'granted') return; // hidden on the web / when blocked
-  const sheet = $('#goal');
-  if (!sheet || sheet.classList.contains('hidden')) return; // the goal sheet was closed meanwhile
+  if (perm !== 'prompt' && perm !== 'granted') return; // not offered on the web / when blocked
+  const m = typeof document !== 'undefined' && document.getElementById('modal');
+  if (!env.modal || (m && !m.classList.contains('hidden'))) return; // one sheet at a time
   const r = R();
   r.asked = (r.asked || 0) + 1;
   env.save();
-  const t0 = r.timeSet ? { hour: r.hour, minute: r.minute } : defaultTime(new Date());
-  box.innerHTML = `<div class="rm-q">Want a gentle reminder tomorrow?</div>
-    ${pickerHTML('wd-remind', t0)}
-    <div class="rm-row">
-      <button class="btn tonal" id="wd-remind-yes">Yes, remind me</button>
-      <button class="btn ghost" id="wd-remind-no">Not now</button>
-    </div>
-    <div class="small rm-note" id="wd-remind-note" hidden></div>`;
-  box.hidden = false;
-  const get = wirePicker(box.querySelector('.rm-picker'), t0);
-  $('#wd-remind-no').onclick = () => { box.hidden = true; box.innerHTML = ''; };
-  $('#wd-remind-yes').onclick = async () => {
-    const t = get();
-    const res = await setOn(true, t);
-    const note = $('#wd-remind-note');
-    if (!note) return;
-    if (res.on) {
-      box.querySelector('.rm-row').remove();
-      box.querySelector('.rm-picker').remove();
-      box.querySelector('.rm-q').textContent = `Reminder set for ${timeLabel(t)}. You can change it in Settings.`;
-      note.hidden = true;
-    } else {
-      note.textContent = res.perm === 'unsupported' ? 'Reminders are not available on this device.' : DENIED_LINE;
-      note.hidden = false;
-    }
-  };
+  const t = r.timeSet ? { hour: r.hour, minute: r.minute } : defaultTime(new Date());
+  const q = offerText(t);
+  env.modal({
+    title: q.title,
+    body: q.body,
+    actions: [
+      ['Yes, remind me', async () => {
+        const res = await setOn(true, t);
+        if (!env.toast) return;
+        if (res.on) env.toast(`Reminder set for ${timeLabel(t)}.`);
+        else env.toast(res.perm === 'unsupported' ? 'Reminders are not available on this device.' : DENIED_LINE);
+      }, true],
+      ['No thanks', null, false],
+    ],
+  });
 }
+
+// tests and the layout audit: ask now, as after a first goal sheet
+export const _askNow = (first = true) => offer(first);
 
 // Called at start-up: notes the open (lapses), re-plans, and listens for the goal sheet.
 export function init(e) {
   env = e;
   noteOpen(R(), progressToday());
   env.save();
-  e.events.on('goal-shown', (p) => { offer(!!(p && p.first)).catch(() => {}); });
+  // the question waits for Continue on the goal sheet (5.2: one sheet at a time)
+  let first = false;
+  e.events.on('goal-shown', (p) => { first = !!(p && p.first); });
+  e.events.on('goal-closed', () => { offer(first).catch(() => {}); first = false; });
   e.events.on('workout', (p) => { noteGoal(R(), (p && p.streak) || 0); env.save(); sync(); }); // done for today: tomorrow onwards
   if (native.onNotifTap) native.onNotifTap(() => { if (env.show) env.show('home'); });
   sync();
