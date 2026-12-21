@@ -258,7 +258,7 @@ function mount(stage, spec, api) {
     root.classList.toggle('fg-all', !!b.useAll);
     tilesEl.style.setProperty('--n', String(Math.min(3, b.tiles.length)));
     tilesEl.innerHTML = b.tiles.map((_, s) => `<button type="button" class="fg-tile" data-s="${s}"></button>`).join('');
-    api.setPrompt(total > 1 ? `Board ${index + 1} of ${total}` : b.useAll ? 'Use every tile' : 'Make the number');
+    api.setPrompt(b.useAll ? 'Use every tile' : 'Make the number'); // 5.2: the counter says which board
     api.setProgress(index + 1, total);
     if (hintCtl) hintCtl.enable(true);
     say('');

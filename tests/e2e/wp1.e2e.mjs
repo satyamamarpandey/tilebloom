@@ -255,7 +255,7 @@ test('back navigation (Android back button / Escape)', async () => {
   await beginGame(page, 'glow', 1);
   await page.keyboard.press('Escape');
   assert.equal(await page.isVisible('#pause'), true, 'back during play pauses');
-  assert.equal((await page.textContent('#m-title')).trim(), 'Leave this level?', 'and asks first');
+  assert.equal((await page.textContent('#m-title')).trim(), 'Leave this game?', 'and asks first');
   await page.keyboard.press('Escape'); // Back on the question leaves
   await page.waitForSelector('#home:not(.hidden)');
   assert.equal(await page.isVisible('#modal'), false);

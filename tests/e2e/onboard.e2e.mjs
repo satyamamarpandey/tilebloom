@@ -64,8 +64,10 @@ for (const size of [[320, 568], [390, 844]]) {
     assert.deepEqual([v3.warm, v3.onboarded], [true, true]);
     // then stage 1
     await tapDrawn(page, '#pd-go');
-    await page.waitForSelector('#intro:not(.hidden)');
-    assert.match(await page.textContent('#intro-wk'), /Stage 1 · Game 1 of 3/);
+    // 5.2: stage 1 game 1 starts without an intro card (its how-to, or Ready)
+    await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id) || !document.getElementById('howto').classList.contains('hidden'));
+    assert.equal(await page.isVisible('#intro'), false);
+    assert.deepEqual(await T(page, () => [window.__tilebloom.data.v3.trail.stage, window.__tilebloom.shell.state.slot]), [1, 0]);
     await page.reload();
     await page.waitForSelector('#home:not(.hidden)');
     await page.waitForTimeout(300);
@@ -85,8 +87,10 @@ test('Skip lands on Today with a clickable Play that starts stage 1', async () =
   assert.deepEqual([v3.onboarded, v3.warm], [true, true]);
   assert.equal((await page.textContent('#bt-label')).trim(), 'Play');
   await tapDrawn(page, '#btn-today');
-  await page.waitForSelector('#intro:not(.hidden)');
-  assert.match(await page.textContent('#intro-wk'), /Stage 1 · Game 1 of 3/);
+  // 5.2: the first play opens the how-to straight away (no intro card)
+  await page.waitForSelector('#howto:not(.hidden)');
+  assert.equal(await page.isVisible('#intro'), false);
+  assert.deepEqual(await T(page, () => [window.__tilebloom.data.v3.trail.stage, window.__tilebloom.shell.state.slot, window.__tilebloom.shell.state.gameId]), [1, 0, 'spin']);
   noErrors(page);
   await page.context().close();
 });

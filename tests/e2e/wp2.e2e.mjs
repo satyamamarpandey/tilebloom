@@ -63,7 +63,8 @@ test('the Play button fits in landscape', async () => {
 test('intro, results and stage-complete primary buttons fit in landscape and small phones', async () => {
   for (const [w, h] of [[640, 360], [844, 390], [320, 568]]) {
     const page = await openAt(w, h);
-    await page.evaluate(() => { window.__tilebloom.startGame('glow', 45); window.__tilebloom.howto.close(true); }); // 45: a level with news
+    // 45: a level with news (5.2: news only for a game played before)
+    await page.evaluate(() => { const T = window.__tilebloom; T.data.games.glow.plays = 3; T.startGame('glow', 45); T.howto.close(true); });
     await page.waitForSelector('#intro:not(.hidden)');
     if (w === 320) assert.match(await page.textContent('#intro'), /New:/);
     await inside(page, '#intro-start', w, h);
@@ -101,7 +102,7 @@ test('tablet: Math Rush answers and Spin board are centred in the stage', async 
   }
 });
 
-test('results: Next clickable at once; one banner in the card; the new rank sits under Details', async () => {
+test('results: Next clickable at once; one banner in the card; More has no points or rank line (5.2)', async () => {
   const page = await openAt(390, 844);
   await page.evaluate(() => { window.__tilebloom.data.xp = 95; });
   await passSum(page, 1);
@@ -114,9 +115,8 @@ test('results: Next clickable at once; one banner in the card; the new rank sits
   await page.waitForSelector('#r-banner:not([hidden])');
   // one banner, in the order game, trophy, rank: a first clear also earns a trophy, so that shows
   assert.match(await page.textContent('#r-banner'), /^New (trophy: .+|rank! Rank \d+)$/);
-  assert.equal(await page.isVisible('#r-xp-label'), false, 'Details are closed');
   await page.click('#r-more');
-  assert.match(await page.textContent('#r-xp-label'), /^\+\d+ points · New rank! \d+$/);
+  assert.doesNotMatch(await page.textContent('#r-details'), /points|New rank/);
   noErrors(page); await close(page);
 });
 
@@ -151,13 +151,14 @@ test('reduced motion: results are final immediately', async () => {
   noErrors(page); await close(page);
 });
 
-test('stage complete: stars, the stage bonus and Play stage N+1; no flame, week strip or daily lines (5.0: the goal sheet has them)', async () => {
+test('stage complete: stars and Play stage N+1; no points bonus, Share, flame, week strip or daily lines (5.2)', async () => {
   const page = await openAt(390, 844);
   await page.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ stage: 1, daily: false, streak: 4, milestone: 0, xp: 15, levelUp: 0, unlocked: [] }));
   await page.waitForTimeout(1500);
   for (const gone of ['#wd-week', '#wd-streak', '#wd-daily', '#wd-goal', '#wd-tomorrow', '#wd-milestone', '#wd-rain']) assert.equal(await page.locator(gone).count(), 0, gone);
-  assert.match(await page.textContent('#wd-xp'), /\+15 points stage bonus/);
-  assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 2');
+  for (const gone of ['#wd-xp', '#wd-share']) assert.equal(await page.locator(gone).count(), 0, gone);
+  assert.doesNotMatch(await page.textContent('#wdone'), /points/);
+  assert.deepEqual(await page.$$eval('#wdone .actions .btn', (b) => b.filter((x) => x.getClientRects().length).map((x) => x.textContent.trim())), ['Play stage 2', 'Home']);
   await page.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ stage: 2, daily: false, streak: 4, milestone: 0, xp: 15, levelUp: 0, unlocked: [] }));
   await page.waitForTimeout(1500);
   assert.match(await page.textContent('#wd-title'), /^Stage 2 done!$/);
@@ -184,13 +185,15 @@ test('coach mode: clock frozen until first tap, bubble then hides', async () => 
 });
 
 // Instant next (§3.5): from results in a stage, the next game starts at its Ready overlay with no
-// intro when there is nothing new to show; an unseen how-to brings the intro (and the sheet) back.
-test('instant next: Ready without #intro when nothing is new; #intro when a how-to is unseen', async () => {
+// intro when there is nothing new to show. 5.2: Play on Today goes straight to Ready too, and an
+// unseen how-to opens by itself (no intro card).
+test('instant next: Ready without #intro when nothing is new; the how-to alone when it is unseen', async () => {
   // 5.1: Glow Grid level 1 already has a 5×5 grid; here it was announced before (5.2: no decoys)
   const seed = { ...FRESH, v3: { ...FRESH.v3, help: { seen: { spin: true, glow: true }, auto: {}, repeat: {} }, feats: { glow: ['grid5'] } } };
   const page = await openAt(390, 844, seed);
   await page.evaluate(() => window.__tilebloom.startWorkout());
-  await page.waitForSelector('#intro:not(.hidden)');
+  await page.waitForSelector('#p-ready:not(.hidden)');
+  assert.equal(await page.isVisible('#intro'), false);
   assert.equal(await page.evaluate(() => window.__tilebloom.shell.state.gameId), 'spin');
   await page.evaluate(() => window.__tilebloom.shell.begin());
   for (let g = 0; g < 80 && (await page.evaluate(() => window.__tilebloom.shell.state.phase)) === 'play'; g++) {
@@ -205,10 +208,12 @@ test('instant next: Ready without #intro when nothing is new; #intro when a how-
   await page.waitForSelector('#p-ready:not(.hidden)', { timeout: 3000 });
   assert.equal(await page.isVisible('#intro'), false, 'no intro: straight to Ready');
   assert.equal(await page.evaluate(() => window.__tilebloom.shell.state.gameId), 'glow');
-  // Letter Lock's how-to is unseen: its intro (with the sheet) comes back
-  await page.evaluate(() => { const T = window.__tilebloom; T.data.v3.trail.slots[1].done = true; T.shell.pause(); document.querySelector('#pause-quit').click(); document.querySelector('#m-actions .btn:last-child').click(); T.startWorkout(); });
-  await page.waitForSelector('#intro:not(.hidden)');
+  // Letter Lock's how-to is unseen: the sheet opens by itself, with no intro card
+  await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play' || window.__tilebloom.shell.state.phase === 'ready');
+  await page.evaluate(() => { const T = window.__tilebloom; T.shell.begin(); T.data.v3.trail.slots[1].done = true; T.shell.pause(); document.querySelector('#pause-quit').click(); document.querySelector('#m-actions .btn:last-child').click(); T.startWorkout(); });
+  await page.waitForSelector('#howto:not(.hidden)');
   assert.equal(await page.evaluate(() => window.__tilebloom.shell.state.gameId), 'vine');
-  assert.equal(await page.isVisible('#howto'), true);
+  assert.equal(await page.isVisible('#intro'), false);
+  assert.equal((await page.textContent('#ht-title')).trim(), 'Letter Lock');
   noErrors(page); await close(page);
 });

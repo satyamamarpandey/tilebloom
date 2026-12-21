@@ -251,9 +251,9 @@ function mount(stage, spec, api) {
       const r = Math.floor(c / g), col = c % g;
       boardEl.insertAdjacentHTML('beforeend', `<i class="path-wall ${v ? 'path-wall-v' : 'path-wall-h'}" style="--r:${r};--c:${col}"></i>`);
     }
-    api.setProgress(1, g * g, 'squares');
-    if (total > 1) api.setPrompt(`Board ${index + 1} of ${total}`);
-    else api.setPrompt(`One line, 1 to ${b.dots.length}`);
+    // 5.2 (DESIGN-v5.2 §2.8): one prompt, one counter (boards)
+    api.setProgress(index + 1, total);
+    api.setPrompt(`Draw one line from 1 to ${b.dots.length}`);
     if (hintCtl) hintCtl.enable(true);
     say('');
     paint();
@@ -272,7 +272,6 @@ function mount(stage, spec, api) {
     });
     undoBtn.disabled = !history.length;
     againBtn.disabled = line.length <= 1;
-    api.setProgress(line.length, g * g, 'squares');
     drawLine();
   }
   function drawLine() {

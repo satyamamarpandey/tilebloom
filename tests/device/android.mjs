@@ -258,17 +258,19 @@ async function debugSuite() {
   await page.waitFor(() => !!document.querySelector('#home:not(.hidden)'), 'Today again');
   step('the Me tab opens and Today returns');
 
-  // Stage 1, game 1: Spin Hunt. Its first play opens the how-to sheet over the intro.
+  // Stage 1, game 1: Spin Hunt. 5.2: its first play opens the how-to sheet at once (no intro card);
+  // the last page's Play goes to Ready, then play.
   await page.tap('#btn-today');
-  await page.waitFor(() => !!document.querySelector('#intro:not(.hidden)'), 'intro');
-  assert.equal(await page.eval(() => window.__tilebloom.shell.state.gameId), 'spin');
   await page.waitFor(() => !document.querySelector('#howto').classList.contains('hidden'), 'how-to sheet');
+  assert.equal(await page.eval(() => window.__tilebloom.shell.state.gameId), 'spin');
+  assert.equal(await page.eval(() => !!document.querySelector('#intro:not(.hidden)')), false, 'no intro card');
   shot('04-howto');
   await sleep(400);
-  await page.tap('#ht-close');
+  for (let i = 0; i < 4 && (await page.text('#ht-next')).trim() !== 'Play'; i++) { await page.tap('#ht-next'); await sleep(300); }
+  assert.equal((await page.text('#ht-next')).trim(), 'Play');
+  await page.tap('#ht-next');
   await page.waitFor(() => document.querySelector('#howto').classList.contains('hidden'), 'how-to closed');
-  step('the first play shows the how-to sheet');
-  await page.tap('#intro-start');
+  step('the first play shows the how-to sheet, ending on Play');
   await page.waitFor(() => window.__tilebloom.shell.state.phase === 'play', 'Spin Hunt play', 10000);
   shot('05-spin');
   await playSpin(page);
@@ -304,9 +306,9 @@ async function debugSuite() {
   shot('08-restarted');
   step('progress survives an app restart');
 
-  // the next game of the stage opens from Continue
+  // the next game of the stage opens from Continue (its first play: the how-to sheet)
   await page.tap('#btn-today');
-  await page.waitFor(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)')?.id), 'game 2');
+  await page.waitFor(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)')?.id) || !document.querySelector('#howto').classList.contains('hidden'), 'game 2');
   assert.equal(await page.eval(() => window.__tilebloom.shell.state.gameId), 'glow');
   step('Continue opens game 2 of the stage (Glow Grid)');
 
@@ -362,21 +364,26 @@ async function releaseSuite() {
   const play = await waitFor(/^Play$/);
   step('release build shows Today with the Play button, and the Games list');
   adb(`shell input tap ${play.x} ${play.y}`);
-  // the first play opens the how-to sheet over the intro
-  const close = await waitFor(/^Close$/);
+  // 5.2: the first play opens the how-to sheet straight away; Next, Next, then Play on its last page
+  await waitFor(/^Close$/);
   shot('12-release-howto');
-  adb(`shell input tap ${close.x} ${close.y}`);
-  const start = await waitFor(/^Start$/);
-  adb(`shell input tap ${start.x} ${start.y}`);
+  for (let i = 0; i < 4; i++) {
+    const nodes = ui();
+    const go = nodes.find((n) => n.label === 'Play');
+    if (go && nodes.some((n) => n.label === 'Try a practice round')) { adb(`shell input tap ${go.x} ${go.y}`); break; }
+    const next = await waitFor(/^Next$/);
+    adb(`shell input tap ${next.x} ${next.y}`);
+    await sleep(800);
+  }
   // While Spin Hunt plays its rings never stop turning, so uiautomator cannot get an idle screen to
   // dump. Give the game a moment, then pause with back: the pause sheet (only reachable from a running
   // game) is static and readable.
   await sleep(3000);
   shot('13-release-game');
-  pressBack(); // pauses and asks "Leave this level?"
+  pressBack(); // pauses and asks "Leave this game?"
   const leave = await waitFor(/^Leave$/);
   await waitFor(/^Keep playing$/);
-  step('release build starts Spin Hunt level 1 (how-to sheet first)');
+  step('release build starts Spin Hunt level 1 (how-to sheet first, ending on Play)');
   adb(`shell input tap ${leave.x} ${leave.y}`);
   await waitFor(/^Play$/);
   shot('14-release-back');

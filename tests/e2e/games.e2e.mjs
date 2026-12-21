@@ -183,9 +183,10 @@ test('Games: owned games first, then two locked rows that say when they open and
   await page.waitForFunction(() => /Finish stage 2 to open Mini Sudoku/.test(document.body.innerText));
   assert.ok(await page.isVisible('#games'), 'stays on Games');
   await page.waitForFunction(() => { const r = document.querySelector('#workout-card').getBoundingClientRect(); return r.top >= -1 && r.top < innerHeight; });
-  // an owned card opens its game
+  // an owned card opens its game (5.2: a first play opens its how-to, no intro card)
   await page.click('.gcard[data-game="glow"]');
-  await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id));
+  await page.waitForSelector('#howto:not(.hidden)');
+  assert.equal(await page.isVisible('#intro'), false);
   noErrors(page);
   await page.context().close();
 });
@@ -194,10 +195,13 @@ test('Spin Hunt: start from its Games row, a slip costs 2 s, pass unlocks level 
   const page = await open(browser, srv.url);
   await page.click('#tab-games');
   await page.click('.gcard[data-game="spin"]');
-  await page.waitForSelector('#intro:not(.hidden)');
-  await page.evaluate(() => window.__tilebloom.howto.close(true));
-  assert.match(await page.textContent('#intro-level'), /Level 1/);
-  await page.click('#intro-start');
+  // 5.2: a first play is the how-to, then Play → Ready (a tap starts at once)
+  await page.waitForSelector('#howto:not(.hidden)');
+  while ((await page.textContent('#ht-next')).trim() !== 'Play') await page.click('#ht-next');
+  await page.click('#ht-next');
+  await page.waitForSelector('#p-ready:not(.hidden)');
+  assert.match(await page.textContent('#p-ready'), /Level 1/);
+  await page.click('#p-ready');
   await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play', null, { timeout: 5000 });
   // deliberate wrong tap: the token holding number N while we need 1
   const before = await dbg(page, 'd.timeLeft()');
@@ -213,7 +217,7 @@ test('Spin Hunt: start from its Games row, a slip costs 2 s, pass unlocks level 
   assert.equal(d.games.spin.level, 2);
   assert.ok(d.xp > 0);
   await page.click('#r-next');
-  await page.waitForFunction(() => window.__tilebloom.shell.state.level === 2 && ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id));
+  await page.waitForFunction(() => window.__tilebloom.shell.state.level === 2 && ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id), null, { timeout: 5000 });
   noErrors(page);
   await page.context().close();
 });
@@ -499,7 +503,8 @@ const screenId = (page) => page.evaluate(() => document.querySelector('.screen:n
 async function playStage(page, stage) {
   let sheets = 0;
   for (let s = 0; s < 3; s++) {
-    await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id));
+    // 5.2: a first play opens the how-to over the screen, a later one goes straight to play
+    await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id) || !document.getElementById('howto').classList.contains('hidden'));
     if ((await screenId(page)) === 'intro') assert.match(await page.textContent('#intro-wk'), new RegExp(`Stage ${stage} · Game ${s + 1} of 3`));
     assert.equal(await page.evaluate(() => window.__tilebloom.shell.state.slot), s);
     const id = await page.evaluate(() => { const T = window.__tilebloom; T.howto.close(true); T.shell.begin(); return T.shell.state.gameId; });
@@ -524,7 +529,7 @@ test('Stages: Play, three games, Play stage 2, the streak counts once a day', as
   await page.waitForTimeout(500);
   assert.match(await page.textContent('#wd-title'), /^Stage 1 done!$/);
   assert.equal(await page.evaluate(() => window.__tilebloom.data.streak.count), 1);
-  assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 2: Math Rush');
+  assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 2');
   assert.equal((await page.textContent('#wd-reward')).trim(), 'New game: Math Rush', 'stage 1 unlocks Math Rush: one banner');
   // Play stage 2: straight in, no waiting
   await page.click('#wd-continue');
@@ -552,7 +557,8 @@ test('Stages: Play, three games, Play stage 2, the streak counts once a day', as
 
 test('games unlock by finished stages, not by player level (stage 1 → Math Rush, 2 → Mini Sudoku, 3 → Letter Drift, 4 → Ink Clash)', async () => {
   const page = await open(browser, srv.url);
-  const locked = (id) => page.getAttribute(`.gcard[data-game="${id}"]`, 'class').then((c) => /\blocked\b/.test(c));
+  // 5.2: a locked game past the next two has no row at all (it is in "+ N more games to unlock")
+  const locked = (id) => page.evaluate((id) => { const c = document.querySelector(`.gcard[data-game="${id}"]`); return !c || c.classList.contains('locked'); }, id);
   await page.click('#tab-games');
   for (const id of ['spin', 'glow', 'vine']) assert.equal(await locked(id), false, id);
   assert.equal(await locked('sum'), true);
@@ -602,7 +608,7 @@ test('back during play pauses and asks to leave; Keep playing resumes; Leave goe
   await page.keyboard.press('Escape');
   assert.ok(await page.isVisible('#pause'));
   assert.ok(await page.isVisible('#modal'));
-  assert.equal((await page.textContent('#m-title')).trim(), 'Leave this level?');
+  assert.equal((await page.textContent('#m-title')).trim(), 'Leave this game?');
   assert.deepEqual(await page.$$eval('#m-actions .btn', (bs) => bs.map((b) => b.textContent.trim())), ['Keep playing', 'Leave']);
   const t1 = await page.evaluate(() => window.__tilebloom.shell.clockNow());
   await page.waitForTimeout(400);
@@ -615,7 +621,7 @@ test('back during play pauses and asks to leave; Keep playing resumes; Leave goe
   assert.ok(await page.evaluate(() => window.__tilebloom.shell.clockNow()) > t1);
   // back again: the question; Back on the question leaves (repeated Back always gets out)
   await page.keyboard.press('Escape');
-  assert.equal((await page.textContent('#m-title')).trim(), 'Leave this level?');
+  assert.equal((await page.textContent('#m-title')).trim(), 'Leave this game?');
   await page.keyboard.press('Escape');
   await page.waitForSelector('#home:not(.hidden)');
   assert.equal(await page.isVisible('#modal'), false);
@@ -921,7 +927,7 @@ for (const [w, h] of [[320, 568], [800, 1280]]) {
   });
 }
 
-test('One Path: Undo, cut back and Start again; a blocked tap changes nothing and says why; Give up ends the level', async () => {
+test('One Path: Undo, cut back and Clear; a blocked tap changes nothing and says why; four buttons on pause', async () => {
   const page = await openAt(browser, srv.url, [360, 800], FRESH);
   page.useMouse = true;
   await begin(page, 'path', 30);
@@ -946,19 +952,17 @@ test('One Path: Undo, cut back and Start again; a blocked tap changes nothing an
   await pathTap(page, off);
   assert.deepEqual(await dbg(page, 'd.line()'), line);
   assert.equal(await dbg(page, 'd.msg()'), 'Pick a square in line with the end');
-  // Start again clears the board back to 1
+  // Clear takes the board back to 1
+  assert.equal((await page.textContent('.path-again')).trim(), 'Clear');
   await page.click('.path-again');
   assert.equal((await dbg(page, 'd.line()')).length, 1);
-  // Give up (pause sheet) ends the level as a miss
+  // 5.2: one prompt and one counter (boards)
+  assert.match(await page.textContent('#p-prompt'), /^Draw one line from 1 to \d+$/);
+  assert.match(await page.textContent('#p-progress'), /^1 of \d+$/);
+  // the pause sheet: Resume, Restart level, How to play, Quit (no Give up, no All levels)
   await page.evaluate(() => window.__tilebloom.shell.pause());
-  assert.ok(await page.isVisible('#pause-giveup'));
-  await page.click('#pause-giveup');
-  await waitResults(page);
-  assert.equal((await page.textContent('#r-next')).trim(), 'Try again');
-  // games with hearts have no Give up
-  await begin(page, 'sum', 3);
-  await page.evaluate(() => window.__tilebloom.shell.pause());
-  assert.equal(await page.isVisible('#pause-giveup'), false);
+  assert.deepEqual(await page.$$eval('#pause .btn', (bs) => bs.filter((b) => b.getClientRects().length).map((b) => b.textContent.trim())), ['Resume', 'Restart level', 'How to play', 'Quit']);
+  assert.equal(await page.locator('#pause-giveup').count(), 0);
   noErrors(page);
   await page.context().close();
 });
@@ -1131,12 +1135,10 @@ test('Number Forge: an illegal join says why and changes nothing; Undo restores;
   assert.equal(await page.locator('.fg-tile.fg-hint').count(), 2);
   assert.equal(await page.locator('.fg-op.fg-hint').count(), 1);
   assert.equal(await page.locator(`.fg-op.fg-hint[data-op="${op}"]`).count(), 1);
-  // Give up ends the level as a miss
-  await page.evaluate(() => window.__tilebloom.shell.pause());
-  assert.ok(await page.isVisible('#pause-giveup'));
-  await page.click('#pause-giveup');
-  await waitResults(page);
-  assert.equal((await page.textContent('#r-next')).trim(), 'Try again');
+  // 5.2: Clear (not Start again), one prompt, the boards counter
+  assert.equal((await page.textContent('.fg-again')).trim(), 'Clear');
+  assert.match(await page.textContent('#p-prompt'), /^(Make the number|Use every tile)$/);
+  assert.match(await page.textContent('#p-progress'), /^1 of \d+$/);
   noErrors(page);
   await page.context().close();
 });

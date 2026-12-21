@@ -168,17 +168,7 @@ function wireShareButtons() {
     const card = sharecard.make('session', { name: gameNameOf(s.game), level: s.level, stars: s.stars, score: s.score });
     b.onclick = () => doShare(text, card);
   });
-  ev.on('wdone-shown', (p) => {
-    const b = $('#wd-share');
-    if (!b) return;
-    if (!b.querySelector('svg')) b.innerHTML = shareIcon();
-    // 5.0 (§6.8): every stage screen offers its card; the streak line only once today's goal is done
-    b.hidden = false;
-    const streak = p && p.daily === false ? 0 : env.data.streak.count;
-    const stage = (p && p.stage) || 1;
-    const card = sharecard.make('stage', { stage, streak });
-    b.onclick = () => doShare(resultText('workout', { streak: Math.max(1, streak), stage }), card);
-  });
+  // 5.2: the stage-done screen has no Share (DESIGN-v5.2 §2.8)
   // the goal sheet on 7, 30 and 100 days in a row
   ev.on('goal-shown', (p) => {
     const b = $('#gs-share');

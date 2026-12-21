@@ -7,7 +7,6 @@ import { ICONS } from './icons.js';
 import * as events from './events.js';
 import * as campaigns from './campaigns.js';
 import * as meta from './meta.js';
-import * as achievements from './achievements.js';
 import * as howto from './howto.js';
 import * as daily from './daily.js';
 import { resultTitle, resultLine, bannerFor, progressWords } from './flowcopy.js';
@@ -406,6 +405,7 @@ export function openIntro(id, level, opts = {}) {
   stEl.innerHTML = state.level > c.total
     ? `<span>Endless · beyond Level ${c.total}</span>`
     : `<span>Level ${state.level} of ${c.total}</span>`;
+  quietFirstFeats(g, spec);
   const lines = newsLines(g, spec);
   const nw = $('#intro-new');
   nw.hidden = !lines.length;
@@ -512,6 +512,13 @@ function buildSpec(g, level) {
 export const relaxed = (data = env.data) => !(data.v3.prefs && data.v3.prefs.clock === 'on');
 // "New:" lines for a spec: features not yet announced in this game (at most two), plus the lines
 // of a failed first-seen level, repeated (§4.3, §5.4).
+// 5.2 (B3): a game never played announces nothing; its level's twists are recorded as seen
+function quietFirstFeats(g, spec, data = env.data) {
+  if (state.mode !== 'level' || !g.feats || !Array.isArray(spec.feats) || (((data.games || {})[g.id] || {}).plays > 0)) return;
+  const seen = featsOf(data, g.id);
+  const add = spec.feats.filter((k) => g.feats[k] && !seen.includes(k));
+  if (add.length) { data.v3.feats[g.id] = [...seen, ...add]; env.save(); }
+}
 function newsKeys(g, spec, data = env.data) {
   if (!g.feats || !Array.isArray(spec.feats)) return [];
   const seen = featsOf(data, g.id);
@@ -524,14 +531,15 @@ function newsLines(g, spec) {
   return newsKeys(g, spec).map((k) => g.feats[k]).filter(Boolean);
 }
 const goalOf = (g) => (g.help && g.help.steps && g.help.steps.length ? g.help.steps[g.help.steps.length - 1].text : '');
-// Instant next (§3.5): does this play need the intro screen? Pure given `data`.
+// Does this play need the intro screen? Pure given `data`. 5.2 (DESIGN-v5.2 §2.8): only for a new
+// twist in a game played before, the pace line, or a level opened from the level map. A first play
+// shows the how-to instead (firstPlay).
 export function needsIntro(id, level, data = env.data, opts = {}) {
   const g = gameById(id);
   if (!g || !isLoaded(id)) return true; // not loaded yet: the intro loads it
-  if (!helpOf(data).seen[id]) return true;
   if (opts.fromMap) return true;
-  if (level % 10 === 0) return true;
   if (paceOn(id, level, data, 'level') && chipFor(P.rested(P.paceOf(data, id), level, P.today()))) return true;
+  if (!(((data.games || {})[id] || {}).plays > 0)) return false; // never played: nothing is announced (B3)
   const p = P.paceOf(data, id);
   const on = paceOn(id, level, data, 'level');
   let spec;
@@ -566,6 +574,7 @@ function mount() {
   const g = gameById(state.gameId);
   const spec = state.spec = buildSpec(g, state.level);
   if (state.paceOn) env.data.v3.pace[g.id] = { ...env.data.v3.pace[g.id], used: spec.shift || 0 };
+  quietFirstFeats(g, spec);
   state.news = newsKeys(g, spec);
   t = 0; paused = false; finished = false;
   state.result = null; state.summary = null;
@@ -707,9 +716,7 @@ export function pause() {
   paused = true;
   state.phase = 'paused';
   syncStyleSegs();
-  // Give up (DESIGN-v5 §2.8): games without hearts or a clock end only when solved, or here
-  const gu = $('#pause-giveup');
-  if (gu) gu.hidden = !(state.handle && typeof state.handle.giveUp === 'function');
+  // 5.2: four buttons (Resume, Restart level, How to play, Quit); Quit asks first
   $('#pause').classList.remove('hidden');
 }
 export function resume() {
@@ -798,48 +805,7 @@ function finish(r) {
 function outcome() {
   try { return meta.lastOutcome() || {}; } catch { return {}; }
 }
-function achName(id) {
-  const a = (achievements.ACHIEVEMENTS || []).find((x) => x.id === id);
-  return a ? a.name : String(id).replace(/-/g, ' ');
-}
-function badgesHTML(out) {
-  try { if (Array.isArray(out.badges)) return meta.badgeChips(out); } catch { /* fall back */ }
-  return (out.badges || []).map((b) => {
-    const id = typeof b === 'string' ? b : b.id;
-    const name = (b && b.name) || achName(id);
-    return `<span class="r-chip badge" data-ach="${esc(id)}"><span class="ic-wrap">${icon('trophy')}</span>${esc(name)}</span>`;
-  }).join('');
-}
-function stageHTML(id, level, stageIdx, campaignDone, data) {
-  const total = campaigns.CAMPAIGNS[id] || 200;
-  if (campaignDone) {
-    return `<div class="rs-crown">${icon('crown')}</div><div class="h2">Campaign complete: ${total} levels</div><div class="small">Endless mode is open. Levels keep getting faster.</div>`;
-  }
-  let name = campaigns.groupName(stageIdx);
-  try { const si = campaigns.stageInfo(id, level); if (si && si.name) name = si.name; } catch { /* stub */ }
-  const gs = data.games[id];
-  const first = stageIdx * 10 + 1;
-  let earned = 0, nodes = '';
-  for (let n = first; n < first + 10; n++) {
-    const s = gs.stars[n] || 0;
-    earned += s;
-    nodes += `<i class="s${s}${n % 10 === 0 ? ' boss' : ''}"></i>`;
-  }
-  try { const ss = campaigns.stageStars(data, id, stageIdx); if (ss && ss.earned) earned = ss.earned; } catch { /* stub */ }
-  const gname = (gameById(id) || {}).name || '';
-  return `<div class="h2">${esc(gname)}${name ? ` · ${esc(name)}` : ''} complete</div><div class="small">★ ${earned} / 30</div><div class="rs-nodes" aria-hidden="true">${nodes}</div>`;
-}
 
-function unlockHTML(list) {
-  return list.map((u) => {
-    const g = u.kind === 'game' ? gameById(u.id) : null;
-    const sw = THEME_SWATCH[u.id] || ['#333', '#777'];
-    const art = g ? `<span class="ut-ic" style="color:var(--sk-${g.skill})">${g.icon}</span>`
-      : `<span class="ut-ic ut-swatch" style="background:linear-gradient(135deg, ${sw[1]}, ${sw[0]})"></span>`;
-    const btn = g ? `<button class="btn tonal ut-btn" data-try="${u.id}">Try it</button>` : `<button class="btn tonal ut-btn" data-theme="${u.id}">Use theme</button>`;
-    return `<div class="unlock-tile">${art}<div class="grow"><div class="sec-title">New</div><div class="ut-name">Unlocked: <b>${esc(u.label)}</b></div></div>${btn}</div>`;
-  }).join('');
-}
 
 
 let coachTipShown = false;
@@ -880,7 +846,7 @@ function renderResults(r, s, wsum) {
     $('#r-line').textContent = r.passed && (r.score || 0) > goal ? `You beat ${fmtN(goal)}!` : r.passed ? `Level done. ${fmtN(goal)} still to beat.` : `${fmtN(goal)} to beat. Try again?`;
   } else $('#r-line').textContent = isWord() ? (r.passed ? 'See you tomorrow for a new word.' : 'A new word comes tomorrow.') : state.mode === 'daily' ? dailyLine(r, s) : resultLine(r, { ...s, eased: !!state.eased });
 
-  // Details: score, the game's stats, points, rank bar, next unlock, Brain score, All levels
+  // More: the score and the game's stats
   const scoreEl = $('#r-score');
   scoreEl.textContent = fmtN(r.score || 0);
   $('#r-best').hidden = !s.newBest;
@@ -888,45 +854,12 @@ function renderResults(r, s, wsum) {
   const tip = $('#r-tip');
   tip.hidden = !(r.tip && (!r.passed || s.stars < 3));
   tip.textContent = r.tip || '';
+  // 5.2 (DESIGN-v5.2 §2.8): More holds the score, the game's two stats, the tip, Share, Challenge a
+  // friend and All levels. Points, rank, unlocks and the Brain score live on Me.
   const from = P.playerLevel(state.xpBefore);
   const to = P.playerLevel(data.xp);
   const lvUp = to.level > from.level ? to.level : 0;
-  $('#r-xp-label').textContent = lvUp ? `+${s.xp} points · New rank! ${lvUp}` : `+${s.xp} points · Rank ${to.level}`;
-  const chip = $('#r-level');
-  chip.hidden = true;
-  const bar = $('#r-xp-bar');
-  setBar(bar, to.frac);
-  const fu = $('#r-focus');
-  const fDelta = s.focusAfter - s.focusBefore;
-  fu.hidden = fDelta <= 0;
-  fu.innerHTML = `Brain score <b>${s.focusAfter}</b> <span class="up">▲ <span class="fd">${fDelta}</span></span>`;
-  const un = P.unlocksBetween(from.level, to.level);
-  const unEl = $('#r-unlock');
-  const ng = P.nextGameUnlock(data);
-  if (un.length) unEl.innerHTML = unlockHTML(un);
-  else if (ng) {
-    const done = P.stagesDone(data);
-    const f = Math.max(0, Math.min(1, done / Math.max(1, ng.stage)));
-    unEl.innerHTML = `<div class="r-next-line"><span class="ic-wrap" style="color:var(--sk-${P.gameMeta(ng.id).skill})">${gameById(ng.id).icon}</span><span class="grow">${esc(`Stage ${Math.min(ng.stage, done + 1)} of ${ng.stage} to ${ng.name}`)}</span></div><div class="hn-bar"><i style="width:${(f * 100).toFixed(0)}%"></i></div>`;
-  } else {
-    const nu = P.nextUnlock(to.level);
-    const a = P.xpForLevel(to.level), b = P.xpForLevel(nu.plv);
-    const f = b > a ? Math.max(0, Math.min(1, (data.xp - a) / (b - a))) : 0;
-    unEl.innerHTML = `<div class="r-next-line"><span class="ic-wrap">${ICONS.lock}</span><span class="grow">${esc(nu.text)}</span></div><div class="hn-bar"><i style="width:${(f * 100).toFixed(0)}%"></i></div>`;
-  }
-  unEl.classList.toggle('has-unlock', !!un.length);
   const out = outcome();
-  const bEl = $('#r-badges');
-  const bh = badgesHTML(out);
-  bEl.innerHTML = bh;
-  bEl.hidden = !bh;
-  const total = campaigns.CAMPAIGNS[r.game] || 200;
-  const campaignDone = !!r.passed && (out.campaign === r.game || (!!s.firstClear && r.level === total));
-  const stageIdx = out.stage && out.stage.stage != null ? out.stage.stage : (r.passed && boss && s.firstClear && r.level <= total ? Math.floor((r.level - 1) / 10) : -1);
-  const sEl = $('#r-stage');
-  sEl.hidden = !(campaignDone || stageIdx >= 0);
-  sEl.classList.toggle('campaign', campaignDone);
-  if (!sEl.hidden) sEl.innerHTML = stageHTML(r.game, r.level, stageIdx, campaignDone, data);
   const det = $('#r-details'), more = $('#r-more');
   det.hidden = true;
   more.setAttribute('aria-expanded', 'false');
@@ -1004,7 +937,7 @@ function renderResults(r, s, wsum) {
       }
     } else {
       const ng2 = gameById(tr.slots[nextSlot].game);
-      const onward = () => { seqStop(); startSlot(nextSlot, { instant: true }); };
+      const onward = () => { seqStop(); startSlot(nextSlot); };
       if (r.passed) {
         next.textContent = `Next: ${ng2.name}`; next.onclick = onward;
         retry.textContent = 'Play again'; retry.onclick = again;
@@ -1017,8 +950,7 @@ function renderResults(r, s, wsum) {
     next.textContent = 'Next level';
     next.onclick = () => {
       seqStop(); state.slot = null; state.coach = false;
-      const lv = r.level + 1;
-      if (needsIntro(r.game, lv)) openIntro(r.game, lv); else playNow(r.game, lv);
+      enterGame(r.game, r.level + 1);
     };
     retry.textContent = 'Play again';
     retry.onclick = () => { seqStop(); state.slot = null; state.coach = false; state.level = r.level; start(); };
@@ -1027,18 +959,6 @@ function renderResults(r, s, wsum) {
     next.onclick = () => { seqStop(); state.slot = null; state.coach = false; start(); };
   }
   home.onclick = () => { seqStop(); state.phase = 'idle'; env.show('home'); };
-  unEl.onclick = (e) => {
-    const t2 = e.target.closest('[data-try]');
-    if (t2) { seqStop(); state.slot = null; state.coach = false; return openIntro(t2.dataset.try, data.games[t2.dataset.try].level); }
-    const th = e.target.closest('[data-theme]');
-    if (th) {
-      data.settings.theme = th.dataset.theme;
-      env.save();
-      if (env.applySettings) env.applySettings();
-      th.textContent = 'In use';
-      th.disabled = true;
-    }
-  };
   env.show('results');
   if (rm) $('#results').classList.remove('enter');
   const body = card.querySelector('.rc-body');
@@ -1115,13 +1035,40 @@ export function nextStage() {
   const tr = P.ensureTrail(data);
   startSlot(Math.max(0, tr.slots.findIndex((s) => !s.done)));
 }
-function startSlot(i, opts = {}) {
+function startSlot(i) {
   const tr = P.ensureTrail(env.data);
   const slot = tr.slots[i];
   slot.level = env.data.games[slot.game].level;
   state.mode = 'level';
-  if (opts.instant && !needsIntro(slot.game, slot.level)) playNow(slot.game, slot.level, { slot: i });
-  else openIntro(slot.game, slot.level, { slot: i, coach: state.coach });
+  enterGame(slot.game, slot.level, { slot: i, coach: state.coach });
+}
+// 5.2 (DESIGN-v5.2 §2.8): how a game starts. A first play opens the how-to at once (its last page:
+// Play → Ready, or Try a practice round); later plays go straight to Ready unless the intro has
+// something to say.
+export function enterGame(id, level, opts = {}) {
+  if (!isLoaded(id)) return void withGame(id, () => enterGame(id, level, opts));
+  state.mode = 'level';
+  if (!helpOf(env.data).seen[id]) return firstPlay(id, level, opts);
+  if (needsIntro(id, level, env.data, opts)) return openIntro(id, level, opts);
+  playNow(id, level, opts);
+}
+function firstPlay(id, level, opts = {}) {
+  seqStop();
+  teardown();
+  state.gameId = id;
+  state.level = level || env.data.games[id].level;
+  state.slot = opts.slot != null ? opts.slot : null;
+  state.coach = !!opts.coach;
+  state.mode = 'level';
+  state.phase = 'idle';
+  env.data.seen[id] = true;
+  const then = { id, level: state.level, slot: state.slot };
+  const shown = howto.open(id, {
+    auto: true, playLabel: 'Play',
+    onShow: () => startPractice(id, { then }),
+    onClose: (gotIt) => { if (gotIt) start(); }, // Close: back where the player was
+  });
+  if (!shown) start();
 }
 // Instant next: straight to the 1-second Ready overlay, no intro (§3.5)
 export function playNow(id, level, opts = {}) {
@@ -1139,9 +1086,7 @@ export function playNow(id, level, opts = {}) {
 // skipped unless it has something to show (DESIGN-v4 §3.2, §3.5).
 export function playGame(id) {
   state.slot = null; state.coach = false; state.mode = 'level';
-  const level = env.data.games[id].level;
-  if (needsIntro(id, level)) openIntro(id, level);
-  else playNow(id, level);
+  enterGame(id, env.data.games[id].level);
 }
 // ---------------------------------------------------------------- Today's 5 puzzles (DESIGN-v5 §3.1)
 const haveGame = (id) => !!gameById(id);
@@ -1174,7 +1119,7 @@ export function openDailySlot(slot) {
   env.data.seen[row.game] = true;
   if (!helpOf(env.data).seen[row.game]) {
     env.show('home');
-    howto.open(row.game, { auto: true, onClose: () => { mount(); ready(); } });
+    howto.open(row.game, { auto: true, playLabel: 'Play', onClose: () => { mount(); ready(); } });
     return;
   }
   mount();
@@ -1196,7 +1141,7 @@ export function startChallenge(c) {
   env.data.seen[c.game] = true;
   if (!helpOf(env.data).seen[c.game]) {
     env.show('home');
-    howto.open(c.game, { auto: true, onClose: () => { mount(); ready(); } });
+    howto.open(c.game, { auto: true, playLabel: 'Play', onClose: () => { mount(); ready(); } });
     return true;
   }
   mount();
@@ -1397,12 +1342,10 @@ export function showWorkoutDone(wsum) {
   const contBtn = $('#wd-continue');
   const nst = ((wsum && wsum.stage) || tr.stage) + 1;
   // a stage that opened a game names it: the next stage starts with it (DESIGN-v5 §6.6)
-  const fresh = won.length ? gameById(won[0].id) : null;
-  if (contBtn) contBtn.textContent = fresh ? `Play stage ${fmtN(nst)}: ${fresh.name}` : `Play stage ${fmtN(nst)}`;
+  if (contBtn) contBtn.textContent = `Play stage ${fmtN(nst)}`; // 5.2: no game name in the button
   sittingStages++;
   const brk = $('#wd-break');
   if (brk) brk.hidden = sittingStages < 5;
-  $('#wd-xp').textContent = wsum ? `+${wsum.xp} points stage bonus` : `Rank ${P.playerLevel(data.xp).level}`;
   state.slot = null;
   state.coach = false;
   state.phase = 'idle';
@@ -1420,7 +1363,7 @@ export function showWorkoutDone(wsum) {
       reveal($rv('#wd-reward'), i);
       if (!i && won.length) { burst(rw.querySelector('.ut-ic')); env.sfx.badge(); confettiOnce(); }
     } },
-    { at: 600, fn: (i) => { reveal($rv('.wd-xp-wrap'), i); reveal($rv('#wd-break'), i); } },
+    { at: 600, fn: (i) => { reveal($rv('#wd-break'), i); } },
   ];
   seqStart(card, steps, rm);
   // daily: today's goal is done (the streak share shows then)
@@ -1531,8 +1474,6 @@ function structure() {
   // results: scrolling body + sticky action row
   const rc = $('#results .results-card');
   if (rc && !rc.querySelector('.rc-body')) {
-    const xp = $('#r-xp');
-    xp.prepend(wrap('r-xp-head', [$('#r-xp-label'), $('#r-level')]));
     wrap('rc-body', [...rc.children].filter((c) => !c.classList.contains('actions')));
     for (const id of ['#r-title', '#r-banner']) $(id).classList.add('rv');
     const sb = $('#r-share');
@@ -1542,11 +1483,8 @@ function structure() {
   const wc = $('#wdone .results-card');
   if (wc && !wc.querySelector('.rc-body')) {
     wc.querySelector('h2').classList.add('wd-title', 'rv');
-    $('#wd-xp').parentNode.classList.add('wd-xp-wrap', 'rv');
     for (const id of ['#wd-slots', '#wd-stars', '#wd-reward', '#wd-break']) $(id).classList.add('rv');
     wrap('rc-body', [...wc.children].filter((c) => !c.classList.contains('actions')));
-    const sb = $('#wd-share');
-    if (!sb.firstChild) sb.innerHTML = icon('share', 'turn');
     wc.addEventListener('click', (e) => { if (!e.target.closest('button')) seqSkip(); });
   }
 }
@@ -1565,8 +1503,6 @@ export function init(e) {
   $('#p-pause').onclick = () => pause();
   $('#pause-resume').onclick = () => resume();
   $('#pause-restart').onclick = () => { $('#pause').classList.add('hidden'); start(); };
-  const gu = $('#pause-giveup');
-  if (gu) gu.onclick = () => { const h = state.handle; resume(); if (h && h.giveUp) h.giveUp(); };
   const quitNow = () => {
     if (dailyForfeit()) { daily.finish(env.data, state.dday, state.dslot, { passed: false }); env.save(); }
     teardown(); paused = false; state.phase = 'idle'; state.slot = null; state.coach = false; state.mode = 'level'; env.show('home');
@@ -1576,7 +1512,7 @@ export function init(e) {
   // Quit asks first (§2.6.4). From Back during play, "Keep playing" resumes at once.
   askLeave = (resumeOnStay) => {
     if (!env.modal) return quitNow();
-    env.modal({ title: dailyForfeit() || (state.mode === 'daily' && !isWord()) ? 'Leave this puzzle?' : 'Leave this level?', body: dailyForfeit() ? 'A heart is gone, so this counts as your try.' : 'This try will not count.', actions: [['Keep playing', resumeOnStay ? () => { if (state.phase === 'paused') resume(); } : null, true], ['Leave', quitNow]] });
+    env.modal({ title: dailyForfeit() || (state.mode === 'daily' && !isWord()) ? 'Leave this puzzle?' : 'Leave this game?', body: dailyForfeit() ? 'A heart is gone, so this counts as your try.' : 'This try will not count.', actions: [['Keep playing', resumeOnStay ? () => { if (state.phase === 'paused') resume(); } : null, true], ['Leave', quitNow]] });
   };
   $('#wd-home').onclick = () => { seqStop(); env.show('home'); };
   $('#wd-continue').onclick = () => { seqStop(); nextStage(); };

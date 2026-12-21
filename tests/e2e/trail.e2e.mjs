@@ -117,13 +117,17 @@ async function playCurrent(page, { fail = false } = {}) {
   assert.equal(passed, !fail, `${id} ${fail ? 'failed' : 'passed'} as intended`);
   return id;
 }
-// the next game of a run: its intro (Start by tap; a first-play how-to closed by tap) or, with
-// nothing new to show, straight to Ready (instant next, §3.5)
+// the next game of a run. 5.2: a first play is its how-to (Next … Play, by tap), no intro card; later
+// plays go straight to Ready unless the intro has news (Start by tap)
 async function startNext(page, stage, k) {
-  await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id), null, { timeout: 5000 });
+  await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id) || !document.getElementById('howto').classList.contains('hidden'), null, { timeout: 5000 });
   assert.equal(await T(page, () => window.__tilebloom.shell.state.slot), k - 1, `stage ${stage} game ${k}`);
-  if (await page.isVisible('#intro')) {
-    if (await page.isVisible('#howto')) { await page.waitForTimeout(250); await tapDrawn(page, '#ht-close'); }
+  if (await page.isVisible('#howto')) {
+    assert.equal(await page.isVisible('#intro'), false, 'no intro card on a first play');
+    await page.waitForTimeout(250);
+    while ((await page.textContent('#ht-next')).trim() !== 'Play') await tapDrawn(page, '#ht-next');
+    await tapDrawn(page, '#ht-next');
+  } else if (await page.isVisible('#intro')) {
     assert.match(await page.textContent('#intro-wk'), new RegExp(`Stage ${stage} · Game ${k} of 3`));
     assert.equal(await page.isVisible('#intro-stage'), false, 'the game’s own zone line is hidden in a run');
     await tapDrawn(page, '#intro-start');
@@ -202,14 +206,14 @@ test('new player: Play, three games, Stage 1 complete, Play stage 2 at once (Mat
   const s1 = await T(page, () => ({ wsum: window.__tilebloom.shell.state.wsum, streak: window.__tilebloom.data.streak.count, days: window.__tilebloom.data.streak.days, workouts: window.__tilebloom.data.v3.counters.workouts, goal: window.__tilebloom.data.v3.goal }));
   assert.deepEqual([s1.wsum.daily, s1.wsum.xp, s1.streak, s1.days['2026-03-02'], s1.workouts], [false, 15, 1, 1, 1]);
   assert.deepEqual(s1.goal, { day: '2026-03-02', n: 3 });
-  assert.match(await page.textContent('#wd-xp'), /\+15 points stage bonus/);
+  assert.equal(await page.locator('#wd-xp').count(), 0, '5.2: no points bonus line');
   assert.equal(await page.isVisible('#goal'), false);
-  assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 2: Math Rush');
+  assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 2');
   assert.match(await page.getAttribute('#wd-continue', 'class'), /\bprimary\b/);
   // Play stage 2: no waiting, straight in
   const t0 = Date.now();
   await tapDrawn(page, '#wd-continue');
-  await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id), null, { timeout: 1500 });
+  await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id) || !document.getElementById('howto').classList.contains('hidden'), null, { timeout: 1500 });
   assert.ok(Date.now() - t0 < 1500, 'stage 2 opens at once');
   assert.equal(await T(page, () => window.__tilebloom.data.v3.trail.stage), 2);
   assert.equal(await T(page, () => window.__tilebloom.data.v3.trail.slots[0].game), 'sum', 'Math Rush is slot 1 of stage 2');
@@ -219,11 +223,10 @@ test('new player: Play, three games, Stage 1 complete, Play stage 2 at once (Mat
   assert.match(await page.textContent('#wd-title'), /^Stage 2 done!$/);
   const s2 = await T(page, () => ({ wsum: window.__tilebloom.shell.state.wsum, streak: window.__tilebloom.data.streak.count, workouts: window.__tilebloom.data.v3.counters.workouts }));
   assert.deepEqual([s2.wsum.daily, s2.wsum.xp, s2.wsum.stage, s2.streak, s2.workouts], [false, 15, 2, 1, 1]);
-  assert.match(await page.textContent('#wd-xp'), /\+15 points stage bonus/);
   assert.equal(await T(page, () => window.__tilebloom.data.v3.goal.n), 7, 'a miss counts as a game');
   // 5.0 (§6.6): stage 2 opens Mini Sudoku, with the banner, and stage 3 starts with it
   assert.equal((await page.textContent('#wd-reward')).trim(), 'New game: Mini Sudoku');
-  assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 3: Mini Sudoku');
+  assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 3');
   assert.ok(await T(page, () => window.__tilebloom.data.v3.owned.includes('sudoku')));
   // Home: state D, never told to wait
   await tapDrawn(page, '#wd-home');
@@ -250,8 +253,9 @@ test('daily goal already done: Today and Games still offer a playable Play / Con
   assert.match(await page.getAttribute('#wk-slot-0', 'aria-label'), /, done$/);
   assert.match(await page.getAttribute('#wk-slot-1', 'aria-label'), /, next$/);
   await tapDrawn(page, '#btn-workout');
-  await page.waitForSelector('#intro:not(.hidden)');
-  assert.match(await page.textContent('#intro-wk'), /Stage 4 · Game 2 of 3/);
+  // 5.2: game 2's first play is its how-to (no intro card)
+  await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id) || !document.getElementById('howto').classList.contains('hidden'));
+  assert.deepEqual(await T(page, () => [window.__tilebloom.data.v3.trail.stage, window.__tilebloom.shell.state.slot]), [4, 1]);
   noErrors(page);
   await page.context().close();
 });
@@ -279,8 +283,8 @@ test('a 3.1 save that finished today’s workout opens on "Stage 1 ✓ · Play s
   assert.equal((await page.textContent('#wk-stage')).trim(), 'Stage 1 done');
   assert.equal(await page.locator('#workout-card .wk-slot.done').count(), 3);
   await tapDrawn(page, '#btn-workout');
-  await page.waitForSelector('#intro:not(.hidden)');
-  assert.match(await page.textContent('#intro-wk'), /Stage 2 · Game 1 of 3/);
+  await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id) || !document.getElementById('howto').classList.contains('hidden'));
+  assert.equal(await T(page, () => window.__tilebloom.shell.state.slot), 0);
   const t = await T(page, () => window.__tilebloom.data.v3.trail);
   assert.equal(t.stage, 2);
   assert.deepEqual(t.prev.slice().sort(), ['glow', 'spin', 'sum']);
@@ -410,7 +414,7 @@ test('pace: three 3-star passes step it up', async () => {
   await page.context().close();
 });
 
-test('pace: with "Adapt difficulty to me" off nothing changes', async () => {
+test('pace: with "Adjust to me" off nothing changes', async () => {
   const page = await open(browser, srv.url, 'Pixel 7', { seed: spinSeed(false) });
   const before = await T(page, () => JSON.stringify(window.__tilebloom.pace('spin')));
   await failSpin(page, 12);

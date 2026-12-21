@@ -121,6 +121,7 @@ button:focus-visible, [role="button"]:focus-visible { outline: 3px solid var(--a
 .p-floater.bad { color: var(--bad); }
 @keyframes floatUp { 0% { opacity: 0; transform: translateY(6px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
 .p-progress { flex: none; min-width: 48px; text-align: right; font-weight: 700; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.p-progress:empty { display: none; } /* 5.2: Letter Lock keeps one counter (the prompt) */
 #play.spin-on .small-row { gap: var(--sp-3); }
 
 #p-stage { position: relative; flex: 1; min-height: 0; margin: var(--sp-1) var(--gutter) var(--sp-3); background: var(--glass-1); border-radius: var(--r-lg); }

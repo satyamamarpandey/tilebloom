@@ -236,6 +236,7 @@ export default {
   mount(stage, spec, api) {
     return runTrials(stage, spec, api, {
       deadlineMs: spec.deadlineMs,
+      prompt: () => 'What comes next?', // 5.2: every game has a prompt
       renderStimulus(trial, el) {
         const chips = trial.terms.map((v) => (v === null
           ? '<span class="nextup-chip is-gap" aria-label="missing number">?</span>'

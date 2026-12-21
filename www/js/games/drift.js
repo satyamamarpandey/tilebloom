@@ -270,6 +270,7 @@ function mount(stage, spec, api) {
 
   const handle = runTrials(stage, spec, api, {
     deadlineMs: spec.deadlineMs,
+    prompt: () => 'Make a word', // 5.2: every game has a prompt
     deadlineFor: (tr) => tr.deadlineMs,
     accept: accepts,
     renderStimulus(trial, el) {

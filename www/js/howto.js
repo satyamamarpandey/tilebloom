@@ -4,7 +4,7 @@
 import { gameById, isLoaded, withGame } from './games/index.js';
 
 let env = null;
-const S = { id: null, step: 0, steps: [], feats: [], onClose: null, onShow: null, prevFocus: null, open: false, auto: false };
+const S = { id: null, step: 0, steps: [], feats: [], onClose: null, onShow: null, prevFocus: null, open: false, auto: false, playLabel: null };
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -34,9 +34,12 @@ function draw() {
   art.hidden = twists;
   fl.hidden = !twists;
   $('#ht-dots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i === S.step ? 'on' : ''}"></i>`).join('');
+  // 5.2: no Back on the first page; Next is full width there
   $('#ht-prev').disabled = S.step === 0;
+  $('#ht-prev').hidden = S.step === 0;
   const last = S.step >= n - 1;
-  $('#ht-next').textContent = last ? 'Got it' : 'Next';
+  // a first play ends on Play (DESIGN-v5.2 §2.8); otherwise Got it
+  $('#ht-next').textContent = last ? S.playLabel || 'Got it' : 'Next';
   $('#ht-show').hidden = !(last && (S.onShow || canPractice()));
   if (twists) {
     $('#ht-step').innerHTML = '<b class="ht-twists">Good to know</b>';
@@ -60,7 +63,7 @@ function go(i) {
   draw();
 }
 
-// opts: { auto, again, onClose(gotIt), onShow }
+// opts: { auto, again, onClose(gotIt), onShow, playLabel } (playLabel: the last page's button, e.g. 'Play')
 export function open(id, opts = {}) {
   // the game's code (its steps and pictures) loads on first use (DESIGN-v5 §6.6)
   if (gameById(id) && !isLoaded(id)) { withGame(id, () => open(id, opts)); return true; }
@@ -72,6 +75,7 @@ export function open(id, opts = {}) {
   S.onClose = opts.onClose || null;
   S.onShow = opts.onShow || null;
   S.auto = !!opts.auto;
+  S.playLabel = opts.playLabel || null;
   S.open = true;
   S.prevFocus = document.activeElement;
   $('#ht-title').textContent = g.name;

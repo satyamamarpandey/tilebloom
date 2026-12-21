@@ -60,9 +60,8 @@ test('a 3-star Math Rush pass shows the trophy as a banner, lists it in Details,
   await page.waitForSelector('#r-banner:not([hidden])');
   assert.equal((await page.textContent('#r-banner')).trim(), 'New trophy: First Bloom');
   await page.click('#r-more');
-  assert.match(await page.textContent('#r-badges'), /First Bloom/);
-  assert.doesNotMatch(await page.textContent('#r-badges'), /Quest/);
-  assert.ok(await page.isVisible('#r-badges'));
+  // 5.2: the banner says it; More has no badge chip
+  assert.equal(await page.locator('#r-badges').count(), 0);
   assert.equal(await page.locator('#toasts > *').count(), 0, 'no toast on results (§2.6.6)');
   const hit = await page.evaluate(() => {
     const b = document.querySelector('#r-next').getBoundingClientRect();

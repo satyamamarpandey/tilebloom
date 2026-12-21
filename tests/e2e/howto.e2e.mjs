@@ -14,31 +14,58 @@ const seed = (extra = {}) => ({ ...FRESH, settings: { sound: false, haptics: fal
 const sheetOpen = (page) => page.isVisible('#howto');
 const settle = (page) => page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.screen')).map((a) => a.finished.catch(() => {}))));
 
-test('first play opens the how-to by itself; the second does not', async () => {
+// 5.2 (DESIGN-v5.2 §2.8): a first play is the how-to, then Play → Ready → play. No intro card; four
+// taps from the row (row, Next, Next, Play). Later plays: the row goes straight to Ready (one tap).
+test('first play: the how-to at once, no intro card, Play on its last page → Ready; four taps; later one', async () => {
   const page = await open(browser, srv.url, 'Pixel 7', { seed: seed() });
   await page.click('#tab-games');
-  await page.click('.gcard[data-game="glow"]');
-  await page.waitForSelector('#intro:not(.hidden)');
+  let taps = 0;
+  await page.click('.gcard[data-game="glow"]'); taps++;
   await page.waitForSelector('#howto:not(.hidden)');
+  assert.equal(await page.isVisible('#intro'), false, 'no intro card on a first play');
   assert.match(await page.textContent('#ht-title'), /Glow Grid/);
   assert.equal(await page.isVisible('#ht-again'), false);
-  // step through to "Got it"
+  assert.equal(await page.isVisible('#ht-prev'), false, 'no Back on the first page');
   const steps = await page.locator('#ht-dots i').count();
-  assert.ok(steps >= 1 && steps <= 3, `${steps} steps`);
+  assert.equal(steps, 3);
   for (let k = 1; k < steps; k++) {
     assert.equal((await page.textContent('#ht-next')).trim(), 'Next');
-    await tapEl(page, '#ht-next');
+    await tapEl(page, '#ht-next'); taps++;
+    assert.equal(await page.isVisible('#ht-prev'), true, 'Back from page 2');
   }
-  assert.equal((await page.textContent('#ht-next')).trim(), 'Got it');
-  await tapEl(page, '#ht-next');
+  assert.equal((await page.textContent('#ht-next')).trim(), 'Play');
+  assert.equal((await page.textContent('#ht-show')).trim(), 'Try a practice round');
+  assert.ok(await page.isVisible('#ht-show'));
+  await tapEl(page, '#ht-next'); taps++;
+  assert.equal(taps, 4, 'row, Next, Next, Play');
   assert.equal(await sheetOpen(page), false);
+  await page.waitForFunction(() => ['ready', 'play'].includes(window.__tilebloom.shell.state.phase));
+  assert.equal(await page.isVisible('#intro'), false);
   assert.equal(await T(page, () => window.__tilebloom.data.v3.help.seen.glow), true);
-  // second time: no sheet
-  await T(page, () => { window.__tilebloom.show('home'); });
-  await T(page, () => window.__tilebloom.startGame('glow', 1));
-  await page.waitForSelector('#intro:not(.hidden)');
-  await page.waitForTimeout(200);
+  // second time: one tap, no sheet, no intro
+  await T(page, () => { const T = window.__tilebloom; T.shell.state.phase = 'idle'; T.show('games'); });
+  await page.click('.gcard[data-game="glow"]');
+  await page.waitForFunction(() => ['ready', 'play'].includes(window.__tilebloom.shell.state.phase));
   assert.equal(await sheetOpen(page), false);
+  assert.equal(await page.isVisible('#intro'), false);
+  noErrors(page);
+  await page.context().close();
+});
+
+test('first play: Close goes back where the player was; Try a practice round starts the practice', async () => {
+  const page = await open(browser, srv.url, 'Pixel 7', { seed: seed() });
+  await page.click('#tab-games');
+  await page.click('.gcard[data-game="spin"]');
+  await page.waitForSelector('#howto:not(.hidden)');
+  await tapEl(page, '#ht-close');
+  assert.equal(await sheetOpen(page), false);
+  assert.ok(await page.isVisible('#games'), 'still on Games');
+  await T(page, () => { window.__tilebloom.data.v3.help.seen = {}; });
+  await page.click('.gcard[data-game="glow"]');
+  await page.waitForSelector('#howto:not(.hidden)');
+  while ((await page.textContent('#ht-next')).trim() !== 'Play') await tapEl(page, '#ht-next');
+  await tapEl(page, '#ht-show');
+  await page.waitForFunction(() => window.__tilebloom.shell.state.mode === 'practice');
   noErrors(page);
   await page.context().close();
 });

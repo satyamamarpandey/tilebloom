@@ -70,7 +70,7 @@ test('a stage still makes the day: the sheet over the third result, then the sta
   });
   let sheets = 0;
   for (let k = 0; k < 3; k++) {
-    await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id));
+    await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id) || !document.getElementById('howto').classList.contains('hidden'));
     await T(page, () => { const T = window.__tilebloom; T.howto.close(true); if (T.shell.state.phase !== 'play') T.shell.begin(); });
     await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
     for (let guard = 0; guard < 80 && (await phase(page)) === 'play'; guard++) {
@@ -87,7 +87,6 @@ test('a stage still makes the day: the sheet over the third result, then the sta
   await page.waitForSelector('#wdone:not(.hidden)');
   assert.equal(sheets, 1);
   assert.equal(await T(page, () => window.__tilebloom.data.streak.count), 1);
-  assert.match(await page.textContent('#wd-xp'), /\+15 points stage bonus/);
   noErrors(page);
   await page.context().close();
 });
@@ -253,7 +252,7 @@ test('rows keep their states after a reload; the primary button follows the tabl
   await T(page, () => { const T = window.__tilebloom, k = T.progress.today(); T.data.v3.goal = { day: k, n: 2 }; T.progress.tickGoal(T.data, k); T.show('games'); T.show('home'); });
   assert.equal(await label(), 'Keep playing', 'goal met');
   await page.click('#btn-today');
-  await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id));
+  await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id) || !document.getElementById('howto').classList.contains('hidden'));
   assert.equal(await T(page, () => window.__tilebloom.shell.state.slot), 0, 'the next stage game');
   noErrors(page);
   await page.context().close();

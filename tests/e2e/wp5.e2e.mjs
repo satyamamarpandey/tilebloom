@@ -361,7 +361,7 @@ async function finishWorkoutQuick(page) {
     t.slots.slice(0, 2).forEach((s) => { s.done = true; s.stars = 2; s.score = 100; });
     T.startWorkout();
   });
-  await page.waitForSelector('#intro:not(.hidden)');
+  await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id) || !document.getElementById('howto').classList.contains('hidden'));
   const id = await page.evaluate(() => { window.__tilebloom.howto.close(true); return window.__tilebloom.shell.state.gameId; });
   await page.evaluate(() => window.__tilebloom.shell.begin());
   await PLAY[id](page);

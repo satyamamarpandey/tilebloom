@@ -387,7 +387,7 @@ function mount(stage, spec, api) {
     }
   }
   function hud() {
-    api.setProgress(used, G);
+    // 5.2: one counter only (the prompt's "Guess 2 of 6"); #p-progress stays empty
     api.setPrompt(phase === 'play' ? `Guess <b>${Math.min(G, used + 1)}</b> of ${G}` : phase === 'won' ? 'Unlocked!' : `The word was <b>${esc(answer.toUpperCase())}</b>`);
   }
   function say(text, ms = 1600) {
