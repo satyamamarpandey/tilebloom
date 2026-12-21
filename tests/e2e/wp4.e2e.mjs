@@ -146,10 +146,10 @@ test('veteran save: silent badges on migration (no toasts), Me dot shown; record
   assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.prefs.clock), 'on', 'plays on the clock');
   await page.click('#btn-stats');
   await page.waitForSelector('#stats:not(.hidden)');
-  await page.click('#me-records');
-  await page.waitForSelector('#records-screen:not(.hidden)');
+  await page.click('#me-skills');
+  await page.waitForSelector('#skills:not(.hidden)');
   const rec = await page.textContent('#records');
-  assert.match(rec, /Best streak\s*9 days/);
+  assert.match(rec, /Best run\s*9 days/);
   assert.deepEqual(page.errors, []);
   await ctxPage.close();
 });

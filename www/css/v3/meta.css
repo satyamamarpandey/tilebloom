@@ -62,7 +62,6 @@ html[data-contrast="high"] .trophy.locked { box-shadow: none; outline: 2px dashe
 /* sheet body (inside #m-body) */
 .t-sheet { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .t-sheet .medal { width: 88px; height: auto; }
-.t-sheet-tier { font-size: calc(16px * var(--fs)); font-weight: 800;  color: var(--muted, rgba(255,255,255,.78)); }
 .t-sheet-desc { font-size: calc(18px * var(--fs)); line-height: 1.35; font-weight: 600; }
 .t-sheet-status { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 800; font-size: calc(16px * var(--fs)); width: 100%; }
 .t-sheet-status .t-bar { width: 70%; }

@@ -87,23 +87,16 @@
       <div class="me-rows">
         <button class="row" id="me-calendar"><span class="row-ic"><span class="ic-slot" data-icon="calendar"></span></span><span class="row-text"><span>Calendar</span><span class="row-sub" id="me-cal-sub"></span></span><span class="row-end"><span class="ic-slot" data-icon="chevronR"></span></span></button>
         <button class="row" id="me-trophies"><span class="row-ic"><span class="ic-slot" data-icon="medal"></span></span><span class="row-text"><span>Trophies</span><span class="row-sub" id="me-trophy-count"></span></span><span class="row-end"><span class="me-dot" id="me-trophy-dot" hidden></span><span class="ic-slot" data-icon="chevronR"></span></span></button>
-        <button class="row" id="me-skills"><span class="row-ic"><span class="ic-slot" data-icon="bolt"></span></span><span class="row-text"><span>My skills</span><span class="row-sub" id="me-fs-sub"></span></span><span class="row-end"><span class="ic-slot" data-icon="chevronR"></span></span></button>
-        <button class="row" id="me-records"><span class="row-ic"><span class="ic-slot" data-icon="star"></span></span><span class="row-text"><span>Records</span><span class="row-sub">Best streak and best scores</span></span><span class="row-end"><span class="ic-slot" data-icon="chevronR"></span></span></button>
+        <button class="row" id="me-skills"><span class="row-ic"><span class="ic-slot" data-icon="bolt"></span></span><span class="row-text"><span>My scores</span><span class="row-sub" id="me-fs-sub"></span></span><span class="row-end"><span class="ic-slot" data-icon="chevronR"></span></span></button>
         <button class="row to-settings" id="me-settings"><span class="row-ic"><span class="ic-slot" data-icon="gear"></span></span><span class="row-text"><span>Settings</span><span class="row-sub">Text size, sound, theme</span></span><span class="row-end"><span class="ic-slot" data-icon="chevronR"></span></span></button>
       </div>
     </div>
   </section>
 
-  <!-- MY SKILLS (DESIGN-v5 §2.6.3) -->
+  <!-- MY SCORES (DESIGN-v5.2 §2.6): the Brain score and six bars, three records, best score per game -->
   <section id="skills" class="screen hidden">
-    <header class="topbar"><button class="bar-btn to-stats" id="skills-back"><span class="ic-slot" data-icon="back"></span><span>Back</span></button><div class="title-block"><div class="g-title">My skills</div></div><span class="bar-btn spacer" aria-hidden="true">Back</span></header>
-    <div class="list"><div class="card2" id="skills-card"></div><p class="small st-cap">Reflects your play in Brain Games only.</p></div>
-  </section>
-
-  <!-- RECORDS (DESIGN-v5 §2.6.3) -->
-  <section id="records-screen" class="screen hidden">
-    <header class="topbar"><button class="bar-btn to-stats" id="records-back"><span class="ic-slot" data-icon="back"></span><span>Back</span></button><div class="title-block"><div class="g-title">Records</div></div><span class="bar-btn spacer" aria-hidden="true">Back</span></header>
-    <div class="list"><div id="records" class="card2"></div></div>
+    <header class="topbar"><button class="bar-btn to-stats" id="skills-back"><span class="ic-slot" data-icon="back"></span><span>Back</span></button><div class="title-block"><div class="g-title">My scores</div></div><span class="bar-btn spacer" aria-hidden="true">Back</span></header>
+    <div class="list"><div class="card2" id="skills-card"></div><div id="records" class="card2"></div><p class="small st-cap">Based on your play in Brain Games only.</p></div>
   </section>
 
   <!-- TROPHIES (v3) -->
@@ -204,7 +197,6 @@
     <div id="pause" class="pause hidden"><div class="card2 sheet pause-card"><div class="h1">Paused</div>
       <button class="btn primary big" id="pause-resume">Resume</button>
       <button class="btn" id="pause-help"><span class="ic-slot" data-icon="info"></span><span>How to play</span></button>
-      <button class="btn" id="pause-levels"><span class="ic-slot" data-icon="map"></span><span>All levels</span></button>
       <button class="btn" id="pause-restart">Restart level</button>
       <button class="btn" id="pause-giveup" hidden><span class="ic-slot" data-icon="flag"></span><span>Give up</span></button>
       <button class="btn ghost" id="pause-quit">Quit</button></div></div>

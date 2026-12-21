@@ -1,7 +1,7 @@
 // End-to-end tests for the brain games, Home, stages, streak and the Me screen (DESIGN-v4 §8.3).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, open, openAt, DEVICES, FRESH, playLock, unlockAll, levelsFromPause, veteranSave, tapEl } from './harness.mjs';
+import { serve, launch, open, openAt, DEVICES, FRESH, playLock, unlockAll, levelsFromResults, veteranSave, tapEl } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -577,18 +577,17 @@ test('games unlock by finished stages, not by player level (stage 1 → Math Rus
   await page.context().close();
 });
 
-test('per-game level map shows stars, the current level and a locked zone', async () => {
+test('per-game level map shows stars, the current level and a locked group of ten', async () => {
   const page = await open(browser, srv.url);
-  await begin(page, 'sum', 1);
-  await playTrials(page);
-  await page.evaluate(() => { const T = window.__tilebloom; T.startGame('sum', 2); T.howto.close(true); });
+  await begin(page, 'spin', 1);
+  await playSpin(page);
+  await page.evaluate(() => { const T = window.__tilebloom; T.startGame('spin', 2); T.howto.close(true); });
   await page.waitForSelector('#intro:not(.hidden)');
-  await levelsFromPause(page);
-  await page.waitForSelector('#gmap:not(.hidden)');
+  await levelsFromResults(page);
   assert.match(await page.textContent('.lvl[data-glevel="1"]'), /★/);
   assert.ok(await page.locator('.lvl.current[data-glevel="2"]').count());
-  assert.ok(await page.locator('[data-gstage="1"]').count(), 'next zone shown (locked)');
-  assert.match(await page.textContent('#gmap'), /Zone/);
+  assert.ok(await page.locator('[data-gstage="1"]').count(), 'next group shown (locked)');
+  assert.match(await page.textContent('[data-gstage="1"] .stage-head'), /^Levels 11–20 · 0 of 30 stars$/);
   await page.click('.lvl[data-glevel="1"]');
   await page.waitForSelector('#intro:not(.hidden)');
   assert.match(await page.textContent('#intro-level'), /Level 1/);
@@ -633,13 +632,13 @@ test('back during play pauses and asks to leave; Keep playing resumes; Leave goe
   await page.context().close();
 });
 
-test('Me: the rank card and five rows; each row opens its screen and Back returns', async () => {
+test('Me: the rank card and four rows; each row opens its screen and Back returns', async () => {
   const page = await openAt(browser, srv.url, [390, 844], veteranSave());
   await page.click('#btn-stats');
   await page.waitForSelector('#stats:not(.hidden)');
   assert.match(await page.textContent('#st-rank'), /^Rank 13$/);
   assert.match(await page.textContent('#stats-v2'), /points to rank 14/);
-  assert.deepEqual(await page.$$eval('.me-rows .row', (els) => els.map((e) => e.querySelector('.row-text > span').textContent)), ['Calendar', 'Trophies', 'My skills', 'Records', 'Settings']);
+  assert.deepEqual(await page.$$eval('.me-rows .row', (els) => els.map((e) => e.querySelector('.row-text > span').textContent)), ['Calendar', 'Trophies', 'My scores', 'Settings']);
   assert.match(await page.textContent('#me-cal-sub'), /23 days in a row/);
   assert.match(await page.textContent('#me-fs-sub'), /^Brain score \d/);
   assert.equal(await page.locator('#quests').count(), 0, 'no quests');
@@ -650,7 +649,7 @@ test('Me: the rank card and five rows; each row opens its screen and Back return
   await page.click('#cal-close');
   await page.waitForSelector('#calendar', { state: 'hidden' });
   // sub-screens and Back
-  for (const [row, screen, check] of [['#me-skills', 'skills', '.skill-row'], ['#me-records', 'records-screen', '.rec'], ['#me-trophies', 'trophies', '#trophy-grid .trophy']]) {
+  for (const [row, screen, check] of [['#me-skills', 'skills', '.skill-row'], ['#me-skills', 'skills', '.rec'], ['#me-trophies', 'trophies', '#trophy-grid .trophy']]) {
     await page.click(row);
     await page.waitForSelector(`#${screen}:not(.hidden)`);
     assert.ok(await page.locator(check).count() > 0, check);
@@ -659,8 +658,16 @@ test('Me: the rank card and five rows; each row opens its screen and Back return
     await page.waitForSelector('#stats:not(.hidden)');
   }
   assert.equal(await page.locator('.skill-row').count(), 6);
+  // My scores: six bars, three records, the per-game list and one caption (5.2)
+  await page.click('#me-skills');
+  await page.waitForSelector('#skills:not(.hidden)');
+  assert.equal((await page.textContent('#skills .g-title')).trim(), 'My scores');
+  assert.deepEqual(await page.$$eval('#records .rec-l', (els) => els.map((e) => e.textContent)), ['Best run', 'Days played', 'Levels done']);
+  assert.match(await page.textContent('#records'), /Best run\s*23 days/);
+  assert.doesNotMatch(await page.textContent('#records'), / of 3,000|Most stars in a day/);
+  assert.equal((await page.textContent('#skills .st-cap')).trim(), 'Based on your play in Brain Games only.');
+  assert.equal(await page.locator('#records-screen, #me-records').count(), 0);
   // Android back from a sub-screen returns to Me
-  await page.click('#me-records');
   await page.keyboard.press('Escape');
   await page.waitForSelector('#stats:not(.hidden)');
   await page.click('#me-settings');
@@ -675,7 +682,7 @@ test('Me for a new player: Rank 1 and one line', async () => {
   const page = await open(browser, srv.url);
   await page.click('#btn-stats');
   assert.match(await page.textContent('#st-rank'), /^Rank 1$/);
-  assert.match(await page.textContent('#stats-v2'), /Play your first game to start growing\./);
+  assert.match(await page.textContent('#stats-v2'), /Play your first game to start\./);
   noErrors(page);
   await page.context().close();
 });

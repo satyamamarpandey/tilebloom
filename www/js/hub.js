@@ -267,12 +267,8 @@ function recordsHTML(data) {
   let r = null;
   try { r = meta.records(data); } catch { r = null; }
   r = r || {};
-  const v3r = (data.v3 || {}).records || {};
   const bestStreak = Math.max(r.bestStreak || 0, (data.streak || {}).best || 0);
-  const focusBest = Math.max(r.focusBest || 0, v3r.focusBest || 0, P.focus(data));
-  const starsDay = Math.max(r.starsDay || 0, v3r.starsDay || 0);
   const goalDays = Object.values((data.streak || {}).days || {}).filter((v) => v === 1).length;
-  const words = r.words || 0;
   const o = campaigns.overall(data);
   const cell = (ic, label, value) => `<div class="rec well"><span class="ic-wrap">${icon(ic)}</span><span class="rec-l">${label}</span><b>${value}</b></div>`;
   const scores = GAMES.filter((g) => P.isUnlocked(g.id, data)).map((g) => {
@@ -280,9 +276,8 @@ function recordsHTML(data) {
     const best = bs && typeof bs === 'object' ? bs.score || 0 : bs ?? Math.max(0, ...Object.values(data.games[g.id].best || {}));
     return `<div class="rec-row"><span class="ic-wrap" style="color:var(--sk-${g.skill})">${g.icon}</span><span class="grow">${esc(g.name)}</span><b>${fmtN(best)}</b></div>`;
   }).join('');
-  return `<div class="rec-grid">${cell('flame', 'Best streak', daysWord(bestStreak))}${cell('calendar', 'Days with the goal done', fmtN(goalDays))}
-    ${cell('bolt', 'Best Brain score', fmtN(focusBest))}${cell('star', 'Most stars in a day', fmtN(starsDay))}
-    ${cell('vine', 'Words of the day solved', fmtN(words))}${cell('flag', 'Levels done', `${fmtN(o.cleared)} of ${fmtN(o.total)}`)}</div>
+  // 5.2 (DESIGN-v5.2 §2.6): three plain records
+  return `<div class="rec-grid">${cell('flame', 'Best run', daysWord(bestStreak))}${cell('calendar', 'Days played', fmtN(goalDays))}${cell('flag', 'Levels done', fmtN(o.cleared))}</div>
     <h2 class="sec-title rec-title">Best score per game</h2><div class="rec-scores">${scores}</div>`;
 }
 export const trophyCount = (data) => ({ earned: earnedCount(data), total: totalCount(data) });
@@ -292,11 +287,10 @@ export function renderStats() {
   const data = env.data;
   const pl = P.playerLevel(data.xp);
   const isNew = !data.xp && !Object.values(data.games).some((g) => g.plays);
-  const nu = P.nextUnlock(pl.level);
+  // 5.2: the rank, the bar and the points to the next rank; nothing else
   $('#stats-v2').innerHTML = `<div class="card2 st-head"><div class="h2" id="st-rank">Rank ${pl.level}</div>`
-    + (isNew ? '<p class="t-body">Play your first game to start growing.</p>'
-      : `<div class="bar st-bar"><i style="width:${(pl.frac * 100).toFixed(0)}%"></i></div><div class="small">${fmtN(pl.into)} of ${fmtN(pl.need)} points to rank ${pl.level + 1}</div>`
-      + `<div class="small hub-next" id="hub-next"><span class="ic-wrap">${ICONS.lock}</span><span>${esc(nu.text)}</span></div>`)
+    + (isNew ? '<p class="t-body">Play your first game to start.</p>'
+      : `<div class="bar st-bar"><i style="width:${(pl.frac * 100).toFixed(0)}%"></i></div><div class="small">${fmtN(pl.into)} of ${fmtN(pl.need)} points to rank ${pl.level + 1}</div>`)
     + (isNew ? '<button class="btn primary big" id="st-start">Play</button>' : '') + '</div>';
   const s = P.shownStreak(data);
   $('#me-cal-sub').textContent = s > 0 ? `${daysWord(s)} in a row · best ${data.streak.best || s}` : `No streak yet · best ${data.streak.best || 0}`;
@@ -314,6 +308,8 @@ export function renderSkills() {
     <div id="skill-bars">${P.SKILLS.map((x) => `<div class="skill-row" data-skill="${x.key}"><span class="ic-wrap" style="color:var(--sk-${x.key})">${ICONS[x.icon]}</span><span class="sk-name">${x.name}</span><div class="bar"><i style="width:${sk[x.key] / 10}%;background:var(--sk-${x.key})"></i></div><b>${sk[x.key]}</b></div>`).join('')}</div>`;
 }
 export function renderRecords() { $('#records').innerHTML = recordsHTML(env.data); }
+// My scores (5.2): the skills card and the records card on one screen
+export function renderScores() { renderSkills(); renderRecords(); }
 
 export function init(e) {
   env = e;
@@ -336,7 +332,6 @@ export function init(e) {
   $('#me-calendar').onclick = () => openCalendar();
   $('#me-trophies').onclick = () => env.show('trophies');
   $('#me-skills').onclick = () => env.show('skills');
-  $('#me-records').onclick = () => env.show('records-screen');
   $('#game-grid').addEventListener('click', (ev) => {
     const c = ev.target.closest('.gcard[data-game]');
     if (!c) return;

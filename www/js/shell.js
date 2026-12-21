@@ -1564,7 +1564,6 @@ export function init(e) {
   $('#intro-back').onclick = () => back();
   $('#p-pause').onclick = () => pause();
   $('#pause-resume').onclick = () => resume();
-  $('#pause-levels').onclick = () => { $('#pause').classList.add('hidden'); teardown(); state.phase = 'idle'; state.from = 'intro'; env.showGmap(state.gameId); };
   $('#pause-restart').onclick = () => { $('#pause').classList.add('hidden'); start(); };
   const gu = $('#pause-giveup');
   if (gu) gu.onclick = () => { const h = state.handle; resume(); if (h && h.giveUp) h.giveUp(); };

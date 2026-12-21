@@ -10,7 +10,6 @@ let env = null; // { data, save, show, openIntro, events, ... }
 const $ = (s) => document.querySelector(s);
 const fmt = (n) => Number(n).toLocaleString('en-US');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const pct = (f) => `${Math.round(Math.max(0, Math.min(1, f)) * 100)}%`;
 
 // Icons that icons.js (WP1) may not have yet: use its version when present.
 const svg = (body) => `<svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -29,7 +28,6 @@ export function init(e) { env = e; }
 export const _env = () => env;
 
 // ------------------------------------------------------------------ small pieces
-const bar = (frac, cls = 'j-bar') => `<span class="${cls}"><i style="width:${pct(frac)}"></i></span>`;
 
 let gmapFrom = 'intro';
 // Where the open #gmap was opened from (always the intro since 4.0).
@@ -71,19 +69,10 @@ function nodes(first, count, cur, stars, extra = '') {
     + `<svg class="path-line" aria-hidden="true"></svg>${h}</div>`;
 }
 
-function chip(state) {
-  const m = {
-    perfect: [icon('crown'), 'Perfect'], complete: [icon('check'), 'Complete'],
-    current: [icon('sparkle'), 'Current'], locked: [icon('lock'), 'Locked'],
-  }[state];
-  return m ? `<span class="sh-chip ${state}">${m[0]}<span>${m[1]}</span></span>` : '';
-}
-
-function header({ key, badge, name, meta, state, open, canToggle }) {
-  const b = state === 'locked' ? icon('lock') : state === 'perfect' ? icon('crown') : state === 'complete' ? icon('check') : badge;
-  return `<button class="stage-head" data-toggle="${key}" aria-expanded="${open}"${canToggle ? '' : ' aria-disabled="true"'}>`
-    + `<span class="sh-badge">${b}</span><span class="sh-text"><span class="sh-name">${name}</span><span class="sh-meta">${meta}</span></span>`
-    + `${chip(state)}${canToggle ? `<span class="sh-chev">${icon('chevronD')}</span>` : ''}</button>`;
+// 5.2 (DESIGN-v5.2 §2.5): one plain line per group of ten, always open; no chip, no arrow
+function header({ name, state }) {
+  const b = state === 'locked' ? `<span class="sh-badge">${icon('lock')}</span>` : '';
+  return `<h2 class="stage-head">${b}<span class="sh-text"><span class="sh-name">${name}</span></span></h2>`;
 }
 
 // A ResizeObserver redraws each section's connector whenever its layout changes (first show, rotation).
@@ -147,7 +136,6 @@ const endlessHead = () => `<div class="endless-head"><span class="endless-ic">${
 const farRow = (name, meta, extra = '') => `<section class="stage far"${extra}><span class="far-ic">${icon('lock')}</span><span class="far-name">${name}</span><span class="far-meta">${meta}</span></section>`;
 
 // ------------------------------------------------------------------ focus game map (#gmap)
-const gmapOpen = {}; // id -> Map(stage -> open) for stages the player toggled since opening the map
 
 // Renders the path map for a focus game into #gmap-list. Returns true when it rendered.
 export function renderGmap(id) {
@@ -163,16 +151,12 @@ function drawGmap(id, scroll) {
   const cur = C.currentLevel(data, id), stars = C.starsOf(data, id);
   const curStage = C.stageOf(cur);
   const p = C.campaignProgress(data, id);
-  if (scroll || !gmapOpen[id]) gmapOpen[id] = new Map();
-  const toggled = gmapOpen[id];
 
-  $('#gmap-title').textContent = `${C.NAMES[id]} levels`;
+  // 5.2: the game's name and one line under it
+  $('#gmap-title').textContent = C.NAMES[id];
   const strip = $('#gmap-campaign');
   if (strip) {
-    const s = C.stageInfo(id, cur);
-    const text = p.complete ? `${total} of ${total} · Endless · Level ${fmt(cur)}`
-      : `Level ${fmt(cur)} of ${fmt(total)}`;
-    strip.innerHTML = `<span class="gc-strip-text">${esc(text)}</span>${bar(p.frac, 'gc-strip-bar')}`;
+    strip.innerHTML = `<span class="gc-strip-text">${esc(C.levelLabel(id, cur))}</span>`;
     strip.hidden = false;
   }
 
@@ -180,22 +164,15 @@ function drawGmap(id, scroll) {
     const first = k * C.STAGE + 1, last = first + C.STAGE - 1;
     const ss = C.stageStars(data, id, k);
     const state = ss.complete || cur > last ? (ss.perfect ? 'perfect' : 'complete') : cur >= first ? 'current' : 'locked';
-    const canToggle = state !== 'locked';
-    const open = !canToggle || (toggled.has(k) ? toggled.get(k) : k >= curStage - 1);
-    const name = `Levels ${first}–${last}`;
-    let h = `<section class="stage st-${state}${open ? ' open' : ''}${endless ? ' endless' : ''}" data-gstage="${k}">`
-      + header({ key: k, badge: k + 1, name, meta: `Levels ${first}–${last} · ★ ${ss.earned} / ${ss.max}`, state, open, canToggle });
-    if (open) h += nodes(first, C.STAGE, cur, stars, ` data-stub-top data-stub-bottom${cur > last ? ' data-all-done' : ''}`);
+    const name = `Levels ${first}–${last} · ${ss.earned} of ${ss.max} stars`;
+    let h = `<section class="stage st-${state} open${endless ? ' endless' : ''}" data-gstage="${k}">` + header({ name, state });
+    h += nodes(first, C.STAGE, cur, stars, ` data-stub-top data-stub-bottom${cur > last ? ' data-all-done' : ''}`);
     return h + '</section>';
-  };
-  const gate = (k, endless) => {
-    const locked = k * C.STAGE + 1 > cur;
-    return `<div class="gate${locked ? ' locked' : ''}" aria-hidden="true"><span class="gate-plaque">${icon(locked ? 'lock' : 'sparkle')}</span></div>`;
   };
 
   let html = '';
   const fullTo = Math.min(curStage + 1, stages - 1);
-  for (let k = 0; k <= fullTo; k++) html += (k ? gate(k) : '') + section(k);
+  for (let k = 0; k <= fullTo; k++) html += section(k);
   if (fullTo < stages - 1) {
     html += '<div class="far-list">';
     for (let k = fullTo + 1; k < stages; k++) html += farRow(`Levels ${k * 10 + 1}–${k * 10 + 10}`, '', ` data-gstage="${k}"`);
@@ -206,7 +183,7 @@ function drawGmap(id, scroll) {
     html += endlessHead();
     const from = Math.max(stages, curStage - 3);
     if (from > stages) html += `<div class="far-line">Levels ${total + 1}–${from * 10} cleared</div>`;
-    for (let k = from; k <= curStage + 1; k++) html += (k > from ? gate(k, true) : '') + section(k, true);
+    for (let k = from; k <= curStage + 1; k++) html += section(k, true);
   }
 
   const list = $('#gmap-list');
@@ -214,12 +191,7 @@ function drawGmap(id, scroll) {
   list.innerHTML = html;
   list.onclick = (e) => {
     const lv = e.target.closest('[data-glevel]');
-    if (lv) { if (!lv.disabled) env.openIntro(id, +lv.dataset.glevel); return; }
-    const h = e.target.closest('.stage-head');
-    if (h && h.getAttribute('aria-disabled') !== 'true') {
-      toggled.set(+h.dataset.toggle, h.getAttribute('aria-expanded') !== 'true');
-      drawGmap(id, false);
-    }
+    if (lv && !lv.disabled) env.openIntro(id, +lv.dataset.glevel);
   };
   observe('gmap', list);
   if (scroll) scrollToCurrent(list);

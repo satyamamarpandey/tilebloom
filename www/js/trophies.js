@@ -153,7 +153,7 @@ function openSheet(id) {
     : `<span class="t-sheet-status"><span class="t-bar"><i style="width:${Math.round((100 * p.value) / (p.target || 1))}%"></i></span>${fmtN(p.value)} / ${fmtN(p.target)}</span>`;
   env.modal({
     title: a.name,
-    body: `<span class="t-sheet">${medal(a, !!day, 88)}<span class="t-sheet-tier">${tierName(a.tier)} · ${esc(a.group)}</span><span class="t-sheet-desc">${esc(a.desc)}</span>${status}</span>`,
+    body: `<span class="t-sheet">${medal(a, !!day, 88)}<span class="t-sheet-desc">${esc(a.desc)}</span>${status}</span>`, // 5.2: no tier line
     actions: [['Close', null, true]],
   });
 }

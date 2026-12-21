@@ -88,10 +88,10 @@ test('Play Store text limits: title ≤ 30, short ≤ 80, full ≤ 4,000, releas
   assert.ok(fs.existsSync(path.join(root, META, 'changelogs/default.txt')));
 });
 
-test('the disclaimer and the Focus Score caption stay', () => {
+test('the disclaimer and the Brain score caption stay', () => {
   assert.match(read(`${META}/full_description.txt`), /Brain Games is for practice and fun\. It is not a medical product\./);
   assert.match(read('www/index.html'), /Brain Games is for practice and fun\. It is not a medical product\./);
-  assert.match(read('www/index.html'), /Reflects your play in Brain Games only\./);
+  assert.match(read('www/index.html'), /Based on your play in Brain Games only\./);
 });
 
 test('no rating pre-prompt anywhere in the app (in-app review policy)', () => {

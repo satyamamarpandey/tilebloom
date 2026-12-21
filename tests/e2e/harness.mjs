@@ -159,13 +159,21 @@ export async function openSettings(page) {
   await page.click('#me-settings');
   await page.waitForSelector('#settings:not(.hidden)');
 }
-// The level map opens from the pause sheet (All levels); back from the map returns to the intro.
-export async function levelsFromPause(page) {
+// The level map (5.2): results → More → All levels only. From an open intro, the level is played
+// and lost at once (Spin Hunt's clock runs out), then More opens and All levels is tapped. Back from
+// the map returns to the intro.
+export async function levelsFromResults(page) {
   await page.evaluate(() => window.__tilebloom.shell.begin());
   await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
-  await page.evaluate(() => window.__tilebloom.shell.pause());
-  await page.waitForSelector('#pause:not(.hidden)');
-  await page.click('#pause-levels');
+  await forceFail(page);
+  await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
+  await page.waitForTimeout(300);
+  for (const [sheet, btn] of [['#goal', '#gs-continue'], ['#modal', '#m-actions .btn:last-child']]) {
+    if (await page.isVisible(sheet)) { await page.click(btn); await page.waitForTimeout(250); }
+  }
+  await skipSequence(page);
+  await page.click('#r-more');
+  await page.click('#r-levels');
   await page.waitForSelector('#gmap:not(.hidden)');
 }
 export async function beginGame(page, id, level) {
@@ -205,8 +213,9 @@ export const STATES = {
   home: { primary: '#btn-today', run: T(() => window.__tilebloom.show('home')) },
   games: { primary: '#btn-workout', run: (p) => p.click('#tab-games') },
   'games-bottom': { run: async (p) => { await p.click('#tab-games'); await p.waitForTimeout(250); await scrollEnd('#games, #games .list')(p); } },
-  skills: { run: async (p) => { await p.click('#btn-stats'); await p.click('#me-skills'); await p.waitForSelector('#skills:not(.hidden)'); } },
-  records: { run: async (p) => { await p.click('#btn-stats'); await p.click('#me-records'); await p.waitForSelector('#records-screen:not(.hidden)'); } },
+  // 5.2: My scores (the skills and the records on one screen)
+  scores: { run: async (p) => { await p.click('#btn-stats'); await p.click('#me-skills'); await p.waitForSelector('#skills:not(.hidden)'); } },
+  'scores-bottom': { run: async (p) => { await STATES.scores.run(p); await p.waitForTimeout(250); await scrollEnd('#skills, #skills .list')(p); } },
   calendar: { primary: '#cal-close', run: async (p) => { await p.click('#btn-stats'); await p.click('#me-calendar'); await p.waitForSelector('#calendar:not(.hidden)'); } },
   // Today with Today's five open (stage 1 done), one puzzle finished and one with its second try
   'home-five': { primary: '#btn-today', run: async (p) => { await p.evaluate(async () => { const D = await import('./js/daily.js'); const T = window.__tilebloom, k = T.progress.today(); T.data.v3.trail = { stage: 13, slots: null, prev: [], bonus: false }; D.finish(T.data, k, 'grid', { passed: true, stars: 2 }); D.finish(T.data, k, 'path', { passed: false }); T.show('games'); T.show('home'); }); } },
@@ -222,7 +231,7 @@ export const STATES = {
   'settings-bottom': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.waitForTimeout(250); await scrollEnd('#settings, #settings .list')(p); } },
   'backup-sheet': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.click('#btn-export'); await p.waitForSelector('#backup-code', { state: 'visible' }); } },
   'modal-reset': { run: async (p) => { await p.evaluate(() => window.__tilebloom.show('settings')); await p.click('#btn-reset'); await p.waitForSelector('#modal:not(.hidden)'); } },
-  gmap: { run: async (p) => { await openIntro(p, 'spin'); await p.waitForTimeout(250); await levelsFromPause(p); } },
+  gmap: { run: async (p) => { await openIntro(p, 'spin'); await p.waitForTimeout(250); await levelsFromResults(p); } },
   intro: { primary: '#intro-start', run: (p) => openIntro(p, 'glow', 41) },
   'intro-spin1': { primary: '#intro-start', run: (p) => openIntro(p, 'spin', 1) },
   howto: { primary: '#ht-next', run: async (p) => { await openIntro(p, 'vine', 1); await p.click('#intro-help'); await p.waitForSelector('#howto:not(.hidden)'); } },

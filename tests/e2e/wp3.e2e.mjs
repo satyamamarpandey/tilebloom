@@ -1,7 +1,7 @@
 // Per-game path level maps (DESIGN-v3 §3.3, §11 WP3; DESIGN-v4 §3.6: zones, opened from the intro).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, open, levelsFromPause } from './harness.mjs';
+import { serve, launch, open, levelsFromResults } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -33,14 +33,22 @@ async function gmap(page, id, level, s) {
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 
-test('the map opens from the pause sheet (All levels) and back returns to the intro', async () => {
+test('the map opens from results → More → All levels (not from pause) and back returns to the intro', async () => {
   const page = await open(browser, srv.url);
   await page.evaluate(() => { const T = window.__tilebloom; T.startGame('spin', 1); T.howto.close(true); });
   await page.waitForSelector('#intro:not(.hidden)');
   await page.waitForSelector('#intro:not(.hidden)');
-  await levelsFromPause(page);
-  await page.waitForSelector('#gmap:not(.hidden)');
-  assert.match(await page.textContent('#gmap-title'), /Spin Hunt levels/);
+  await page.evaluate(() => window.__tilebloom.shell.begin());
+  await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
+  await page.evaluate(() => window.__tilebloom.shell.pause());
+  await page.waitForSelector('#pause:not(.hidden)');
+  assert.equal(await page.locator('#pause-levels').count(), 0, 'no All levels on the pause sheet');
+  await page.click('#pause-resume');
+  await page.evaluate(() => { const T = window.__tilebloom; T.shell.state.phase = 'idle'; T.startGame('spin', 1); T.howto.close(true); });
+  await page.waitForSelector('#intro:not(.hidden)');
+  await levelsFromResults(page);
+  assert.equal((await page.textContent('#gmap-title')).trim(), 'Spin Hunt');
+  assert.equal((await page.textContent('#gmap-campaign')).trim(), 'Level 1 of 200');
   await page.click('#gmap-back');
   await page.waitForSelector('#intro:not(.hidden)');
   noErrors(page);
@@ -55,22 +63,29 @@ test('level map: one header line, groups of ten by number, finish plaque and end
   assert.doesNotMatch(await page.textContent('#gmap'), /Zone|Leaf|Stem| h left/);
   assert.equal(await page.locator('#gmap-finish').count(), 1);
   assert.match(await page.textContent('#gmap-finish'), /Level 200 · Campaign complete/);
-  assert.match(await page.textContent('[data-gstage="3"] .stage-head'), /Levels 31–40/);
-  assert.match(await page.textContent('[data-gstage="3"] .stage-head'), /Current/);
+  assert.match(await page.textContent('[data-gstage="3"] .stage-head'), /^Levels 31–40 · \d+ of 30 stars$/);
+  assert.equal(await page.locator('#gmap .sh-chip, #gmap .sh-chev, #gmap .gate').count(), 0, 'no chips, arrows or gate labels');
   assert.match(await page.textContent('[data-gstage="19"]'), /Levels 191–200/);
   assert.equal(await page.locator('.lvl.current').count(), 1);
   assert.match(await page.textContent('.lvl[data-glevel="40"] small'), /Boss/);
   assert.ok(await page.locator('.lvl[data-glevel="35"]').isDisabled());
-  // old completed stages start collapsed and open on tap
-  assert.equal(await page.locator('.lvl[data-glevel="5"]').count(), 0);
-  await page.click('[data-gstage="0"] .stage-head');
+  // 5.2: every group is open; nothing to expand
   assert.equal(await page.locator('.lvl[data-glevel="5"]').count(), 1);
+  // level buttons sit at least 8 px apart at 360 wide
+  await page.setViewportSize({ width: 360, height: 800 });
+  await gmap(page, 'spin', 34, stars(33));
+  const gaps = await page.$$eval('[data-gstage="3"] .lvl', (els) => {
+    const rs = els.map((e) => e.getBoundingClientRect()), out = [];
+    for (const a of rs) for (const b of rs) if (a !== b && Math.abs(a.top - b.top) < 4 && b.left > a.left) out.push(b.left - a.right);
+    return out;
+  });
+  assert.ok(gaps.length && Math.min(...gaps) >= 7.5, `closest neighbours ${Math.min(...gaps)} px`);
   // past the campaign end
   await gmap(page, 'spin', 201, stars(200, 3));
   assert.ok(await page.locator('#gmap-list >> text=Endless').count());
   assert.ok(await page.locator('.lvl[data-glevel="201"].current').count());
   assert.match(await page.getAttribute('#gmap-finish', 'class'), /done/);
-  assert.match(await page.textContent('[data-gstage="19"] .stage-head'), /Perfect/);
+  assert.match(await page.textContent('[data-gstage="19"] .stage-head'), /Levels 191–200 · 30 of 30 stars/);
   // taps open the intro
   await page.click('.lvl[data-glevel="201"]');
   await page.waitForSelector('#intro:not(.hidden)');

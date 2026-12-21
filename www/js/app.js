@@ -46,7 +46,7 @@ function toast(msg) {
 // top-level screens that show the tab bar (DESIGN-v5 §2.6: Today, Games, Me)
 const TABBED = new Set(['home', 'games', 'stats']);
 // Me's sub-screens: Back returns to Me
-const ME_SUB = new Set(['trophies', 'skills', 'records-screen']);
+const ME_SUB = new Set(['trophies', 'skills']);
 let current = 'home';
 function show(id) {
   const from = current;
@@ -65,8 +65,7 @@ function show(id) {
   if (id === 'home') hub.render();
   if (id === 'games') hub.renderGames();
   if (id === 'stats') hub.renderStats();
-  if (id === 'skills') hub.renderSkills();
-  if (id === 'records-screen') hub.renderRecords();
+  if (id === 'skills') hub.renderScores();
   if (id === 'settings') { renderSettings(); settings2.render(); }
   if (id === 'trophies') trophies.render();
   $('#tabbar .tab-dot').hidden = !trophies.hasNew(data);

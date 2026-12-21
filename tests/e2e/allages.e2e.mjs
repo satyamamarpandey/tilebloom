@@ -20,7 +20,6 @@ export const SCREENS = {
   games: async (p) => { await quit(p); await p.evaluate(() => window.__tilebloom.show('games')); },
   me: async (p) => { await quit(p); await p.evaluate(() => window.__tilebloom.show('stats')); },
   skills: async (p) => { await quit(p); await p.evaluate(() => window.__tilebloom.show('skills')); },
-  records: async (p) => { await quit(p); await p.evaluate(() => window.__tilebloom.show('records-screen')); },
   calendar: async (p) => { await quit(p); await p.evaluate(() => window.__tilebloom.show('stats')); await p.click('#me-calendar'); },
   settings: async (p) => { await quit(p); await p.evaluate(() => window.__tilebloom.show('settings')); },
   intro: async (p) => { await quit(p); await openIntro(p, 'glow', 41); },
