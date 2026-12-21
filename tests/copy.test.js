@@ -167,30 +167,41 @@ test('UI sentences are at most 14 words', () => {
   assert.deepEqual(long, []);
 });
 
-test('5.1.0 everywhere: package, app, settings row, Android fallback, iOS, What\'s new lines', async () => {
-  const V = '5.1.0';
+test('5.2.0 everywhere: package, app, settings row, Android fallback, iOS, What\'s new lines, store text', async () => {
+  const V = '5.2.0';
   assert.equal(JSON.parse(read('package.json')).version, V);
   assert.equal(JSON.parse(read('package-lock.json')).version, V);
   assert.equal(JSON.parse(read('package-lock.json')).packages[''].version, V);
-  assert.match(read('www/js/native.js'), /APP_VERSION = '5\.1\.0'/);
-  assert.match(read('www/index.html'), /id="app-version">5\.1\.0</);
-  assert.match(read('android/app/build.gradle'), /VERSION_NAME'\) \?: '5\.1\.0'/);
-  assert.match(read('android/app/build.gradle'), /VERSION_CODE'\) \?: '3'\)/);
-  assert.match(read('.github/workflows/build.yml'), /VERSION_NAME: 5\.1\.0/);
-  assert.match(read('ios/App/App.xcodeproj/project.pbxproj'), /MARKETING_VERSION = 5\.1\.0;/);
-  assert.doesNotMatch(read('ios/App/App.xcodeproj/project.pbxproj'), /MARKETING_VERSION = 5\.0\.0;|CURRENT_PROJECT_VERSION = 2;/);
+  assert.match(read('www/js/native.js'), /APP_VERSION = '5\.2\.0'/);
+  assert.match(read('www/index.html'), /id="app-version">5\.2\.0</);
+  assert.match(read('android/app/build.gradle'), /VERSION_NAME'\) \?: '5\.2\.0'/);
+  assert.match(read('android/app/build.gradle'), /VERSION_CODE'\) \?: '4'\)/);
+  assert.match(read('.github/workflows/build.yml'), /VERSION_NAME: 5\.2\.0/);
+  assert.match(read('ios/App/App.xcodeproj/project.pbxproj'), /MARKETING_VERSION = 5\.2\.0;/);
+  assert.match(read('ios/App/App.xcodeproj/project.pbxproj'), /CURRENT_PROJECT_VERSION = 4;/);
+  assert.doesNotMatch(read('ios/App/App.xcodeproj/project.pbxproj'), /MARKETING_VERSION = 5\.1\.0;|CURRENT_PROJECT_VERSION = 3;/);
   assert.match(read('android/app/build.gradle'), /applicationId "com\.thinkbloom\.braingames"/);
+  assert.match(read('www/sw.js'), /const CACHE = 'tilebloom-v23'/);
   const { WHATS_NEW, whatsNewLines } = await import('../www/js/onboard.js');
-  assert.deepEqual(WHATS_NEW[V], ['Every game now has a clock. Turn it off in Settings if you need to.']);
-  assert.deepEqual(whatsNewLines('5.0.0'), WHATS_NEW[V]);
-  // a player coming from 4.x also hears about 5.0, but not about Relaxed (5.1 is timed)
+  const lines = [
+    'Glow Grid: no more extra lights after the pattern, and clearer marks for right, missed and wrong.',
+    'Simpler screens: fewer buttons on Today, pause, results and Settings.',
+    "New words: spare days, Brain score, Today's 5 puzzles.",
+  ];
+  assert.deepEqual(WHATS_NEW[V], lines);
+  assert.deepEqual(whatsNewLines('5.1.0'), lines, 'from 5.1: the three lines');
+  // the store listing's What's new: the same three lines
+  assert.equal(read(`${META}/changelogs/default.txt`).trim(), lines.join('\n'));
+  // from 5.0: also 5.1's line
+  assert.deepEqual(whatsNewLines('5.0.0'), [...lines, WHATS_NEW['5.1.0'][0]]);
+  // a player coming from 4.x also hears about 5.0, but not about Relaxed; five lines at most
   const from4 = whatsNewLines('4.0.0');
-  assert.equal(from4[0], WHATS_NEW[V][0]);
+  assert.deepEqual(from4.slice(0, 4), [...lines, WHATS_NEW['5.1.0'][0]]);
   assert.equal(from4.length, 5);
-  assert.ok(from4.includes('Five new games: Mini Sudoku, One Path, Missing Piece, Number Chain, Number Forge'));
   assert.ok(!from4.some((l) => /Relaxed/.test(l)));
   assert.deepEqual(whatsNewLines(null), from4, 'the Settings row shows the same five');
   assert.deepEqual(WHATS_NEW['5.0.0'].length, 5, '5.0.0 kept as history');
+  assert.deepEqual(WHATS_NEW['5.1.0'], ['Every game now has a clock. Turn it off in Settings if you need to.'], '5.1.0 kept as history');
 });
 
 // 5.2 (DESIGN-v5.2 §2.1, WP3): one set of plain words. None of these appears anywhere in the app code or

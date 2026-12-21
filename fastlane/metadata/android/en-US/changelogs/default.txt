@@ -1,1 +1,3 @@
-Brain Games 5.0: easier to read, with bigger text, bigger buttons and three text sizes. Relaxed mode: play with no clock. Today: five new puzzles every day and a calendar. Five new games: Mini Sudoku, One Path, Missing Piece, Number Chain and Number Forge, for 15 games and 3,000 levels. Hints, and a gentler game when a level will not give.
+Glow Grid: no more extra lights after the pattern, and clearer marks for right, missed and wrong.
+Simpler screens: fewer buttons on Today, pause, results and Settings.
+New words: spare days, Brain score, Today's 5 puzzles.

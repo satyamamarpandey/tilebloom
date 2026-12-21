@@ -23,8 +23,8 @@ android {
         applicationId "com.thinkbloom.braingames"
         minSdkVersion rootProject.ext.minSdkVersion
         // CI passes an increasing build number; Play rejects reused versionCodes.
-        versionCode((System.getenv('VERSION_CODE') ?: '3') as int)
-        versionName System.getenv('VERSION_NAME') ?: '5.1.0'
+        versionCode((System.getenv('VERSION_CODE') ?: '4') as int)
+        versionName System.getenv('VERSION_NAME') ?: '5.2.0'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // the challenge-link host (DESIGN-v5 §6.9); .invalid never matches a real link until it is set
         manifestPlaceholders = [challengeHost: (project.findProperty('challengeHost') ?: 'thinkbloom.invalid'), challengePath: (project.findProperty('challengePath') ?: '/c/')]

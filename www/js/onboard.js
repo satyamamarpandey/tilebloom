@@ -69,6 +69,11 @@ function bind() {
 
 // ---------------------------------------------------------------- what's new (§8.6)
 export const WHATS_NEW = {
+  '5.2.0': [
+    'Glow Grid: no more extra lights after the pattern, and clearer marks for right, missed and wrong.',
+    'Simpler screens: fewer buttons on Today, pause, results and Settings.',
+    "New words: spare days, Brain score, Today's 5 puzzles.",
+  ],
   '5.1.0': [
     'Every game now has a clock. Turn it off in Settings if you need to.',
   ],
@@ -109,12 +114,14 @@ export const WHATS_NEW = {
     'Backup, reminders and bigger text in Settings',
   ],
 };
-// A player coming from before 5.0 (and the Settings row, seen = null) also sees 5.0's lines, not
-// the Relaxed one: 5.1 is timed.
+// A player coming from before 5.1 also sees 5.1's line, and from before 5.0 (and the Settings row,
+// seen = null) 5.0's lines too, not the Relaxed one: 5.1 is timed. Five lines at most.
 const before = (a, b) => { const x = String(a).split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== y[i]) return (x[i] || 0) < y[i]; return false; };
 export const whatsNewLines = (seen = APP_VERSION) => {
   const lines = [...(WHATS_NEW[APP_VERSION] || [])];
-  if (APP_VERSION !== '5.0.0' && (!seen || before(seen, '5.0.0'))) lines.push(...WHATS_NEW['5.0.0'].filter((l) => !/Relaxed/.test(l)));
+  for (const v of ['5.1.0', '5.0.0']) {
+    if (v !== APP_VERSION && before(v, APP_VERSION) && (!seen || before(seen, v))) lines.push(...WHATS_NEW[v].filter((l) => !/Relaxed/.test(l)));
+  }
   return lines.slice(0, 5);
 };
 const isFreshSave = (data) => !((data.v3.sessions || 0) > 0 || (+data.xp || 0) > 0);
