@@ -230,6 +230,17 @@ export const STATES = {
   'play-sum': { run: (p) => beginGame(p, 'sum', 41) },
   'play-glow': { run: (p) => beginGame(p, 'glow', 60) },
   'play-vine': { run: (p) => beginGame(p, 'vine', 120) },
+  // 5.2: Glow Grid's end-of-round review with right, missed and wrong marks (held on screen)
+  'glow-review': { run: async (p) => {
+    await beginGame(p, 'glow', 1);
+    await p.waitForFunction(() => window.__tilebloom.shell.state.handle?.debug.phase() === 'recall', null, { timeout: 60000 });
+    await p.evaluate(() => {
+      const d = window.__tilebloom.shell.state.handle.debug, lit = d.lit();
+      const off = [...Array(25).keys()].filter((i) => !lit.includes(i)).slice(0, 3);
+      for (const i of [lit[0], lit[1], ...off]) d.cellEl(i).click();
+      d.holdReview();
+    });
+  } },
   pause: { primary: '#pause-resume', run: async (p) => { await beginGame(p, 'sum', 20); await p.evaluate(() => window.__tilebloom.shell.pause()); } },
   'results-pass': { primary: '#r-next', run: async (p) => { await passSpin(p, 1); await p.waitForTimeout(300); await skipSequence(p); } },
   'results-fail': { primary: '#r-next', run: async (p) => { await failSpin(p, 3); await p.waitForTimeout(300); await skipSequence(p); } },

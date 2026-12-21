@@ -70,3 +70,12 @@ test('lazy registry (WP17): metadata before load, loadGame merges the module onc
   }
   assert.equal(await I.loadGame('nope'), null);
 });
+
+test('5.2: Glow Grid step 3 and its results tip speak of mistakes, not slips', async () => {
+  const glow = GAMES.find((g) => g.id === 'glow');
+  assert.equal(glow.help.steps[1].text, 'When they go dark, tap every tile that was lit.');
+  assert.equal(glow.help.steps[2].text, '3 stars: every round right, no mistakes.');
+  const src = (await import('node:fs')).readFileSync(new URL('../www/js/games/glow.js', import.meta.url), 'utf8');
+  assert.match(src, /'For 3 stars, get every round right with no mistakes\.'/);
+  assert.equal(glow.feats.kinds, 'Two lights: only the filled tiles count. Rings with a dot do not.');
+});

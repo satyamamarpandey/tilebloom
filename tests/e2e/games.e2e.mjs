@@ -325,6 +325,136 @@ for (const level of [1, 10, 17, 32, 52]) {
   });
 }
 
+// 5.2 (DESIGN-v5.2 §1.4, WP2): every round ends with a review. Right = lit ∩ tapped (green, ✓),
+// missed = lit − tapped (dashed white outline, !), wrong = tapped − lit (red, ✕). Never amber.
+const glowWait = (page, ph, ms = 60000) => page.waitForFunction((ph) => { const d = window.__tilebloom.shell.state.handle?.debug; return d && d.phase() === ph; }, ph, { timeout: ms });
+const glowClick = (page, list) => page.evaluate((list) => { const d = window.__tilebloom.shell.state.handle.debug; for (const i of list) d.cellEl(i).click(); }, list);
+const glowNonLit = (page, n) => page.evaluate((n) => {
+  const d = window.__tilebloom.shell.state.handle.debug, lit = new Set(d.lit()), rings = new Set(d.rings());
+  const out = [];
+  for (let i = 0; out.length < n; i++) if (!lit.has(i) && !rings.has(i)) out.push(i);
+  return out;
+}, n);
+const glowTiles = (page) => page.evaluate(() => [...document.querySelectorAll('#p-stage .glow-cell')].map((el) => ({
+  i: +el.dataset.i, cls: el.className, label: el.getAttribute('aria-label'), glyph: el.querySelector('rect') ? '!' : el.querySelector('path[d^="M6 6"]') ? '✕' : el.querySelector('svg') ? '✓' : '',
+})));
+// no tile's computed fill or shadow uses the theme's amber
+const glowAmber = (page) => page.evaluate(() => {
+  const probe = document.createElement('div');
+  probe.style.color = 'var(--accent)';
+  document.body.appendChild(probe);
+  const acc = getComputedStyle(probe).color.replace(/\s/g, '');
+  probe.remove();
+  return [...document.querySelectorAll('#p-stage .glow-cell')].filter((el) => {
+    const cs = getComputedStyle(el);
+    return (cs.backgroundColor + cs.boxShadow + cs.outlineColor).replace(/\s/g, '').includes(acc);
+  }).map((el) => +el.dataset.i);
+});
+function checkMarks(tiles, lit, tapped, wrong) {
+  for (const t of tiles) {
+    const n = t.i + 1;
+    if (lit.includes(t.i) && tapped.includes(t.i)) assert.deepEqual([t.cls, t.glyph, t.label], ['cell glow-cell glow-good', '✓', `Tile ${n}, right`], `tile ${n} right`);
+    else if (lit.includes(t.i)) assert.deepEqual([t.cls, t.glyph, t.label], ['cell glow-cell glow-missed', '!', `Tile ${n}, missed`], `tile ${n} missed`);
+    else if (wrong.includes(t.i)) assert.deepEqual([t.cls.includes('glow-bad'), t.glyph, t.label], [true, '✕', `Tile ${n}, wrong`], `tile ${n} wrong`);
+    else assert.deepEqual([t.cls, t.glyph, t.label], ['cell glow-cell', '', `Tile ${n}`], `tile ${n} plain`);
+  }
+}
+
+test('Glow Grid review: two right, one wrong, the rest left to the clock', async () => {
+  const page = await open(browser, srv.url);
+  await begin(page, 'glow', 1);
+  await glowWait(page, 'recall');
+  const lit = await dbg(page, 'd.lit()');
+  assert.equal(lit.length, 6);
+  const [w] = await glowNonLit(page, 1);
+  await glowClick(page, [lit[0], lit[1], w]);
+  assert.equal(await dbg(page, 'd.phase()'), 'recall', 'no review during recall');
+  assert.equal(await page.locator('#p-stage .glow-missed').count(), 0, 'a missed tile is never shown during recall');
+  assert.equal((await page.textContent('#p-prompt')).trim(), 'Tap the lit tiles');
+  await glowWait(page, 'review');
+  checkMarks(await glowTiles(page), lit, [lit[0], lit[1]], [w]);
+  assert.equal((await page.textContent('#p-prompt')).trim(), 'Time is up · ✓ 2 right · ! 4 missed · ✕ 1 wrong');
+  assert.match(await page.textContent('#sr-live'), /Time is up, 2 right, 4 missed, 1 wrong\./);
+  assert.equal((await page.textContent('#p-timer-secs')).trim(), '', 'the clock row is cleared');
+  assert.deepEqual(await glowAmber(page), [], 'no amber tile in the review');
+  // a tap in the first 500 ms changes nothing
+  const before = await page.evaluate(() => ({ lives: window.__tilebloom.shell.state.handle.debug.lives(), score: document.getElementById('p-score').textContent }));
+  await glowClick(page, [lit[2], w + 1]);
+  const after = await page.evaluate(() => ({ lives: window.__tilebloom.shell.state.handle.debug.lives(), score: document.getElementById('p-score').textContent }));
+  assert.deepEqual(after, before, 'a tap in the review is not an answer');
+  await glowWait(page, 'ready');
+  const [r] = await dbg(page, 'd.reviews()');
+  assert.ok(r.ms >= 2000 && r.ms <= 2100, `review ${r.ms} ms`);
+  assert.equal((await page.textContent('#p-prompt')).trim(), 'Watch');
+  noErrors(page);
+  await page.context().close();
+});
+
+test('Glow Grid review: a tap after 500 ms ends it early; a clean round shows "All N right!" for 700 ms', async () => {
+  const page = await open(browser, srv.url);
+  await begin(page, 'glow', 1);
+  await glowWait(page, 'recall');
+  let lit = await dbg(page, 'd.lit()');
+  const [w] = await glowNonLit(page, 1);
+  await glowClick(page, [w, ...lit]);
+  await glowWait(page, 'review');
+  assert.equal((await page.textContent('#p-prompt')).trim(), '✓ 6 right · ✕ 1 wrong');
+  const t0 = await page.evaluate(() => window.__tilebloom.shell.clockNow());
+  await page.waitForFunction((t0) => window.__tilebloom.shell.clockNow() - t0 >= 600, t0);
+  await glowClick(page, [w]);
+  await glowWait(page, 'ready');
+  const [r1] = await dbg(page, 'd.reviews()');
+  assert.ok(r1.ms >= 500 && r1.ms < 1500, `ended early at ${r1.ms} ms`);
+  assert.equal(await dbg(page, 'd.lives()'), 2, 'only the wrong recall tap cost a heart');
+  await glowWait(page, 'recall');
+  lit = await dbg(page, 'd.lit()');
+  await glowClick(page, lit);
+  await glowWait(page, 'review');
+  assert.equal((await page.textContent('#p-prompt')).trim(), `All ${lit.length} right!`);
+  assert.deepEqual(await glowAmber(page), []);
+  await glowWait(page, 'ready');
+  const r2 = (await dbg(page, 'd.reviews()'))[1];
+  assert.ok(r2.ms >= 700 && r2.ms <= 800, `clean review ${r2.ms} ms`);
+  noErrors(page);
+  await page.context().close();
+});
+
+// the marks land on the right tiles after a turn (10), a mirror (52) and a turn with a mirror (122)
+for (const level of [10, 52, 122]) {
+  test(`Glow Grid level ${level}: review marks follow the turn or mirror`, async () => {
+    const { moveIndex } = await import('../../www/js/games/glow.js');
+    const page = await open(browser, srv.url);
+    await begin(page, 'glow', level);
+    await glowWait(page, 'recall');
+    const { r, g } = await page.evaluate(() => { const s = window.__tilebloom.shell.state.spec; return { r: s.rounds[0], g: s.g }; });
+    const lit = r.cells.map((i) => moveIndex(i, g, r)).sort((a, b) => a - b);
+    assert.deepEqual((await dbg(page, 'd.lit()')).slice().sort((a, b) => a - b), lit, 'the moved pattern');
+    const wrong = await glowNonLit(page, 3);
+    await glowClick(page, [lit[0], lit[1], ...wrong]); // three wrong taps end the level
+    await glowWait(page, 'review');
+    checkMarks(await glowTiles(page), lit, [lit[0], lit[1]], wrong);
+    assert.equal((await page.textContent('#p-prompt')).trim(), `✓ 2 right · ! ${lit.length - 2} missed · ✕ 3 wrong`);
+    // the last heart: the review still runs its full 2000 ms (a tap does not cut it). The game is
+    // torn down with the results, so the page samples the game clock while the review is up.
+    const span = page.evaluate(() => new Promise((resolve) => {
+      const T = window.__tilebloom, t0 = T.shell.clockNow();
+      let last = t0;
+      (function frame() {
+        const d = T.shell.state.handle && T.shell.state.handle.debug;
+        if (d && d.phase() === 'review') { last = T.shell.clockNow(); requestAnimationFrame(frame); } else resolve(last - t0);
+      })();
+    }));
+    const t0 = await page.evaluate(() => window.__tilebloom.shell.clockNow());
+    await page.waitForFunction((t0) => window.__tilebloom.shell.clockNow() - t0 >= 700, t0);
+    await glowClick(page, [lit[2]]);
+    const ms = await span;
+    await waitResults(page);
+    assert.ok(ms >= 1850, `last-heart review stayed up ${ms} ms`);
+    noErrors(page);
+    await page.context().close();
+  });
+}
+
 // 5.2 (B1): Glow Grid's lit count no longer overwrites spec.k, so level 1 round 1 has an 8 s recall
 // clock whether Adjust to me is on or off, on a replay from a save on level 5, and from a challenge link.
 test('Glow Grid level 1: the recall clock is 8 s in all four cases (B1)', async () => {

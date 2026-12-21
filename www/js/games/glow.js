@@ -12,10 +12,13 @@ import { svg, box, disc, tap as tapRing, goalArt } from './art.js';
 const ID = 'glow';
 export const OFFSET = 14; // d = curve(eff + 14)
 export const E = { grid5: 8, grid6: 25, lit1: 25, lit2: 80, turn: 15, mirror: 60, kinds: 40, split: 100, both: 130 };
+// the review's "missed" glyph: a bold ! (DESIGN-v5.2 §1.4)
+const BANG = '<svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><rect x="9.6" y="2.5" width="4.8" height="12.5" rx="2.4"/><circle cx="12" cy="19.6" r="2.6"/></svg>';
 const CROSS = '<svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
 // Timings (ms)
-const READY_MS = 400, TURN_MS = 500, TURN_RM_MS = 600, GOOD_MS = 350, MISS_MS = 700, SPLIT_GAP = 150;
+const READY_MS = 400, TURN_MS = 500, TURN_RM_MS = 600, SPLIT_GAP = 150;
+export const REVIEW_OK_MS = 700, REVIEW_MS = 2000, REVIEW_TAP_MS = 500;
 
 export const gridFor = (e) => (e < E.grid5 ? 4 : e < E.grid6 ? 5 : 6);
 export const capFor = (g) => Math.floor(0.45 * g * g);
@@ -133,7 +136,7 @@ export default {
     steps: [
       { text: 'Some tiles light up. Remember them.', art: (f) => gridArt(f ? ART_LIT : []) },
       { text: 'When they go dark, tap every tile that was lit.', art: (f) => gridArt([], { good: f ? [1, 6] : [1], tap: f ? 11 : 6 }) },
-      { text: '3 stars: a flawless run, no slips.', art: goalArt('Every round right') },
+      { text: '3 stars: every round right, no mistakes.', art: goalArt('Every round right') },
     ],
   },
   feats: FEATS,
@@ -156,13 +159,17 @@ function mount(stage, spec, api) {
   grid.innerHTML = Array.from({ length: g * g }, (_, i) => `<button class="cell glow-cell" data-i="${i}" aria-label="Tile ${i + 1}"></button>`).join('');
   const cells = [...grid.children];
 
-  let phase = 'wait'; // wait | ready | show | gap | turn | recall | feedback | done
+  let phase = 'wait'; // wait | ready | show | gap | turn | recall | review | done
   let index = 0, lives = spec.lives || 3, score = 0, perfect = 0, slips = 0;
   const lives0 = spec.lives || 3; // 3, plus the safety ladder's extra hearts (DESIGN-v5 §5.3)
   let phaseStart = 0, phaseLen = 0;
   let pattern = [];         // current round's cells, in current on-screen index terms
   let found = new Set();
+  let wrong = new Set();     // tiles tapped this round that were not lit
   let roundClean = true;
+  let reviewTap = false;    // a tap may end the review early (not on the last heart)
+  let reviewPrompt = '';
+  const reviews = [];       // debug: { prompt, ms } of each review, on the game clock
   let destroyed = false;
   const tileScore = Math.round(10 * (1 + spec.d));
   // Coach mode (DESIGN-v3 §7.3): round 1 recall is untimed at level 1 of the guided first workout
@@ -183,7 +190,7 @@ function mount(stage, spec, api) {
   const setScore = (n) => (api.setScore ? api.setScore(n) : api.addScore && api.addScore(n));
 
   function clearCells() {
-    for (const c of cells) { c.className = 'cell glow-cell'; c.innerHTML = ''; }
+    for (const c of cells) { c.className = 'cell glow-cell'; c.innerHTML = ''; c.setAttribute('aria-label', `Tile ${+c.dataset.i + 1}`); }
   }
 
   function enter(p, len) {
@@ -199,6 +206,7 @@ function mount(stage, spec, api) {
     rings = r.rings.slice();
     half = 0;
     found = new Set();
+    wrong = new Set();
     roundClean = true;
     clearCells();
     grid.style.transform = '';
@@ -257,14 +265,30 @@ function mount(stage, spec, api) {
     enter('recall', rounds[index].recallMs);
   }
 
-  function endRound(clean, missed) {
-    if (missed) {
-      for (const i of pattern) if (!found.has(i)) cells[i].classList.add('glow-missed');
-      enter('feedback', MISS_MS);
+  // The review (DESIGN-v5.2 §1.4): every round ends with it. Right = lit and tapped (green ✓),
+  // missed = lit, not tapped (dashed outline, !), wrong = tapped, not lit (red ✕). Never amber.
+  function endRound(timeUp = false) {
+    const right = found.size, missed = pattern.filter((i) => !found.has(i));
+    for (const i of found) { cells[i].className = 'cell glow-cell glow-good'; cells[i].innerHTML = ICONS.check; cells[i].setAttribute('aria-label', `Tile ${i + 1}, right`); }
+    for (const i of missed) { cells[i].className = 'cell glow-cell glow-missed'; cells[i].innerHTML = BANG; cells[i].setAttribute('aria-label', `Tile ${i + 1}, missed`); }
+    for (const i of wrong) cells[i].setAttribute('aria-label', `Tile ${i + 1}, wrong`);
+    const clean = !missed.length && !wrong.size;
+    let shown, spoken;
+    if (clean) {
+      shown = spoken = `All ${right} right!`;
     } else {
-      if (clean) { perfect++; score += 20; setScore(score); root.classList.add('glow-perfect'); }
-      enter('feedback', GOOD_MS);
+      const parts = [[right, '✓', 'right'], [missed.length, '!', 'missed'], [wrong.size, '✕', 'wrong']].filter(([n]) => n > 0);
+      shown = parts.map(([n, g, w]) => `${g} ${n} ${w}`).join(' · ');
+      spoken = parts.map(([n, , w]) => `${n} ${w}`).join(', ');
+      if (timeUp) { shown = `Time is up · ${shown}`; spoken = `Time is up, ${spoken}`; }
     }
+    if (clean && roundClean) { perfect++; score += 20; setScore(score); root.classList.add('glow-perfect'); }
+    api.setPrompt(shown);
+    reviewPrompt = shown;
+    if (api.say) api.say(spoken + (spoken.endsWith('!') ? '' : '.'));
+    api.setTimer(0, 0); // review time is never on the clock
+    reviewTap = !clean && lives > 0;
+    enter('review', clean ? REVIEW_OK_MS : REVIEW_MS);
   }
 
   function loseLife() {
@@ -275,7 +299,10 @@ function mount(stage, spec, api) {
   }
 
   function tap(i) {
-    if (phase !== 'recall' || destroyed) return;
+    if (destroyed) return;
+    // a tap on the board after the first 500 ms ends a review early; it never counts as an answer
+    if (phase === 'review') { if (reviewTap && api.clock.now() - phaseStart >= REVIEW_TAP_MS) phaseLen = 0; return; }
+    if (phase !== 'recall') return;
     const el = cells[i];
     if (found.has(i) || el.classList.contains('glow-bad')) return;
     if (pattern.includes(i)) {
@@ -286,13 +313,14 @@ function mount(stage, spec, api) {
       score += tileScore;
       setScore(score);
       api.feedback('good', found.size, el);
-      if (found.size === pattern.length) endRound(roundClean, false);
+      if (found.size === pattern.length) endRound();
     } else {
       el.classList.add('glow-bad');
       el.innerHTML = CROSS;
+      wrong.add(i);
       api.feedback('bad', 0, el);
       loseLife();
-      if (lives <= 0) endRound(false, true);
+      if (lives <= 0) endRound();
     }
   }
 
@@ -313,13 +341,13 @@ function mount(stage, spec, api) {
     const stars = starsFor(passed, q);
     let tip = null;
     if (stars < 3) {
-      tip = passed ? '3 stars needs a flawless run: every round perfect, no slips.'
+      tip = passed ? 'For 3 stars, get every round right with no mistakes.'
         : 'Picture the lit tiles as one shape, then tap that shape.';
     }
     api.finish({
       passed, q, score, progress: passed ? 1 : index / total, count: { done: passed ? total : index, of: total, unit: 'rounds' },
       near: passed ? null : `${total - index} ${total - index === 1 ? 'round' : 'rounds'} to go`,
-      stats: [['Perfect rounds', `${perfect}/${total}`], ['Slips', String(slips)]],
+      stats: [['Perfect rounds', `${perfect}/${total}`], ['Mistakes', String(slips)]],
       tip,
     });
   }
@@ -340,7 +368,7 @@ function mount(stage, spec, api) {
       if ((coach && index === 0) || spec.untimed) { api.setTimer(1, phaseLen / 1000); return; }
       const left = phaseLen - el;
       api.setTimer(Math.max(0, left / phaseLen), Math.max(0, left / 1000));
-      if (left <= 0) { loseLife(); endRound(false, true); }
+      if (left <= 0) { loseLife(); endRound(true); }
       return;
     }
     if (phase === 'turn' && !api.reducedMotion) {
@@ -357,7 +385,8 @@ function mount(stage, spec, api) {
       case 'turn':
         if (!api.reducedMotion) applyTurn();
         return startRecall();
-      case 'feedback':
+      case 'review':
+        reviews.push({ prompt: reviewPrompt, ms: el });
         root.classList.remove('glow-perfect');
         if (lives <= 0) return finish();
         index++;
@@ -376,6 +405,11 @@ function mount(stage, spec, api) {
       pattern: () => pattern.filter((i) => !found.has(i)),
       rings: () => rings.slice(),
       cellEl: (i) => cells[i],
+      lit: () => pattern.slice(),
+      found: () => [...found],
+      wrong: () => [...wrong],
+      reviews: () => reviews.slice(),
+      holdReview: () => { if (phase === 'review') phaseLen = Infinity; }, // tests: keep the review on screen
       round: () => index,
       lives: () => lives,
     },

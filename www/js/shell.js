@@ -229,6 +229,7 @@ function makeApi(spec) {
       }
     },
     sound(name, arg) { if (env.sfx[name]) env.sfx[name](arg); },
+    say, // the polite live region (5.2: Glow Grid reads out its review)
     reducedMotion: !!env.data.settings.reduceMotion,
     coach: !!state.coach, // DESIGN-v3 §7.3: guided first workout (games honour it at level 1)
     coachHint,

@@ -49,3 +49,47 @@ test('every ink has its own pattern; five distinct', () => {
   assert.equal(new Set(pats).size, 5);
   assert.deepEqual(pats, ['solid', 'stripes', 'dots', 'outline', 'hatch']);
 });
+
+// 5.2 (DESIGN-v5.2 §1.4): Glow Grid's review marks differ by glyph and border style, not only colour,
+// none uses the amber of the pattern, and with High contrast each keeps 3:1 against the tile and the board.
+import fs from 'node:fs';
+const glowCss = fs.readFileSync(new URL('../www/css/games/glow.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const glowJs = fs.readFileSync(new URL('../www/js/games/glow.js', import.meta.url), 'utf8');
+const ruleOf = (sel) => {
+  const out = [];
+  for (const m of glowCss.matchAll(/([^{}]+)\{([^}]*)\}/g)) if (m[1].split(',').some((s) => s.trim() === sel)) out.push(m[2]);
+  return out.join(';');
+};
+
+test('Glow Grid review: right, missed and wrong differ by glyph and border, and none is amber', () => {
+  const good = ruleOf('.glow-cell.glow-good'), missed = ruleOf('.glow-cell.glow-missed'), bad = ruleOf('.glow-cell.glow-bad');
+  for (const [name, r] of [['right', good], ['missed', missed], ['wrong', bad]]) assert.ok(r && !/--accent/.test(r), `${name}: no amber`);
+  assert.match(missed, /dashed/, 'missed: a dashed border');
+  assert.ok(!/dashed/.test(good) && !/dashed/.test(bad), 'only missed is dashed');
+  assert.match(missed, /background:\s*transparent/, 'missed: no fill');
+  assert.match(bad, /box-shadow:\s*none/, 'wrong: no border');
+  assert.ok(!/animation/.test(missed), 'missed: no blink');
+  // three different glyphs: a tick, a bold !, a cross
+  assert.match(glowJs, /glow-good'; cells\[i\]\.innerHTML = ICONS\.check/);
+  assert.match(glowJs, /glow-missed'; cells\[i\]\.innerHTML = BANG/);
+  assert.match(glowJs, /el\.innerHTML = CROSS/);
+  assert.ok(!/glow-flick/.test(glowCss) && !/flicker/.test(glowCss), 'no decoy style');
+});
+
+test('Glow Grid review marks: 3:1 against the tile and the board with High contrast, every theme', async () => {
+  const T = JSON.parse(fs.readFileSync(new URL('../www/css/v3/theme-colors.json', import.meta.url)));
+  const hx = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const over = (top, under) => { const [r, g, b, a] = top; return [r * a + under[0] * (1 - a), g * a + under[1] * (1 - a), b * a + under[2] * (1 - a)]; };
+  const lum = (rgb) => { const [r, g, b] = rgb.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const tile = [255, 255, 255, 0.22]; // --glass-3 with High contrast
+  for (const [id, th] of Object.entries(T.themes)) {
+    for (const stop of ['bg1', 'bg2']) {
+      const board = over(T.highContrast.overlay, hx(th[stop])), base = over(tile, board);
+      for (const [name, c] of [['right', T.good], ['missed', T.ink], ['wrong', T.bad]]) {
+        assert.ok(ratio(hx(c), base) >= 3, `${id} ${stop} ${name} on the tile ${ratio(hx(c), base).toFixed(2)}`);
+        assert.ok(ratio(hx(c), board) >= 3, `${id} ${stop} ${name} on the board ${ratio(hx(c), board).toFixed(2)}`);
+      }
+    }
+  }
+});
