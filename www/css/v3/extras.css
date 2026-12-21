@@ -79,3 +79,9 @@
 
 /* ---------------------------------------------------------------- share icon buttons */
 #r-share .ic, #wd-share .ic { width: 22px; height: 22px; }
+
+/* 5.2 (B5, B13): Close fits its button; backup buttons and trophies 12 px apart */
+#backup-panel .bk-row { gap: 12px; }
+#backup-panel .bk-close { flex: none; width: auto; padding: 0 16px; }
+.trophy-grid { gap: 12px; }
+@media (max-width: 359px) { .trophy-grid { gap: 12px; } }

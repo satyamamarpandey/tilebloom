@@ -1,7 +1,7 @@
 // End-to-end checks for Home and the session flow (DESIGN-v3 §11 WP2; DESIGN-v4 §3.2, §3.5).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch } from './harness.mjs';
+import { serve, launch, STATES, veteranSave, targetAudit } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -265,5 +265,50 @@ test('every Settings switch keeps its id and survives a reload', async () => {
     await page.evaluate((s) => window.__tilebloom.show(s), scr);
     assert.equal(await page.isChecked(sel), !before[sel], `${sel} after a reload`);
   }
+  noErrors(page); await close(page);
+});
+
+// 5.2 (DESIGN-v5.2 §3, WP9: B5, B6, B13): targets 12 px apart on Today, pause, the reset and backup
+// sheets and Trophies (rows of one card excepted); Close fits its button; theme names never break
+// inside a word at 360 wide.
+test('B13: no two targets closer than 12 px on Today, pause, reset, backup and Trophies at 360 wide', async () => {
+  const bad = [];
+  for (const name of ['home-five', 'pause', 'modal-reset', 'backup-sheet', 'trophies']) {
+    const page = await openAt(360, 800, veteranSave());
+    await page.evaluate(() => { const m = document.getElementById('modal'); if (/What’s new/.test(document.getElementById('m-title').textContent)) m.classList.add('hidden'); });
+    await STATES[name].run(page);
+    await page.waitForTimeout(350);
+    const t = await page.evaluate(targetAudit, {});
+    // rows of one card (Back up / Restore, settings rows) are one list
+    const close = t.close.filter((c) => !/\.setting/.test(c));
+    for (const c of close) bad.push(`${name}: ${c}`);
+    if (name === 'backup-sheet') {
+      const b = await page.evaluate(() => { const c = document.querySelector('#backup-panel .bk-close'); const r = c.getBoundingClientRect(); return { w: r.width, sw: c.scrollWidth, cw: c.clientWidth, ic: [...c.children].every((k) => { const q = k.getBoundingClientRect(); return q.left >= r.left - 0.5 && q.right <= r.right + 0.5; }) }; });
+      if (!(b.ic && b.sw <= b.cw + 1)) bad.push(`backup Close spills: ${JSON.stringify(b)}`);
+      // Download .txt only where there is no share sheet (the web without navigator.share)
+      const share = await page.evaluate(() => !!navigator.share);
+      assert.deepEqual(await page.$$eval('#backup-panel .bk-row .btn', (els) => els.map((e) => e.textContent.trim())), share ? ['Copy', 'Share or save'] : ['Copy', 'Share or save', 'Download .txt']);
+    }
+    await close(page);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('B6: theme names break only at spaces at 360 wide', async () => {
+  const page = await openAt(360, 800, veteranSave());
+  await page.evaluate(() => window.__tilebloom.show('settings'));
+  await page.waitForTimeout(300);
+  const broken = await page.$$eval('#theme-swatches .sw-name', (els) => els.flatMap((el) => {
+    const out = [], text = el.textContent, node = el.firstChild;
+    let i = 0;
+    for (const w of text.split(' ')) {
+      const r = document.createRange(); r.setStart(node, i); r.setEnd(node, i + w.length);
+      const lines = new Set([...r.getClientRects()].map((q) => Math.round(q.top)));
+      if (lines.size > 1) out.push(`${text}: "${w}" on ${lines.size} lines`);
+      i += w.length + 1;
+    }
+    return out;
+  }));
+  assert.deepEqual(broken, []);
   noErrors(page); await close(page);
 });
