@@ -31,7 +31,7 @@ const clockSecs = (s) => (s.timeMs / 1000) * (s.perBoard ? s.boards.length : 1);
 // a clean run, play clock only (seconds)
 function cleanRun(g, s) {
   if (g.id === 'spin') return (0.5 + 0.2 * s.d) * s.limit; // a typical pass uses half to 70% of the clock
-  if (g.id === 'glow') return s.rounds.reduce((a, r) => a + r.showMs / 1000 + 0.6 + (r.turn ? 0.5 : 0) + 0.75 * r.cells.length + 0.7, 0);
+  if (g.id === 'glow') return s.rounds.reduce((a, r) => a + r.showMs / 1000 + 0.6 + (r.turn ? 0.5 : 0) + 0.75 * r.cells.length + 1.05, 0); // 5.2: a 700 ms review after a clean round
   if (g.id === 'vine') { // Letter Lock: about four guesses of 8 s + 1.5 s per letter, inside the clock when there is one
     const typed = 4 * (8 + 1.5 * s.len);
     return s.timeMs ? Math.min(typed, (0.45 + 0.2 * s.d) * s.timeMs / 1000) : typed;

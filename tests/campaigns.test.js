@@ -19,7 +19,7 @@ test('constants match the spec', () => {
   assert.equal(C.STAGE_NAMES.length, 20);
   assert.equal(C.STAGE_NAMES[19], "Master's Garden");
   assert.deepEqual(Object.keys(C.AVG_SECONDS), ids);
-  for (const [id, v] of Object.entries({ spin: 72, glow: 98, vine: 123, sum: 112, ink: 56, drift: 83, stones: 89, odd: 60, twin: 63, nextup: 89 })) assert.equal(C.AVG_SECONDS[id], v, id);
+  for (const [id, v] of Object.entries({ spin: 72, glow: 111, vine: 123, sum: 112, ink: 56, drift: 83, stones: 89, odd: 60, twin: 63, nextup: 89 })) assert.equal(C.AVG_SECONDS[id], v, id);
   assert.deepEqual(C.CAMPAIGN_IDS, ids);
   assert.equal(C.NAMES.vine, 'Letter Lock');
   assert.equal(C.NAMES.sum, 'Math Rush');

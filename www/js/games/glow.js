@@ -1,6 +1,6 @@
 // Glow Grid (DESIGN-v2 §4.1; DESIGN-v4 §6.4): memory. Some tiles light up; when they go dark, tap
-// every tile that was lit. 4.0: starts on a 4 × 4 board with a short flash, then decoy outlines, a
-// quarter turn or a mirror before recall, a second kind of light (rings, not to be tapped) and a
+// every tile that was lit. 4.0: starts on a 4 × 4 board with a short flash, then a quarter turn or a
+// mirror before recall (5.2: no decoys; DESIGN-v5.2 §1), a second kind of light (rings, not to be tapped) and a
 // split flash. build() is pure; mount() reads time only from api.clock.
 import { dailyOf } from '../daily.js';
 import { pressable } from './press.js';
@@ -11,19 +11,21 @@ import { svg, box, disc, tap as tapRing, goalArt } from './art.js';
 
 const ID = 'glow';
 export const OFFSET = 14; // d = curve(eff + 14)
-export const E = { grid5: 8, grid6: 30, decoy1: 5, decoy2: 25, decoy3: 80, turn: 15, mirror: 60, kinds: 40, split: 100, both: 130 };
+export const E = { grid5: 8, grid6: 25, lit1: 25, lit2: 80, turn: 15, mirror: 60, kinds: 40, split: 100, both: 130 };
 const CROSS = '<svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
 // Timings (ms)
-const READY_MS = 400, FLICKER_MS = 250, TURN_MS = 500, TURN_RM_MS = 600, GOOD_MS = 350, MISS_MS = 700, SPLIT_GAP = 150;
+const READY_MS = 400, TURN_MS = 500, TURN_RM_MS = 600, GOOD_MS = 350, MISS_MS = 700, SPLIT_GAP = 150;
 
 export const gridFor = (e) => (e < E.grid5 ? 4 : e < E.grid6 ? 5 : 6);
 export const capFor = (g) => Math.floor(0.45 * g * g);
-export const meanLit = (d, e) => 2.2 + 9.5 * d + e / 100;
-export const decoysFor = (e) => (e >= E.decoy3 ? 3 : e >= E.decoy2 ? 2 : e >= E.decoy1 ? 1 : 0);
+// 5.2 (DESIGN-v5.2 §1.5): the difficulty decoys carried moves to more lit tiles and a shorter flash
+export const extraLit = (e) => (e >= E.lit2 ? 2 : e >= E.lit1 ? 1 : 0);
+export const meanLit = (d, e) => 2.2 + 9.5 * d + e / 100 + extraLit(e);
+export const flashCut = (e) => (e >= 80 ? 0.80 : e >= 25 ? 0.86 : e >= 9 ? 0.92 : 1);
 export const ringsFor = (d, e) => (e >= E.kinds ? 2 + Math.floor(3 * d) : 0);
-export const showMsFor = (n, d) => +(350 + n * (170 - 80 * d)).toFixed(1); // 5.1: to 0.1 ms, so the late curve still shows
-export const recallMsFor = (n, ts) => Math.round((1.5 + 0.9 * n) * ts * 1000);
+export const showMsFor = (n, d, e = 0) => +((350 + n * (170 - 80 * d)) * flashCut(e)).toFixed(1); // to 0.1 ms, so the late curve still shows
+export const recallMsFor = (n, ts) => Math.round((2 + n) * ts * 1000);
 // Lit tiles per round: from mean − 1 to mean + 1, rising, capped by the grid.
 export function roundCounts(d, e, g, rounds) {
   const m = meanLit(d, e), cap = capFor(g);
@@ -50,7 +52,6 @@ export function moveIndex(i, g, round) {
 export const FEATS = {
   grid5: 'Bigger grid: 5 × 5.',
   grid6: 'Bigger grid: 6 × 6.',
-  decoy: 'Decoys: hollow outlines flash after the pattern. Ignore them.',
   turn: 'Turn: the grid rotates a quarter turn before you answer.',
   mirror: 'Mirror: the grid flips left to right before you answer.',
   kinds: 'Two lights: only the filled tiles count. Rings with a dot do not.',
@@ -69,18 +70,18 @@ export function build(level, shift = 0, seed = null) {
   const g = bl >= 5 ? 3 : gridFor(e);
   const full = roundCounts(d, e, gridFor(e), bl >= 4 ? 4 : spec.boss ? 7 : 5);
   const counts = bl ? full.map((n) => clamp(n - Math.ceil(bl / 2), 3, capFor(g))) : full;
-  const showOf = (i) => (bl ? Math.round(showMsFor(full[i], d) * (1 + 0.2 * bl)) : showMsFor(counts[i], d));
-  const k = counts[Math.floor(counts.length / 2)];
-  const nDecoy = decoysFor(e), nRings = ringsFor(d, e);
+  const showOf = (i) => (bl ? Math.round(showMsFor(full[i], d) * (1 + 0.2 * bl)) : showMsFor(counts[i], d, e));
+  // the middle round's lit count; not `k`, which is the shell's clock scale (DESIGN-v5.2 §1.1, B1)
+  const lit = counts[Math.floor(counts.length / 2)];
+  const nRings = ringsFor(d, e);
   const turn = e >= E.turn, mirror = e >= E.mirror, both = e >= E.both, split = e >= E.split;
   const all = Array.from({ length: g * g }, (_, i) => i);
   const rounds = counts.map((n, ri) => {
     const order = shuffle(all.slice(), rand);
     const cells = order.slice(0, n).sort((a, b) => a - b);
     const rest = order.slice(n);
-    const rings = rest.slice(0, Math.min(nRings, rest.length - nDecoy)).sort((a, b) => a - b);
-    const flicker = rest.slice(rings.length, rings.length + nDecoy).sort((a, b) => a - b);
-    const round = { cells, rings, flicker, showMs: showOf(ri), recallMs: recallMsFor(n, ts), turn: 0, mirror: false, halves: null };
+    const rings = rest.slice(0, Math.min(nRings, rest.length)).sort((a, b) => a - b);
+    const round = { cells, rings, showMs: showOf(ri), recallMs: recallMsFor(n, ts), turn: 0, mirror: false, halves: null };
     if (turn) {
       const kind = both ? ['turn', 'mirror', 'both'][Math.floor(rand() * 3)] : mirror ? (rand() < 0.5 ? 'turn' : 'mirror') : 'turn';
       const dir = rand() < 0.5 ? 1 : -1;
@@ -93,17 +94,17 @@ export function build(level, shift = 0, seed = null) {
     }
     return round;
   });
-  const feats = [g >= 5 && 'grid5', g >= 6 && 'grid6', nDecoy > 0 && 'decoy', turn && 'turn', mirror && 'mirror',
+  const feats = [g >= 5 && 'grid5', g >= 6 && 'grid6', turn && 'turn', mirror && 'mirror',
     nRings > 0 && 'kinds', split && 'split', both && 'both'].filter(Boolean);
-  return { ...spec, feats, g, k, turn, mirror, both, split, decoys: nDecoy, ringCount: nRings, rounds };
+  return { ...spec, feats, g, lit, turn, mirror, both, split, ringCount: nRings, rounds };
 }
 
 // Practice (DESIGN-v4 §4.4): a 4 × 4 board, three tiles, two rounds, no clock, no twists.
 export function practice() {
   const spec = build(1);
   const rand = mulberry32(hashString('glow-practice'));
-  const rounds = [3, 3].map(() => ({ cells: shuffle([...Array(16).keys()], rand).slice(0, 3).sort((a, b) => a - b), rings: [], flicker: [], showMs: 1400, recallMs: 8000, turn: 0, mirror: false, halves: null }));
-  return { ...spec, level: 1, boss: false, practice: true, untimed: true, feats: [], g: 4, k: 3, turn: false, mirror: false, split: false, rounds };
+  const rounds = [3, 3].map(() => ({ cells: shuffle([...Array(16).keys()], rand).slice(0, 3).sort((a, b) => a - b), rings: [], showMs: 1400, recallMs: 8000, turn: 0, mirror: false, halves: null }));
+  return { ...spec, level: 1, boss: false, practice: true, untimed: true, feats: [], g: 4, lit: 3, turn: false, mirror: false, split: false, rounds };
 }
 
 // how-to scenes
@@ -155,7 +156,7 @@ function mount(stage, spec, api) {
   grid.innerHTML = Array.from({ length: g * g }, (_, i) => `<button class="cell glow-cell" data-i="${i}" aria-label="Tile ${i + 1}"></button>`).join('');
   const cells = [...grid.children];
 
-  let phase = 'wait'; // wait | ready | show | flicker | turn | recall | feedback | done
+  let phase = 'wait'; // wait | ready | show | gap | turn | recall | feedback | done
   let index = 0, lives = spec.lives || 3, score = 0, perfect = 0, slips = 0;
   const lives0 = spec.lives || 3; // 3, plus the safety ladder's extra hearts (DESIGN-v5 §5.3)
   let phaseStart = 0, phaseLen = 0;
@@ -219,15 +220,11 @@ function mount(stage, spec, api) {
     clearCells();
     const r = rounds[index];
     if (r.halves && half === 0) { half = 1; return enter('gap', SPLIT_GAP); }
-    if (r.flicker.length) {
-      for (const i of r.flicker) cells[i].classList.add('glow-flick');
-      return enter('flicker', FLICKER_MS);
-    }
-    afterFlicker();
+    afterDark();
   }
 
-  function afterFlicker() {
-    clearCells();
+  // 5.2: nothing lights between the end of the show and recall (no decoys, DESIGN-v5.2 §1.2)
+  function afterDark() {
     const r = rounds[index];
     if (r.turn || r.mirror) {
       if (api.reducedMotion) {
@@ -357,7 +354,6 @@ function mount(stage, spec, api) {
       case 'ready': return startShow();
       case 'show': return afterShow();
       case 'gap': return startShow();
-      case 'flicker': return afterFlicker();
       case 'turn':
         if (!api.reducedMotion) applyTurn();
         return startRecall();
@@ -374,7 +370,7 @@ function mount(stage, spec, api) {
     root,
     destroy() { destroyed = true; window.removeEventListener('resize', layout); root.remove(); },
     // "i" during the show: the round's show starts again on resume, no life lost (DESIGN-v4 §4.1)
-    replay() { if (['ready', 'show', 'gap', 'flicker', 'turn'].includes(phase)) startRound(); },
+    replay() { if (['ready', 'show', 'gap', 'turn'].includes(phase)) startRound(); },
     debug: {
       phase: () => phase,
       pattern: () => pattern.filter((i) => !found.has(i)),

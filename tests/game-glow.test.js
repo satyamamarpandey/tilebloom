@@ -1,9 +1,10 @@
 // Glow Grid (DESIGN-v4 §6.4): level 1 starts at the old level 15 (d on e + 14) on a 4 × 4 board;
-// decoys, rings, turns, mirrors and split flashes keyed on the effective level.
+// rings, turns, mirrors and split flashes keyed on the effective level. 5.2: no decoys (DESIGN-v5.2 §1).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import glow, { build, practice, gridFor, capFor, rotateIndex, mirrorIndex, moveIndex, E, OFFSET } from '../www/js/games/glow.js';
-import { HEAD } from '../www/js/progress.js';
+import { HEAD, clockScale } from '../www/js/progress.js';
+
 
 const LEVELS = [1, 2, 5, 10, 17, 50, 100, 250, 1000];
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
@@ -31,30 +32,34 @@ test('determinism and JSON round-trip', () => {
 test('the §6.4 table (levels 1, 10, 25, 50, 100, 200)', () => {
   const row = (n) => {
     const s = build(n), c = s.rounds.map((r) => r.cells.length);
-    return [s.g, Math.min(...c), Math.max(...c), s.decoys, s.feats.join(',')];
+    return [s.g, Math.min(...c), Math.max(...c), s.feats.join(',')];
   };
-  // 5.1: level n plays e = n + HEAD, so level 1 is a 5×5 with a decoy
-  assert.deepEqual(row(1), [5, 6, 8, 1, 'grid5,decoy']);
-  assert.deepEqual(row(10), [5, 7, 9, 1, 'grid5,decoy,turn']);
-  assert.deepEqual(row(25), [6, 8, 10, 2, 'grid5,grid6,decoy,turn']);
-  assert.deepEqual(row(50), [6, 9, 11, 2, 'grid5,grid6,decoy,turn,kinds']);
-  assert.deepEqual(row(100), [6, 11, 13, 3, 'grid5,grid6,decoy,turn,mirror,kinds,split']);
-  assert.deepEqual(row(200), [6, 13, 15, 3, 'grid5,grid6,decoy,turn,mirror,kinds,split,both']);
-  assert.equal(build(1).rounds[2].showMs, 1268.9, "middle round");
+  // 5.1: level n plays e = n + HEAD, so level 1 is a 5×5. 5.2: no decoys; 6×6 from level 17,
+  // one more lit tile from e 25 and two from e 80 (DESIGN-v5.2 §1.5)
+  assert.deepEqual(row(1), [5, 6, 8, 'grid5']);
+  assert.deepEqual(row(10), [5, 7, 9, 'grid5,turn']);
+  assert.deepEqual(row(17), [6, 8, 10, 'grid5,grid6,turn']);
+  assert.deepEqual(row(25), [6, 9, 11, 'grid5,grid6,turn']);
+  assert.deepEqual(row(50), [6, 10, 12, 'grid5,grid6,turn,kinds']);
+  assert.deepEqual(row(72), [6, 12, 14, 'grid5,grid6,turn,mirror,kinds']);
+  assert.deepEqual(row(100), [6, 13, 15, 'grid5,grid6,turn,mirror,kinds,split']);
+  assert.deepEqual(row(200), [6, 15, 16, 'grid5,grid6,turn,mirror,kinds,split,both']);
+  assert.equal(build(1).rounds[2].showMs, 1167.4, "middle round");
+  assert.equal(build(1).rounds[0].showMs, 1046.6, 'six tiles, 8% shorter flash');
+  assert.equal(build(1).rounds[0].recallMs, 8000, '(2 + 6) s');
   assert.equal(build(50).ringCount, 4);
   for (let n = 1; n <= 200; n++) for (const k of build(n).feats) assert.ok(glow.feats[k], `${n}: ${k}`);
 });
 
-test('rounds: lit ≤ cap; decoys and rings never overlap the pattern or each other; halves partition it', () => {
+test('rounds: lit ≤ cap; cells and rings never overlap; halves partition the pattern', () => {
   for (const n of [...range(1, 220), 500, 1000]) {
     const s = build(n);
     assert.equal(s.g, gridFor(s.eff));
     for (const r of s.rounds) {
-      const all = r.cells.length + r.rings.length + r.flicker.length;
-      assert.equal(new Set([...r.cells, ...r.rings, ...r.flicker]).size, all, `level ${n}: overlap`);
+      const all = r.cells.length + r.rings.length;
+      assert.equal(new Set([...r.cells, ...r.rings]).size, all, `level ${n}: overlap`);
       assert.ok(r.cells.length >= 2 && r.cells.length <= capFor(s.g), `level ${n}: ${r.cells.length} lit`);
-      for (const i of [...r.cells, ...r.rings, ...r.flicker]) assert.ok(Number.isInteger(i) && i >= 0 && i < s.g * s.g);
-      assert.equal(r.flicker.length, s.decoys);
+      for (const i of [...r.cells, ...r.rings]) assert.ok(Number.isInteger(i) && i >= 0 && i < s.g * s.g);
       assert.equal(r.rings.length, s.ringCount);
       assert.ok(r.showMs > 0 && r.recallMs > 0);
       if (s.split) {
@@ -100,8 +105,28 @@ test('practice: a 4 × 4 board, three tiles, no clock', () => {
 test('shift changes the board, not the seeded level number', () => {
   const a = build(40, -10), b = build(40), c = build(40, 10);
   assert.ok(a.g <= b.g && b.g <= c.g);
-  assert.ok(a.decoys <= b.decoys && b.decoys <= c.decoys);
+  assert.ok(a.lit <= b.lit && b.lit <= c.lit);
   assert.deepEqual([a.level, b.level, c.level], [40, 40, 40]);
   assert.equal(b.eff, 40 + HEAD);
   assert.equal(c.eff, 50 + HEAD);
+});
+
+test('5.2: no decoys anywhere: no round has a flicker field (levels 1 to 200, shifts -7, 0, +5, 14 dailies)', () => {
+  assert.equal(glow.feats.decoy, undefined);
+  const check = (s, where) => {
+    assert.equal(s.decoys, undefined, where);
+    assert.ok(!s.feats.includes('decoy'), where);
+    for (const r of s.rounds) assert.ok(!('flicker' in r), `${where}: flicker`);
+  };
+  for (let n = 1; n <= 200; n++) for (const sh of [-7, 0, 5]) check(build(n, sh), `level ${n} shift ${sh}`);
+  const day0 = Date.UTC(2026, 11, 1);
+  for (let i = 0; i < 14; i++) {
+    const key = new Date(day0 + i * 864e5).toISOString().slice(0, 10);
+    check(glow.buildDaily(key), `daily ${key}`);
+  }
+  check(practice(), 'practice');
+});
+
+test('5.2 (B1): spec.k is the shell clock scale, not the lit count', () => {
+  for (let n = 1; n <= 200; n++) for (const sh of [-7, 0, 5]) assert.equal(build(n, sh).k, clockScale(n, sh), `level ${n} shift ${sh}`);
 });

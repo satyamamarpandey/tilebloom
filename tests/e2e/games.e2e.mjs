@@ -58,8 +58,10 @@ async function playTrials(page) {
   }
   await waitResults(page);
 }
-async function playGlow(page) {
-  for (let guard = 0; guard < 200 && (await phase(page)) === 'play'; guard++) {
+// time-based: loops until the level ends (a slow runner gets as long as it needs)
+async function playGlow(page, { ms = 120000 } = {}) {
+  const end = Date.now() + ms;
+  while (Date.now() < end && (await phase(page)) === 'play') {
     if ((await dbg(page, 'd.phase()')) === 'recall') {
       const cells = await dbg(page, 'd.pattern()');
       for (const i of cells) {
@@ -286,6 +288,70 @@ test('Glow Grid: recalling every pattern gives 3 stars', async () => {
   await begin(page, 'glow', 1);
   await playGlow(page);
   assert.equal(await page.locator('#r-stars span:not(.off)').count(), 3);
+  noErrors(page);
+  await page.context().close();
+});
+
+// 5.2 (DESIGN-v5.2 §1, WP1): nothing lights between the end of the show and the start of recall.
+// Sampled every animation frame in the page from the start of round 1 until 300 ms into recall.
+for (const level of [1, 10, 17, 32, 52]) {
+  test(`Glow Grid level ${level}: no tile lights after the pattern goes dark (no decoys)`, async () => {
+    const page = await open(browser, srv.url);
+    await begin(page, 'glow', level);
+    const res = await page.evaluate(() => new Promise((resolve) => {
+      const T = window.__tilebloom, bad = [], seen = new Set();
+      let showSeen = false, recallAt = 0;
+      const t0 = performance.now();
+      (function frame() {
+        const d = T.shell.state.handle && T.shell.state.handle.debug;
+        const ph = d ? d.phase() : 'none';
+        seen.add(ph);
+        if (ph === 'show') showSeen = true;
+        if (showSeen && ph !== 'show' && ph !== 'gap') {
+          for (const el of document.querySelectorAll('#p-stage .glow-cell')) {
+            if (el.className !== 'cell glow-cell') bad.push(`${ph}: tile ${+el.dataset.i + 1} "${el.className}"`);
+          }
+          if (ph === 'recall' && !recallAt) recallAt = performance.now();
+        }
+        if ((recallAt && performance.now() - recallAt > 300) || performance.now() - t0 > 60000) return resolve({ bad: bad.slice(0, 5), seen: [...seen], recallAt });
+        requestAnimationFrame(frame);
+      })();
+    }));
+    assert.ok(res.recallAt > 0, `recall reached (${res.seen})`);
+    assert.ok(!res.seen.includes('flicker'), 'no flicker phase');
+    assert.deepEqual(res.bad, [], 'every tile is plain between the show and recall');
+    noErrors(page);
+    await page.context().close();
+  });
+}
+
+// 5.2 (B1): Glow Grid's lit count no longer overwrites spec.k, so level 1 round 1 has an 8 s recall
+// clock whether Adjust to me is on or off, on a replay from a save on level 5, and from a challenge link.
+test('Glow Grid level 1: the recall clock is 8 s in all four cases (B1)', async () => {
+  const recall = (page) => page.evaluate(() => window.__tilebloom.shell.state.spec.rounds[0].recallMs);
+  const SEEN = { ...FRESH, v3: { ...FRESH.v3, help: { seen: { glow: true }, auto: {}, repeat: {} } } };
+  // Adjust to me on (a fresh game)
+  let page = await open(browser, srv.url, 'Pixel 7', { seed: SEEN });
+  await begin(page, 'glow', 1);
+  assert.equal(await recall(page), 8000, 'Adjust to me on');
+  await page.context().close();
+  // Adjust to me off
+  page = await open(browser, srv.url, 'Pixel 7', { seed: SEEN });
+  await page.evaluate(() => { window.__tilebloom.data.settings.adaptive = false; });
+  await begin(page, 'glow', 1);
+  assert.equal(await recall(page), 8000, 'Adjust to me off');
+  await page.context().close();
+  // a replay of level 1 from a save on level 5
+  page = await open(browser, srv.url, 'Pixel 7', { seed: SEEN });
+  await page.evaluate(() => { const T = window.__tilebloom; T.data.games.glow = { level: 5, stars: { 1: 3, 2: 3, 3: 3, 4: 3 }, best: {}, plays: 4 }; });
+  await begin(page, 'glow', 1);
+  assert.equal(await recall(page), 8000, 'replay of level 1');
+  await page.context().close();
+  // a challenge link
+  page = await open(browser, srv.url, 'Pixel 7', { seed: SEEN });
+  await page.goto(`${srv.url}?g=glow&l=1&s=500&m=r`);
+  await page.waitForFunction(() => window.__tilebloom && window.__tilebloom.ready === true && window.__tilebloom.shell.state.mode === 'challenge' && !!window.__tilebloom.shell.state.spec);
+  assert.equal(await recall(page), 8000, 'challenge link');
   noErrors(page);
   await page.context().close();
 });

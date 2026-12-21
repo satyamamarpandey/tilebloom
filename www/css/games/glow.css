@@ -15,14 +15,13 @@
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 .glow-cell .ic { width: 44%; height: 44%; max-width: 32px; max-height: 32px; }
-.glow-root[data-phase="show"] .glow-cell, .glow-root[data-phase="flicker"] .glow-cell,
+.glow-root[data-phase="show"] .glow-cell,
 .glow-root[data-phase="turn"] .glow-cell, .glow-root[data-phase="ready"] .glow-cell { cursor: default; }
 
 .glow-cell.glow-lit {
   background: var(--accent);
   box-shadow: 0 0 0 2px var(--accent), 0 0 22px 4px var(--accent), var(--shadow-1, 0 4px 0 rgba(0,0,0,.25));
 }
-.glow-cell.glow-flick { background: transparent; box-shadow: inset 0 0 0 3px var(--accent); }
 .glow-cell.glow-good {
   background: var(--good, #3ddc97); color: #0b3a26;
   box-shadow: 0 0 0 2px var(--good, #3ddc97), var(--shadow-1, 0 4px 0 rgba(0,0,0,.25));
