@@ -70,7 +70,7 @@ for (const vp of [[320, 568], [844, 390]]) {
 test('XL text: Home, intro, results, how-to and Letter Lock have no clipped text at 320×568 (§1.2)', async () => {
   const page = await openAt(browser, srv.url, [320, 568], veteranSave(), { textSize: 'xl' });
   assert.equal(await page.evaluate(() => document.documentElement.dataset.text), 'xl');
-  assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
+  assert.equal(await page.evaluate(() => document.body.className), 'theme-cobalt');
   const clipped = (root = '.screen:not(.hidden)') => page.evaluate((root) => [...document.querySelectorAll(`${root} *`)]
     .filter((el) => el.getClientRects().length && el.getBoundingClientRect().width > 2 && !el.closest('.clip-ok, svg') && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible' && !['auto', 'scroll'].includes(getComputedStyle(el).overflowX))
     .map((el) => `${el.tagName}#${el.id}.${el.className}`), root);
@@ -97,7 +97,7 @@ test('XL text: Home, intro, results, how-to and Letter Lock have no clipped text
 
 test('reduced motion: no confetti, and no running animation over 150 ms on results (§1.5)', async () => {
   const page = await openAt(browser, srv.url, [390, 844], { ...FRESH, settings: { reduceMotion: true } });
-  assert.equal(await page.evaluate(() => document.body.className), 'theme-jade reduce-motion');
+  assert.equal(await page.evaluate(() => document.body.className), 'theme-cobalt reduce-motion');
   await passSpin(page, 1);
   await page.waitForTimeout(1500);
   assert.equal(await page.evaluate(() => document.querySelectorAll('#confetti i:not(.spark)').length), 0, 'no confetti under reduced motion');
@@ -109,11 +109,16 @@ test('reduced motion: no confetti, and no running animation over 150 ms on resul
   await page.context().close();
 });
 
-test('confetti is capped at 60 pieces', async () => {
+test('6.0: a pass shows no confetti (the layer stays empty from the pass through the results)', async () => {
   const page = await openAt(browser, srv.url, [390, 844], FRESH);
+  await page.evaluate(() => {
+    window.__pieces = 0;
+    new MutationObserver((l) => { for (const m of l) window.__pieces += m.addedNodes.length; }).observe(document.getElementById('confetti'), { childList: true, subtree: true });
+  });
   await passSpin(page, 1);
-  await page.waitForFunction(() => document.querySelectorAll('#confetti i:not(.spark)').length > 0, null, { timeout: 5000 });
-  const n = await page.evaluate(() => document.querySelectorAll('#confetti i:not(.spark)').length);
-  assert.ok(n > 0 && n <= 60, `confetti pieces ${n}`);
+  await page.waitForTimeout(2500);
+  assert.equal(await page.evaluate(() => window.__pieces), 0);
+  assert.equal(await page.evaluate(() => document.getElementById('confetti').childElementCount), 0);
+  assert.deepEqual(page.errors, []);
   await page.context().close();
 });

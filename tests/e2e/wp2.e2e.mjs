@@ -39,14 +39,14 @@ async function passSum(page, level) {
   await page.waitForSelector('#results:not(.hidden)');
 }
 
-test('fresh Today: the 64 px Play button above the fold at 320x658; game rows show their level', async () => {
+test('fresh Today: the 60 px Play button (DESIGN-v6 §5) above the fold at 320x658; game rows show their level', async () => {
   const page = await openAt(320, 658);
   const r = await rect(page, '#btn-today');
   assert.ok(r.b <= 586, `#btn-today bottom ${r.b}`);
-  assert.ok(r.h >= 63.5, `#btn-today height ${r.h}`);
+  assert.ok(r.h >= 59.5, `#btn-today height ${r.h}`);
   await page.click('#tab-games');
   assert.match(await page.textContent('.gcard[data-game="spin"]'), /Level 1 of 200/);
-  assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
+  assert.equal(await page.evaluate(() => document.body.className), 'theme-cobalt');
   noErrors(page); await close(page);
 });
 
@@ -55,7 +55,7 @@ test('the Play button fits in landscape', async () => {
     const page = await openAt(w, h);
     await inside(page, '#btn-today', w, h);
     const r = await rect(page, '#btn-today');
-    assert.ok(r.h >= 63.5, `Play ${r.h} px tall at ${w}x${h}`);
+    assert.ok(r.h >= 59.5, `Play ${r.h} px tall at ${w}x${h}`);
     noErrors(page); await close(page);
   }
 });
@@ -232,9 +232,10 @@ test('Settings at 360 wide: the everyday rows on one level under 1,300 px, sub-l
   const tall = async (scr) => page.$$eval(`#${scr} .s-sub`, (els) => els.filter((e) => e.getClientRects().length).map((e) => [e.textContent, Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))]).filter(([, n]) => n > 2));
   assert.deepEqual(await tall('settings'), []);
   // the sub-line sits under the label and the switch, the full width of the row
-  const row = await page.evaluate(() => { const l = document.querySelector('#set-notimer'); const sub = l.querySelector('.s-sub').getBoundingClientRect(), sw = l.querySelector('input').getBoundingClientRect(), lab = l.querySelector('.s-label').getBoundingClientRect(); return { subTop: sub.top, swBottom: sw.bottom, labTop: lab.top, swTop: sw.top, subW: sub.width }; });
+  const row = await page.evaluate(() => { const l = document.querySelector('#set-notimer'); const sub = l.querySelector('.s-sub').getBoundingClientRect(), sw = l.querySelector('input').getBoundingClientRect(), lab = l.querySelector('.s-label').getBoundingClientRect(); return { subTop: sub.top, swBottom: sw.bottom, labTop: lab.top, swTop: sw.top, subW: sub.width, rowW: l.getBoundingClientRect().width }; });
   assert.ok(row.subTop >= row.swBottom - 1 && Math.abs(row.labTop - row.swTop) < 24, JSON.stringify(row));
-  assert.ok(row.subW > 250, `sub-line ${row.subW} px wide`);
+  // the row's width less its 16 px sides and the 40 px icon column (the page gutter is 20 px since 6.0)
+  assert.ok(row.subW >= row.rowW - 73, `sub-line ${row.subW} px wide in a ${row.rowW} px row`);
   await page.click('#btn-settings-more');
   await page.waitForSelector('#settings-more:not(.hidden)');
   assert.equal((await page.textContent('#settings-more .g-title')).trim(), 'More settings');

@@ -148,7 +148,7 @@ for (const [w, h] of [[320, 568], [360, 800]]) {
     const tab = await page.locator('#tabbar').boundingBox();
     const b = await page.locator('#btn-today').boundingBox();
     assert.ok(b.y + b.height <= tab.y, `Play bottom ${b.y + b.height}`);
-    assert.ok(b.height >= 63.5, `Play height ${b.height}`);
+    assert.ok(b.height >= 59.5, `Play height ${b.height}`);
     assert.equal((await page.textContent('#bt-label')).trim(), 'Play');
     for (const id of ['#tab-home', '#tab-games', '#btn-stats']) assert.ok(await page.isVisible(id), id);
     assert.equal(await page.isVisible('#hub-streak'), false, '5.2: no "0 days" chip');

@@ -273,7 +273,7 @@ test('a 3.1 save that finished today’s workout opens on "Stage 1 ✓ · Play s
   assert.equal(d.xp, 160, 'no XP lost or paid twice');
   assert.deepEqual(d.streak, seed.streak);
   assert.equal(d.v3.warm, true, 'an existing player gets no warm-up');
-  assert.equal(await T(page, () => document.body.className), 'theme-jade');
+  assert.equal(await T(page, () => document.body.className), 'theme-cobalt');
   assert.equal((await page.textContent('#bt-label')).trim(), 'Play Letter Lock');
   assert.equal((await page.textContent('#wk-line')).trim(), '');
   // the what's-new sheet shows once over it; OK closes it and the button is reachable

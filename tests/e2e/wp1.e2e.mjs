@@ -135,7 +135,7 @@ test('tab bar: Today, Games, Me at the bottom on every device; only on the tabbe
 
 test('display settings: text size segments and high contrast live on <html>; body class untouched', async () => {
   const page = await open([390, 844]);
-  assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
+  assert.equal(await page.evaluate(() => document.body.className), 'theme-cobalt');
   await page.evaluate(() => window.__tilebloom.show('settings'));
   assert.equal(await page.locator('.seg[data-seg=textSize] [role=radio]').count(), 3, 'Normal, Large, Extra large');
   await page.click('.seg[data-seg=textSize] [data-v=xl]');
@@ -144,14 +144,14 @@ test('display settings: text size segments and high contrast live on <html>; bod
   assert.equal(await page.getAttribute('.seg[data-seg=textSize] [data-v=xl]', 'aria-checked'), 'true');
   await page.check('input[data-set=highContrast]');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.contrast), 'high');
-  assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
+  assert.equal(await page.evaluate(() => document.body.className), 'theme-cobalt');
   const fs = await page.evaluate(() => getComputedStyle(document.querySelector('#settings .setting')).fontSize);
   assert.equal(fs, '23.4px', 'text size scales the type tokens (18 px × 1.3)');
   await page.reload();
   await page.waitForSelector('#home:not(.hidden)');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.text), 'xl', 'persists after a reload');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.contrast), 'high');
-  assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
+  assert.equal(await page.evaluate(() => document.body.className), 'theme-cobalt');
   // XL text at 320×568: settings still has no horizontal overflow
   await page.setViewportSize({ width: 320, height: 568 });
   await page.evaluate(() => window.__tilebloom.show('settings'));
@@ -162,17 +162,70 @@ test('display settings: text size segments and high contrast live on <html>; bod
   await page.context().close();
 });
 
+// ---- 6.0 appearance (DESIGN-v6 §4)
+const look = (page) => page.evaluate(() => ({
+  theme: document.documentElement.dataset.theme, app: document.documentElement.dataset.appearance,
+  bg: getComputedStyle(document.body).backgroundColor, meta: document.querySelector('meta[name="theme-color"]').content.toUpperCase(),
+  scheme: getComputedStyle(document.documentElement).colorScheme,
+}));
+const LIGHT = { theme: 'light', bg: 'rgb(245, 242, 234)', meta: '#F5F2EA', scheme: 'light' };
+const DARK = { theme: 'dark', bg: 'rgb(14, 17, 22)', meta: '#0E1116', scheme: 'dark' };
+
+test('appearance: Auto follows the device while the app is open; Light and Dark hold and persist', async () => {
+  const page = await open([360, 640]);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+  assert.deepEqual(await look(page), { ...LIGHT, app: 'auto' });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  assert.deepEqual(await look(page), { ...DARK, app: 'auto' });
+  await page.evaluate(() => window.__tilebloom.setAppearance('light'));
+  assert.deepEqual(await look(page), { ...LIGHT, app: 'light' }, 'Light on a dark device');
+  await page.reload();
+  await page.waitForSelector('#home:not(.hidden)');
+  assert.deepEqual(await look(page), { ...LIGHT, app: 'light' }, 'kept after a reload');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.evaluate(() => window.__tilebloom.setAppearance('dark'));
+  assert.deepEqual(await look(page), { ...DARK, app: 'dark' }, 'Dark on a light device');
+  noErrors(page);
+  await page.context().close();
+});
+
+test('appearance: the right colours are set before the first paint (no flash)', async () => {
+  const page = await open([360, 640]);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.evaluate(() => window.__tilebloom.setAppearance('dark'));
+  // stop the app's script: what is left is the inline script in <head>
+  await page.route('**/js/app.js*', (r) => r.abort());
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), DARK.bg);
+  await page.context().close();
+});
+
+test('6.0: an old save on the default colour opens in cobalt once; Jade picked afterwards stays', async () => {
+  const page = await open([360, 640], { ...FRESH, settings: { theme: 'jade' } });
+  assert.equal(await page.evaluate(() => document.body.className), 'theme-cobalt');
+  await page.evaluate(() => window.__tilebloom.show('settings'));
+  await page.click('#theme-swatches .swatch[data-swatch="jade"]');
+  await page.reload();
+  await page.waitForSelector('#home:not(.hidden)');
+  assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
+  noErrors(page);
+  await page.context().close();
+});
+
 test('theme picker: named swatches, unlock hint, swatches set the theme', async () => {
   const page = await open([360, 640]);
   await page.evaluate(() => window.__tilebloom.show('settings'));
   assert.equal((await page.textContent('select[data-set=theme] option[value=lavender]')).trim(), 'Lavender · locked');
   assert.match(await page.textContent('#theme-hint'), /Lavender at rank 5/);
-  assert.equal(await page.locator('#theme-swatches .swatch').count(), 8);
+  assert.equal(await page.locator('#theme-swatches .swatch').count(), 9);
   assert.equal((await page.textContent('#theme-swatches .swatch[data-swatch="night"] .sw-name')).trim(), 'Night');
   assert.equal((await page.textContent('#theme-swatches .swatch[data-swatch="lavender"] .sw-rank')).trim(), 'Rank 5');
   await page.click('#theme-swatches .swatch[data-swatch="lavender"]', { force: true }); // aria-disabled, still tappable: explains the rule
   assert.match(await page.textContent('#toast'), /Lavender opens at rank 5/);
-  assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
+  assert.equal(await page.evaluate(() => document.body.className), 'theme-cobalt');
   await page.click('#theme-swatches .swatch[data-swatch="night"]');
   assert.equal(await page.evaluate(() => document.body.className), 'theme-night');
   assert.equal(await page.inputValue('select[data-set=theme]'), 'night');
@@ -198,7 +251,7 @@ test('a theme set from Settings survives a reload and a backup restore (theme-la
   await page.locator('#m-actions .btn', { hasText: 'Reset' }).click();
   await page.locator('#m-actions .btn', { hasText: 'Erase everything' }).click();
   await page.waitForSelector('#home:not(.hidden)');
-  assert.equal(await page.evaluate(() => document.body.className), 'theme-jade');
+  assert.equal(await page.evaluate(() => document.body.className), 'theme-cobalt');
   await openSettings(page);
   await page.evaluate(() => window.__tilebloom.show('settings-more'));
   await page.click('#btn-import');
