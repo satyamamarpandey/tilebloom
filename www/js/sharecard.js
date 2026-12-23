@@ -1,19 +1,19 @@
-// Share cards (DESIGN-v5 §6.8): a 1080×1080 PNG with a plain ink background, the app icon, one
-// big line, one small line, "Brain Games" and "Free on Google Play". No QR code and no
-// personal data. layout() is pure (unit-tested); draw() and make() need a document.
+// Share cards (DESIGN-v6 §6.16): a 1080×1080 PNG on flat ink with the mark and the name top left, brass
+// stars, the score, one line under it and "Free on Google Play". No QR code and no personal data.
+// layout() is pure (unit-tested); draw() and make() need a document.
 export const SIZE = 1080;
 export const MIN_TEXT = 44;
 const PAD = 80;
 const WIDE = SIZE - 2 * PAD;
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const fmtN = (n) => Math.round(+n || 0).toLocaleString('en-US');
-const stars = (n) => { const k = Math.max(0, Math.min(3, Math.round(+n || 0))); return '★'.repeat(k) + '☆'.repeat(3 - k); };
+const starN = (n) => Math.max(0, Math.min(3, Math.round(+n || 0)));
 
-// A safe over-estimate of a line's width in a bold sans-serif face: the layout keeps every line inside
+// A safe over-estimate of a line's width in either face: the layout keeps every line inside
 // the card; draw() measures for real and only ever shrinks (never below MIN_TEXT).
 export function textWidth(text, size) {
   let w = 0;
-  for (const ch of String(text)) w += /[★☆✕–]/.test(ch) ? 1.05 : /[A-Z0-9MW]/.test(ch) ? 0.7 : ch === ' ' ? 0.3 : 0.6;
+  for (const ch of String(text)) w += /[A-Z0-9MW]/.test(ch) ? 0.7 : ch === ' ' ? 0.3 : 0.6;
   return w * size;
 }
 export function fit(text, max, width = WIDE) {
@@ -21,77 +21,124 @@ export function fit(text, max, width = WIDE) {
   while (s > MIN_TEXT && textWidth(text, s) > width) s -= 2;
   return Math.max(MIN_TEXT, s);
 }
-const line = (text, y, h, max, color = 'ink', weight = 800) => ({ type: 'text', text, x: PAD, y, w: WIDE, h, size: Math.min(fit(text, max), h), color, weight });
+const line = (text, y, h, max, { color = 'ink', weight = 600, face = 'sans', x = PAD, w = WIDE } = {}) =>
+  ({ type: 'text', text, x, y, w, h, size: Math.min(fit(text, max, w), h), color, weight, face });
+const starRow = (n, x, y, size, gap) => ({ type: 'stars', n: starN(n), x, y, w: 3 * size + 2 * gap, h: size, size, gap });
+const rule = (y) => ({ type: 'rule', x: PAD, y, w: WIDE, h: 2 });
 
 // kind 'daily':   { rows: [{ label, stars, state, won }] (five), day: 'YYYY-MM-DD', solved }
 // kind 'session': { name, level, stars, score }
 // kind 'stage':   { stage, streak }
 // kind 'streak':  { streak }
-// → { w, h, kind, boxes: [{ type: 'icon' | 'text', x, y, w, h, text?, size?, color?, weight? }] }
+// → { w, h, kind, boxes: [{ type: 'mark' | 'text' | 'stars' | 'cross' | 'dash' | 'rule', x, y, w, h, … }] }
 export function layout(kind, info = {}) {
-  const boxes = [{ type: 'icon', x: (SIZE - 160) / 2, y: 64, w: 160, h: 160 }];
+  const boxes = [
+    { type: 'mark', x: PAD, y: 76, w: 92, h: 116 },
+    line('Brain Games', 84, 100, 76, { face: 'serif', x: 200, w: SIZE - PAD - 200 }),
+  ];
   if (kind === 'daily') {
-    const rows = (info.rows || []).slice(0, 5);
-    rows.forEach((r, i) => {
-      const mark = r.state !== 'done' && !r.tries ? '–' : r.won ? stars(r.stars) : '✕';
-      boxes.push(line(`${r.label} ${mark}`, 256 + i * 92, 84, 64, r.won ? 'accent' : 'ink'));
-    });
     const dt = new Date(`${info.day || '2026-01-01'}T12:00:00Z`);
-    boxes.push(line(`Today's 5 puzzles · ${dt.getUTCDate()} ${MON[dt.getUTCMonth()]} · ${info.solved || 0} of 5`, 728, 68, 48, 'muted', 700));
+    boxes.push(line(`Today's 5 puzzles · ${dt.getUTCDate()} ${MON[dt.getUTCMonth()]} · ${info.solved || 0} of 5`, 240, 64, 46, { color: 'muted', weight: 500 }));
+    (info.rows || []).slice(0, 5).forEach((r, i) => {
+      const y = 326 + i * 112, right = SIZE - PAD;
+      boxes.push(rule(y), line(r.label, y + 16, 80, 56, { w: 640 }));
+      if (r.state !== 'done' && !r.tries) boxes.push({ type: 'dash', x: right - 56, y: y + 28, w: 56, h: 56 });
+      else if (r.won) boxes.push(starRow(r.stars, right - 188, y + 28, 56, 10));
+      else boxes.push({ type: 'cross', x: right - 56, y: y + 28, w: 56, h: 56 });
+    });
   } else {
     let big, small;
-    if (kind === 'session') { big = `${stars(info.stars)} ${fmtN(info.score)}`; small = `${info.name || 'Brain Games'} · level ${fmtN(info.level || 1)}`; }
-    else if (kind === 'stage') { big = `Stage ${fmtN(info.stage || 1)} done`; small = info.streak >= 2 ? `${fmtN(info.streak)} days in a row` : 'Three games, every day'; }
+    if (kind === 'session') {
+      boxes.push(starRow(info.stars, PAD, 318, 128, 28));
+      big = fmtN(info.score); small = `${info.name || 'Brain Games'} · level ${fmtN(info.level || 1)}`;
+    } else if (kind === 'stage') { big = `Stage ${fmtN(info.stage || 1)} done`; small = info.streak >= 2 ? `${fmtN(info.streak)} days in a row` : 'Three games, every day'; }
     else { big = `${fmtN(info.streak || 1)} days in a row`; small = 'Today’s goal done'; }
-    boxes.push(line(big, 340, 190, 150, 'accent', 900));
-    boxes.push(line(small, 580, 84, 64, 'ink', 700));
+    boxes.push(line(big, 492, 220, 216, { weight: 650 }));
+    boxes.push(line(small, 756, 88, 64));
   }
-  boxes.push(line('Brain Games', 852, 76, 60, 'ink', 800));
-  boxes.push(line('Free on Google Play', 944, 64, 48, 'muted', 700));
+  boxes.push(rule(886));
+  boxes.push(line('Free on Google Play', 922, 72, 46, { color: 'muted', weight: 500 }));
   return { w: SIZE, h: SIZE, kind, boxes };
 }
 
 // The share palette (DESIGN-v6 §6.16) is fixed: ink ground, paper text, brass marks. It does not follow the
 // player's colour or the light and dark themes.
 export function themeColors() {
-  return { bg: '#16202A', accent: '#E2B04A', ink: '#F5F2EA', muted: '#C5CAD0' };
+  return { bg: '#16202A', accent: '#E2B04A', ink: '#F5F2EA', muted: '#C5CAD0', line: '#3A4652' };
 }
 
-export function draw(canvas, L, { colors = themeColors(), icon = null, font = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' } = {}) {
+const FACES = {
+  sans: "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+  serif: "Newsreader, Georgia, 'Times New Roman', serif",
+};
+// the mark's three pieces (www/icons/icon.svg) without the tile, in a 228 × 288 box
+const MARK = [['M16 0h48a16 16 0 0 1 16 16v256a16 16 0 0 1-16 16H16a16 16 0 0 1-16-16V16A16 16 0 0 1 16 0z', 'ink'],
+  ['M96 0h40a68 68 0 0 1 0 136H96z', 'ink'], ['M96 152h64a68 68 0 0 1 0 136H96z', 'accent']];
+function star(c, cx, cy, r) {
+  c.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5, k = i % 2 ? r * 0.46 : r;
+    c.lineTo(cx + k * Math.cos(a), cy + k * Math.sin(a));
+  }
+  c.closePath();
+}
+
+export function draw(canvas, L, { colors = themeColors() } = {}) {
   canvas.width = L.w; canvas.height = L.h;
   const c = canvas.getContext('2d');
   c.fillStyle = colors.bg;
   c.fillRect(0, 0, L.w, L.h);
-  c.textAlign = 'center';
+  c.textAlign = 'left';
   c.textBaseline = 'middle';
+  c.lineCap = c.lineJoin = 'round';
   for (const b of L.boxes) {
-    if (b.type === 'icon') {
-      if (icon) { try { c.drawImage(icon, b.x, b.y, b.w, b.h); } catch { /* no icon */ } }
-      continue;
+    if (b.type === 'mark') {
+      c.save(); c.translate(b.x, b.y); c.scale(b.h / 288, b.h / 288);
+      for (const [d, col] of MARK) { c.fillStyle = colors[col]; c.fill(new Path2D(d)); }
+      c.restore();
+    } else if (b.type === 'rule') {
+      c.fillStyle = colors.line; c.fillRect(b.x, b.y, b.w, b.h);
+    } else if (b.type === 'stars') {
+      // earned: solid brass; not earned: an outline
+      for (let i = 0; i < 3; i++) {
+        const on = i < b.n, lw = Math.max(4, b.size / 24), join = b.size * 0.08;
+        star(c, b.x + i * (b.size + b.gap) + b.size / 2, b.y + b.size * 0.53, b.size / 2 - (on ? join / 2 : lw / 2));
+        c.lineWidth = on ? join : lw;
+        c.strokeStyle = on ? colors.accent : colors.muted; c.stroke();
+        if (on) { c.fillStyle = colors.accent; c.fill(); }
+      }
+    } else if (b.type === 'cross' || b.type === 'dash') {
+      const m = b.w * 0.22;
+      c.strokeStyle = colors.muted; c.lineWidth = 6;
+      c.beginPath();
+      if (b.type === 'dash') { c.moveTo(b.x + m, b.y + b.h / 2); c.lineTo(b.x + b.w - m, b.y + b.h / 2); }
+      else { c.moveTo(b.x + m, b.y + m); c.lineTo(b.x + b.w - m, b.y + b.h - m); c.moveTo(b.x + b.w - m, b.y + m); c.lineTo(b.x + m, b.y + b.h - m); }
+      c.stroke();
+    } else {
+      let s = b.size;
+      const face = FACES[b.face] || FACES.sans, set = () => { c.font = `${b.weight} ${s}px ${face}`; };
+      // large type is set tighter, as on the results page (§3)
+      if ('letterSpacing' in c) c.letterSpacing = b.size > 100 ? `${(-0.035 * b.size).toFixed(1)}px` : b.face === 'serif' ? `${(-0.02 * b.size).toFixed(1)}px` : '0px';
+      set();
+      while (s > MIN_TEXT && c.measureText(b.text).width > b.w) { s -= 2; set(); }
+      c.fillStyle = colors[b.color] || colors.ink;
+      c.fillText(b.text, b.x, b.y + b.h / 2);
     }
-    let s = b.size;
-    c.font = `${b.weight} ${s}px ${font}`;
-    while (s > MIN_TEXT && c.measureText(b.text).width > b.w) { s -= 2; c.font = `${b.weight} ${s}px ${font}`; }
-    c.fillStyle = colors[b.color] || colors.ink;
-    c.fillText(b.text, b.x + b.w / 2, b.y + b.h / 2);
   }
   return canvas;
 }
 
-function loadIcon(src = 'icons/icon.svg') {
-  return new Promise((resolve) => {
-    const img = new Image();
-    const t = setTimeout(() => resolve(null), 1500);
-    img.onload = () => { clearTimeout(t); resolve(img); };
-    img.onerror = () => { clearTimeout(t); resolve(null); };
-    img.src = src;
-  });
+// The canvas does not wait for web fonts: load both faces first, but never hold up a share for long.
+async function loadFonts() {
+  if (!document.fonts || !document.fonts.load) return;
+  const all = Promise.all(['600 64px Newsreader', '500 64px Inter', '600 64px Inter', '650 64px Inter'].map((f) => document.fonts.load(f, 'Brain Games 0123456789')));
+  await Promise.race([all.catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
 }
 // → Promise<Blob | null> (a PNG)
 export async function make(kind, info) {
   try {
-    const canvas = document.createElement('canvas');
-    draw(canvas, layout(kind, info), { icon: await loadIcon() });
+    await loadFonts();
+    const canvas = draw(document.createElement('canvas'), layout(kind, info));
     return await new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
   } catch { return null; }
 }
