@@ -41,8 +41,9 @@
 .trials .is-good, .trials .is-answer { box-shadow: inset 0 0 0 2px var(--b-right); }
 .trials .is-bad { box-shadow: inset 0 0 0 2px var(--b-wrong); animation: trials-shake .3s; }
 .trials .ans:is(.is-good, .is-answer, .is-bad)::after {
-  position: absolute; top: 6px; right: 8px; font: 700 calc(16px * var(--fs)) / 1 var(--sans); letter-spacing: 0; text-shadow: none;
+  position: absolute; top: 5px; right: 7px; font: 700 calc(20px * var(--fs)) / 1 var(--sans); letter-spacing: 0; text-shadow: none;
 }
+/* on the tapped answer the shell's mark (.fb-corner) sits over this corner */
 .trials .ans:is(.is-good, .is-answer)::after { content: '✓'; color: var(--b-right); }
 .trials .ans.is-bad::after { content: '✕'; color: var(--b-wrong); }
 @keyframes trials-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
@@ -72,3 +73,8 @@ body.reduce-motion .trials * { animation: none !important; transition: none !imp
 /* Hit areas (DESIGN-v5 §2.7): half the 12 px gap to the neighbour */
 .trials .ans { position: relative; }
 .trials .ans::before { content: ''; position: absolute; inset: -6px; }
+/* held sideways the answers are narrow: the corner glyph and the digits give each other room */
+@media (orientation: landscape) and (max-height: 560px) {
+  .trials .ans { font-size: calc(24px * var(--fs)); }
+  .trials .ans:is(.is-good, .is-answer, .is-bad)::after { top: -7px; right: -3px; padding: 1px 2px; border-radius: 50%; background: var(--surface); font-size: calc(16px * var(--fs)); }
+}

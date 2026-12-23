@@ -15,7 +15,8 @@
 @keyframes screenIn { from { opacity: 0; transform: translateY(12px); } }
 
 /* ---------------------------------------------------------------- play (DESIGN-v6 §6.6): the bar, the phase
-   title in the free band, then one card with the status row, the clock and the board */
+   title at a fixed distance under it, then one card with the status row, the clock and the board. The card is
+   no taller than its board needs and sits in the middle of the height that is left. */
 #play { --gutter: 12px; --in: 8px; --gap: var(--sp-3); display: flex; flex-direction: column; }
 #play::after { content: ''; flex: none; height: var(--gap); }
 .hud { flex: none; width: min(720px, 100%); margin: 0 auto; padding: var(--sp-3) var(--gutter) 0; }
@@ -29,7 +30,7 @@
 .p-title > #p-beat { color: var(--accent); font-weight: 600; }
 .hud-score { display: none !important; }
 
-.hud-mid { flex: none; flex-direction: column; justify-content: center; gap: 4px; margin: auto; padding: 10px var(--gutter); max-width: 100%; min-width: 0; min-height: calc(56px * var(--fs)); }
+.hud-mid { flex: none; flex-direction: column; justify-content: center; gap: 4px; margin: 0 auto; padding: var(--sp-5) var(--gutter); max-width: 100%; min-width: 0; }
 .p-prompt { max-width: 100%; text-align: center; font-family: var(--serif); font-size: min(calc(32px * var(--fs)), 9vw); line-height: 1.12; font-weight: 600; letter-spacing: -.02em; font-variation-settings: 'opsz' 36; text-wrap: balance; }
 .p-prompt.is-mid { font-size: min(calc(26px * var(--fs)), 7.4vw); }
 .p-prompt.is-long { font: 600 calc(18px * var(--fs)) / 1.35 var(--sans); letter-spacing: -.01em; }
@@ -38,7 +39,7 @@
 #play.spin-on .p-prompt b { display: inline-block; min-width: 1.6em; padding: 0 10px; border-radius: var(--r-sm); background: var(--accent); color: var(--accent-ink); font-family: var(--sans); font-size: max(.86em, calc(16px * var(--fs))); line-height: 1.4; letter-spacing: -.02em; }
 .p-sub { font-size: calc(16px * var(--fs)); line-height: 1.4; font-weight: 500; color: var(--muted); text-align: center; }
 
-.play-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; width: calc(100% - 2 * var(--gutter)); max-width: 1000px; margin: 0 auto auto;
+.play-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; width: calc(100% - 2 * var(--gutter)); max-width: 1000px; margin: auto;
   background: var(--surface); border-radius: var(--r-lg); box-shadow: 0 0 0 var(--edge) var(--line), var(--shadow); }
 html[data-theme="dark"] .play-card, html[data-contrast="high"] .play-card { box-shadow: 0 0 0 var(--edge) var(--line); }
 /* the board keeps a thin margin inside the card; the card is no taller than its board needs */
@@ -49,8 +50,14 @@ html[data-theme="dark"] .play-card, html[data-contrast="high"] .play-card { box-
 .play-card:has(> .stage-path) { max-height: calc(min(100vw - 40px, 480px) + 170px * var(--fs)); }
 .play-card:has(> .stage-sudoku) { max-height: calc(min(100vw - 40px, 480px) + 240px * var(--fs)); }
 .play-card:has(> .stage-stones) { max-height: calc(min(100vw - 40px, 480px) * 1.34 + 100px * var(--fs)); }
-.play-card:has(> .stage-forge) { max-height: calc(560px * var(--fs)); }
-.play-card:has(> .stage-chain) { max-height: calc(520px * var(--fs)); }
+.play-card:has(> .stage-forge) { max-height: calc(490px * var(--fs)); }
+.play-card:has(> .stage-chain) { max-height: calc(400px * var(--fs)); }
+.play-card:has(> .stage-chain .chain-typed) { max-height: calc(500px * var(--fs)); }
+.play-card:has(> .stage-sum, > .stage-nextup) { max-height: calc(420px * var(--fs)); }
+.play-card:has(> .stage-sum .numpad, > .stage-nextup .numpad) { max-height: calc(520px * var(--fs)); }
+.play-card:has(> .stage-ink) { max-height: calc(470px * var(--fs)); }
+.play-card:has(> .stage-drift) { max-height: calc(480px * var(--fs)); }
+.play-card:has(> .stage-twin) { max-height: calc(530px * var(--fs)); }
 .small-row { flex: none; min-height: 24px; margin: 14px 16px 0; justify-content: space-between; font-size: calc(16px * var(--fs)); font-weight: 600; line-height: 1.4; }
 .p-lives { display: flex; align-items: center; gap: 3px; flex: none; color: var(--ink); }
 .p-lives .life-n { margin-left: 6px; white-space: nowrap; }
@@ -139,10 +146,15 @@ html[data-contrast="high"] .pr-icon { box-shadow: inset 0 0 0 1.5px var(--line-s
 /* four or five lives with large text: the word before the count gives way (it is still read out) */
 @media (max-width: 419px) { .small-row:has(.life:nth-child(4)) .p-word, html[data-text="xl"] .small-row .p-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 
+@media (min-width: 600px) and (min-height: 700px) { .play-card:has(> .stage-forge) { max-height: calc(620px * var(--fs)); } }
+
+/* room for a two-line name, so the title is at the same height in every game */
+@media (orientation: portrait) and (min-height: 701px) { .hud-top { min-height: calc(68px * var(--fs)); } }
+
 /* short phones in portrait: everything packs tighter and the board gets the room */
 @media (orientation: portrait) and (max-height: 700px) {
   .hud { padding-top: var(--sp-2); }
-  .hud-mid { min-height: 0; padding-top: 6px; padding-bottom: 6px; }
+  .hud-mid { padding-top: 6px; padding-bottom: 6px; }
   .p-sub { display: none; }
   .p-prompt { font-size: min(calc(26px * var(--fs)), 8vw); }
   .p-prompt.is-mid { font-size: min(calc(22px * var(--fs)), 6.6vw); }
@@ -176,7 +188,7 @@ html[data-contrast="high"] .pr-icon { box-shadow: inset 0 0 0 1.5px var(--line-s
   .hud-top .ic-slot { display: none; }
   .p-title { grid-column: 1 / -1; grid-row: 2; text-align: left; }
   .p-title > .pt-name, .p-title > .pt-sub { display: inline-block; margin-right: 6px; }
-  .hud-mid { grid-row: 2; grid-column: 1; margin: 0; padding: 6px 6px 0 12px; min-height: 0; align-items: flex-start; }
+  .hud-mid { grid-row: 2; grid-column: 1; margin: 0; padding: 6px 6px 0 12px; align-items: flex-start; }
   .p-prompt { text-align: left; font-size: calc(22px * var(--fs)); }
   .p-prompt.is-mid { font-size: calc(20px * var(--fs)); }
   .p-prompt.is-long { font-size: calc(16px * var(--fs)); line-height: 1.25; }
@@ -188,6 +200,7 @@ html[data-contrast="high"] .pr-icon { box-shadow: inset 0 0 0 1.5px var(--line-s
   .p-clock .p-timer { order: 5; flex: 0 0 100%; }
   .p-timer-secs { min-width: 0; }
   .small-row .p-progress { margin-left: 0; }
+  html[data-text="xl"] .hud-top .bar-btn { font-size: calc(16px * var(--fs)); }
   html[data-text="xl"] .p-title > .pt-name { font-size: calc(16px * var(--fs)); }
   html[data-text="xl"] .p-title > .pt-sub:not(#p-beat) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   html[data-text="xl"] .p-tools .hint-btn { font-size: calc(16px * var(--fs)); }
@@ -199,8 +212,23 @@ html[data-contrast="high"] .pr-icon { box-shadow: inset 0 0 0 1.5px var(--line-s
   #coach::before { display: none; }
 }
 
+/* a low column with large text, or 320 px high: the game's name gives way (the how-to and the pause sheet
+   show it), so the title, the lives, the clock and Hint keep their own lines */
+@media (orientation: landscape) and (max-height: 430px) {
+  html:is([data-text="l"], [data-text="xl"]) .p-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 /* 320 px high (the smallest phones held sideways): the board takes the margin, so its cells stay over 44 px */
-@media (orientation: landscape) and (max-height: 345px) { #p-stage { margin-block: 6px; } }
+@media (orientation: landscape) and (max-height: 345px) {
+  #p-stage { margin-block: 6px; }
+  .p-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .hud { padding-top: 6px; }
+  .hud-top .bar-btn { min-height: 48px; }
+  .p-prompt, .p-prompt.is-mid { font-size: calc(20px * var(--fs)); line-height: 1.08; }
+  .p-prompt.is-long { font-size: calc(16px * var(--fs)); }
+  .small-row { margin-top: 6px; }
+  .p-clock { margin-top: 4px; gap: 4px 8px; }
+  .p-tools { padding-bottom: 6px; }
+}
 
 /* ---------------------------------------------------------------- pause and stage-game done (§6.7): a sheet over the scrim */
 .pause { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; background: var(--scrim); z-index: 30; animation: fade var(--t-base) var(--ease); }
@@ -222,13 +250,15 @@ html[data-contrast="high"] .pr-icon { box-shadow: inset 0 0 0 1.5px var(--line-s
 body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; }
 
 /* DESIGN-v5 §2.3.3: a tick or a cross on the tapped thing for 600 ms, so right and wrong never rest
-   on colour alone. Placed by shell.js at the centre of the tapped element. */
+   on colour alone. Placed by shell.js at the centre of the tapped element, or on the corner of an
+   answer (.fb-corner), so what the player chose stays readable. */
 .fb-mark { position: fixed; z-index: 30; width: calc(40px * var(--ui, 1)); height: calc(40px * var(--ui, 1)); margin: calc(-20px * var(--ui, 1)) 0 0 calc(-20px * var(--ui, 1));
   display: grid; place-items: center; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 3px var(--surface);
   animation: fbMark .6s ease-out forwards; }
 .fb-mark .ic { width: 62%; height: 62%; stroke-width: 3.2; }
 .fb-mark.mark-tick { background: var(--good); color: var(--surface); }
 .fb-mark.mark-cross { background: var(--bad); color: var(--surface); }
+.fb-mark.fb-corner { width: calc(26px * var(--ui, 1)); height: calc(26px * var(--ui, 1)); margin: calc(-18px * var(--ui, 1)) 0 0 calc(-8px * var(--ui, 1)); box-shadow: 0 0 0 2px var(--surface); }
 @keyframes fbMark { 0% { transform: scale(.6); opacity: 0; } 15% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 body.reduce-motion .fb-mark { animation: none; }
 
