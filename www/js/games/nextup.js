@@ -4,7 +4,7 @@ import { baseSpec, firstLevelWith, trend, E_MAX } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { runTrials, GOAL, GOAL_TIMED, practiceOf } from './trials.js';
-import { svg, txt, box, tap, timer, goalArt } from './art.js';
+import { svg, txt, C, tileBox, tap, timer, goalArt } from './art.js';
 
 const ID = 'nextup';
 const TIER_T = [0.15, 0.30, 0.45, 0.60, 0.75]; // tier k+2 starts at t >= TIER_T[k]
@@ -21,10 +21,11 @@ const BASE_TIER = () => tierFor(trend(1));
 export const FEATS = Object.fromEntries(Object.entries(NEWS).map(([k, v]) => [`tier${k}`, v]));
 export const featsFor = (tier) => Object.keys(NEWS).filter((k) => +k > BASE_TIER() && +k <= tier).map((k) => `tier${k}`);
 const seqArt = (terms, opts, ans, f) => svg(timer(f ? 0.5 : 0.85)
-  + terms.map((v, i) => box(22 + i * 50, 30, 44, 36, v == null ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.16)', 10, v == null ? '#ffd166' : 'none', 2)
-    + txt(44 + i * 50, 48, v == null ? (f ? ans : '?') : v, 17, v == null && f ? '#ffd166' : '#fff')).join('')
-  + opts.map((v, i) => box(22 + i * 50, 88, 44, 36, 'rgba(255,255,255,.12)', 10) + txt(44 + i * 50, 106, v, 16)).join('')
-  + (f ? tap(44 + opts.indexOf(ans) * 50, 106) : ''));
+  + terms.map((v, i) => { const x = 22 + i * 50, gap = v == null;
+    return (gap && !f ? `<rect x="${x}" y="30" width="46" height="38" rx="8" fill="${C.cell}" stroke="${C.edge}" stroke-width="1.75" stroke-dasharray="4 3"/>` : tileBox(x, 30, 46, 38))
+      + txt(x + 23, 49, gap ? (f ? ans : '?') : v, 17, gap && f ? C.entry : C.tileInk); }).join('')
+  + opts.map((v, i) => tileBox(22 + i * 50, 88, 46, 38) + txt(45 + i * 50, 107, v, 16, C.tileInk)).join('')
+  + (f && opts.length ? tap(45 + opts.indexOf(ans) * 50, 107) : ''));
 
 const ri = (rand, a, b) => a + Math.floor(rand() * (b - a + 1));
 const pick = (rand, arr) => arr[Math.floor(rand() * arr.length)];
@@ -238,10 +239,11 @@ export default {
       deadlineMs: spec.deadlineMs,
       prompt: () => 'What comes next?', // 5.2: every game has a prompt
       renderStimulus(trial, el) {
+        const digits = Math.max(2, ...trial.terms.map((v) => (v == null ? 1 : String(v).length)));
         const chips = trial.terms.map((v) => (v === null
           ? '<span class="nextup-chip is-gap" aria-label="missing number">?</span>'
           : `<span class="nextup-chip">${v}</span>`)).join('');
-        el.innerHTML = `<div class="nextup-q"><div class="nextup-chips n${trial.terms.length}">${chips}</div><div class="nextup-steps" hidden></div></div>`;
+        el.innerHTML = `<div class="nextup-q"><div class="nextup-chips n${trial.terms.length}" style="--n:${trial.terms.length};--d:${digits}">${chips}</div><div class="nextup-steps" hidden></div></div>`;
       },
       // the steps between neighbours, under the numbers
       hint: { use(trial, root) {

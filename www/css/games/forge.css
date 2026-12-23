@@ -1,60 +1,72 @@
-/* Number Forge (DESIGN-v5 §6.5). Scoped to .fg-*. Target card on top (48 px digits), tiles in rows of
-   three (≥ 96 × 72, 28 px digits), four 64 × 64 sign keys, then the Undo / Start again / Hint bar. */
+/* Number Forge (DESIGN-v5 §6.5, DESIGN-v6 §7.2). Scoped to .fg-*. The target on an ink panel (48 px
+   digits), number tiles in rows of three (≥ 96 × 72, 28 px digits), four 56 px sign keys, then the
+   Undo / Clear / Hint bar. A used tile stays in its place: well ground, muted number, a tick. */
 .fg-root {
+  --fg-gap: 4px;
   position: absolute; inset: 0; box-sizing: border-box; padding: 4px 0 8px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   user-select: none; -webkit-user-select: none;
 }
 .fg-top { flex: 0 0 auto; display: flex; justify-content: center; }
 .fg-target {
-  display: flex; align-items: baseline; gap: 10px; padding: 2px 22px; border-radius: var(--r-lg, 24px);
-  background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--accent);
+  display: flex; align-items: baseline; gap: 12px; padding: 4px 24px; border-radius: 16px;
+  background: var(--panel); box-shadow: inset 0 0 0 var(--edge) var(--panel-line);
 }
-.fg-make { font-weight: 650; font-size: calc(18px * var(--fs)); color: var(--muted); }
-.fg-tnum { font-weight: 650; font-size: calc(48px * var(--fs)); line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--ink); }
-.fg-all .fg-target::after { content: 'all tiles'; align-self: center; font-weight: 650; font-size: calc(16px * var(--fs)); color: var(--accent); }
-.fg-tiles { flex: 0 1 auto; display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 96px)); justify-content: center; gap: 4px; width: 100%; }
+.fg-make { font-weight: 600; font-size: calc(18px * var(--fs)); color: var(--panel-muted); }
+.fg-tnum { font-weight: 650; font-size: calc(48px * var(--fs)); line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--panel-ink); }
+.fg-all .fg-target::after { content: 'all tiles'; align-self: center; font-weight: 600; font-size: calc(16px * var(--fs)); color: var(--panel-muted); }
+.fg-solved .fg-target { box-shadow: 0 0 0 3px var(--good); }
+/* rows of --n tiles, a short last row in the middle */
+.fg-tiles { flex: 0 1 auto; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--fg-gap); width: 100%; max-width: calc(var(--n, 3) * var(--fg-tw, 96px) + (var(--n, 3) - 1) * var(--fg-gap)); }
 .fg-tile {
-  min-width: 0; height: var(--fg-th, 72px); padding: 0; border: 0; border-radius: var(--r-md, 16px);
-  background: var(--paper); color: var(--tile-ink); cursor: pointer;
+  position: relative; box-sizing: border-box; flex: 0 0 calc((100% - (var(--n, 3) - 1) * var(--fg-gap)) / var(--n, 3) - .02px); min-width: 0; height: var(--fg-th, 72px); padding: 0; border: 0; border-radius: 12px;
+  background: var(--tile); color: var(--tile-ink); cursor: pointer;
   box-shadow: inset 0 0 0 1.5px var(--tile-edge);
-  font-weight: 650; font-size: calc(28px * var(--fs)); font-variant-numeric: tabular-nums;
+  font-weight: 600; font-size: calc(28px * var(--fs)); font-variant-numeric: tabular-nums;
   touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
-.fg-tile[hidden] { display: block; visibility: hidden; }
-.fg-tile.fg-sel { box-shadow: 0 0 0 4px var(--accent); transform: translateY(-2px); }
-.fg-tile.fg-win { background: var(--good); color: var(--surface); }
-.fg-tile.fg-new { animation: fg-pop .25s ease-out; }
-.fg-signs { flex: 0 0 auto; display: flex; gap: 8px; justify-content: center; }
-.fg-op {
-  width: var(--fg-op, 64px); height: var(--fg-op, 64px); padding: 0; border: 0; border-radius: var(--r-md, 16px);
-  background: var(--surface-2); color: var(--ink); cursor: pointer;
-  box-shadow: inset 0 0 0 1.5px var(--b-edge);
-  font-weight: 650; font-size: calc(30px * var(--fs)); line-height: 1; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+.fg-tile:active, .fg-op:active { transform: scale(.98); }
+.fg-tile.fg-sel { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.fg-tile.fg-used { background: var(--well); color: var(--muted); box-shadow: none; cursor: default; font-weight: 500; }
+.fg-tile.fg-win { box-shadow: inset 0 0 0 3px var(--good); }
+/* the tick in the corner: muted on a used tile, good on the tile that shows the target */
+.fg-tile.fg-used::after, .fg-tile.fg-win::after {
+  content: ''; position: absolute; top: 8px; right: 12px; width: 6px; height: 11px; box-sizing: border-box;
+  border: solid currentColor; border-width: 0 2.2px 2.2px 0; transform: rotate(42deg);
 }
-.fg-op.fg-sel { background: var(--accent); color: var(--accent-ink); }
+.fg-tile.fg-win::after { width: 8px; height: 14px; border-color: var(--good); border-width: 0 3px 3px 0; }
+.fg-tile.fg-new { animation: fg-in var(--t-base) var(--ease); }
+.fg-signs { flex: 0 0 auto; display: flex; gap: 12px; justify-content: center; }
+.fg-op {
+  width: var(--fg-op, 56px); height: var(--fg-op, 56px); padding: 0; border: 0; border-radius: var(--r-md);
+  background: var(--surface); color: var(--ink); cursor: pointer;
+  box-shadow: inset 0 0 0 1.5px var(--b-edge);
+  font-weight: 600; font-size: calc(28px * var(--fs)); line-height: 1; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.fg-op.fg-sel { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
 .fg-op.fg-nod { animation: fg-nod .35s; }
-.fg-hint { outline: 4px dashed var(--warn); outline-offset: 3px; }
+.fg-hint { outline: 2.5px dashed var(--b-hint); outline-offset: 2px; }
 .fg-msg { flex: 0 0 auto; margin: 0; min-height: 24px; max-width: 100%; padding: 0 8px; box-sizing: border-box; text-align: center;
-  font-weight: 600; font-size: calc(17px * var(--fs)); line-height: 24px; color: var(--warn); }
-.fg-bar { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: 100%; max-width: 480px; }
+  font-weight: 600; font-size: calc(17px * var(--fs)); line-height: 24px; color: var(--ink); }
+.fg-bar { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: 100%; max-width: 480px; }
 .fg-bar .btn { flex: 1 1 auto; min-width: max-content; min-height: 48px; padding: 0 8px; white-space: nowrap; }
-.fg-bar #p-hint.in-game { flex: 1 1 auto; min-width: max-content; padding: 0 8px; border-radius: 12px; white-space: nowrap; }
-.fg-solved .fg-target { box-shadow: inset 0 0 0 3px var(--good); }
+.fg-bar #p-hint.in-game { flex: 1 1 auto; min-width: max-content; padding: 0 8px; white-space: nowrap; }
+@media (min-width: 360px) { .fg-root { --fg-gap: 8px; } }
+@media (min-width: 360px) and (min-height: 760px) { .fg-root { gap: 16px; } }
 /* phone landscape: target and tiles on the left, signs and the bar on the right */
-.fg-root.fg-land { display: grid; grid-template-columns: 1fr minmax(0, 300px); grid-template-rows: auto auto 1fr auto; column-gap: 16px; align-content: center; }
+.fg-root.fg-land { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, min(50%, 300px)); grid-template-rows: auto auto 1fr auto; column-gap: 16px; align-content: center; justify-items: center; }
 .fg-land .fg-top { grid-column: 1; grid-row: 1; }
 .fg-land .fg-tiles { grid-column: 1; grid-row: 2 / span 3; align-self: start; }
-.fg-land .fg-signs { grid-column: 2; grid-row: 1; }
+.fg-land .fg-signs { grid-column: 2; grid-row: 1; align-items: center; width: 100%; gap: min(12px, 1vw); }
+.fg-land .fg-op { flex: 0 1 auto; min-width: 48px; }
 .fg-land .fg-msg { grid-column: 2; grid-row: 2; }
 .fg-land .fg-bar { grid-column: 2; grid-row: 4; }
 @media (min-width: 600px) and (min-height: 700px) {
-  .fg-tiles { grid-template-columns: repeat(var(--n, 3), minmax(0, 128px)); gap: 12px; }
+  .fg-root { --fg-gap: 12px; --fg-tw: 128px; }
   .fg-tile { height: var(--fg-th, 96px); font-size: calc(36px * var(--fs)); }
-  .fg-op { width: var(--fg-op, 80px); height: var(--fg-op, 80px); }
-  .fg-root { gap: 16px; }
+  .fg-op { width: var(--fg-op, 72px); height: var(--fg-op, 72px); }
 }
-@keyframes fg-pop { 40% { transform: scale(1.1); } }
+@keyframes fg-in { from { opacity: .3; } }
 @keyframes fg-nod { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 body.reduce-motion .fg-tile.fg-new, body.reduce-motion .fg-op.fg-nod { animation: none; }
 @media (prefers-reduced-motion: reduce) { .fg-tile.fg-new, .fg-op.fg-nod { animation: none; } }

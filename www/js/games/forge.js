@@ -6,7 +6,7 @@ import { dailyOf } from '../daily.js';
 import { baseSpec, clamp, E_MAX } from '../progress.js';
 import { mulberry32, hashString } from '../rng.js';
 import { ICONS } from '../icons.js';
-import { svg, box, txt, tap, goalArt, fitBar } from './art.js';
+import { svg, box, txt, C, tileBox, tap, goalArt, fitBar } from './art.js';
 
 const ID = 'forge';
 export const MAX = 999;
@@ -190,10 +190,13 @@ export const buildDaily = (dayKey) => dailyOf(build, ID, dayKey);
 
 // how-to scenes: tiles 3, 5, 2 and the target 16
 function forgeArt(f, step) {
-  const tile = (x, v, ring) => box(x, 70, 50, 38, ring ? '#ffd166' : '#fffaf0', 8) + txt(x + 25, 89, v, 18, '#26314f', 800);
-  let s = box(85, 10, 70, 40, 'rgba(255,255,255,.16)', 10) + txt(120, 30, '16', 22, '#fff', 900);
-  if (step === 1) s += tile(30, 3, f) + tile(95, 5, false) + tile(160, 2, false) + box(100, 116, 40, 20, f ? '#ffd166' : 'rgba(255,255,255,.2)', 6) + txt(120, 126, '+', 14, f ? '#26314f' : '#fff', 900) + (f ? tap(55, 89) : '');
-  else s += (f ? tile(95, 8, true) + tile(160, 2, false) : tile(30, 8, false) + tile(160, 2, true)) + (f ? txt(120, 126, '8 × 2 = 16', 14, '#3ddc97', 800) : '');
+  const tile = (x, v, on) => (on ? box(x, 62, 50, 40, C.lit, 8) : tileBox(x, 62, 50, 40)) + txt(x + 25, 82, v, 18, on ? C.litInk : C.tileInk);
+  const used = (x, v) => box(x, 62, 50, 40, C.cell, 8) + txt(x + 25, 82, v, 18, C.muted, 500)
+    + `<path d="M${x + 36} 71 l2.5 2.5 l4.5 -5" fill="none" stroke="${C.muted}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const sign = (o, on) => box(107, 110, 26, 24, on ? C.lit : C.tile, 6, on ? 'none' : C.edge, 1.25) + txt(120, 122, o, 16, on ? C.litInk : C.tileInk);
+  let s = box(80, 8, 80, 42, 'var(--panel)', 10, 'var(--panel-line)', 1) + txt(120, 29, '16', 24, 'var(--panel-ink)', 650);
+  if (step === 1) s += tile(30, 3, f) + tile(95, 5, false) + tile(160, 2, false) + sign('+', false) + (f ? tap(55, 82) : '');
+  else s += used(30, 3) + tile(95, 8, !f) + tile(160, 2, false) + sign('×', !f) + (f ? tap(185, 82) : '');
   return svg(s);
 }
 
@@ -256,7 +259,7 @@ function mount(stage, spec, api) {
     tnum.textContent = String(b.target);
     root.querySelector('.fg-target').setAttribute('aria-label', `Make ${b.target}${b.useAll ? ', using every tile' : ''}`);
     root.classList.toggle('fg-all', !!b.useAll);
-    tilesEl.style.setProperty('--n', String(Math.min(3, b.tiles.length)));
+    tilesEl.style.setProperty('--n', String(b.tiles.length === 4 ? 2 : Math.min(3, b.tiles.length)));
     tilesEl.innerHTML = b.tiles.map((_, s) => `<button type="button" class="fg-tile" data-s="${s}"></button>`).join('');
     api.setPrompt(b.useAll ? 'Use every tile' : 'Make the number'); // 5.2: the counter says which board
     api.setProgress(index + 1, total);
@@ -265,15 +268,19 @@ function mount(stage, spec, api) {
     paint();
   }
   const say = (t, ms = 0) => { msgEl.textContent = t; msgUntil = ms ? T() + ms : 0; };
+  // the number a used tile showed before its join
+  const lastOf = (s) => { for (let k = history.length - 1; k >= 0; k--) if (history[k][s] != null) return history[k][s]; return ''; };
   function paint() {
     const els = tilesEl.querySelectorAll('.fg-tile');
     els.forEach((el, s) => {
       const v = slots[s];
-      el.hidden = v == null;
-      el.textContent = v == null ? '' : String(v);
+      const was = v == null ? lastOf(s) : null; // a used tile keeps its place and its number
+      el.disabled = v == null;
+      el.textContent = String(v == null ? was : v);
+      el.classList.toggle('fg-used', v == null);
       el.classList.toggle('fg-sel', s === sel);
       el.classList.toggle('fg-win', v === board().target);
-      el.setAttribute('aria-label', v == null ? '' : `${v}${s === sel ? ', picked' : ''}`);
+      el.setAttribute('aria-label', v == null ? `${was}, used` : `${v}${s === sel ? ', picked' : ''}`);
       el.setAttribute('aria-pressed', s === sel ? 'true' : 'false');
     });
     for (const [o, b] of Object.entries(opEls)) { b.classList.toggle('fg-sel', o === op); b.setAttribute('aria-pressed', o === op ? 'true' : 'false'); }
@@ -321,7 +328,7 @@ function mount(stage, spec, api) {
     solvedBoards++;
     fracs.push(left() / spec.timeMs);
     paint();
-    api.feedback('good', index + 1, tilesEl);
+    api.feedback('good', index + 1); // the tile that shows the target carries the tick
     root.classList.add('fg-solved');
     say(`${board().target}!`);
     later(() => {
@@ -408,7 +415,7 @@ function mount(stage, spec, api) {
     fitBar(barEl);
     if (root.classList.contains('fg-land')) return;
     const need = () => { const kids = [...root.children].filter((k) => k.offsetParent !== null); const gap = parseFloat(getComputedStyle(root).rowGap) || 0; return kids.reduce((a, k) => a + k.offsetHeight, 0) + gap * (kids.length - 1) + 12; };
-    let th = 72, op = 64;
+    let th = 72, op = 56;
     while (need() > root.clientHeight && th > 48) { th -= 4; op = Math.max(48, op - 4); root.style.setProperty('--fg-th', th + 'px'); root.style.setProperty('--fg-op', op + 'px'); }
   }
   window.addEventListener('resize', layout);
