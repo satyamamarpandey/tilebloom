@@ -113,7 +113,6 @@ html[data-screen="play"] #toasts { top: calc(var(--safe-top) + 64px); }
   #modal .card.sheet:has(#m-body:not(:empty)) #m-stars .ic { width: 34px; height: 34px; }
   #modal .card.sheet:has(#m-body:not(:empty)) #m-actions { grid-column: 2; grid-row: 1 / span 3; align-self: start; position: sticky; top: 0; }
   #modal .card.sheet:has(#m-body:not(:empty)) p { margin-bottom: 0; }
-  #modal .card.sheet:has(#m-body:not(:empty)) .reward { justify-content: flex-start; }
 }
 
 #intro-level .badge { vertical-align: 2px; }

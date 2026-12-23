@@ -1,6 +1,5 @@
 // Today, Games, Me and My scores (DESIGN-v6 §6.2, §6.3, §6.10, §6.11).
-// The path level map lives in journey.js; renderGmap below is the fallback app.js uses when
-// journey.renderGmap() returns false.
+// The level map lives in journey.js.
 import * as P from './progress.js';
 import { GAMES, gameById } from './games/index.js';
 import { ICONS } from './icons.js';
@@ -217,43 +216,6 @@ export function renderGames() {
   rw.hidden = !ng;
   if (ng) rw.innerHTML = `${ICONS.lock}<span>Stage ${fmtN(ng.stage)} unlocks <b>${esc(ng.name)}</b></span>`;
   renderList();
-}
-
-// ---------------------------------------------------------------- per-game level map (v2 fallback)
-let openStage = {};
-export function renderGmap(id) {
-  const data = env.data;
-  const g = gameById(id);
-  const gs = data.games[id];
-  $('#gmap-title').textContent = `${g.name} levels`;
-  const cur = gs.level;
-  const lastStage = Math.floor((cur - 1) / 10) + 1; // show one locked stage
-  if (openStage[id] == null) openStage[id] = Math.floor((cur - 1) / 10);
-  let html = '';
-  for (let st = 0; st <= lastStage; st++) {
-    const a = st * 10 + 1, b = a + 9;
-    let earned = 0;
-    for (let n = a; n <= b; n++) earned += gs.stars[n] || 0;
-    const isOpen = st === openStage[id];
-    html += `<button class="item chapter${isOpen ? ' open' : ''}" data-gstage="${st}"><div class="grow"><div class="name">Levels ${a} to ${b}</div><div class="meta">★ ${earned} of 30</div></div><span>${a > cur ? ICONS.lock : isOpen ? '▾' : '▸'}</span></button>`;
-    if (isOpen) {
-      html += '<div class="lvl-grid">';
-      for (let n = a; n <= b; n++) {
-        const s = gs.stars[n] || 0;
-        const cls = n < cur ? 'done' : n === cur ? 'current' : 'locked';
-        html += `<button class="lvl ${cls}${n % 10 === 0 ? ' boss' : ''}" data-glevel="${n}" ${cls === 'locked' ? 'disabled' : ''}><b>${n}</b><small>${cls === 'done' ? '★'.repeat(s) + '☆'.repeat(3 - s) : n % 10 === 0 ? 'Boss' : ''}</small></button>`;
-      }
-      html += '</div>';
-    }
-  }
-  const list = $('#gmap-list');
-  list.innerHTML = html;
-  list.onclick = (e) => {
-    const lv = e.target.closest('[data-glevel]');
-    if (lv && !lv.disabled) return env.openIntro(id, +lv.dataset.glevel);
-    const st = e.target.closest('[data-gstage]');
-    if (st) { const k = +st.dataset.gstage; openStage[id] = openStage[id] === k ? -1 : k; renderGmap(id); }
-  };
 }
 
 // ---------------------------------------------------------------- Me (DESIGN-v6 §6.10) and My scores (§6.11)

@@ -65,19 +65,6 @@ body {
 }
 html[data-theme="dark"] body { --primary: #F3F0E9; --primary-ink: #16202A; }
 
-/* The v3 to v5 names (§2.4), kept until every file is converted; then they are deleted. */
-body {
-  --glass-1: var(--surface); --glass-2: var(--well); --glass-3: var(--well); --surface-2: var(--well);
-  --stroke: var(--line); --stroke-strong: var(--line-strong); --faint: var(--muted);
-  --sheet: var(--surface); --tabbar-bg: var(--surface); --accent-line: var(--line-strong);
-  --star: var(--reward); --star-off: var(--line-strong); --warn: var(--reward-ink);
-  --paper: var(--tile); --paper-ink: var(--tile-ink);
-  --sk-attention: var(--ink); --sk-memory: var(--ink); --sk-speed: var(--ink); --sk-flex: var(--ink); --sk-logic: var(--ink); --sk-words: var(--ink);
-  --e-1: 0 0 0 1px var(--line); --e-2: 0 8px 24px -16px rgba(22, 32, 42, .22); --e-3: 0 20px 50px -20px rgba(0, 0, 0, .35);
-  --shadow-1: inset 0 0 0 1.5px var(--line-strong); --shadow-2: 0 0 0 0 transparent; /* keys and tiles: an edge, no drop */
-  --spring: var(--ease);
-}
-
 :root {
   /* type (§3): the serif is for one title per screen, nothing else */
   --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
@@ -86,8 +73,6 @@ body {
   /* space, radius (§4) */
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
   --r-sm: 10px; --r-md: 14px; --r-lg: 20px; --r-pill: 999px;
-  --tap: calc(56px * var(--ui));
-  --tap-min: 48px;
   --gap-tap: 12px;
   --gutter: 20px;
   --safe-l: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
@@ -95,7 +80,6 @@ body {
 
   /* navigation chrome */
   --tabbar-h: calc(76px * var(--ui));
-  --rail-w: 72px;
 
   /* motion */
   --t-fast: 120ms; --t-base: 200ms; --t-slow: 320ms; --t-fill: 600ms;
@@ -131,20 +115,17 @@ b, strong { font-weight: 600; }
   --t-display: calc(48px * var(--fs)); --t-title: min(calc(36px * var(--fs)), 11.5vw); --t-h2: calc(20px * var(--fs));
   --t-btn: calc(19px * var(--fs)); --t-body: calc(18px * var(--fs)); --t-small: calc(16px * var(--fs));
 }
-.t-display, .display { font-size: calc(48px * var(--fs)); line-height: 1.05; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+.display { font-size: calc(48px * var(--fs)); line-height: 1.05; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
 .t-title, .h1 { font-family: var(--serif); font-size: min(calc(36px * var(--fs)), 11.5vw); line-height: 1.1; font-weight: 600; letter-spacing: -.02em; font-variation-settings: 'opsz' 60; margin: 0; }
 .t-h2, .h2 { font-size: calc(20px * var(--fs)); line-height: 1.25; font-weight: 650; letter-spacing: -.015em; }
 .t-body { font-size: calc(18px * var(--fs)); line-height: 1.45; font-weight: 500; }
-.t-label { font-size: calc(18px * var(--fs)); line-height: 1.35; font-weight: 600; }
-.t-small, .small { font-size: calc(16px * var(--fs)); line-height: 1.4; font-weight: 500; color: var(--muted); }
+.small { font-size: calc(16px * var(--fs)); line-height: 1.4; font-weight: 500; color: var(--muted); }
 .sec-title { font-size: calc(20px * var(--fs)); line-height: 1.25; font-weight: 650; letter-spacing: -.015em; color: var(--ink); }
-.tabular { font-variant-numeric: tabular-nums; }
 .vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------------------------------------------------------------- components (§5) */
 .card2 { background: var(--surface); border-radius: var(--r-lg); border: var(--edge) solid var(--line); box-shadow: var(--shadow); padding: 20px; color: inherit; text-align: left; }
 @media (max-width: 359px) { .card2 { padding: var(--sp-4); } }
-.well { background: var(--well); border-radius: var(--r-md); }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
@@ -159,7 +140,6 @@ b, strong { font-weight: 600; }
 .btn.primary { min-height: calc(60px * var(--ui)); background: var(--primary); color: var(--primary-ink); box-shadow: none; font-size: var(--t-btn); }
 .btn.primary:active { background: var(--primary); }
 .btn.big { min-height: calc(60px * var(--ui)); }
-.btn.tonal { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
 /* text button: underlined label ("Home", "Not now", "Skip") */
 .btn.ghost { min-height: calc(48px * var(--ui)); background: transparent; box-shadow: none; color: var(--ink); text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1.5px; }
 .btn.danger { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--bad); }
@@ -173,18 +153,6 @@ b, strong { font-weight: 600; }
 }
 .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); box-shadow: none; }
 .chip .ic { width: 18px; height: 18px; flex: 0 0 auto; }
-.chip .chip-done { color: var(--good); }
-.chip .chip-done .ic { width: 16px; height: 16px; stroke-width: 3; }
-
-.icon-btn, .icon-btn.sm {
-  width: 56px; height: 56px; flex: 0 0 56px; padding: 0; border: 0; border-radius: var(--r-md);
-  display: inline-grid; place-items: center; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); color: var(--ink);
-  font-size: calc(22px * var(--fs)); line-height: 1;
-}
-.icon-btn .ic { width: 24px; height: 24px; }
-.icon-btn:active { transform: scale(.98); background: var(--well); }
-span.icon-btn { background: none; box-shadow: none; }
-.icon-btn[hidden] { display: none; }
 
 /* bar button: icon 24 + a word, 56 high, at least 56 wide */
 .bar-btn {
@@ -232,7 +200,7 @@ span.bar-btn.spacer { visibility: hidden; }
 
 /* opaque sheet: modal, pause, onboarding, backup */
 .sheet { background: var(--surface); color: var(--ink); border: var(--edge) solid var(--line); border-radius: var(--r-lg); box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .35); }
-.sheet p, .sheet .meta-line { color: var(--muted); }
+.sheet p { color: var(--muted); }
 
 /* switch: the checkbox itself stays the clickable element (tests call .check() on it). Its box is
    64×48, the drawn track 56×32 with a 22 px thumb; "On" / "Off" shows as text beside it (.sw-state) */
@@ -281,4 +249,3 @@ html[data-contrast="high"] :focus-visible { outline: 3px solid var(--ink); outli
 /* icon slots filled by icons.fillIcons() */
 .ic { display: block; }
 .ic-slot { display: inline-grid; place-items: center; line-height: 0; }
-.link-btn { min-height: 48px; }

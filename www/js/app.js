@@ -71,7 +71,7 @@ function show(id) {
   trophies.updateDot();
   events.emit('screen', { id, from });
 }
-function showGmap(gameId) { if (!journey.renderGmap(gameId)) hub.renderGmap(gameId); show('gmap'); }
+function showGmap(gameId) { journey.renderGmap(gameId); show('gmap'); }
 
 // art: markup above the title (a trophy's tile). An action is [label, fn, look]: true = the filled button,
 // false = a text button, 'danger' = the red edge, nothing = a plain button.

@@ -313,13 +313,6 @@ const QI = {
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
 };
 
-// ---------------------------------------------------------------- views
-// Chips for #r-badges (shell.renderResults owns the element and calls this).
-export function badgeChips(o = outcome) {
-  const chips = [];
-  for (const b of o.badges) chips.push(`<span class="r-chip r-chip-badge" data-ach="${b.id}">${medal(b.id, true, 22)}<span>Badge · ${esc(b.name)}</span></span>`);
-  return chips.join('');
-}
 // ---------------------------------------------------------------- toasts (#toasts, pointer-events: none)
 // On the results and workout-complete cards (portrait) the toasts stack just above the action
 // buttons, so they never cover the title and stars; elsewhere the stylesheet places them.
