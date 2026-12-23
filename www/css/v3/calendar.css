@@ -31,7 +31,8 @@ html[data-contrast="high"] .gs-spare { box-shadow: inset 0 0 0 1.5px var(--line-
 .cal-head { padding-bottom: 4px; font-size: var(--t-small); font-weight: 500; color: var(--muted); }
 .cal-head i { font-style: normal; }
 .cal-head .d2 { display: none; }
-@container (max-width: 400px) { .cal-head .d3 { display: none; } .cal-head .d2 { display: inline; } }
+@container (max-width: 400px) { .cal-head .d3 { display: none; } .cal-head .d2 { display: inline; }
+}
 /* a cell: a 36 px disc with the number; its mark (star, drop) sits on the disc's top edge */
 .cal-cell { position: relative; display: grid; place-items: end center; min-height: 52px; padding-bottom: 5px; font-size: var(--t-small); font-variant-numeric: tabular-nums; }
 .cal-cell.pad { visibility: hidden; }
@@ -53,3 +54,17 @@ html[data-contrast="high"] .gs-spare { box-shadow: inset 0 0 0 1.5px var(--line-
 #calendar .cal-streak { color: var(--ink); }
 .cal-note { margin: -8px 0 0; }
 @media (orientation: landscape) and (max-height: 560px) { .cal-cell { min-height: 48px; padding-bottom: 3px; } .cal-mark { top: 0; } .cal-streak { margin: 0; padding-top: 8px; } #calendar .cal-note { display: none; } .gs-ring { justify-self: center; } }
+/* held sideways with large text: Close stays at the edge while the sheet scrolls, and the grid is only
+   half the sheet, so two letters per day */
+@media (orientation: landscape) and (max-height: 560px) {
+  #calendar .actions { position: sticky; bottom: -16px; padding-block: 4px 16px; margin-bottom: -16px; }
+  html:is([data-text="l"], [data-text="xl"]) #calendar .cal-head .d3 { display: none; }
+  html:is([data-text="l"], [data-text="xl"]) #calendar .cal-head .d2 { display: inline; }
+}
+/* the smallest phones held sideways (320 px high): the right column packs tighter, so Close is in view */
+@media (orientation: landscape) and (max-height: 345px) {
+  #calendar .sheet { row-gap: 4px; padding-block: 10px; }
+  #calendar .bar-btn, #calendar .actions .btn { min-height: 48px; }
+  #calendar .cal-legend { gap: 6px 14px; }
+  #calendar .actions { bottom: -10px; padding-block: 4px 10px; margin-bottom: -10px; }
+}
