@@ -228,7 +228,7 @@ test('Settings at 360 wide: the everyday rows on one level under 1,300 px, sub-l
   await page.evaluate(() => { window.__tilebloom.native.notifPermission = async () => 'prompt'; window.__tilebloom.show('settings'); });
   await page.waitForSelector('#set-remind:not([hidden])');
   const labels = (scr) => page.$$eval(`#${scr} .setting .s-label`, (els) => els.filter((e) => e.getClientRects().length).map((e) => e.textContent.trim()));
-  assert.deepEqual(await labels('settings'), ['Sound', 'Vibration', 'Text size', 'High contrast', 'Play without a clock', 'Daily reminder', 'Theme', 'More settings']);
+  assert.deepEqual(await labels('settings'), ['Appearance', 'Colour', 'Text size', 'Sound', 'Vibration', 'High contrast', 'Play without a clock', 'Patterns on colours', 'Daily reminder', 'More settings']);
   assert.equal(await page.isVisible('#set-remind-time'), false, 'the time shows only while the reminder is on');
   const h = await page.evaluate(() => document.querySelector('#settings > .list').scrollHeight + document.querySelector('#settings .topbar').getBoundingClientRect().height);
   assert.ok(h <= 1300, `first level ${h} px tall`);
@@ -242,7 +242,7 @@ test('Settings at 360 wide: the everyday rows on one level under 1,300 px, sub-l
   await page.click('#btn-settings-more');
   await page.waitForSelector('#settings-more:not(.hidden)');
   assert.equal((await page.textContent('#settings-more .g-title')).trim(), 'More settings');
-  assert.deepEqual((await labels('settings-more')).slice(0, 7), ['Adjust to me', 'Patterns on colours', 'Reduce motion', 'Word keyboard', 'Back up', 'Restore', 'Share Brain Games']);
+  assert.deepEqual((await labels('settings-more')).slice(0, 6), ['Adjust to me', 'Reduce motion', 'Word keyboard', 'Back up', 'Restore', 'Share Brain Games']);
   for (const id of ['#btn-reset', '#btn-rate', '#btn-whatsnew', '#btn-tour', '#privacy-link', '#licenses-link', '#app-version']) assert.equal(await page.locator(`#settings-more ${id}`).count(), 1, id);
   assert.deepEqual(await tall('settings-more'), []);
   // Back returns to Settings, then to Me
@@ -291,6 +291,18 @@ test('B13: no two targets closer than 12 px on Today, pause, reset, backup and T
       const share = await page.evaluate(() => !!navigator.share);
       assert.deepEqual(await page.$$eval('#backup-panel .bk-row .btn', (els) => els.map((e) => e.textContent.trim())), share ? ['Copy', 'Share or save'] : ['Copy', 'Share or save', 'Download .txt']);
     }
+    await close(page);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('6.0: colour names and segment labels fit their buttons at 320, 360 and 412 wide in every text size', async () => {
+  const bad = [];
+  for (const w of [320, 360, 412]) for (const textSize of ['m', 'l', 'xl']) {
+    const page = await openAt(w, 800, { ...veteranSave(), settings: { ...(veteranSave().settings || {}), textSize } });
+    await page.evaluate(() => window.__tilebloom.show('settings'));
+    await page.waitForTimeout(150);
+    bad.push(...await page.$$eval('#settings .swatch, #settings .seg > button', (els, at) => els.filter((e) => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1).map((e) => `${at}: ${e.textContent.trim()} ${e.scrollWidth} in ${e.clientWidth}`), `${w} ${textSize}`));
     await close(page);
   }
   assert.deepEqual(bad, []);

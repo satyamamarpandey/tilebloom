@@ -1,4 +1,4 @@
-// First launch (DESIGN-v4 §4.5): one welcome sheet, then the 20-second Spin Hunt warm-up as the
+// First launch (DESIGN-v6 §6.1): one welcome page, then the 20-second Spin Hunt warm-up as the
 // first win. Every tap lands at the drawn centre of its target; the whole path is counted.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,7 +41,9 @@ for (const size of [[320, 568], [390, 844]]) {
     await page.waitForSelector('#onboard:not(.hidden)');
     assert.equal(await page.getAttribute('#onboard', 'role'), 'dialog');
     assert.match(await page.textContent('#onboard'), /Brain Games/);
-    await noScroll(page, 'welcome sheet');
+    await noScroll(page, 'welcome page');
+    assert.deepEqual(await page.$$eval('#onboard button', (b) => b.map((x) => x.textContent.trim())), ['Play'], 'one button');
+    assert.deepEqual(await page.evaluate(() => { const o = document.querySelector('#onboard').getBoundingClientRect(), s = document.querySelector('#onboard .ob-sheet'); return [o.width, o.height, s.scrollHeight - s.clientHeight]; }), [...size, 0], 'the whole page, nothing to scroll');
     await tapDrawn(page, '#ob-start', taps);
     await page.waitForFunction(() => window.__tilebloom.shell.state.mode === 'practice' && window.__tilebloom.shell.state.phase === 'play', null, { timeout: 5000 });
     assert.equal(await page.isVisible('#onboard'), false);
@@ -78,10 +80,10 @@ for (const size of [[320, 568], [390, 844]]) {
   });
 }
 
-test('Skip lands on Today with a clickable Play that starts stage 1', async () => {
+test('Android back or Escape on the welcome page lands on Today with a clickable Play that starts stage 1', async () => {
   const page = await openAt(browser, srv.url, [320, 568], null);
   await page.waitForSelector('#onboard:not(.hidden)');
-  await tapDrawn(page, '#ob-skip');
+  await page.keyboard.press('Escape');
   assert.equal(await page.isVisible('#onboard'), false);
   const v3 = await T(page, () => window.__tilebloom.data.v3);
   assert.deepEqual([v3.onboarded, v3.warm], [true, true]);

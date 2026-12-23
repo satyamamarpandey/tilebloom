@@ -44,8 +44,8 @@ test('three Games-list rounds (misses count) make the day; the goal sheet shows 
   assert.equal((await page.textContent('#gs-title')).trim(), "Today's goal done");
   assert.equal((await page.textContent('#gs-line')).trim(), '1 day in a row');
   assert.equal(await page.isVisible('#gs-rain'), false, 'the day-2 gift comes on day 2');
-  // 5.2: one button, no points, and no confetti over a failed result
-  assert.deepEqual(await page.$$eval('#goal .btn', (b) => b.filter((x) => x.getClientRects().length).map((x) => x.textContent.trim())), ['Continue']);
+  // 6.0: Keep playing and Done, no points, and no confetti over a failed result
+  assert.deepEqual(await page.$$eval('#goal .btn', (b) => b.filter((x) => x.getClientRects().length).map((x) => x.textContent.trim())), ['Keep playing', 'Done']);
   assert.doesNotMatch(await page.textContent('#goal'), /points/);
   assert.equal(await page.evaluate(() => document.querySelectorAll('#confetti > i:not(.spark)').length), 0, 'no confetti over a fail');
   assert.ok(await page.isVisible('#results'), 'the sheet sits over the results');
@@ -111,9 +111,12 @@ test('the calendar opens from Today and Me; month buttons stop at the limits; th
   assert.equal(await page.isDisabled('#cal-next'), true, 'no next month in the current month');
   assert.equal(await page.locator('#cal-grid .cal-cell.today').count(), 1);
   assert.match(await page.getAttribute(`[data-day="${TODAY}"]`, 'aria-label'), /, today: played$/);
-  assert.match(await page.textContent('.cal-legend'), /^Played\s*All 5 puzzles\s*Spare day$/);
-  assert.equal((await page.textContent('#cal-streak')).trim(), '2 days in a row · best 4');
-  assert.equal((await page.textContent('#cal-rain-t')).trim(), 'Spare days: 1 of 3. A spare day covers a day you miss.');
+  assert.match(await page.textContent('.cal-legend'), /^Played\s*All 5 puzzles\s*Spare day\s*Today$/);
+  assert.equal((await page.textContent('#cal-streak')).trim(), '2 days in a row · best 4 · 1 spare day');
+  assert.equal((await page.textContent('.cal-note')).trim(), 'A spare day covers a day you miss.');
+  // cells are at least 44 wide and 48 high
+  const cell = await page.$eval('#cal-grid .cal-cell.today', (e) => { const r = e.getBoundingClientRect(); return [r.width, r.height]; });
+  assert.ok(cell[0] >= 44 && cell[1] >= 48, `cell ${cell}`);
   const prevName = MONTHS[(now.getMonth() + 11) % 12];
   assert.match(await page.textContent('#cal-prev'), new RegExp(prevName));
   for (let k = 0; k < 3; k++) {

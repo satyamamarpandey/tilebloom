@@ -52,8 +52,10 @@ test('month limits: back to the month of firstDay, at most 12 months shown; no n
   assert.deepEqual(C.limits({ streak: {}, v3: {} }, D).min, { year: 2026, month: 11 }, 'a new player: this month only');
 });
 
-test('streak and spare-day lines', () => {
+test('the summary line: streak, best and spare days', () => {
   assert.equal(C.streakLine(save(), D), '5 days in a row · best 9');
   assert.equal(C.streakLine({ streak: { count: 0, best: 3 } }, D), 'No streak yet · best 3');
-  assert.equal(C.rainLine(save()), 'Spare days: 2 of 3. A spare day covers a day you miss.');
+  assert.equal(C.summaryLine(save(), D), '5 days in a row · best 9 · 2 spare days');
+  assert.equal(C.summaryLine({ streak: { count: 0, best: 3, freezes: 1 } }, D), 'No streak yet · best 3 · 1 spare day');
+  assert.match(C.summaryLine({ streak: { count: 0, best: 3, freezes: 9 } }, D), / · 3 spare days$/, 'never more than the cap');
 });

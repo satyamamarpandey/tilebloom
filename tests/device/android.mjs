@@ -236,12 +236,12 @@ async function debugSuite() {
   assert.deepEqual(native, { native: true, platform: 'android' });
   step('running as a native Android app');
   console.log('  WebView:', (await page.eval(() => navigator.userAgent)).match(/Chrome\/[\d.]+/)?.[0]);
-  // 4.0: an empty save opens the welcome sheet over Home; Skip leaves the player on Home
+  // 4.0: an empty save opens the welcome page over Home; Back leaves the player on Home
   await page.waitFor(() => !document.querySelector('#onboard').classList.contains('hidden'), 'welcome sheet');
   shot('01-welcome');
-  await page.tap('#ob-skip');
+  adb('shell input keyevent 4');
   await page.waitFor(() => document.querySelector('#onboard').classList.contains('hidden'), 'welcome sheet closed');
-  step('welcome sheet shows on a fresh install and Skip closes it');
+  step('welcome sheet shows on a fresh install and Back closes it');
   // Today: the Play button and the three tabs; Games: fifteen game rows
   assert.equal((await page.text('#bt-label')).trim(), 'Play');
   assert.equal(await page.eval(() => document.querySelectorAll('#tabbar .tab').length), 3);
@@ -347,12 +347,12 @@ async function releaseSuite() {
   adb(`shell pm clear ${PKG}`);
   adb('logcat -c');
   await launchApp();
-  // 4.0: a fresh install opens the welcome sheet (an aria-modal dialog that hides Home from the
-  // accessibility tree); tap "Skip the practice" first
-  const sk = await waitFor(/^Skip the practice$/, 40000);
+  // 6.0: a fresh install opens the welcome page (an aria-modal dialog that hides Home from the
+  // accessibility tree); Back leaves it
+  await waitFor(/^Short puzzles for every day\.$/, 40000);
   shot('10-release-welcome');
-  adb(`shell input tap ${sk.x} ${sk.y}`);
-  step('release build shows the welcome sheet; Skip closes it');
+  adb('shell input keyevent 4');
+  step('release build shows the welcome page; Back closes it');
   await waitFor(/^Play$/, 20000);
   shot('11-release-home');
   const games = await waitFor(/^Games$/);

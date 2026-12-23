@@ -63,14 +63,23 @@ test('level map: one header line, groups of ten by number, finish plaque and end
   assert.doesNotMatch(await page.textContent('#gmap'), /Zone|Leaf|Stem| h left/);
   assert.equal(await page.locator('#gmap-finish').count(), 1);
   assert.match(await page.textContent('#gmap-finish'), /Level 200 · Campaign complete/);
-  assert.match(await page.textContent('[data-gstage="3"] .stage-head'), /^Levels 31–40 · \d+ of 30 stars$/);
+  assert.match(await page.textContent('[data-gstage="3"] .stage-head'), /^Levels 31 to 40\s*\d+ of 30 stars$/);
   assert.equal(await page.locator('#gmap .sh-chip, #gmap .sh-chev, #gmap .gate').count(), 0, 'no chips, arrows or gate labels');
-  assert.match(await page.textContent('[data-gstage="19"]'), /Levels 191–200/);
+  assert.match(await page.textContent('[data-gstage="19"]'), /Levels 191 to 200\s*Locked/);
   assert.equal(await page.locator('.lvl.current').count(), 1);
-  assert.match(await page.textContent('.lvl[data-glevel="40"] small'), /Boss/);
+  assert.match(await page.textContent('.lvl[data-glevel="40"]'), /Boss/);
   assert.ok(await page.locator('.lvl[data-glevel="35"]').isDisabled());
-  // 5.2: every group is open; nothing to expand
-  assert.equal(await page.locator('.lvl[data-glevel="5"]').count(), 1);
+  // 6.0 (DESIGN-v6 §6.4): the current ten are open; the ones before open with a tap; the ones after are locked
+  assert.equal(await page.isVisible('.lvl[data-glevel="34"]'), true);
+  assert.equal(await page.isVisible('.lvl[data-glevel="5"]'), false);
+  assert.equal(await page.getAttribute('[data-gstage="0"] .stage-head', 'aria-expanded'), 'false');
+  await page.click('[data-gstage="0"] .stage-head');
+  assert.equal(await page.getAttribute('[data-gstage="0"] .stage-head', 'aria-expanded'), 'true');
+  assert.equal(await page.isVisible('.lvl[data-glevel="5"]'), true);
+  await page.click('[data-gstage="0"] .stage-head');
+  assert.equal(await page.isVisible('.lvl[data-glevel="5"]'), false);
+  assert.equal(await page.locator('[data-gstage="4"] button').count(), 0, 'a locked ten does not open');
+  assert.equal(await page.locator('.lvl[data-glevel="33"] .lvl-stars .ic').count(), 3, 'three drawn stars');
   // level buttons sit at least 8 px apart at 360 wide
   await page.setViewportSize({ width: 360, height: 800 });
   await gmap(page, 'spin', 34, stars(33));
@@ -85,7 +94,7 @@ test('level map: one header line, groups of ten by number, finish plaque and end
   assert.ok(await page.locator('#gmap-list >> text=Endless').count());
   assert.ok(await page.locator('.lvl[data-glevel="201"].current').count());
   assert.match(await page.getAttribute('#gmap-finish', 'class'), /done/);
-  assert.match(await page.textContent('[data-gstage="19"] .stage-head'), /Levels 191–200 · 30 of 30 stars/);
+  assert.match(await page.textContent('[data-gstage="19"] .stage-head'), /Levels 191 to 200\s*30 of 30 stars/);
   // taps open the intro
   await page.click('.lvl[data-glevel="201"]');
   await page.waitForSelector('#intro:not(.hidden)');
@@ -110,6 +119,7 @@ test('opening the map at level 87 scrolls the current node into view', async () 
 test('nodes are at least 44×44 at 320×568', async () => {
   const page = await openAt(320, 568);
   await gmap(page, 'spin', 34, stars(33));
+  for (const k of [0, 1, 2]) await page.click(`[data-gstage="${k}"] .stage-head`);
   const sizes = await page.$$eval('#gmap-list .lvl', (els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.width, r.height]));
   assert.ok(sizes.length >= 20);
   for (const [w, h] of sizes) assert.ok(w >= 44 && h >= 44, `node ${w}×${h}`);
@@ -118,7 +128,7 @@ test('nodes are at least 44×44 at 320×568', async () => {
   await page.context().close();
 });
 
-test('a zone is one row of 10 at 1024×1366, a serpentine of 5 on phones', async () => {
+test('ten levels are one row at 1024×1366, two rows of five on phones', async () => {
   const rows = async (page) => page.$$eval('[data-gstage="0"] .lvl', (els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2))).size);
   const wide = await openAt(1024, 1366);
   await gmap(wide, 'glow', 5, stars(4));
@@ -128,12 +138,10 @@ test('a zone is one row of 10 at 1024×1366, a serpentine of 5 on phones', async
   const phone = await openAt(390, 844);
   await gmap(phone, 'glow', 5, stars(4));
   assert.equal(await rows(phone), 2);
-  // serpentine: level 6 sits under level 5 (right edge), level 10 under level 1
+  // both rows run left to right: level 6 sits under level 1, level 10 under level 5
   const x = (n) => phone.evaluate((n) => Math.round(document.querySelector(`.lvl[data-glevel="${n}"]`).getBoundingClientRect().left), n);
-  assert.ok(Math.abs((await x(6)) - (await x(5))) < 12);
-  assert.ok(Math.abs((await x(10)) - (await x(1))) < 12);
-  // the connector is drawn
-  assert.ok(await phone.locator('[data-gstage="0"] .path-line path.pl-done').count());
+  assert.ok(Math.abs((await x(6)) - (await x(1))) < 2);
+  assert.ok(Math.abs((await x(10)) - (await x(5))) < 2);
   noErrors(phone);
   await phone.context().close();
 });

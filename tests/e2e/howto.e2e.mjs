@@ -26,11 +26,12 @@ test('first play: the how-to at once, no intro card, Play on its last page → R
   assert.match(await page.textContent('#ht-title'), /Glow Grid/);
   assert.equal(await page.isVisible('#ht-again'), false);
   assert.equal(await page.isVisible('#ht-prev'), false, 'no Back on the first page');
-  const steps = await page.locator('#ht-dots i').count();
-  assert.equal(steps, 3);
+  const steps = 3;
+  assert.equal((await page.textContent('#ht-count')).trim(), '1 of 3');
   for (let k = 1; k < steps; k++) {
     assert.equal((await page.textContent('#ht-next')).trim(), 'Next');
     await tapEl(page, '#ht-next'); taps++;
+    assert.equal((await page.textContent('#ht-count')).trim(), `${k + 1} of 3`);
     assert.equal(await page.isVisible('#ht-prev'), true, 'Back from page 2');
   }
   assert.equal((await page.textContent('#ht-next')).trim(), 'Play');

@@ -219,10 +219,12 @@ test('theme picker: named swatches, unlock hint, swatches set the theme', async 
   const page = await open([360, 640]);
   await page.evaluate(() => window.__tilebloom.show('settings'));
   assert.equal((await page.textContent('select[data-set=theme] option[value=lavender]')).trim(), 'Lavender · locked');
-  assert.match(await page.textContent('#theme-hint'), /Lavender at rank 5/);
+  assert.match(await page.textContent('#theme-hint'), /^Lavender opens at rank 5$/);
   assert.equal(await page.locator('#theme-swatches .swatch').count(), 9);
   assert.equal((await page.textContent('#theme-swatches .swatch[data-swatch="night"] .sw-name')).trim(), 'Night');
-  assert.equal((await page.textContent('#theme-swatches .swatch[data-swatch="lavender"] .sw-rank')).trim(), 'Rank 5');
+  assert.equal(await page.getAttribute('#theme-swatches', 'aria-label'), 'Colour');
+  assert.match(await page.getAttribute('#theme-swatches .swatch[data-swatch="lavender"]', 'aria-label'), /rank 5/i);
+  assert.equal(await page.locator('#theme-swatches .swatch[data-swatch="lavender"] .sw-dot .ic').count(), 1, 'a lock in the disc');
   await page.click('#theme-swatches .swatch[data-swatch="lavender"]', { force: true }); // aria-disabled, still tappable: explains the rule
   assert.match(await page.textContent('#toast'), /Lavender opens at rank 5/);
   assert.equal(await page.evaluate(() => document.body.className), 'theme-cobalt');

@@ -650,10 +650,11 @@ test('per-game level map shows stars, the current level and a locked group of te
   await page.evaluate(() => { const T = window.__tilebloom; T.startGame('spin', 2); T.howto.close(true); });
   await page.waitForSelector('#intro:not(.hidden)');
   await levelsFromResults(page);
-  assert.match(await page.textContent('.lvl[data-glevel="1"]'), /★/);
+  assert.match(await page.getAttribute('.lvl[data-glevel="1"]', 'aria-label'), /^Level 1, [123] stars?$/);
+  assert.equal(await page.locator('.lvl[data-glevel="1"] .lvl-stars .ic').count(), 3);
   assert.ok(await page.locator('.lvl.current[data-glevel="2"]').count());
   assert.ok(await page.locator('[data-gstage="1"]').count(), 'next group shown (locked)');
-  assert.match(await page.textContent('[data-gstage="1"] .stage-head'), /^Levels 11–20 · 0 of 30 stars$/);
+  assert.match(await page.textContent('[data-gstage="1"] .stage-head'), /^Levels 11 to 20\s*Locked$/);
   await page.click('.lvl[data-glevel="1"]');
   await page.waitForSelector('#intro:not(.hidden)');
   assert.match(await page.textContent('#intro-level'), /Level 1/);
