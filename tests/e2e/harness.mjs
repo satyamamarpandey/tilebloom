@@ -36,6 +36,9 @@ export const DEVICES = {
 // The ten viewports of the v2 audit (docs/AUDIT-v3.md §1).
 export const VIEWPORTS = [[320, 568], [360, 640], [375, 667], [390, 844], [412, 915], [430, 932], [640, 360], [844, 390], [768, 1024], [1024, 1366]];
 
+// The theme the pages open in: { theme: 'light' | 'dark' } per page, or THEME=dark for a whole run
+// (DESIGN-v6 §13). It is the emulated system scheme, so it applies while Appearance is on Auto.
+export const THEME = process.env.THEME === 'dark' ? 'dark' : 'light';
 export async function launch() {
   return pw[BROWSER].launch();
 }
@@ -70,8 +73,8 @@ export const gamesReady = (page) => page.waitForFunction(() => window.__tilebloo
 //   default: the seed FRESH (no welcome sheet, warm-up done, no what's-new card)
 //   { tutorialDone: false } or { fresh: true }: empty storage (shows the v3 onboarding; §10 item 3)
 //   { seed }: any save object
-export async function open(browser, url, device = 'Pixel 7', { tutorialDone = true, fresh = false, seed = null } = {}) {
-  const ctx = await browser.newContext({ ...DEVICES[device], ...(BROWSER === 'chromium' ? {} : { isMobile: undefined }) });
+export async function open(browser, url, device = 'Pixel 7', { tutorialDone = true, fresh = false, seed = null, theme = THEME } = {}) {
+  const ctx = await browser.newContext({ ...DEVICES[device], colorScheme: theme, ...(BROWSER === 'chromium' ? {} : { isMobile: undefined }) });
   const page = await ctx.newPage();
   watchErrors(page);
   const s = fresh ? null : seed || (tutorialDone ? FRESH : null);
@@ -83,8 +86,8 @@ export async function open(browser, url, device = 'Pixel 7', { tutorialDone = tr
 }
 
 // Open at an exact viewport (deviceScaleFactor 1, touch) with a seed save; a null seed = empty storage.
-export async function openAt(browser, url, [width, height], seed = FRESH, { textSize = null, highContrast = false } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: true, ...(BROWSER === 'chromium' ? { isMobile: true } : {}) });
+export async function openAt(browser, url, [width, height], seed = FRESH, { textSize = null, highContrast = false, theme = THEME } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: theme, deviceScaleFactor: 1, hasTouch: true, ...(BROWSER === 'chromium' ? { isMobile: true } : {}) });
   const page = await ctx.newPage();
   watchErrors(page);
   let s = seed;

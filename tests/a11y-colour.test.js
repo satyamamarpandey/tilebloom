@@ -50,8 +50,8 @@ test('every ink has its own pattern; five distinct', () => {
   assert.deepEqual(pats, ['solid', 'stripes', 'dots', 'outline', 'hatch']);
 });
 
-// 5.2 (DESIGN-v5.2 §1.4): Glow Grid's review marks differ by glyph and border style, not only colour,
-// none uses the amber of the pattern, and with High contrast each keeps 3:1 against the tile and the board.
+// 6.0 (DESIGN-v6 §6.8): Glow Grid's review marks differ by glyph and border style, not only colour. A missed
+// tile is the lit tile it was (fill and centre mark) in a dashed edge; right and wrong are an edge and a glyph.
 import fs from 'node:fs';
 const glowCss = fs.readFileSync(new URL('../www/css/games/glow.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const glowJs = fs.readFileSync(new URL('../www/js/games/glow.js', import.meta.url), 'utf8');
@@ -61,17 +61,19 @@ const ruleOf = (sel) => {
   return out.join(';');
 };
 
-test('Glow Grid review: right, missed and wrong differ by glyph and border, and none is amber', () => {
+test('Glow Grid review: right, missed and wrong differ by glyph and border; only missed is filled', () => {
   const good = ruleOf('.glow-cell.glow-good'), missed = ruleOf('.glow-cell.glow-missed'), bad = ruleOf('.glow-cell.glow-bad');
-  for (const [name, r] of [['right', good], ['missed', missed], ['wrong', bad]]) assert.ok(r && !/--accent/.test(r), `${name}: no amber`);
-  assert.match(missed, /dashed/, 'missed: a dashed border');
+  for (const [name, r, edge] of [['right', good, '--b-right'], ['wrong', bad, '--b-wrong']]) {
+    assert.ok(!/background|--accent|--b-lit/.test(r), `${name}: not the lit fill`);
+    assert.match(r, new RegExp(`box-shadow:\\s*inset 0 0 0 2px var\\(${edge}\\)`), `${name}: a 2 px edge`);
+  }
+  assert.match(missed, /dashed var\(--ink\)/, 'missed: a dashed ink border');
   assert.ok(!/dashed/.test(good) && !/dashed/.test(bad), 'only missed is dashed');
-  assert.match(missed, /background:\s*transparent/, 'missed: no fill');
-  assert.match(bad, /box-shadow:\s*none/, 'wrong: no border');
+  assert.match(missed, /background:\s*var\(--b-lit\)/, 'missed: the lit fill');
   assert.ok(!/animation/.test(missed), 'missed: no blink');
-  // three different glyphs: a tick, a bold !, a cross
+  // three different marks: a tick, the lit tile's centre mark, a cross
   assert.match(glowJs, /glow-good'; cells\[i\]\.innerHTML = ICONS\.check/);
-  assert.match(glowJs, /glow-missed'; cells\[i\]\.innerHTML = BANG/);
+  assert.match(glowJs, /glow-missed'; cells\[i\]\.innerHTML = MARK/);
   assert.match(glowJs, /el\.innerHTML = CROSS/);
   assert.ok(!/glow-flick/.test(glowCss) && !/flicker/.test(glowCss), 'no decoy style');
 });
@@ -83,9 +85,10 @@ test('Glow Grid review marks: 3:1 against the tile and the board, light, dark an
     for (const [name, c] of [['right', t.good], ['missed', t.ink], ['wrong', t.bad]]) {
       for (const under of ['well', 'surface', 'bg']) assert.ok(cr(c, t[under]) >= 3, `${mode} ${name} on ${under} ${cr(c, t[under]).toFixed(2)}`);
     }
-    // the glyph drawn on a right or wrong cell is the card colour (glow.css)
-    for (const k of ['good', 'bad']) assert.ok(cr(t.surface, t[k]) >= 4.5, `${mode}: glyph on --${k}`);
+    // the tick and the cross sit on the empty cell (glow.css); the centre mark on the lit fill
+    for (const k of ['good', 'bad']) assert.ok(cr(t[k], t.well) >= 4.5, `${mode}: --${k} glyph on the cell`);
+    assert.ok(cr(t['accent-ink'], t.accent) >= 4.5, `${mode}: centre mark on the lit fill`);
   }
-  assert.match(ruleOf('.glow-cell.glow-good'), /color:\s*var\(--surface\)/);
-  assert.match(ruleOf('.glow-cell.glow-bad'), /color:\s*var\(--surface\)/);
+  assert.match(ruleOf('.glow-cell.glow-good'), /color:\s*var\(--b-right\)/);
+  assert.match(ruleOf('.glow-cell.glow-bad'), /color:\s*var\(--b-wrong\)/);
 });

@@ -397,8 +397,8 @@ for (const level of [1, 10, 17, 32, 52]) {
   });
 }
 
-// 5.2 (DESIGN-v5.2 §1.4, WP2): every round ends with a review. Right = lit ∩ tapped (green, ✓),
-// missed = lit − tapped (dashed white outline, !), wrong = tapped − lit (red, ✕). Never amber.
+// 5.2 (DESIGN-v5.2 §1.4), 6.0 (DESIGN-v6 §6.8): every round ends with a review. Right = lit ∩ tapped (edge, ✓),
+// missed = lit − tapped (the lit tile in a dashed edge), wrong = tapped − lit (edge, ✕).
 const glowWait = (page, ph, ms = 60000) => page.waitForFunction((ph) => { const d = window.__tilebloom.shell.state.handle?.debug; return d && d.phase() === ph; }, ph, { timeout: ms });
 const glowClick = (page, list) => page.evaluate((list) => { const d = window.__tilebloom.shell.state.handle.debug; for (const i of list) d.cellEl(i).click(); }, list);
 const glowNonLit = (page, n) => page.evaluate((n) => {
@@ -408,10 +408,10 @@ const glowNonLit = (page, n) => page.evaluate((n) => {
   return out;
 }, n);
 const glowTiles = (page) => page.evaluate(() => [...document.querySelectorAll('#p-stage .glow-cell')].map((el) => ({
-  i: +el.dataset.i, cls: el.className, label: el.getAttribute('aria-label'), glyph: el.querySelector('rect') ? '!' : el.querySelector('path[d^="M6 6"]') ? '✕' : el.querySelector('svg') ? '✓' : '',
+  i: +el.dataset.i, cls: el.className, label: el.getAttribute('aria-label'), glyph: el.querySelector('.glow-mark') ? '■' : el.querySelector('path[d^="M6 6"]') ? '✕' : el.querySelector('svg') ? '✓' : '',
 })));
-// no tile's computed fill or shadow uses the theme's amber
-const glowAmber = (page) => page.evaluate(() => {
+// the tiles that carry the lit colour (the accent) in a fill, an edge or an outline
+const glowAccent = (page) => page.evaluate(() => {
   const probe = document.createElement('div');
   probe.style.color = 'var(--accent)';
   document.body.appendChild(probe);
@@ -426,7 +426,7 @@ function checkMarks(tiles, lit, tapped, wrong) {
   for (const t of tiles) {
     const n = t.i + 1;
     if (lit.includes(t.i) && tapped.includes(t.i)) assert.deepEqual([t.cls, t.glyph, t.label], ['cell glow-cell glow-good', '✓', `Tile ${n}, right`], `tile ${n} right`);
-    else if (lit.includes(t.i)) assert.deepEqual([t.cls, t.glyph, t.label], ['cell glow-cell glow-missed', '!', `Tile ${n}, missed`], `tile ${n} missed`);
+    else if (lit.includes(t.i)) assert.deepEqual([t.cls, t.glyph, t.label], ['cell glow-cell glow-missed', '■', `Tile ${n}, missed`], `tile ${n} missed`);
     else if (wrong.includes(t.i)) assert.deepEqual([t.cls.includes('glow-bad'), t.glyph, t.label], [true, '✕', `Tile ${n}, wrong`], `tile ${n} wrong`);
     else assert.deepEqual([t.cls, t.glyph, t.label], ['cell glow-cell', '', `Tile ${n}`], `tile ${n} plain`);
   }
@@ -445,10 +445,10 @@ test('Glow Grid review: two right, one wrong, the rest left to the clock', async
   assert.equal((await page.textContent('#p-prompt')).trim(), 'Tap the lit tiles');
   await glowWait(page, 'review');
   checkMarks(await glowTiles(page), lit, [lit[0], lit[1]], [w]);
-  assert.equal((await page.textContent('#p-prompt')).trim(), 'Time is up · ✓ 2 right · ! 4 missed · ✕ 1 wrong');
+  assert.equal((await page.textContent('#p-prompt')).trim(), 'Time is up · 2 right · 4 missed · 1 wrong');
   assert.match(await page.textContent('#sr-live'), /Time is up, 2 right, 4 missed, 1 wrong\./);
   assert.equal((await page.textContent('#p-timer-secs')).trim(), '', 'the clock row is cleared');
-  assert.deepEqual(await glowAmber(page), [], 'no amber tile in the review');
+  assert.deepEqual(await glowAccent(page), lit.slice(2).sort((a, b) => a - b), 'only the missed tiles keep the lit colour');
   // a tap in the first 500 ms changes nothing
   const before = await page.evaluate(() => ({ lives: window.__tilebloom.shell.state.handle.debug.lives(), score: document.getElementById('p-score').textContent }));
   await glowClick(page, [lit[2], w + 1]);
@@ -470,7 +470,7 @@ test('Glow Grid review: a tap after 500 ms ends it early; a clean round shows "A
   const [w] = await glowNonLit(page, 1);
   await glowClick(page, [w, ...lit]);
   await glowWait(page, 'review');
-  assert.equal((await page.textContent('#p-prompt')).trim(), '✓ 6 right · ✕ 1 wrong');
+  assert.equal((await page.textContent('#p-prompt')).trim(), '6 right · 1 wrong');
   const t0 = await page.evaluate(() => window.__tilebloom.shell.clockNow());
   await page.waitForFunction((t0) => window.__tilebloom.shell.clockNow() - t0 >= 600, t0);
   await glowClick(page, [w]);
@@ -483,7 +483,7 @@ test('Glow Grid review: a tap after 500 ms ends it early; a clean round shows "A
   await glowClick(page, lit);
   await glowWait(page, 'review');
   assert.equal((await page.textContent('#p-prompt')).trim(), `All ${lit.length} right!`);
-  assert.deepEqual(await glowAmber(page), []);
+  assert.deepEqual(await glowAccent(page), []);
   await glowWait(page, 'ready');
   const r2 = (await dbg(page, 'd.reviews()'))[1];
   assert.ok(r2.ms >= 700 && r2.ms <= 800, `clean review ${r2.ms} ms`);
@@ -505,7 +505,7 @@ for (const level of [16, 52, 122]) {
     await glowClick(page, [lit[0], lit[1], ...wrong]); // three wrong taps end the level
     await glowWait(page, 'review');
     checkMarks(await glowTiles(page), lit, [lit[0], lit[1]], wrong);
-    assert.equal((await page.textContent('#p-prompt')).trim(), `✓ 2 right · ! ${lit.length - 2} missed · ✕ 3 wrong`);
+    assert.equal((await page.textContent('#p-prompt')).trim(), `2 right · ${lit.length - 2} missed · 3 wrong`);
     // the last heart: the review still runs its full 2000 ms (a tap does not cut it). The game is
     // torn down with the results, so the page samples the game clock while the review is up.
     const span = page.evaluate(() => new Promise((resolve) => {
