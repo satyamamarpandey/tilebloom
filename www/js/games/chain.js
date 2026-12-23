@@ -245,7 +245,7 @@ function mount(stage, spec, api) {
     subs[c].textContent = sub;
   }
   function clearCards() { for (const c of [0, 1]) setCard(c, ''); }
-  function dots(n, at) { dotsEl.innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < at ? 'on' : ''}"></i>`).join(''); }
+  function dots(n, at) { dotsEl.innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < at ? 'on' : ''}${i === at - 1 && at < n ? ' now' : ''}"></i>`).join(''); }
 
   function startRound() {
     const r = R();

@@ -145,7 +145,7 @@ function mount(stage, spec, api) {
     b.className = 'stone';
     b.dataset.i = i;
     b.setAttribute('aria-label', `stone ${i + 1}`);
-    b.innerHTML = '<span class="stone-n"></span>';
+    b.innerHTML = `<span class="stone-n"></span><span class="stone-ok" aria-hidden="true">${ICONS.check}</span>`;
     pond.appendChild(b);
     return b;
   });
@@ -184,6 +184,8 @@ function mount(stage, spec, api) {
 
   const setScore = (n) => api.setScore(n);
   function clear() { for (const b of els) { b.className = 'stone'; b.firstChild.textContent = ''; } }
+  // a shown step: an accent fill and its place in the order (DESIGN-v6 §7.2)
+  function light(i, n, ...more) { els[i].classList.add('st-lit', ...more); els[i].firstChild.textContent = String(n + 1); }
   function enter(p, len) { phase = p; phaseStart = api.clock.now(); phaseLen = len; root.dataset.phase = p; }
 
   function startRound() {
@@ -203,7 +205,7 @@ function mount(stage, spec, api) {
     lit = on;
     clear();
     if (!on) return enter('show', GAP_MS);
-    els[r.path[step]].classList.add('st-lit');
+    light(r.path[step], step);
     for (const rp of r.ripples) if (rp.step === step) els[rp.stone].classList.add('st-ripple');
     enter('show', spec.stepMs);
   }
@@ -335,14 +337,14 @@ function mount(stage, spec, api) {
         api.setPrompt('The path was…');
         if (lives <= 0) { step = want.length; return enter('feedback', 200); }
         step = 0;
-        els[want[0]].classList.add('st-lit', 'st-replay');
+        light(want[0], 0, 'st-replay');
         lit = true;
         return enter('replay', REPLAY_ON);
       case 'replay':
         if (lit) { clear(); lit = false; return enter('replay', REPLAY_OFF); }
         step++;
         if (step >= want.length) return enter('feedback', 300);
-        els[want[step]].classList.add('st-lit', 'st-replay');
+        light(want[step], step, 'st-replay');
         lit = true;
         return enter('replay', REPLAY_ON);
       case 'feedback':

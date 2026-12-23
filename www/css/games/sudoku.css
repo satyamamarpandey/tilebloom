@@ -4,59 +4,71 @@
 .sdk-board { position: relative; flex: 0 0 auto; }
 .sdk-side { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
 .sdk-root.sdk-land { flex-direction: row; gap: 16px; }
-.sdk-land .sdk-keys { grid-template-columns: repeat(min(3, var(--g)), minmax(0, 1fr)); gap: 6px; }
+.sdk-land .sdk-keys { grid-template-columns: repeat(min(3, var(--g)), minmax(0, 1fr)); gap: 6px 0; }
 .sdk-land .sdk-keys[style*="--g:4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .sdk-grid {
-  width: 100%; height: 100%; display: grid; gap: 0; padding: 0;
+  width: 100%; height: 100%; display: grid; gap: 0; padding: 0; overflow: hidden; border-radius: 4px;
   grid-template-columns: repeat(var(--g), 1fr); grid-template-rows: repeat(var(--g), 1fr);
 }
+/* a surface board: thin grid lines, ink box lines, an ink frame */
+.sdk-board { border-radius: 4px; box-shadow: 0 0 0 2px var(--ink); background: var(--surface); }
 .sdk-cell {
-  position: relative; min-width: 0; min-height: 0; padding: 0; margin: 0; border: 1px solid transparent; border-radius: 7px;
-  background: var(--b-cell) padding-box; color: var(--ink);
+  position: relative; min-width: 0; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 0;
+  background: transparent; color: var(--b-given); box-shadow: 0 0 0 .5px var(--b-grid), inset 0 0 0 .5px var(--b-grid);
   display: flex; align-items: center; justify-content: center; cursor: pointer;
-  font: 600 calc(var(--cell) * 0.52) / 1 var(--sans); font-variant-numeric: tabular-nums;
+  font: 500 calc(var(--cell) * 0.5) / 1 var(--sans); font-variant-numeric: tabular-nums;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
-/* box edges: a 4 px line centred on the gap between two boxes */
-.sdk-sep { position: absolute; display: block; background: var(--ink); opacity: .85; border-radius: 2px; pointer-events: none; z-index: 2; }
-.sdk-sep-v { top: -2px; bottom: -2px; width: 4px; left: calc(var(--k) * var(--cell) - 2px); }
-.sdk-sep-h { left: -2px; right: -2px; height: 4px; top: calc(var(--k) * var(--cell) - 2px); }
-.sdk-cell.sdk-given { font-weight: 650; background: var(--b-cell) padding-box; }
-/* high contrast: the cell fill is the card's, so every cell gets an edge, and the row, column and box a stronger one */
-html[data-contrast="high"] .sdk-cell { border-color: var(--line); }
-html[data-contrast="high"] .sdk-cell.sdk-peer { border-color: var(--line-strong); }
+.sdk-cell:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; z-index: 3; }
+/* box edges: a 2 px ink line centred on the line between two boxes */
+.sdk-sep { position: absolute; display: block; background: var(--ink); pointer-events: none; z-index: 2; }
+.sdk-sep-v { top: 0; bottom: 0; width: 2px; left: calc(var(--k) * var(--cell) - 1px); }
+.sdk-sep-h { left: 0; right: 0; height: 2px; top: calc(var(--k) * var(--cell) - 1px); }
+/* given: heavy ink; yours: the accent, lighter, with a dot under it */
+.sdk-cell.sdk-given { font-weight: 650; }
+.sdk-cell.sdk-entered { color: var(--b-entry); }
 .sdk-cell.sdk-entered .sdk-v { position: relative; }
 .sdk-cell.sdk-entered .sdk-v::after {
-  content: ''; position: absolute; left: 50%; bottom: -0.32em; width: 0.2em; height: 0.2em; margin-left: -0.1em;
-  border-radius: 50%; background: currentColor;
+  content: ''; position: absolute; left: 50%; bottom: -0.3em; width: 0.16em; height: 0.16em; transform: translateX(-50%);
+  border-radius: 1em; background: currentColor;
 }
-.sdk-cell.sdk-peer { background: var(--accent-soft) padding-box; }
-.sdk-cell.sdk-given.sdk-peer { background: var(--accent-soft) padding-box; }
-.sdk-cell.sdk-same { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; color: var(--accent); }
+.sdk-cell.sdk-peer { background: var(--well); }
+/* the same number elsewhere: a tint and a line under it */
+.sdk-cell.sdk-same { background: var(--accent-soft); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 5px; }
 .sdk-cell.sdk-entered.sdk-same { text-decoration: none; }
-.sdk-cell.sdk-sel { box-shadow: inset 0 0 0 4px var(--accent); background: var(--accent-soft) padding-box; z-index: 1; }
-.sdk-cell.sdk-bad { background: var(--bad) padding-box; color: var(--surface); animation: sdk-shake .3s; }
-.sdk-x { font-weight: 650; }
+.sdk-cell.sdk-entered.sdk-same .sdk-v::after { width: .6em; height: 3px; }
+.sdk-cell.sdk-sel { background: var(--accent-soft); box-shadow: inset 0 0 0 3px var(--accent); z-index: 1; }
+/* high contrast: the tints are the card's colour, so the row, column and box get a stronger line */
+html[data-contrast="high"] .sdk-cell.sdk-peer { box-shadow: inset 0 0 0 1.5px var(--b-edge); }
+/* a wrong number is not placed: an edge and a cross in the corner */
+.sdk-cell.sdk-bad { background: transparent; color: var(--b-wrong); box-shadow: inset 0 0 0 3px var(--b-wrong); z-index: 1; animation: sdk-shake .3s; }
+.sdk-x { position: absolute; top: 6px; right: 7px; font-weight: 700; font-size: calc(16px * var(--fs)); }
 .sdk-nt { display: grid; grid-template-columns: repeat(var(--nc), 1fr); width: 100%; height: 100%; padding: 2px; align-items: center; justify-items: center; }
-.sdk-nt i { font-weight: 600; font-size: max(16px, calc(var(--cell) * 0.28)); line-height: 1; font-style: normal; color: var(--muted); }
+.sdk-nt i { font-weight: 500; font-size: max(16px, calc(var(--cell) * 0.28)); line-height: 1; font-style: normal; color: var(--muted); }
 .sdk-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
-.sdk-lines line { stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; opacity: .9; }
-.sdk-board.sdk-solved .sdk-cell { box-shadow: inset 0 0 0 2px var(--good); }
+.sdk-lines line { stroke: var(--b-edge); stroke-width: 2; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
+.sdk-board.sdk-solved { box-shadow: 0 0 0 3px var(--b-right); }
 
-.sdk-keys { display: grid; grid-template-columns: repeat(var(--g), minmax(0, 1fr)); gap: 1px; flex: 0 0 auto; }
-.sdk-keys[style*="--g:4"] { gap: 8px; }
+.sdk-keys { display: grid; grid-template-columns: repeat(var(--g), minmax(0, 1fr)); gap: 0; flex: 0 0 auto; }
 .sdk-key {
-  position: relative; min-width: 0; min-height: 56px; padding: 0; border: 0; border-radius: 10px;
-  background: var(--surface-2); color: var(--ink);
-  box-shadow: inset 0 0 0 1.5px var(--b-edge);
-  font: 650 calc(26px * var(--fs)) / 1 var(--sans); font-variant-numeric: tabular-nums;
+  position: relative; min-width: 0; min-height: 56px; padding: 0; border: 0; border-radius: 12px;
+  background: transparent; color: var(--ink); isolation: isolate;
+  font: 600 calc(24px * var(--fs)) / 1 var(--sans); font-variant-numeric: tabular-nums;
   display: flex; align-items: center; justify-content: center; gap: 2px; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
-.sdk-key[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
-.sdk-key .sdk-tick { display: none; font-size: calc(18px * var(--fs)); }
-.sdk-key.sdk-full { opacity: .55; }
-.sdk-key.sdk-full .sdk-tick { display: inline; }
-.sdk-key:active { transform: translateY(2px); }
+/* the button is the whole pitch (48 px or more on a 320 px phone); the drawn key sits inside it */
+.sdk-key::before { content: ''; position: absolute; inset: 0 2.5px; z-index: -1; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--b-edge); }
+.sdk-keys[style*="--g:4"] .sdk-key::before { inset: 0 4px; }
+.sdk-key[aria-pressed="true"] { color: var(--b-lit-ink); }
+.sdk-key[aria-pressed="true"]::before { background: var(--b-lit); box-shadow: none; }
+.sdk-key:focus-visible, .sdk-notes:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* used up: muted, on the well, with a tick */
+.sdk-key .sdk-tick { display: none; }
+.sdk-key .sdk-tick .ic { width: 18px; height: 18px; stroke-width: 2.6; }
+.sdk-key.sdk-full { color: var(--muted); }
+.sdk-key.sdk-full::before { background: var(--well); }
+.sdk-key.sdk-full .sdk-tick { display: block; }
+.sdk-key:active { transform: scale(.98); }
 
 /* short phones (5.1, with the clock row): keys 48 high so a 6×6 keeps 48 px squares at 320×568 */
 @media (orientation: portrait) and (max-height: 640px) { .sdk-key { min-height: 48px; } }
@@ -66,18 +78,17 @@ html[data-contrast="high"] .sdk-cell.sdk-peer { border-color: var(--line-strong)
 .sdk-bar:empty { display: none; }
 .sdk-notes {
   flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 8px; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 8px;
-  border: 0; border-radius: 12px; background: transparent; color: var(--ink);
-  box-shadow: inset 0 0 0 2px var(--stroke-strong);
-  font: 650 calc(18px * var(--fs)) / 1.15 var(--sans);
+  border: 0; border-radius: var(--r-md); background: var(--surface); color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--b-edge);
+  font: 600 calc(18px * var(--fs)) / 1.15 var(--sans);
 }
-.sdk-notes .sdk-sw { width: 36px; height: 22px; border-radius: 12px; background: var(--line-strong); position: relative; flex: 0 0 auto; }
-.sdk-notes .sdk-sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); transition: left .15s; }
-.sdk-notes[aria-pressed="true"] .sdk-sw { background: var(--accent); }
-.sdk-notes[aria-pressed="true"] .sdk-sw::after { left: 17px; }
+.sdk-notes .sdk-sw { width: 40px; height: 24px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--b-edge); position: relative; flex: 0 0 auto; }
+.sdk-notes .sdk-sw::after { content: ''; position: absolute; top: 4px; left: 4px; width: 16px; height: 16px; border-radius: 50%; background: var(--b-edge); transition: left .15s; }
+.sdk-notes[aria-pressed="true"] .sdk-sw { background: var(--accent); box-shadow: none; }
+.sdk-notes[aria-pressed="true"] .sdk-sw::after { left: 20px; background: var(--accent-ink); }
 .sdk-notes .sdk-onoff { min-width: 2.2em; text-align: left; }
 
 @keyframes sdk-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { .sdk-cell.sdk-bad { animation: none; } }
 html.reduce-motion .sdk-cell.sdk-bad, body.reduce-motion .sdk-cell.sdk-bad { animation: none; }
-.sdk-bar #p-hint.in-game { flex: 1 1 0; min-width: 0; padding: 0 8px; border-radius: 12px; white-space: nowrap; }
-.sdk-lines line { stroke-width: 2; }
+.sdk-bar #p-hint.in-game { flex: 1 1 0; min-width: 0; padding: 0 8px; white-space: nowrap; }

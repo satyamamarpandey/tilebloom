@@ -156,7 +156,7 @@ function mount(stage, spec, api) {
     b.type = 'button';
     b.className = 'sdk-key';
     b.dataset.n = k + 1;
-    b.innerHTML = `<span class="sdk-kn">${k + 1}</span><span class="sdk-tick" aria-hidden="true">✓</span>`;
+    b.innerHTML = `<span class="sdk-kn">${k + 1}</span><span class="sdk-tick" aria-hidden="true">${ICONS.check}</span>`;
     keysEl.appendChild(b);
     return b;
   });

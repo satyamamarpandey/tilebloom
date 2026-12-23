@@ -280,11 +280,11 @@ function mount(stage, spec, api) {
     const pts = line.map((i) => `${((i % g) + 0.5) * cell},${(Math.floor(i / g) + 0.5) * cell}`);
     lineSvg.setAttribute('viewBox', `0 0 ${cell * g} ${cell * g}`);
     lineSvg.querySelector('polyline').setAttribute('points', pts.join(' '));
-    lineSvg.querySelector('polyline').style.strokeWidth = (cell * 0.4) + 'px';
+    lineSvg.querySelector('polyline').style.strokeWidth = '8px';
     const h = line[line.length - 1], c = lineSvg.querySelector('circle');
     c.setAttribute('cx', ((h % g) + 0.5) * cell);
     c.setAttribute('cy', (Math.floor(h / g) + 0.5) * cell);
-    c.setAttribute('r', cell * 0.26);
+    c.setAttribute('r', Math.min(14, cell * 0.22));
   }
 
   function nod(i, text) {

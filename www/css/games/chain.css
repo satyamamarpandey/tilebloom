@@ -9,20 +9,25 @@
 .chain-lane { flex: 0 1 220px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .chain-card {
   width: 100%; max-width: 220px; height: clamp(64px, calc(100cqh - 64px), 112px); box-sizing: border-box; padding: 4px 12px;
-  display: flex; align-items: center; justify-content: center; border-radius: var(--r-lg, 24px);
+  display: flex; align-items: center; justify-content: center; border-radius: 16px;
   background: var(--b-cell); color: transparent; box-shadow: inset 0 0 0 1.5px var(--b-edge);
-  font-weight: 650; font-size: calc(48px * var(--fs)); line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap;
+  font-weight: 600; letter-spacing: -.02em; font-size: calc(48px * var(--fs)); line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.chain-card.chain-on { background: var(--paper); color: var(--tile-ink); box-shadow: var(--shadow-1); animation: chain-in .18s ease-out; }
-.chain-card.chain-q { color: var(--accent-ink); background: var(--accent); }
-.chain-good .chain-card.chain-on { box-shadow: 0 0 0 4px var(--good); }
+.chain-card.chain-on { background: var(--tile); color: var(--tile-ink); animation: chain-in .18s ease-out; }
+/* the link to fill in: an accent edge; right: a right edge */
+.chain-card.chain-q { box-shadow: inset 0 0 0 3px var(--b-lit); }
+.chain-good .chain-card.chain-on { box-shadow: inset 0 0 0 3px var(--b-right); }
 .chain-two .chain-card { font-size: calc(40px * var(--fs)); }
-.chain-sub { min-height: 26px; font-variant-emoji: text; font-weight: 650; font-size: calc(18px * var(--fs)); line-height: 26px; color: var(--muted); }
-.chain-sub.chain-tot { color: var(--warn); font-size: calc(22px * var(--fs)); }
-.chain-keep { font-weight: 650; font-size: calc(18px * var(--fs)); color: var(--muted); }
-.chain-dots { display: flex; gap: 8px; min-height: 10px; }
-.chain-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--b-edge); }
-.chain-dots i.on { background: var(--accent); }
+.chain-sub { min-height: 26px; font-variant-emoji: text; font-weight: 600; font-size: calc(18px * var(--fs)); line-height: 26px; color: var(--muted); }
+.chain-sub.chain-tot { color: var(--ink); font-size: calc(22px * var(--fs)); font-variant-numeric: tabular-nums; }
+.chain-keep { font-weight: 600; font-size: calc(18px * var(--fs)); color: var(--muted); }
+/* the chain so far: a done step is a filled link joined to the one before it, the current one has a ring,
+   one to come is an empty ring */
+.chain-dots { display: flex; gap: 12px; min-height: 14px; }
+.chain-dots i { position: relative; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--b-edge); }
+.chain-dots i.on { background: var(--b-lit); box-shadow: none; }
+.chain-dots i.on + i.on::before { content: ''; position: absolute; right: 100%; top: 5px; width: 12px; height: 4px; margin-right: -1px; padding-left: 2px; background: var(--b-lit); }
+.chain-dots i.now { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--b-lit); }
 .chain-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; }
 
 .chain-pad { flex: 0 0 auto; width: 100%; max-width: 480px; margin: 0 auto; box-sizing: border-box; padding: 0 4px; min-height: 0; }
@@ -30,23 +35,27 @@
 .chain-root.chain-typed .chain-pad { min-height: 210px; }
 .chain-pad.chain-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .chain-root .ans {
-  position: relative; min-height: 64px; min-width: 0; padding: 12px 8px; border: 0; border-radius: var(--r-md, 16px);
-  background: var(--surface-2); color: var(--ink);
-  box-shadow: var(--shadow-1);
-  font: 650 calc(30px * var(--fs)) / 1 var(--sans); font-variant-numeric: tabular-nums;
+  position: relative; min-height: 64px; min-width: 0; padding: 12px 8px; border: 0; border-radius: var(--r-md, 14px);
+  background: var(--surface); color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--b-edge);
+  font: 600 calc(28px * var(--fs)) / 1 var(--sans); font-variant-numeric: tabular-nums;
   cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; white-space: nowrap;
 }
 .chain-root .ans::before { content: ''; position: absolute; inset: -6px; }
-.chain-root .ans:active { transform: translateY(2px); }
+.chain-root .ans:active { transform: scale(.98); background: var(--well); }
 .chain-root .ans:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.chain-root .ans.is-good { background: color-mix(in srgb, var(--good) 45%, transparent); box-shadow: 0 0 0 3px var(--good); }
-.chain-root .ans.is-bad { background: color-mix(in srgb, var(--bad) 45%, transparent); box-shadow: 0 0 0 3px var(--bad); }
-.chain-root .ans.is-answer { box-shadow: 0 0 0 3px var(--good); }
-.chain-root .ans:disabled { cursor: default; }
+/* right and wrong: an edge and a glyph in the corner */
+.chain-root .ans.is-good, .chain-root .ans.is-answer { box-shadow: inset 0 0 0 2px var(--b-right); }
+.chain-root .ans.is-bad { box-shadow: inset 0 0 0 2px var(--b-wrong); }
+.chain-root .ans:is(.is-good, .is-answer, .is-bad)::after { position: absolute; top: 6px; right: 8px; font: 700 calc(16px * var(--fs)) / 1 var(--sans); }
+.chain-root .ans:is(.is-good, .is-answer)::after { content: '✓'; color: var(--b-right); }
+.chain-root .ans.is-bad::after { content: '✕'; color: var(--b-wrong); }
+.chain-root .ans:disabled { cursor: default; color: var(--muted); }
+.chain-root .ans.is-answer:disabled { color: var(--ink); }
 @keyframes chain-in { from { transform: scale(.92); opacity: .4; } }
 @media (min-width: 600px) and (min-height: 561px) {
   .chain-root { justify-content: center; }
-    .chain-show { flex: 0 0 auto; height: 280px; }
+  .chain-show { flex: 0 0 auto; height: 280px; }
   .chain-card { height: 160px; max-width: 260px; font-size: calc(56px * var(--fs)); }
   .chain-lane { flex-basis: 260px; }
   .chain-pad { max-width: 560px; }
@@ -58,5 +67,4 @@
 }
 body.reduce-motion .chain-card.chain-on { animation: none; }
 @media (prefers-reduced-motion: reduce) { .chain-card.chain-on { animation: none; } }
-.chain-two .chain-sub { font-size: calc(20px * var(--fs)); color: var(--accent); }
-.chain-two .chain-sub.chain-tot { color: var(--warn); }
+.chain-two .chain-sub { font-size: calc(20px * var(--fs)); color: var(--ink); }

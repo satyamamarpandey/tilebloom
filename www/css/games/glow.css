@@ -1,71 +1,59 @@
-/* Glow Grid (DESIGN-v2 §4.1) */
+/* Glow Grid (DESIGN-v2 §4.1; 6.0 board: DESIGN-v6 §7.1, §7.2). An unlit cell has an edge and no mark; a
+   lit cell is an accent fill with a centre mark, so a state never rests on colour. */
 .glow-root { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .glow-board { position: relative; }
 .glow-grid {
-  width: 100%; height: 100%; display: grid; gap: 6px;
-  grid-template-columns: repeat(var(--g), 1fr); grid-template-rows: repeat(var(--g), 1fr);
+  width: 100%; height: 100%; display: grid; gap: var(--gg, 8px);
+  grid-template-columns: repeat(var(--g), minmax(0, 1fr)); grid-template-rows: repeat(var(--g), minmax(0, 1fr));
   will-change: transform;
 }
+.glow-grid[style*="--g:6"] { --gg: 4px; }
+@media (max-width: 359px) { .glow-grid { --gg: 6px; } }
 .glow-cell {
   position: relative; min-width: 0; min-height: 0; padding: 0; margin: 0; border: 0;
-  border-radius: var(--r-sm, 10px); cursor: pointer;
-  background: var(--surface-2);
-  box-shadow: var(--shadow-1);
+  border-radius: 12px; cursor: pointer;
+  background: var(--b-cell);
+  box-shadow: inset 0 0 0 1.5px var(--b-edge);
   color: var(--ink); display: flex; align-items: center; justify-content: center;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
-.glow-cell .ic { width: 44%; height: 44%; max-width: 32px; max-height: 32px; }
+.glow-cell:active { transform: scale(.98); }
+.glow-cell .ic { width: 50%; height: 50%; max-width: 36px; max-height: 36px; stroke-width: 2.6; }
 .glow-root[data-phase="show"] .glow-cell,
 .glow-root[data-phase="turn"] .glow-cell, .glow-root[data-phase="ready"] .glow-cell { cursor: default; }
 
-.glow-cell.glow-lit {
-  background: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent);
-}
-/* 5.2 review marks (DESIGN-v5.2 §1.4): each differs by fill, border and glyph; none is amber */
-.glow-cell.glow-good {
-  background: var(--good); color: var(--surface);
-  box-shadow: 0 0 0 2px var(--good), var(--shadow-1);
-  animation: glow-pop .12s ease-out;
-}
-.glow-cell.glow-bad {
-  background: var(--bad); color: var(--surface); box-shadow: none;
-  animation: glow-shake .3s;
-}
-.glow-cell.glow-missed {
-  background: transparent; color: var(--ink); box-shadow: none;
-  outline: 3px dashed var(--ink); outline-offset: -3px;
-}
-.glow-cell.glow-missed .ic { stroke: none; }
-.glow-root.glow-perfect .glow-grid { outline: 3px solid var(--good); outline-offset: 4px; border-radius: var(--r-md); }
+/* lit: a fill and a square centre mark, 30 % of the cell */
+.glow-cell.glow-lit { background: var(--b-lit); box-shadow: none; }
+.glow-cell.glow-lit::after, .glow-mark { content: ''; width: 30%; height: 30%; border-radius: 15%; background: var(--b-lit-ink); }
+/* the second kind of light (do not tap): no fill, a heavy ink ring and a round dot (DESIGN-v4 §6.4) */
+.glow-cell.glow-ring { box-shadow: inset 0 0 0 3px var(--ink); }
+.glow-cell.glow-ring::after { content: ''; width: 22%; height: 22%; border-radius: 50%; background: var(--ink); }
+
+/* the review (§6.8): right = an edge and a tick; wrong = an edge and a cross; missed = the lit cell it was,
+   inside a dashed ink edge */
+.glow-cell.glow-good { color: var(--b-right); box-shadow: inset 0 0 0 2px var(--b-right); animation: glow-in .12s ease-out; }
+.glow-cell.glow-bad { color: var(--b-wrong); box-shadow: inset 0 0 0 2px var(--b-wrong); animation: glow-shake .3s; }
+.glow-cell.glow-missed { border: 2px dashed var(--ink); padding: 3px; background: var(--b-lit) content-box; box-shadow: none; }
+.glow-root.glow-perfect .glow-board { outline: 2px solid var(--b-right); outline-offset: 4px; border-radius: 14px; }
 
 .glow-badge {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  background: var(--accent); color: var(--accent-ink); box-shadow: var(--shadow-2);
+  background: var(--ink); color: var(--surface); box-shadow: 0 0 0 4px var(--surface);
   pointer-events: none;
 }
 .glow-badge[hidden] { display: none; }
 .glow-badge .ic { width: 40px; height: 40px; }
 .glow-badge.glow-ccw .ic { transform: scaleX(-1); }
+.glow-badge.glow-mirror-badge { width: 56px; height: 56px; }
+.glow-badge.glow-mirror-badge .ic { width: 32px; height: 32px; }
 
-@keyframes glow-pop { 50% { transform: scale(1.12); } }
+@keyframes glow-in { from { transform: scale(.96); } }
 @keyframes glow-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 
 body.reduce-motion .glow-cell { transition: none; animation: none !important; }
 body.reduce-motion .glow-grid { transition: none; }
 @media (prefers-reduced-motion: reduce) { .glow-cell { transition: none; animation: none !important; } }
 
-/* 4.0 (DESIGN-v4 §6.4): ring tiles (do not tap) differ by shape: an outline with a centre dot */
-.glow-cell.glow-ring { background: transparent; box-shadow: inset 0 0 0 3px var(--ink); }
-.glow-cell.glow-ring::after { content: ''; width: 22%; height: 22%; border-radius: 50%; background: var(--ink); }
-.glow-badge.glow-mirror-badge { top: auto; bottom: -12px; transform: translate(-50%, 100%); width: 48px; height: 48px; }
-.glow-badge.glow-mirror-badge .ic { width: 28px; height: 28px; }
-
-/* DESIGN-v5 §2.3.3: a lit tile is filled and has a 4 px white inner ring; with "Patterns on colours"
-   it also shows a centre dot. */
-.glow-cell.glow-lit { box-shadow: inset 0 0 0 4px var(--accent-ink), 0 0 0 2px var(--accent); }
-html[data-patterns="on"] .glow-cell.glow-lit::after { content: ''; width: 24%; height: 24%; border-radius: 50%; background: var(--accent-ink); }
-
-/* 5.2: the review prompt breaks between its parts only */
+/* 5.2: the review caption breaks between its parts only */
 #p-prompt .glow-part { white-space: nowrap; }

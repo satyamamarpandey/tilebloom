@@ -1,35 +1,39 @@
-/* One Path (DESIGN-v5 §6.2). Scoped to .path-*. Squares on the line get a fill and a small dot,
-   numbers are digits in white circles, walls are thick bars: never colour alone. */
+/* One Path (DESIGN-v5 §6.2; 6.0 board: DESIGN-v6 §7.2). Scoped to .path-*. The line is an 8 px accent line
+   with a dot on every square it has filled, numbers are digits in ink discs, walls are thick ink bars. */
 .path-root { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
 .path-board { position: relative; flex: 0 0 auto; }
 .path-grid { width: 100%; height: 100%; display: grid; grid-template-columns: repeat(var(--g), 1fr); grid-template-rows: repeat(var(--g), 1fr); touch-action: none; }
+/* the button is the whole pitch (its hit area); the drawn square sits inside it */
 .path-cell {
-  position: relative; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 1px solid transparent; border-radius: 8px;
-  background: var(--surface-2) padding-box; color: var(--ink); cursor: pointer;
+  position: relative; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0;
+  background: transparent; color: var(--ink); cursor: pointer;
   display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; touch-action: none;
 }
-html[data-contrast="high"] .path-cell { border-color: var(--line); }
-.path-cell.path-on { background: var(--accent-soft) padding-box; }
-.path-pip { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); opacity: .75; position: relative; z-index: 2; }
+.path-cell::before { content: ''; position: absolute; inset: 3px; border-radius: 12px; background: var(--b-cell); box-shadow: inset 0 0 0 1.5px var(--b-edge); }
+.path-board[style*="--g:6"] .path-cell::before { inset: 2px; border-radius: 9px; }
+.path-cell:focus-visible { outline: 3px solid var(--accent); outline-offset: -2px; border-radius: 14px; }
+.path-cell.path-on::before { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--b-lit); }
+.path-pip { width: 16px; height: 16px; border-radius: 50%; background: var(--b-lit); position: relative; z-index: 2; }
 .path-n {
-  position: relative; z-index: 2; width: calc(var(--cell) * 0.62); height: calc(var(--cell) * 0.62); max-width: 44px; max-height: 44px; border-radius: 50%;
+  position: relative; z-index: 2; width: calc(var(--cell) * 0.6); height: calc(var(--cell) * 0.6); max-width: 44px; max-height: 44px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center; background: var(--ink); color: var(--surface);
-  font-weight: 650; font-size: max(16px, min(24px, calc(var(--cell) * 0.4))); line-height: 1; font-variant-numeric: tabular-nums;
+  font-weight: 650; font-size: max(16px, min(24px, calc(var(--cell) * 0.36))); line-height: 1; font-variant-numeric: tabular-nums;
 }
-.path-cell.path-head .path-n, .path-cell.path-head .path-pip { box-shadow: 0 0 0 4px var(--accent); }
-.path-cell.path-head { box-shadow: inset 0 0 0 3px var(--ink); }
+/* the end of the line: an heavier edge on its square and a dot with an eye */
+.path-cell.path-head::before { box-shadow: inset 0 0 0 3px var(--b-lit); }
+.path-cell.path-head .path-pip { width: 10px; height: 10px; background: var(--b-lit-ink); }
 .path-cell.path-nod { animation: path-nod .35s; }
 .path-line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
-.path-line polyline { fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
-.path-line circle { fill: var(--accent-ink); }
+.path-line polyline { fill: none; stroke: var(--b-lit); stroke-linecap: round; stroke-linejoin: round; }
+.path-line circle { fill: var(--b-lit); }
 .path-wall { position: absolute; display: block; background: var(--ink); border-radius: 3px; z-index: 3; pointer-events: none; }
-.path-wall-v { width: 6px; height: calc(var(--cell) + 6px); left: calc(var(--c) * var(--cell) - 3px); top: calc(var(--r) * var(--cell) - 3px); }
-.path-wall-h { height: 6px; width: calc(var(--cell) + 6px); top: calc(var(--r) * var(--cell) - 3px); left: calc(var(--c) * var(--cell) - 3px); }
-.path-board.path-solved .path-cell { box-shadow: inset 0 0 0 2px var(--good); }
-.path-msg { margin: 0; min-height: 28px; font-weight: 600; font-size: calc(18px * var(--fs)); line-height: 28px; text-align: center; color: var(--warn); }
+.path-wall-v { width: 6px; height: calc(var(--cell) - 4px); left: calc(var(--c) * var(--cell) - 3px); top: calc(var(--r) * var(--cell) + 2px); }
+.path-wall-h { height: 6px; width: calc(var(--cell) - 4px); top: calc(var(--r) * var(--cell) - 3px); left: calc(var(--c) * var(--cell) + 2px); }
+.path-board.path-solved .path-cell::before { box-shadow: inset 0 0 0 2px var(--b-right); }
+.path-msg { margin: 0; min-height: 28px; font-weight: 600; font-size: calc(18px * var(--fs)); line-height: 28px; text-align: center; text-wrap: balance; color: var(--ink); }
 .path-bar { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; flex: 0 0 auto; }
 .path-bar .btn { flex: 1 1 auto; min-width: max-content; min-height: 48px; padding: 0 8px; white-space: nowrap; }
-.path-bar #p-hint.in-game { flex: 1 1 auto; min-width: max-content; padding: 0 8px; border-radius: 12px; white-space: nowrap; }
-@keyframes path-nod { 25% { transform: translateY(-4px); } 75% { transform: translateY(3px); } }
+.path-bar #p-hint.in-game { flex: 1 1 auto; min-width: max-content; padding: 0 8px; white-space: nowrap; }
+@keyframes path-nod { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 @media (prefers-reduced-motion: reduce) { .path-cell.path-nod { animation: none; } }
 body.reduce-motion .path-cell.path-nod { animation: none; }

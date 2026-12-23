@@ -12,8 +12,8 @@ import { svg, box, cellBox, litBox, disc, check, tap as tapRing, goalArt, C } fr
 const ID = 'glow';
 export const OFFSET = 14; // d = curve(eff + 14)
 export const E = { grid5: 8, grid6: 25, lit1: 25, lit2: 80, turn: 23, mirror: 60, kinds: 40, split: 100, both: 130 };
-// the review's "missed" glyph: a bold ! (DESIGN-v5.2 §1.4)
-const BANG = '<svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><rect x="9.6" y="2.5" width="4.8" height="12.5" rx="2.4"/><circle cx="12" cy="19.6" r="2.6"/></svg>';
+// the review's "missed" mark: the lit cell's own centre mark (DESIGN-v6 §6.8)
+const MARK = '<i class="glow-mark" aria-hidden="true"></i>';
 const CROSS = '<svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
 // Timings (ms)
@@ -266,24 +266,25 @@ function mount(stage, spec, api) {
     enter('recall', rounds[index].recallMs);
   }
 
-  // The review (DESIGN-v5.2 §1.4): every round ends with it. Right = lit and tapped (green ✓),
-  // missed = lit, not tapped (dashed outline, !), wrong = tapped, not lit (red ✕). Never amber.
+  // The review (DESIGN-v5.2 §1.4, DESIGN-v6 §6.8): every round ends with it. Right = lit and tapped (edge, ✓),
+  // missed = lit, not tapped (the lit cell in a dashed edge), wrong = tapped, not lit (edge, ✕). The caption
+  // gives the counts in words.
   function endRound(timeUp = false) {
     const right = found.size, missed = pattern.filter((i) => !found.has(i));
     for (const i of found) { cells[i].className = 'cell glow-cell glow-good'; cells[i].innerHTML = ICONS.check; cells[i].setAttribute('aria-label', `Tile ${i + 1}, right`); }
-    for (const i of missed) { cells[i].className = 'cell glow-cell glow-missed'; cells[i].innerHTML = BANG; cells[i].setAttribute('aria-label', `Tile ${i + 1}, missed`); }
+    for (const i of missed) { cells[i].className = 'cell glow-cell glow-missed'; cells[i].innerHTML = MARK; cells[i].setAttribute('aria-label', `Tile ${i + 1}, missed`); }
     for (const i of wrong) cells[i].setAttribute('aria-label', `Tile ${i + 1}, wrong`);
     const clean = !missed.length && !wrong.size;
     let shown, spoken, html;
     if (clean) {
       shown = spoken = html = `All ${right} right!`;
     } else {
-      const parts = [[right, '✓', 'right'], [missed.length, '!', 'missed'], [wrong.size, '✕', 'wrong']].filter(([n]) => n > 0);
-      const words = [...(timeUp ? ['Time is up'] : []), ...parts.map(([n, g, w]) => `${g} ${n} ${w}`)];
+      const parts = [[right, 'right'], [missed.length, 'missed'], [wrong.size, 'wrong']].filter(([n]) => n > 0);
+      const words = [...(timeUp ? ['Time is up'] : []), ...parts.map(([n, w]) => `${n} ${w}`)];
       shown = words.join(' · ');
-      // a long line breaks between the parts, never inside one ("! 4 missed" stays together)
+      // a long line breaks between the parts, never inside one ("4 missed" stays together)
       html = words.map((w, i) => `<span class="glow-part">${w}${i < words.length - 1 ? ' ·' : ''}</span>`).join(' ');
-      spoken = [...(timeUp ? ['Time is up'] : []), ...parts.map(([n, , w]) => `${n} ${w}`)].join(', ');
+      spoken = [...(timeUp ? ['Time is up'] : []), ...parts.map(([n, w]) => `${n} ${w}`)].join(', ');
     }
     if (clean && roundClean) { perfect++; score += 20; setScore(score); root.classList.add('glow-perfect'); }
     api.setPrompt(html);
