@@ -1,3 +1,3 @@
-Glow Grid: no more extra lights after the pattern, and clearer marks for right, missed and wrong.
-Simpler screens: fewer buttons on Today, pause, results and Settings.
-New words: spare days, Brain score, Today's 5 puzzles.
+A new look, in light and dark.
+Your colours are in Settings, under Colour.
+See your week on Me.
