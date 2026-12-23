@@ -37,7 +37,9 @@ test('the §6.4 table (levels 1, 10, 25, 50, 100, 200)', () => {
   // 5.1: level n plays e = n + HEAD, so level 1 is a 5×5. 5.2: no decoys; 6×6 from level 17,
   // one more lit tile from e 25 and two from e 80 (DESIGN-v5.2 §1.5)
   assert.deepEqual(row(1), [5, 6, 8, 'grid5']);
-  assert.deepEqual(row(10), [5, 7, 9, 'grid5,turn']);
+  assert.deepEqual(row(10), [5, 7, 9, 'grid5']); // 5.2: the board turns from level 15, not 7
+  assert.deepEqual(row(14).at(-1), 'grid5');
+  assert.deepEqual(row(15).at(-1), 'grid5,turn');
   assert.deepEqual(row(17), [6, 8, 10, 'grid5,grid6,turn']);
   assert.deepEqual(row(25), [6, 9, 11, 'grid5,grid6,turn']);
   assert.deepEqual(row(50), [6, 10, 12, 'grid5,grid6,turn,kinds']);

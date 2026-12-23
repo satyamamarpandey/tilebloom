@@ -430,8 +430,8 @@ test('Glow Grid review: a tap after 500 ms ends it early; a clean round shows "A
   await page.context().close();
 });
 
-// the marks land on the right tiles after a turn (10), a mirror (52) and a turn with a mirror (122)
-for (const level of [10, 52, 122]) {
+// the marks land on the right tiles after a turn (16), a mirror (52) and a turn with a mirror (122)
+for (const level of [16, 52, 122]) {
   test(`Glow Grid level ${level}: review marks follow the turn or mirror`, async () => {
     const { moveIndex } = await import('../../www/js/games/glow.js');
     const page = await open(browser, srv.url);
