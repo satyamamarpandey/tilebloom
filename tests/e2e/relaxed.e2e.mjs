@@ -137,7 +137,7 @@ test('5.1: on the clock every game shows a running countdown in large digits; cl
   await beginGame(page, 'forge', 1);
   await page.evaluate(() => window.__tilebloom.shell.state.handle.debug.setTimeLeft(8));
   await page.waitForFunction(() => document.querySelector('#play .p-clock').classList.contains('low'));
-  const low = await page.evaluate(() => ({ text: document.getElementById('p-timer-secs').textContent, sign: document.querySelector('#play .p-clock-ic').innerHTML.includes('M12 3 2 20h20z') }));
+  const low = await page.evaluate(() => ({ text: document.getElementById('p-timer-secs').textContent, sign: document.querySelector('#play .p-clock-ic').innerHTML.includes('M12 4 3 19.5h18z') })); // icons.js: alert
   assert.match(low.text, /^\d s left$/);
   assert.equal(low.sign, true, 'the clock icon turns into a warning sign');
   await page.evaluate(() => window.__tilebloom.shell.state.handle.debug.setTimeLeft(0.05));
