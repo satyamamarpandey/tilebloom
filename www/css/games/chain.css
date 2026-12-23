@@ -44,6 +44,8 @@
 .chain-root .ans::before { content: ''; position: absolute; inset: -6px; }
 .chain-root .ans:active { transform: scale(.98); background: var(--well); }
 .chain-root .ans:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* high contrast: secondary buttons have a 2 px edge (DESIGN-v6 §2.3) */
+html[data-contrast="high"] .chain-root .ans:not(.is-good, .is-answer, .is-bad) { box-shadow: inset 0 0 0 2px var(--b-edge); }
 /* right and wrong: an edge and a glyph in the corner */
 .chain-root .ans.is-good, .chain-root .ans.is-answer { box-shadow: inset 0 0 0 2px var(--b-right); }
 .chain-root .ans.is-bad { box-shadow: inset 0 0 0 2px var(--b-wrong); }
