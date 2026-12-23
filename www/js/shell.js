@@ -759,7 +759,7 @@ function finish(r) {
     if (wsum) state.wsum = wsum;
   } else state.wsum = null;
   // the day's goal (§3.2): every finished round counts, win or miss (practice returned above)
-  const goal = P.tickGoal(data);
+  const goal = P.tickGoal(data, P.today(), id);
   state.goal = goal.reached ? goal : null;
   env.save();
   events.emit('session', {
@@ -827,7 +827,7 @@ function renderResults(r, s, wsum) {
   tip.hidden = !(r.tip && (!r.passed || s.stars < 3));
   tip.textContent = r.tip || '';
   // 5.2 (DESIGN-v5.2 §2.8): More holds the score, the game's two stats, the tip, Share, Challenge a
-  // friend and All levels. Points, rank, unlocks and the Brain score live on Me.
+  // friend and All levels. Points, rank, unlocks and the Overall score live on Me.
   const from = P.playerLevel(state.xpBefore);
   const to = P.playerLevel(data.xp);
   const lvUp = to.level > from.level ? to.level : 0;

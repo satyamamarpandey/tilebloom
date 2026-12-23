@@ -1,5 +1,5 @@
 // Shared progression for the focus games: difficulty curve, stars, XP and player
-// level, Brain score, streaks, the daily workout and unlocks.
+// level, Overall score, streaks, the daily workout and unlocks.
 // Pure module (no DOM) so node --test can import it. See docs/DESIGN-v2.md §2.
 import { mulberry32, hashString, shuffle, todayKey } from './rng.js';
 // Mahjong's difficulty number (the retired levels.js), kept only for backfill() of 1.x saves (DESIGN-v4 §2.3).
@@ -96,7 +96,7 @@ export const LEGACY = { mahjong: 'logic' };
 // A skill's rating is the mean of its best K game ratings, K = how many games it had in 3.2, so
 // adding a game to a skill can only raise it (DESIGN-v3.3 §5.1).
 export const SKILL_K = { attention: 2, memory: 1, speed: 1, flex: 1, logic: 2, words: 1 };
-export const FOCUS_BEST = 5; // Brain score: mean of the best five of the six skills
+export const FOCUS_BEST = 5; // Overall score: mean of the best five of the six skills
 
 export function freshGame() { return { level: 1, stars: {}, best: {}, plays: 0, top: [] }; }
 export function ensureGames(data) {
@@ -111,7 +111,7 @@ export function ensureGames(data) {
 // ---------------------------------------------------------------- stars, XP, levels
 export function starsFor(passed, q) { return !passed ? 0 : q >= 0.8 ? 3 : q >= 0.5 ? 2 : 1; }
 // Relaxed (DESIGN-v5 §2.8): stars come from mistakes only, and q stays at or under 0.85, so the fastest
-// pace steps and the top of the Brain score are reached only on the clock. A fail keeps its q.
+// pace steps and the top of the Overall score are reached only on the clock. A fail keeps its q.
 // r: { passed, q, mistakes, hint }; game: the game id (Letter Lock and Spin Hunt have their own rules).
 export const RELAXED_Q = [0.85, 0.65, 0.4];
 export function relaxedQ(r, game) {
@@ -202,7 +202,7 @@ export function nextUnlock(L) {
   return { plv: L + 1, label: `Level ${L + 1}`, text: `Rank ${L + 1}`, nextRank };
 }
 
-// ---------------------------------------------------------------- Brain score
+// ---------------------------------------------------------------- Overall score
 export function perf(d, q, passed, progress = 0) {
   return passed ? Math.round(1000 * d * (0.5 + 0.5 * q)) : Math.round(1000 * d * 0.4 * progress);
 }
@@ -285,8 +285,10 @@ export const GOAL = 3;
 export const goalOf = (data, D = today()) => { const g = ((data && data.v3) || {}).goal; return g && g.day === D ? g.n || 0 : 0; };
 export const goalBonus = (count, milestone) => 50 + 5 * Math.min(count, 10) + 10 * milestone;
 // → { n, reached, streak, milestone, rain, xp, levelUp, unlocked }; reached is true exactly once a day
-export function tickGoal(data, D = today()) {
+// game: the finished game's id, for the week log below.
+export function tickGoal(data, D = today(), game = null) {
   const v3 = (data.v3 = data.v3 || {});
+  logDay(data, D, game);
   const g = (v3.goal = { day: null, n: 0, ...(v3.goal || {}) });
   if (g.day !== D) { g.day = D; g.n = 0; }
   g.n += 1;
@@ -298,6 +300,41 @@ export function tickGoal(data, D = today()) {
   return { n: g.n, reached: true, streak: st.count, milestone: st.milestone, rain: st.rain, xp,
     levelUp: lv.after > lv.before ? lv.after : 0, unlocked: lv.unlocked };
 }
+
+// ---------------------------------------------------------------- this week (DESIGN-v6 §11.2, §12)
+// v3.days: 'YYYY-MM-DD' -> { n: games finished, sk: { memory: 2, ... } }, kept for 14 days.
+export const DAYS_KEPT = 14;
+export function logDay(data, D = today(), game = null) {
+  const v3 = (data.v3 = data.v3 || {});
+  const days = (v3.days = { ...(v3.days || {}) });
+  const day = (days[D] = { ...(days[D] || {}) });
+  day.n = (day.n || 0) + 1;
+  day.sk = { ...(day.sk || {}) };
+  const skill = META[game] && META[game].skill;
+  if (skill) day.sk[skill] = (day.sk[skill] || 0) + 1;
+  for (const k of Object.keys(days)) if (daysBetween(k, D) >= DAYS_KEPT) delete days[k];
+  return day;
+}
+// The last seven days, oldest first, for the card on Me:
+// { days: [{ day, n, today }], games, played (days with a game), most, least (skill names or ''), ready }.
+// ready: the second day of play has come (before that there is no week to draw).
+// Most and least go by the number of games, never by score, among the skills the player has a game for;
+// both are '' when every skill was played equally often.
+export function weekView(data, D = today()) {
+  const log = ((data && data.v3) || {}).days || {};
+  const at = (k) => Math.max(0, +(log[k] || {}).n || 0);
+  const days = Array.from({ length: 7 }, (_, i) => { const day = addDays(D, i - 6); return { day, n: at(day), today: i === 6 }; });
+  const games = days.reduce((a, d) => a + d.n, 0);
+  const everPlayed = Object.keys(log).filter((k) => at(k) > 0 && daysBetween(k, D) >= 0 && daysBetween(k, D) < DAYS_KEPT).length;
+  const counts = SKILLS.filter((s) => GAME_META.some((g) => g.skill === s.key && isUnlocked(g.id, data)))
+    .map((s) => ({ name: s.name, n: days.reduce((a, d) => a + (+(((log[d.day] || {}).sk || {})[s.key]) || 0), 0) }));
+  let most = null, least = null;
+  for (const c of counts) { if (!most || c.n > most.n) most = c; if (!least || c.n < least.n) least = c; }
+  const differ = !!most && most.n > least.n;
+  return { days, games, played: days.filter((d) => d.n > 0).length, most: differ ? most.name : '', least: differ ? least.name : '',
+    ready: games > 0 && everPlayed >= 2 };
+}
+
 export function shownStreak(data, D = today()) {
   const s = data.streak;
   if (!s || !s.last) return 0;
