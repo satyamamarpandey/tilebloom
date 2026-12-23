@@ -84,7 +84,7 @@ const LOOKS = [];
 for (const theme of ['light', 'dark']) for (const highContrast of [false, true]) for (const textSize of [null, 'xl']) LOOKS.push({ theme, highContrast, textSize });
 // every size once and every look at least once; the sizes most likely to break (320 wide) in four looks
 const plan = process.env.QA6 === 'full' ? SIZES.flatMap((vp) => LOOKS.map((l) => [vp, l]))
-  : [...SIZES.map((vp, i) => [vp, LOOKS[(i * 3 + 1) % 8]]), ...[3, 5, 7].map((i) => [[320, 568], LOOKS[i]])];
+  : [...SIZES.map((vp, i) => [vp, LOOKS[(i * 3 + 1) % 8]]), ...[3, 5, 7].map((i) => [[320, 568], LOOKS[i]]), [[568, 320], LOOKS[1]]];
 for (const [vp, look] of plan) {
   test(`${vp[0]}×${vp[1]} ${look.theme}${look.highContrast ? ', high contrast' : ''}${look.textSize ? ', Extra large text' : ''}`, async () => {
     assert.deepEqual(await runOne(vp, look), []);
