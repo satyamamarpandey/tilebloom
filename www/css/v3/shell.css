@@ -1,4 +1,4 @@
-/* Thinkbloom v3 · shell.css · owner: WP1 (docs/DESIGN-v3.md §2, §3.10, §3.11).
+/* Brain Games · shell.css (DESIGN-v6 §4, §5, §6.14).
    Navigation chrome (the tab bar, at the bottom on every device), size-class layouts for lists, stats, boards and settings,
    the modal sheet and toast positions.
 
@@ -16,53 +16,50 @@
 @media (min-width: 600px) and (min-height: 561px) { .screen { --page-w: 720px; } #settings { --page-w: 640px; } }
 @media (min-width: 960px) and (min-height: 561px) { .screen { --page-w: 1040px; } #settings { --page-w: 640px; } }
 @media (orientation: landscape) and (max-height: 560px) { .screen { --page-w: 960px; } #settings { --page-w: 640px; } }
+/* the tabs and My scores: a 560 px column (in the device's scale), two columns on Today and Me from 840 px */
+@media (min-width: 600px) and (min-height: 561px) { #home, #games, #stats, #skills { --page-w: calc(560px * var(--dev) + 2 * var(--gutter)); } }
+@media (min-width: 840px) and (min-height: 600px) { #home, #stats { --page-w: 1100px; } }
 
 .list { width: min(var(--page-w), 100%); }
 .screen > .topbar { width: min(var(--page-w), 100%); margin: 0 auto; }
 
-/* ---------------------------------------------------------------- tab bar (phones, tablets) */
+/* ---------------------------------------------------------------- tab bar (§5): a bar over the active tab,
+   its icon in the accent and its label bold in ink */
 #tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
   display: flex; justify-content: center; align-items: stretch;
   height: calc(var(--tabbar-h) + var(--safe-bottom));
   padding: 0 var(--safe-r) var(--safe-bottom) var(--safe-l);
-  background: var(--tabbar-bg);
-  box-shadow: inset 0 1px 0 var(--line);
+  background: var(--surface); border-top: 1px solid var(--line);
 }
 #tabbar .tab {
-  position: relative; flex: 1 1 0; min-width: 44px; max-width: 168px; min-height: 44px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  position: relative; flex: 1 1 0; min-width: 48px; max-width: 240px; min-height: 48px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
   padding: 0; border: 0; background: none; color: var(--muted);
-  font: inherit; font-size: calc(16px * var(--fs)); line-height: 1.17; font-weight: 600;
+  font: inherit; font-size: var(--t-small); line-height: 1.1; font-weight: 500;
 }
-#tabbar .tab .ic-slot {
-  display: grid; place-items: center; width: 64px; height: 32px; border-radius: var(--r-pill);
-  transition: background-color var(--t-base) var(--ease), color var(--t-base) var(--ease), transform var(--t-fast) var(--ease);
-}
-#tabbar .tab .ic { width: 24px; height: 24px; }
-#tabbar .tab:active .ic-slot { transform: scale(.92); }
-#tabbar .tab[aria-current="page"] { color: var(--ink); font-weight: 650; }
-#tabbar .tab[aria-current="page"] .ic-slot { background: var(--accent); color: var(--accent-ink); }
+#tabbar .tab .ic { width: calc(24px * var(--ui)); height: calc(24px * var(--ui)); }
+#tabbar .tab:active { background: var(--well); }
+#tabbar .tab[aria-current="page"] { color: var(--ink); font-weight: 700; }
+#tabbar .tab[aria-current="page"] .ic { color: var(--accent); stroke-width: 2.2; }
+#tabbar .tab[aria-current="page"]::before { content: ''; position: absolute; top: -1px; left: 50%; width: 56px; height: 3px; margin-left: -28px; border-radius: 0 0 3px 3px; background: var(--accent); }
 #tabbar .tab-label { white-space: nowrap; }
-#tabbar .tab-dot {
-  position: absolute; top: calc(50% - 26px); left: calc(50% + 14px); width: 10px; height: 10px; border-radius: 50%;
-  background: var(--bad); box-shadow: 0 0 0 2px var(--sheet);
+/* how many new trophies wait on Me */
+#tabbar .tab-count {
+  position: absolute; top: calc(50% - 30px * var(--ui)); left: calc(50% + 7px * var(--ui)); min-width: calc(22px * var(--fs)); height: calc(22px * var(--fs)); padding: 0 5px; border-radius: var(--r-pill);
+  display: grid; place-items: center; background: var(--ink); color: var(--surface); box-shadow: 0 0 0 2px var(--surface);
+  font-size: var(--t-small); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
 }
-#tabbar .tab:focus-visible { outline-offset: -3px; border-radius: var(--r-md); }
+#tabbar .tab:focus-visible { outline-offset: -4px; border-radius: var(--r-md); }
 
 /* the tabbed screens end above the bar */
 #home, #games, #stats { bottom: calc(var(--tabbar-h) + var(--safe-bottom)); padding-bottom: 0; }
-/* the bar stays at the bottom on every device (§2.5): 72 high, at most 720 wide, centred */
-#tabbar .tab { max-width: 240px; }
+/* at most 720 wide, centred */
 @media (min-width: 760px) { #tabbar { padding-left: calc((100vw - 720px) / 2); padding-right: calc((100vw - 720px) / 2); } }
 
 /* tab switches fade only (§1.5) */
 .screen.enter.tab-fade { animation: tbFade var(--t-base) var(--ease); }
 @keyframes tbFade { from { opacity: 0; } }
-
-/* top-level screens use a large left-aligned title; the tab bar replaces their back button */
-#games > .topbar .title-block, #stats > .topbar .title-block { text-align: left; padding-left: 4px; }
-#games > .topbar .g-title, #stats > .topbar .g-title { font-size: var(--t-title); letter-spacing: -.01em; }
 
 /* screen titles wrap onto a second line (balanced) instead of an ellipsis: long titles, wide system
    fonts and Extra large text. */
@@ -80,30 +77,34 @@ html[data-screen="home"] .toast, html[data-screen="games"] .toast, html[data-scr
 /* play: below the top bar, so a badge toast never sits on Back or the title */
 html[data-screen="play"] #toasts { top: calc(var(--safe-top) + 64px); }
 
-/* ---------------------------------------------------------------- modal sheet (§1.3, fixes B2, H1) */
-#modal { padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-r)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-l)); }
+/* ---------------------------------------------------------------- the sheet (§5): from the bottom edge on
+   phones, a centred card on tablets; serif title, body text, one primary button and one text button */
+#modal { align-items: flex-end; padding: calc(16px + var(--safe-top)) 0 0; }
 #modal .card.sheet {
-  width: min(360px, 100%); max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
-  padding: 24px 20px 20px; text-align: center; scrollbar-width: thin;
+  width: min(560px, 100%); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  padding: 24px calc(var(--gutter) + var(--safe-r)) calc(16px + var(--safe-bottom)) calc(var(--gutter) + var(--safe-l));
+  border-width: var(--edge) 0 0; border-radius: var(--r-lg) var(--r-lg) 0 0; text-align: center;
 }
-#modal .sheet h2 { margin: 4px 0 8px; font-size: calc(24px * var(--fs)); line-height: 1.2; font-weight: 650; letter-spacing: -.01em; color: var(--ink); }
-#modal .sheet p { margin: 0 0 18px; font-size: calc(16px * var(--fs)); line-height: 1.5; color: var(--muted); }
+#modal .sheet h2 { margin: 0 0 8px; font-size: calc(24px * var(--fs)); line-height: 1.15; letter-spacing: -.02em; font-variation-settings: 'opsz' 36; color: var(--ink); text-wrap: balance; }
+#modal .sheet p { margin: 0 0 20px; font-size: var(--t-body); line-height: 1.45; color: var(--muted); }
 #modal .sheet p b { color: var(--ink); }
 #modal .sheet p:empty { display: none; }
 #m-stars:empty { display: none; }
-#m-stars { margin: 0 0 4px; }
-#m-stars .ic { width: 44px; height: 44px; }
-#m-stars span:not(.off) { animation: tbStar .45s var(--spring) both; }
-#m-stars span:nth-child(2) { animation-delay: .15s; }
-#m-stars span:nth-child(3) { animation-delay: .3s; }
-@keyframes tbStar { from { opacity: 0; transform: translateY(16px) scale(.4); } }
-#m-actions { gap: 10px; }
+#m-stars { margin: 0 0 8px; }
+#m-stars .ic { width: 40px; height: 40px; }
+#m-stars span:not(.off) { animation: starIn var(--t-slow) var(--ease) both; }
+#m-stars span:nth-child(2) { animation-delay: .12s; }
+#m-stars span:nth-child(3) { animation-delay: .24s; }
+@keyframes starIn { from { opacity: 0; transform: translateY(8px); } }
+#m-actions { gap: 12px; }
 #m-actions .btn { width: 100%; }
-#m-actions .btn:not(.primary) { background: var(--glass-3); color: var(--ink); }
-@media (min-width: 600px) and (min-height: 561px) { #modal .card.sheet { width: min(420px, 100%); padding: 28px 28px 24px; } }
+@media (min-width: 600px) and (min-height: 561px) {
+  #modal { align-items: center; padding: 16px; }
+  #modal .card.sheet { padding: 28px 28px 24px; border-width: var(--edge); border-radius: var(--r-lg); }
+}
 /* phones held sideways: wide sheet, summary left and actions right, body scrolls (B2) */
 @media (orientation: landscape) and (max-height: 560px) {
-  #modal .card.sheet { width: min(520px, 100%); padding: 18px 20px; }
+  #modal .card.sheet { padding: 18px calc(20px + var(--safe-r)) calc(16px + var(--safe-bottom)) calc(20px + var(--safe-l)); }
   #modal .card.sheet:has(#m-body:not(:empty)) {
     display: grid; grid-template-columns: minmax(0, 1fr) 188px; column-gap: 20px; align-items: center; text-align: left;
   }
@@ -117,65 +118,57 @@ html[data-screen="play"] #toasts { top: calc(var(--safe-top) + 64px); }
 
 #intro-level .badge { vertical-align: 2px; }
 
-/* ---------------------------------------------------------------- lists per size class (§2.5) */
-/* Me on tablets: the head card above, the five rows in two columns */
-@media (min-width: 600px) and (min-height: 600px) {
-  #stats .me-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-}
-
 /* ---------------------------------------------------------------- settings (§3.10) */
 #settings > .list { gap: 24px; padding-bottom: 32px; }
 .set-group { display: flex; flex-direction: column; gap: 8px; }
 .set-group > .sec-title { margin: 0 8px; }
-.set-card { background: var(--glass-1); border-radius: var(--r-lg); box-shadow: var(--e-1); overflow: hidden; }
-/* each row 72 high (§2.6.7); the row is the target */
+/* one grouped card per block of rows (§6.14) */
+.set-card { background: var(--surface); border: var(--edge) solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); overflow: hidden; }
+/* each row 64 high; the row is the target */
 .setting {
-  display: flex; align-items: center; gap: 12px; width: 100%; min-height: calc(72px * var(--ui)); padding: 8px 16px;
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: calc(64px * var(--ui)); padding: 8px 16px;
   border: 0; border-radius: 0; background: none; color: var(--ink); text-align: left; text-decoration: none;
   font: inherit; font-size: calc(18px * var(--fs)); font-weight: 600; line-height: 1.3;
 }
-.set-card > * + * { box-shadow: inset 0 1px 0 var(--stroke); }
+.set-card > * + * { box-shadow: inset 0 1px 0 var(--line); }
 .set-card > .theme-swatches, .set-card > .set-hint, .set-card > select.vh + .theme-swatches { box-shadow: none; }
-.setting > .s-ic { flex: 0 0 28px; color: var(--ink); }
-.setting > .s-ic .ic { width: 26px; height: 26px; }
+.setting > .s-ic { flex: 0 0 24px; color: var(--ink); }
+.setting > .s-ic .ic { width: 24px; height: 24px; }
 .setting > .s-label { flex: 1 1 auto; min-width: 0; }
-.setting > .s-chev { flex: 0 0 auto; color: var(--ink); }
-.setting > .s-chev .ic { width: 24px; height: 24px; }
+.setting > .s-chev { flex: 0 0 auto; color: var(--muted); }
+.setting > .s-chev .ic { width: 20px; height: 20px; }
 .setting > .s-value { color: var(--ink); font-variant-numeric: tabular-nums; }
 .setting > .sw-state { order: 1; }
 .setting > input[type="checkbox"] { order: 2; }
-button.setting:active, a.setting:active { background: var(--glass-3); }
+button.setting:active, a.setting:active { background: var(--well); }
 /* a row that holds a segmented control: label on top, segments under it */
 .setting.set-block { flex-wrap: wrap; }
 .setting.set-block > .seg { flex: 1 1 100%; }
+/* the drawn tick is turned, so it needs a little more room than the flex gap */
+.seg > button[aria-checked="true"]::before { margin-right: 3px; }
 /* "drawn in their own size" (§2.6.7): the three text-size segments */
 .seg-text [data-v="m"] { font-size: calc(18px * var(--dev)); }
 .seg-text [data-v="l"] { font-size: calc(18px * 1.15 * var(--dev)); }
 .seg-text [data-v="xl"] { font-size: calc(18px * 1.3 * var(--dev)); }
 .setting input[type="time"] {
   -webkit-appearance: none; appearance: none; flex: 0 1 auto; min-width: 0; max-width: 50%; min-height: 56px; margin: 0;
-  padding: 0 12px; border: 0; border-radius: 12px; box-shadow: inset 0 0 0 2px var(--stroke-strong);
+  padding: 0 12px; border: 0; border-radius: var(--r-md); box-shadow: inset 0 0 0 1.5px var(--line-strong);
   background: transparent; color: var(--ink); font: inherit; font-size: calc(20px * var(--fs)); font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 .set-hint { padding: 0 16px 16px; }
-/* colour: nine 56 px swatches, each with its name under it; a locked one shows a lock and its rank */
-.theme-swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 16px; }
+/* colour (§10): nine cells in three columns, a disc and its name; the chosen one has an ink edge and a tick */
+.theme-swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 8px 16px 16px; }
 .swatch {
-  display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 48px; padding: 4px 2px; border: 0;
-  border-radius: var(--r-md); background: none; color: var(--ink); font: inherit; font-size: calc(16px * var(--fs)); font-weight: 600; line-height: 1.2; text-align: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 72px; padding: 8px 4px; border: 1.5px solid var(--line);
+  border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: var(--t-small); font-weight: 600; line-height: 1.2; text-align: center;
 }
-.swatch .sw-dot {
-  position: relative; width: calc(56px * var(--ui)); height: calc(56px * var(--ui)); border-radius: 50%; display: grid; place-items: center; color: var(--accent-ink);
-  background: var(--accent);
-}
-.swatch[aria-checked="true"] .sw-dot { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--ink); }
-.swatch:active .sw-dot { transform: scale(.94); }
-.swatch .sw-dot .ic { width: 26px; height: 26px; position: relative; stroke-width: 3; }
-.swatch .sw-name { overflow-wrap: anywhere; }
-.swatch .sw-rank { color: var(--muted); font-weight: 600; }
-@media (max-width: 359px) { .theme-swatches { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-html[data-text="xl"] .theme-swatches { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.swatch .sw-dot { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
+.swatch .sw-dot .ic { width: 16px; height: 16px; stroke-width: 3; }
+.swatch[aria-checked="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.swatch:active { background: var(--well); }
+.swatch.locked, .swatch .sw-rank { color: var(--muted); }
+.swatch .sw-rank { font-weight: 500; }
 #set-data > .btn.danger { margin-top: 4px; }
 #btn-reset { width: 100%; }
 #settings .about, #settings-more .about { margin-top: 0; }
@@ -188,9 +181,10 @@ html[data-text="xl"] .theme-swatches { grid-template-columns: repeat(3, minmax(0
 #p-timer.p-timer-off { visibility: hidden; }
 
 /* 5.0 (DESIGN-v5 R7): the settings sub-line sits under its label */
-.s-sub { display: block; font-size: calc(16px * var(--fs)); line-height: 1.38; font-weight: 600; color: var(--muted); margin-top: 2px; }
+.s-sub { display: block; font-size: calc(16px * var(--fs)); line-height: 1.38; font-weight: 500; color: var(--muted); margin-top: 2px; }
 /* narrow phones with Large or Extra large text: the invisible twin of Back gives its room to the title,
    so a one-word title ("Settings") never breaks inside the word */
+@media (max-width: 359px) { span.bar-btn.spacer { display: none; } }
 @media (max-width: 419px) { html[data-text="l"] span.bar-btn.spacer, html[data-text="xl"] span.bar-btn.spacer { display: none; } }
 
 /* ---------------------------------------------------------------- 5.2 Settings (DESIGN-v5.2 §2.10, B5, B6, B7, B13) */
@@ -199,14 +193,11 @@ html[data-text="xl"] .theme-swatches { grid-template-columns: repeat(3, minmax(0
 #settings-more > .list { gap: 24px; padding-bottom: 32px; }
 /* a sub-line has its own line under the label and the switch, the full width of the row */
 .setting { flex-wrap: wrap; row-gap: 2px; }
-.setting > .s-sub { flex: 1 1 100%; order: 3; margin: 0 0 0 40px; }
-.set-sub-group > * + * { box-shadow: inset 0 1px 0 var(--stroke); }
+.setting > .s-sub { flex: 1 1 100%; order: 3; margin: 0 0 0 36px; }
+.set-sub-group > * + * { box-shadow: inset 0 1px 0 var(--line); }
 .set-theme .set-head { min-height: calc(56px * var(--ui)); padding-bottom: 0; }
 /* colour names break at spaces only; three columns where a name would not fit */
 .swatch .sw-name { overflow-wrap: normal; word-break: normal; hyphens: none; font-size: calc(16px * var(--fs)); }
-@media (max-width: 379px) { .theme-swatches { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-/* targets at least 12 px apart */
-#m-actions { gap: 12px; }
 .setting > .s-label { flex: 1 1 0; }
 .setting.set-block > .s-label { flex: 1 1 auto; }
 @media (max-width: 419px) { #settings-more .topbar span.bar-btn.spacer { display: none; } }

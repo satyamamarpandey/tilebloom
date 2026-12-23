@@ -68,7 +68,7 @@ function show(id) {
   if (id === 'skills') hub.renderScores();
   if (id === 'settings' || id === 'settings-more') { renderSettings(); settings2.render(); }
   if (id === 'trophies') trophies.render();
-  $('#tabbar .tab-dot').hidden = !trophies.hasNew(data);
+  trophies.updateDot();
   events.emit('screen', { id, from });
 }
 function showGmap(gameId) { if (!journey.renderGmap(gameId)) hub.renderGmap(gameId); show('gmap'); }

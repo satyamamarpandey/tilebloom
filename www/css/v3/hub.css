@@ -1,153 +1,170 @@
-/* Thinkbloom · hub.css (DESIGN-v5 §2.5, §2.6.1–2.6.3).
-   Today (#home), Games (#games) and Me (#stats with the sub-screen #skills, "My scores").
-   One column on phones; two on tablets (Today: the Play button left, the lists right; Games: the
-   game rows). The tab bar stays at the bottom on every device. */
+/* Brain Games · hub.css (DESIGN-v6 §6.2, §6.3, §6.10, §6.11).
+   Today (#home), Games (#games), Me (#stats) and My scores (#skills). One column on phones and small
+   tablets; from 840 px wide Today and Me use two. The tab bar stays at the bottom on every device. */
 
 #home [hidden], #games [hidden], #stats [hidden], #skills [hidden] { display: none !important; }
 #home { overflow-y: auto; }
-.hub { width: min(var(--page-w, 560px), 100%); margin: 0 auto; padding: var(--sp-2) var(--gutter) var(--sp-5); display: flex; flex-direction: column; gap: var(--gap-tap, 12px); }
-.hub-cols, .hub-col { display: contents; }
+/* a row brought into view (keyboard focus, a screen reader) stops clear of the tab bar */
+#home, #games .list, #stats .list { scroll-padding-block: 16px; }
+.hub { width: min(var(--page-w, 560px), 100%); margin: 0 auto; padding: 0 var(--gutter) var(--sp-5); display: flex; flex-direction: column; gap: 0; }
+.hub > *, .hub-cols > *, .hub-col > *, .me-cols > *, #skills .list > * { flex-shrink: 0; }
+.hub-cols, .hub-col, .me-cols { display: contents; }
 
-/* ---------------------------------------------------------------- Today header */
-#hub-head { display: flex; align-items: center; gap: 12px; min-height: 72px; flex-wrap: wrap; }
-#hub-head .title-block { flex: 1 1 auto; min-width: 0; text-align: left; }
-#hub-head .hub-title { font-size: var(--t-title); }
-#today-date { color: var(--muted); }
-.hub-streak { flex: none; color: var(--ink); }
-.hub-streak.on .ic { color: var(--reward-ink); }
-.hub-streak b { font-variant-numeric: tabular-nums; }
+/* ---------------------------------------------------------------- the header of a tab */
+.hub-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; padding: 18px 0 14px; }
+.hub-head .hub-title { min-height: calc(56px * var(--ui)); display: flex; align-items: center; }
+#today-date { flex: 1 0 100%; }
+@media (min-height: 600px) { #games .hub-head { padding: 22px 0 18px; } }
+/* streak: a flat button (it opens the calendar), not a card */
+.hub-streak { flex: 0 0 auto; padding: 0 14px 0 10px; background: transparent; }
+.hub-streak .ic { color: var(--reward-ink); }
+.hub-streak .ic path { fill: var(--reward); }
+.hub-streak > span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* ---------------------------------------------------------------- Today: the Play button and its line */
-#btn-today { width: 100%; }
-#btn-today .ic { width: 24px; height: 24px; fill: currentColor; }
-.wk-line { text-align: center; text-wrap: balance; font-size: var(--t-body); color: var(--ink); }
+/* a card's or a section's heading with its count at the right; the count moves under it when narrow */
+.card-top, .sec-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0 8px; }
+.sec-head { margin: 22px 2px 10px; }
+.card-top h2, .sec-head h2 { margin: 0; }
+.card-top .small, .sec-head .small { font-variant-numeric: tabular-nums; }
+.card-top .small b { color: var(--ink); }
+
+/* what a row says at its right: a verb, a result, or a muted chevron */
+.row-end.is-go { color: var(--accent); gap: 2px; }
+.row-end.is-go .ic, .row-end.is-chev .ic { width: 20px; height: 20px; }
+.row-end.is-done { color: var(--good); gap: 6px; }
+.row-end.is-missed { color: var(--muted); gap: 6px; }
+.row-end.is-chev .ic { color: var(--muted); }
+#home .row, #games .row, #stats .row { overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- Today */
+.goal-card { display: flex; flex-direction: column; gap: 18px; }
+.goal-card .btn { width: 100%; }
+.wk-line { font-size: var(--t-h2); font-weight: 650; line-height: 1.25; letter-spacing: -.015em; }
 .wk-line:empty { display: none; }
-.goal-row { display: flex; align-items: center; gap: 12px; min-height: 56px; font-size: var(--t-body); font-weight: 600; }
+.goal-row { display: flex; align-items: center; gap: 16px; }
+.gr-mark { position: relative; flex: 0 0 auto; width: calc(60px * var(--ui)); height: calc(60px * var(--ui)); }
+.gr-mark .pring { display: block; width: 100%; height: 100%; }
+.gr-mark .pring .ring-fg { stroke-width: 6; }
+.gr-mark b { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--t-body); line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.gr-words { min-width: 0; display: flex; flex-direction: column; }
+.gr-text { font-weight: 600; line-height: 1.25; }
+.gr-sub { display: flex; align-items: center; gap: 6px; font-size: var(--t-small); line-height: 1.4; color: var(--muted); }
+.gr-sub.done { color: var(--good); font-weight: 600; margin-top: 2px; }
+.gr-sub .ic { width: 20px; height: 20px; flex: 0 0 auto; }
+.daily-five { display: flex; flex-direction: column; }
+#df-title { white-space: nowrap; }
+#btn-share-today { width: 100%; margin-top: 12px; }
 
-/* Today's 5 puzzles (§3.1): five rows, 72 high, 12 apart (5.2) */
-.daily-five { display: flex; flex-direction: column; gap: var(--sp-2); }
-.df-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); margin-top: var(--sp-2); }
-.df-title { margin: 0; }
-.df-left { font-size: var(--t-small); font-weight: 600; color: var(--muted); }
-.daily-list { display: flex; flex-direction: column; gap: 12px; }
-.daily-row { min-height: 72px; }
-.daily-row .df-ic { color: var(--skc, var(--accent)); }
-.daily-row.done .row-sub { color: var(--ink); }
-.df-tick { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--good); color: var(--surface); }
-.df-tick.miss { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 2px var(--stroke-strong); }
-.df-tick .ic { width: 20px; height: 20px; stroke-width: 3; }
-#btn-share-today { width: 100%; }
-
-/* ---------------------------------------------------------------- Games: stage card */
-#games .list { gap: var(--gap-tap, 12px); }
-#workout-card { position: relative; display: flex; flex-direction: column; gap: var(--gap-tap, 12px); flex-shrink: 0; }
-#workout-card.complete { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--good) 60%, transparent); }
-#wk-stage { font-variant-numeric: tabular-nums; }
-.wk-slots { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.wk-slot { display: flex; align-items: center; gap: 12px; min-height: 40px; font-size: var(--t-body); font-weight: 600; }
-.wk-node { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--skc);
-  background: var(--well); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
-.wk-node .ic { width: 24px; height: 24px; }
-.wk-slot.next .wk-node { box-shadow: 0 0 0 3px var(--accent); }
-.wk-name { flex: 1; min-width: 0; }
-.wk-state { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-small); font-weight: 650; color: var(--ink); }
-.wk-slot.done .wk-state { color: var(--good); }
-.wk-state .ic { width: 20px; height: 20px; stroke-width: 3; }
-.wk-prog { display: flex; align-items: center; gap: 12px; }
-.wk-bar { flex: 1; height: 10px; border-radius: 5px; background: var(--well); box-shadow: inset 0 0 0 1.5px var(--line-strong); overflow: hidden; }
-.wk-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width var(--t-fill, 400ms) var(--ease); }
-#wk-count { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink); }
+/* ---------------------------------------------------------------- Games: the stage card */
+.wk-slots { list-style: none; margin: 14px 0 18px; padding: 0; display: grid; }
+.wk-slot { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; font-weight: 500; }
+.wk-slot + .wk-slot::before { content: ''; position: absolute; left: calc(15px * var(--ui) - .75px); top: 0; height: 50%; width: 1.5px; background: var(--line-strong); }
+.wk-slot:not(:last-child)::after { content: ''; position: absolute; left: calc(15px * var(--ui) - .75px); bottom: 0; height: 50%; width: 1.5px; background: var(--line-strong); }
+.wk-node { position: relative; z-index: 1; flex: 0 0 auto; width: calc(30px * var(--ui)); height: calc(30px * var(--ui)); border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); font-size: var(--t-small); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.wk-node .ic { width: 18px; height: 18px; stroke-width: 2.4; }
+.wk-slot.done .wk-node { color: var(--good); box-shadow: inset 0 0 0 1.5px var(--good); }
+.wk-slot.next .wk-node { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.wk-slot.next .wk-name { font-weight: 600; }
+.wk-name { flex: 1; min-width: 0; line-height: 1.25; }
+.wk-state { font-size: var(--t-small); font-weight: 600; color: var(--good); }
 #btn-workout { width: 100%; }
-#btn-workout .ic { width: 24px; height: 24px; fill: currentColor; }
-#btn-workout.pulse { animation: wk-pulse .5s ease-in-out 2; }
-@keyframes wk-pulse { 50% { transform: scale(1.03); } }
-body.reduce-motion #btn-workout.pulse { animation: none; }
-.wk-reward { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; font-weight: 600; color: var(--ink); }
-.wk-reward .ic { width: 24px; height: 24px; }
-#games .sec-title { margin: 8px 4px 0; font-size: var(--t-h2); }
+.wk-reward { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.wk-reward .ic { flex: 0 0 auto; color: var(--muted); }
+.wk-reward b { color: var(--ink); white-space: nowrap; }
 
-/* ---------------------------------------------------------------- Games: one row per game */
-.game-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-tap, 12px); }
-.gc-more { grid-column: 1 / -1; margin: 4px 4px 0; font-size: var(--t-body); font-weight: 600; color: var(--muted); text-align: center; }
-.gcard { display: flex; align-items: center; gap: 14px; min-height: calc(80px * var(--ui)); padding: 12px 16px; border: 0; border-radius: var(--r-lg);
-  background: var(--glass-1); box-shadow: inset 0 0 0 2px var(--stroke); color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
-.gcard:active { background: var(--glass-2); }
-.gcard .gc-ic { flex: none; width: calc(48px * var(--ui)); height: calc(48px * var(--ui)); border-radius: 50%; display: grid; place-items: center; color: var(--skc);
-  background: var(--well); }
-.gcard .gc-ic .ic { width: 28px; height: 28px; }
-.gcard .gc-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.gcard .gc-name { font-size: var(--t-h2); font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
-.gcard .gc-meta { font-size: var(--t-body); font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
-.gcard .gc-end .ic { width: 24px; height: 24px; color: var(--ink); }
-.gcard.locked .gc-ic { color: var(--ink); background: var(--glass-3); }
+/* ---------------------------------------------------------------- Games: skill chips and the list */
+.chip-row { display: flex; gap: 12px; margin: 0 calc(var(--gutter) * -1) 12px; padding: 0 var(--gutter); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+@media (min-width: 600px) { .chip-row { flex-wrap: wrap; } }
+.chip-row::-webkit-scrollbar { display: none; }
+.chip-row .chip { flex: 0 0 auto; white-space: nowrap; }
+.chip-row .chip .ic { stroke-width: 2.4; }
+.chip-row .chip[aria-pressed="false"] .ic { display: none; }
+.chip-row .chip:focus-visible { outline-offset: -3px; }
+.gcard.locked, .gcard.locked .row-ic { color: var(--muted); }
+/* a locked row already has a lock and words; no dashed outline inside the list */
+html[data-contrast="high"] .gcard.locked { outline: none; }
+html[data-contrast="high"] .gcard.locked:focus-visible { outline: 3px solid var(--ink); }
 
 /* ---------------------------------------------------------------- Me */
 #stats-v2 { display: flex; flex-direction: column; gap: 12px; }
-.st-head { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
-.st-bar { height: 12px; }
-.me-rows { display: flex; flex-direction: column; gap: var(--gap-tap, 12px); }
-.me-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--bad); }
-#skills-card { display: flex; flex-direction: column; gap: 16px; }
-.st-fs { display: flex; flex-direction: column; gap: 2px; }
-.st-fs .display { line-height: 1.05; }
-#skill-bars { display: flex; flex-direction: column; gap: 14px; }
-#skills .skill-row { grid-template-columns: 28px minmax(0, 7.5em) 1fr 3ch; gap: 10px; }
-#skills .sk-name, #skills .skill-row b { font-size: var(--t-body); }
-#skills .skill-row .ic { width: 24px; height: 24px; }
-#skills .skill-row .bar { height: 12px; }
+#stats .st-head { padding-top: 14px; padding-bottom: 14px; }
+.st-head .st-bar { margin: 12px 0 8px; }
+.st-head p { margin: 8px 0 14px; }
+.st-head .btn { width: 100%; }
+.week-card { padding-top: 16px; padding-bottom: 14px; }
+.week-empty { margin: 4px 0 2px; }
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 8px -4px 10px; }
+.wd { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; padding: 6px 0; border-radius: 10px; font-size: var(--t-small); line-height: 1; color: var(--muted); }
+.wd-n { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.wd-bar { width: 18px; border-radius: 4px 4px 2px 2px; background: var(--accent); }
+.wd.zero .wd-bar { height: 5px; border-radius: 3px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.wd.zero .wd-n { font-weight: 500; color: var(--muted); }
+.wd.today { background: var(--well); }
+.wd.today .wd-l { font-weight: 700; color: var(--ink); }
+html[data-contrast="high"] .wd.today { box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.week-line { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.week-line span { white-space: nowrap; }
+.week-line b { color: var(--ink); }
+.me-rows { margin-top: 12px; }
+.me-rows > .row { min-height: calc(62px * var(--ui)); padding-top: 8px; padding-bottom: 8px; }
+.me-new { color: var(--reward-ink); margin-right: 4px; white-space: nowrap; }
 
-/* records */
-#records { display: flex; flex-direction: column; gap: 12px; }
-/* 5.2: three records, one to a row: icon, words, number */
-.rec-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.rec { display: flex; align-items: center; gap: 12px; padding: 12px; min-height: 56px; }
-.rec .ic-wrap { flex: none; color: var(--accent); }
-.rec-l { flex: 1; min-width: 0; font-size: var(--t-body); font-weight: 600; color: var(--ink); line-height: 1.3; }
-.rec b { flex: none; font-size: var(--t-body); font-variant-numeric: tabular-nums; }
-.rec-title { margin-top: 4px; }
-.rec-row { display: flex; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid var(--stroke); font-size: var(--t-body); }
-.rec-row:first-child { border-top: 0; }
-.rec-row b { font-variant-numeric: tabular-nums; }
-@media (max-width: 359px) { .rec-grid { grid-template-columns: minmax(0, 1fr); } }
-html[data-text="xl"] .rec-grid { grid-template-columns: minmax(0, 1fr); }
+/* ---------------------------------------------------------------- My scores */
+.st-fs .display { margin-top: 4px; }
+#skill-bars { display: flex; flex-direction: column; margin-top: 8px; }
+#skills .skill-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 14px; row-gap: 8px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+#skills .skill-row .row-ic { grid-row: 1 / span 2; width: 44px; height: 44px; border-radius: 12px; background: var(--well); display: grid; place-items: center; }
+#skills .skill-row .row-ic .ic { width: 24px; height: 24px; }
+html[data-contrast="high"] #skills .skill-row .row-ic { box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+#skills .skill-row .bar { grid-column: 2 / -1; }
+#skills .sk-name { font-weight: 600; line-height: 1.2; }
+#skills .skill-row b { line-height: 1.2; font-variant-numeric: tabular-nums; }
+#skills-card { padding-bottom: 8px; }
+.st-fs h2, #records h2 { margin: 0; }
+/* three records: one to a row on phones, three cells (the number over its words) on tablets */
+.rec-grid { display: grid; gap: 8px; margin-top: 12px; }
+.rec { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 12px 14px; border-radius: var(--r-md); background: var(--well); }
+html[data-contrast="high"] .rec { box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.rec b { font-size: calc(22px * var(--fs)); font-weight: 650; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.rec-l { line-height: 1.3; font-weight: 500; }
+@media (min-width: 600px) {
+  .rec-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rec { flex-direction: column-reverse; justify-content: flex-end; align-items: flex-start; }
+  .rec-l { font-size: var(--t-small); color: var(--muted); }
+}
+.rec-title { margin: 12px 2px 0; }
+.rec-row:active { background: none; }
+.rec-n { font-variant-numeric: tabular-nums; }
 
-/* calendar (in the sheet) */
-#st-streak .cal-head, #st-streak #streak-cal { gap: 6px; }
-#st-streak .day { width: 100%; max-width: 36px; height: auto; aspect-ratio: 1; }
-.cal-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0; font-size: var(--t-small); font-weight: 600; color: var(--ink); }
-.cal-legend > span { display: inline-flex; align-items: center; gap: 6px; }
-.day.dmini { width: 24px; height: 24px; }
-.day.dmini .ic { width: 14px; height: 14px; }
-.day.dmini i { font-style: normal; font-size: calc(16px * var(--fs)); font-weight: 650; color: var(--muted); line-height: 1; }
-.day.dmini.today i { color: var(--ink); }
+/* ---------------------------------------------------------------- phones with very little room */
+@media (max-width: 359px) {
+  html[data-text="xl"] #home .row, html[data-text="xl"] #games .row, html[data-text="xl"] #stats .row { gap: 10px; padding-left: 10px; padding-right: 10px; }
+}
 
-/* ---------------------------------------------------------------- tablets: two columns */
-@media (min-width: 600px) and (min-height: 600px) {
-  .hub { padding-top: var(--sp-4); gap: 16px; }
-  .hub-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
-  .hub-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .hub-cols:not(:has(.hub-col-b > :not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
+/* ---------------------------------------------------------------- two columns from 840 px (§4) */
+@media (min-width: 840px) and (min-height: 600px) {
+  .hub-cols, .me-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .hub-col { display: flex; flex-direction: column; min-width: 0; }
+  .hub-col-b .sec-head { margin-top: 0; }
+  .me-rows { margin-top: 0; }
+  .hub-cols:not(:has(.hub-col-b > :not([hidden]))) { grid-template-columns: minmax(0, 1fr); width: min(calc(560px * var(--dev)), 100%); margin: 0 auto; }
   .hub-col-b:not(:has(> :not([hidden]))) { display: none; }
-  .game-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* phone landscape: content left, the main button column right */
+/* phone landscape: the main card left, the list right */
 @media (orientation: landscape) and (max-height: 599px) {
-  .hub-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-  .hub-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .game-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* the stage card: the three games left, the bar and the main button right, so Play shows without scrolling */
-  #workout-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; row-gap: 8px; align-content: start; }
-  #wk-stage { grid-column: 1; grid-row: 1; }
-  #workout-card .wk-slots { grid-column: 1; grid-row: 2 / span 3; gap: 4px; }
-  #workout-card .wk-prog { grid-column: 2; grid-row: 1; }
-  #btn-workout { grid-column: 2; grid-row: 2; }
-  #wk-reward { grid-column: 2; grid-row: 3; }
+  .hub-head { padding: 8px 0; }
+  .hub-cols, .me-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .hub-cols:not(:has(.hub-col-b > :not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
+  .hub-col { display: flex; flex-direction: column; min-width: 0; }
+  .hub-col-b .sec-head { margin-top: 0; }
+  .me-rows { margin-top: 0; }
+  .goal-card { gap: 12px; padding: 16px; }
+  /* the stage card: the three games left, the main button right, so Play shows without scrolling */
+  #workout-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 20px; padding: 14px 16px; }
+  #workout-card .card-top { grid-column: 1 / -1; }
+  #workout-card .wk-slots { grid-column: 1; grid-row: 2 / span 2; margin: 6px 0 0; }
+  #workout-card .wk-slot { min-height: 40px; }
+  #btn-workout { grid-column: 2; grid-row: 2; align-self: start; margin-top: 6px; }
+  #wk-reward { grid-column: 2; grid-row: 3; align-self: start; margin-top: 10px; padding-top: 10px; }
 }
-
-/* 5.2 (DESIGN-v5.2 §2.3): a returning player sees the goal row, Play and all five rows without
-   scrolling at 360×800, whatever the phone's font. The streak chip stays beside the title (the date
-   may wrap under it); the puzzles' heading never breaks inside itself, its count may move under it. */
-#hub-head { flex-wrap: nowrap; }
-#hub-head .title-block { flex: 1 1 0; }
-.df-head { flex-wrap: wrap; row-gap: 0; align-items: baseline; }
-.df-title { white-space: nowrap; font-size: calc(20px * var(--fs)); }

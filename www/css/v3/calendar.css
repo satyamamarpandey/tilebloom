@@ -30,13 +30,6 @@
 .gs-banner .ic { width: 24px; height: 24px; }
 #gs-rain .ic { color: var(--accent); }
 
-/* ---------------------------------------------------------------- the goal row on Today */
-.goal-row .gr-mark { position: relative; flex: none; width: 40px; height: 40px; display: grid; place-items: center; }
-.goal-row .gr-mark > svg.pring { position: absolute; inset: 0; width: 40px; height: 40px; }
-.goal-row .gr-mark b { font-size: var(--t-small); font-variant-numeric: tabular-nums; }
-.goal-row .gr-mark.done { border-radius: 50%; background: var(--good); color: var(--surface); }
-.goal-row .gr-mark.done .ic { width: 24px; height: 24px; stroke-width: 3; }
-
 /* ---------------------------------------------------------------- month calendar */
 .cal-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .cal-bar .h2 { order: -1; flex: 1 0 100%; margin: 0; text-align: center; font-size: var(--t-h2); font-weight: 650; }

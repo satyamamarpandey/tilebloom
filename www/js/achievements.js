@@ -133,7 +133,7 @@ export const ACHIEVEMENTS = [
   ...series('Level', ['plv-10', 'plv-25', 'plv-40'], ['Rank 10', 'Rank 25', 'Rank 40'],
     [10, 25, 40], (t) => `Reach rank ${t}.`, (d) => playerLevel(num(d.xp)).level),
   ...series('Focus', ['focus-250', 'focus-500', 'focus-750'], ['Focused I', 'Focused II', 'Focused III'],
-    [250, 500, 750], (t) => `Reach a Brain score of ${t}.`, focusScore),
+    [250, 500, 750], (t) => `Reach an overall score of ${t}.`, focusScore),
   ...series('Quests', ['quests-10', 'quests-100'], ['Helpful Habit I', 'Helpful Habit II'],
     [10, 100], (t) => `Completed ${t} daily quests.`, () => 0),
 ];

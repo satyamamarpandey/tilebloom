@@ -1,4 +1,4 @@
-// Trophies screen (#trophy-grid), badge art and the tab dot. DESIGN-v3 §3.9. Owner: WP4.
+// Trophies screen (#trophy-grid), badge art and the Me tab's count. DESIGN-v3 §3.9. Owner: WP4.
 // No DOM access at import time (medal() and hasNew() are pure string/data helpers).
 import { ACHIEVEMENTS, ACTIVE, byId, progressOf, shown } from './achievements.js';
 
@@ -85,10 +85,11 @@ export function medal(a, earned = true, size = 56) {
 // ---------------------------------------------------------------- screen
 const v3 = (data) => (data && data.v3) || {};
 // → true when an earned badge has not been seen yet (Trophies tab dot)
-export function hasNew(data) {
+export function newCount(data) {
   const { ach = {}, achSeen = {} } = v3(data);
-  return Object.keys(ach).some((id) => ach[id] && !achSeen[id] && byId(id) && !byId(id).retired);
+  return Object.keys(ach).filter((id) => ach[id] && !achSeen[id] && byId(id) && !byId(id).retired).length;
 }
+export const hasNew = (data) => newCount(data) > 0;
 export function earnedCount(data) {
   const ach = v3(data).ach || {};
   return shown(data).filter((a) => ach[a.id]).length;
@@ -127,7 +128,7 @@ export function render() {
     + `<div class="small">${n === 0 ? 'Trophies come from playing: clear levels, keep a streak, solve the word of the day. None are secret.' : `${n} of ${total} trophies earned. Tap one to see how it is earned.`}</div></div>`
     + active.map((a, i) => tileHtml(data, a, i)).join('')
     + (classic.length ? `<div class="sec-title t-classic">Classic</div>${classic.map((a, i) => tileHtml(data, a, i)).join('')}` : '');
-  // seen once viewed (the tile keeps its dot for this visit; the tab dot clears)
+  // seen once viewed (the tile keeps its dot for this visit; the tab's count clears)
   const d3 = data.v3 = data.v3 || {};
   d3.achSeen = d3.achSeen || {};
   let changed = false;
@@ -136,10 +137,14 @@ export function render() {
   updateDot();
 }
 
+// the number on the Me tab (DESIGN-v6 §2.6: a count, never a coloured dot)
 export function updateDot() {
   if (!env || typeof document === 'undefined') return;
-  const dot = document.querySelector('#tabbar .tab-dot');
-  if (dot) dot.hidden = !hasNew(env.data);
+  const box = document.querySelector('#tabbar .tab-count');
+  if (!box) return;
+  const n = newCount(env.data);
+  box.hidden = !n;
+  box.innerHTML = n ? `<span aria-hidden="true">${n > 9 ? '9+' : n}</span><span class="vh">, ${n} new ${n === 1 ? 'trophy' : 'trophies'}</span>` : '';
 }
 
 function openSheet(id) {
