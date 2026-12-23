@@ -7,16 +7,16 @@ import { ICONS } from '../icons.js';
 import { runTrials, GOAL, GOAL_TIMED, practiceOf } from './trials.js';
 import { svg, txt, box, tap, timer, goalArt } from './art.js';
 
-// DESIGN-v5 §2.3.3: five inks that stay apart under the three common colour-vision types, each at
-// least 7:1 on the card (#141a26), introduced in this order. Each has a fixed fill pattern, drawn in
-// the word and on its button when "Patterns on colours" is on (html[data-patterns="on"]).
-export const CARD = '#141a26';
+// DESIGN-v6 §7.2: five inks that stay apart under the three common colour-vision types, each at least
+// 3:1 on the word card (--tile) in light and in dark, introduced in this order. Grey takes the place of
+// the old white, which cannot be seen on a white card. Each has a fixed fill pattern, drawn in the word
+// and on its button when "Patterns on colours" is on (html[data-patterns="on"]).
 export const COLOURS = [
-  { name: 'BLUE', hex: '#4db2ff', pat: 'solid' },
-  { name: 'ORANGE', hex: '#ffa000', pat: 'stripes' },
-  { name: 'PINK', hex: '#ff7fc0', pat: 'dots' },
-  { name: 'WHITE', hex: '#ffffff', pat: 'outline' },
-  { name: 'GREEN', hex: '#5fe3ab', pat: 'hatch' },
+  { name: 'BLUE', hex: '#217bf8', pat: 'solid' },
+  { name: 'ORANGE', hex: '#d96800', pat: 'stripes' },
+  { name: 'PINK', hex: '#f04fb4', pat: 'dots' },
+  { name: 'GREY', hex: '#76787c', pat: 'outline' },
+  { name: 'GREEN', hex: '#13a050', pat: 'hatch' },
 ];
 const HEX = Object.fromEntries(COLOURS.map((c) => [c.name, c.hex]));
 export const PATTERNS = Object.fromEntries(COLOURS.map((c) => [c.name, c.pat]));
@@ -32,7 +32,7 @@ export const deadlineFor = (spec) => (3000 - 1300 * spec.d) * spec.ts;
 
 // feature keys (DESIGN-v4 §5.4)
 export const FEATS = {
-  switch: 'The rule card can switch to WORD, and ink can be WHITE.',
+  switch: 'The rule card can switch to WORD, and ink can be GREY.',
   five: 'A fifth colour joins: GREEN.',
   shuffle: 'The colour buttons reshuffle every trial.',
 };
@@ -93,7 +93,7 @@ function mount(stage, spec, api) {
       el.classList.add('ink-card');
       el.classList.toggle('ink-card-ink', tr.rule === 'ink');
       el.classList.toggle('ink-card-word', tr.rule === 'word');
-      el.innerHTML = `<span class="ink-word" data-pat="${PATTERNS[tr.ink]}" style="--c:${HEX[tr.ink]};color:${HEX[tr.ink]}">${tr.word}</span>`;
+      el.innerHTML = `<span class="ink-word" data-w="${tr.word}" data-pat="${PATTERNS[tr.ink]}" style="--c:${HEX[tr.ink]};color:${HEX[tr.ink]}">${tr.word}</span>`;
     },
     renderPad(tr, el, choose) {
       el.classList.add('pad-grid', 'ink-pad', `ink-pad-${tr.buttons.length}`);
@@ -118,6 +118,10 @@ function mount(stage, spec, api) {
   return { destroy: handle.destroy, debug: handle.debug };
 }
 
+// how-to scenes: the word card and three colour buttons
+const artCard = (y, h) => box(60, y, 120, h, 'var(--tile)', 10, 'var(--tile-edge)', 1.5);
+const artButtons = () => COLOURS.slice(0, 3).map((c, i) => box(30 + i * 64, 90, 52, 36, c.hex, 10)).join('');
+
 // Today's 5 puzzles (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
 export const buildDaily = (dayKey) => dailyOf(build, 'ink', dayKey);
 
@@ -128,10 +132,10 @@ export default {
   icon: ICONS.ink,
   help: {
     steps: [
-      { text: 'Tap the colour of the ink, not the word.', art: (f) => svg(timer(0.8) + box(60, 30, 120, 44, CARD, 10) + txt(120, 52, 'BLUE', 24, '#ffa000', 800)
-        + ['#4db2ff', '#ffa000', '#ff7fc0'].map((c, i) => box(30 + i * 64, 90, 52, 36, c, 10)).join('') + (f ? tap(120, 108) : '')) },
-      { text: 'When the card says WORD, tap what it says.', art: (f) => svg(box(84, 22, 72, 24, 'rgba(255,255,255,.16)', 12) + txt(120, 34, f ? 'WORD' : 'INK', 13)
-        + txt(120, 66, 'PINK', 24, '#4db2ff', 800) + ['#4db2ff', '#ffa000', '#ff7fc0'].map((c, i) => box(30 + i * 64, 90, 52, 36, c, 10)).join('') + tap(f ? 184 : 56, 108)) },
+      { text: 'Tap the colour of the ink, not the word.', art: (f) => svg(timer(0.8) + artCard(30, 44) + txt(120, 52, 'BLUE', 24, HEX.ORANGE, 700)
+        + artButtons() + (f ? tap(120, 108) : '')) },
+      { text: 'When the card says WORD, tap what it says.', art: (f) => svg(box(84, 10, 72, 24, 'var(--well)', 12, 'var(--b-edge)', 1.5) + txt(120, 22, f ? 'WORD' : 'INK', 13, 'var(--ink)')
+        + artCard(42, 38) + txt(120, 61, 'PINK', 24, HEX.BLUE, 700) + artButtons() + tap(f ? 184 : 56, 108)) },
       { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No mistakes, answer fast') },
     ],
   },

@@ -8,22 +8,22 @@
 
 .ink-rule {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2, 8px);
-  min-width: 0; padding: 6px 14px; border-radius: 999px;
-  background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--stroke);
-  color: var(--ink); font-size: calc(16px * var(--fs)); font-weight: 650; letter-spacing: 2px;
+  min-width: 0; padding: 6px 16px; border-radius: var(--r-pill);
+  background: var(--well); box-shadow: inset 0 0 0 1.5px var(--b-edge);
+  color: var(--ink); font-size: calc(16px * var(--fs)); font-weight: 600; letter-spacing: 1px;
 }
 .ink-rule .ic { width: 18px; height: 18px; flex: none; }
-.ink-rule[data-rule="word"] { background: var(--paper); color: var(--paper-ink); }
+.ink-rule[data-rule="word"] { background: var(--ink); color: var(--surface); box-shadow: none; }
 
 .g-ink .stim.ink-card {
   width: min(100%, 360px); flex: 0 1 150px; min-height: 120px; max-height: 170px;
   display: flex; align-items: center; justify-content: center; box-sizing: border-box;
-  background: #141a26; border: 3px solid transparent; box-shadow: var(--shadow-1);
+  background: var(--tile); border: 1.5px solid var(--tile-edge); box-shadow: none;
   transition: border-radius .2s;
 }
-.g-ink .stim.ink-card-ink { border-radius: var(--r-lg, 24px); border-color: rgba(255, 255, 255, .1); }
-.g-ink .stim.ink-card-word { border-radius: 2px; border: 3px dashed rgba(255, 255, 255, .7); }
-.ink-word { font-size: min(calc(56px * var(--fs)), 15vw); font-weight: 650; letter-spacing: 1px; line-height: 1; user-select: none; }
+.g-ink .stim.ink-card-ink { border-radius: var(--r-lg); }
+.g-ink .stim.ink-card-word { border-radius: 2px; border: 3px dashed var(--ink); }
+.ink-word { font-size: min(calc(56px * var(--fs)), 15vw); font-weight: 700; letter-spacing: 0; line-height: 1; user-select: none; }
 
 .ink-flip { animation: ink-flip .2s ease-in-out; }
 @keyframes ink-flip { 0% { transform: perspective(600px) rotateX(0); } 50% { transform: perspective(600px) rotateX(90deg); } 100% { transform: perspective(600px) rotateX(0); } }
@@ -37,20 +37,32 @@
 
 .g-ink .ans.ink-sw {
   position: relative;
-  min-height: 60px; min-width: 0; padding: 0 4px; border: 0; border-radius: var(--r-md, 16px);
-  background: var(--sw); box-shadow: var(--shadow-1), inset 0 0 0 1px rgba(0, 0, 0, .18);
-  color: #fff; font: inherit; font-size: calc(18px * var(--fs)); font-weight: 650; letter-spacing: .5px; cursor: pointer;
+  min-height: 60px; min-width: 0; padding: 0 4px; border: 0; border-radius: var(--r-md);
+  background: var(--sw); box-shadow: none;
+  color: var(--tile-ink); font: inherit; font-size: calc(18px * var(--fs)); font-weight: 600; letter-spacing: 0; cursor: pointer;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 .ink-sw span {
   -webkit-text-stroke: 0; text-shadow: none;
-  display: inline-block; padding: 5px 12px; border-radius: 999px;
-  background: rgba(0, 0, 0, .72); color: #fff; font-size: calc(16px * var(--fs)); letter-spacing: 1px;
+  display: inline-block; padding: 5px 8px; border-radius: 8px;
+  background: var(--tile); color: var(--tile-ink); font-size: calc(16px * var(--fs)); line-height: 1.3; letter-spacing: 0;
 }
-.g-ink .ans.ink-sw:active { transform: translateY(2px); }
-.g-ink .ans.ink-sw.is-good { box-shadow: 0 0 0 4px var(--good); }
-.g-ink .ans.ink-sw.is-bad { box-shadow: 0 0 0 4px var(--bad); }
-.g-ink .ans.ink-sw.is-answer { box-shadow: 0 0 0 4px var(--good); outline: 3px dashed var(--ink); outline-offset: 3px; }
+.g-ink .ans.ink-sw:active { transform: scale(.98); }
+/* right, wrong, and the right one after a slip: a gap in the card colour, then the edge; the tick or cross
+   is the shell's mark on the tapped button, and a corner tick on the answer */
+.g-ink .ans.ink-sw.is-good, html[data-patterns="on"] .g-ink .ans.ink-sw.is-good { background: var(--sw); color: var(--tile-ink); box-shadow: 0 0 0 2px var(--surface), 0 0 0 5px var(--b-right); }
+.g-ink .ans.ink-sw.is-bad, html[data-patterns="on"] .g-ink .ans.ink-sw.is-bad { background: var(--sw); color: var(--tile-ink); box-shadow: 0 0 0 2px var(--surface), 0 0 0 5px var(--b-wrong); }
+.g-ink .ans.ink-sw.is-answer, html[data-patterns="on"] .g-ink .ans.ink-sw.is-answer { box-shadow: 0 0 0 2px var(--surface), 0 0 0 5px var(--b-right); outline: none; }
+html[data-patterns="on"] .g-ink .ans.ink-sw:is(.is-good, .is-bad) { background: var(--tile); }
+.g-ink .ans.ink-sw:is(.is-good, .is-bad)::after { content: none; }
+.g-ink .ans.ink-sw.is-answer::after {
+  content: ''; position: absolute; z-index: 2; top: -7px; right: -7px; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--b-right); box-shadow: 0 0 0 2px var(--surface); pointer-events: none;
+}
+.g-ink .ans.ink-sw.is-answer::before {
+  content: ''; position: absolute; z-index: 3; inset: auto; top: 0; right: 3px; width: 7px; height: 12px; box-sizing: border-box;
+  border: solid var(--surface); border-width: 0 3px 3px 0; transform: rotate(45deg); pointer-events: none;
+}
 
 @media (orientation: landscape) and (max-height: 520px) {
   .trials.g-ink { flex-direction: row; align-items: center; }
@@ -58,9 +70,15 @@
   .g-ink .pad.ink-pad { flex: 1 1 45%; }
 }
 
-/* narrow swatches (320 px portrait, phone landscape): the longest label pill (ORANGE) must stay inside */
-@media (max-width: 359px), (orientation: landscape) and (max-height: 520px) {
-  .ink-sw span { padding: 5px 8px; font-size: calc(16px * var(--fs)); letter-spacing: .5px; }
+/* the longest label (ORANGE, 4.4 em) stays inside its swatch: large text gives way down to 16 px, and in
+   phone landscape the swatches stand in two columns (three swatches in one) */
+.g-ink .ans.ink-sw { container-type: inline-size; }
+.g-ink .ink-sw > span { font-size: max(16px, min(calc(16px * var(--fs)), calc((100cqi - 18px) / 4.4))); }
+@media (max-width: 359px) { .ink-sw span { padding: 5px 6px; letter-spacing: 0; } }
+@media (orientation: landscape) and (max-height: 520px) {
+  .g-ink .pad.ink-pad-3 { grid-template-columns: 1fr; }
+  .g-ink .ink-pad-5 .ans.ink-sw { grid-column: span 3; }
+  .g-ink .ink-pad-5 .ans.ink-sw:last-child { grid-column: 1 / -1; }
 }
 
 body.reduce-motion .ink-flip { animation: none; }
@@ -75,14 +93,19 @@ body.reduce-motion .g-ink .stim.ink-card { transition: none; }
    its button: Blue solid, Orange horizontal stripes, Pink dots, White outline only, Green hatch. */
 .ink-pat { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; display: none; }
 .ink-sw > span { position: relative; z-index: 1; }
-html[data-patterns="on"] .g-ink .ans.ink-sw { background: #141a26; }
+html[data-patterns="on"] .g-ink .ans.ink-sw { background: var(--tile); box-shadow: inset 0 0 0 1.5px var(--tile-edge); }
 html[data-patterns="on"] .ink-pat { display: block; }
 .ink-pat[data-pat="solid"] { background: var(--sw); }
 .ink-pat[data-pat="stripes"] { background: repeating-linear-gradient(0deg, var(--sw) 0 7px, transparent 7px 13px); }
 .ink-pat[data-pat="dots"] { background: radial-gradient(circle, var(--sw) 4px, transparent 4.5px) 0 0 / 14px 14px; }
 .ink-pat[data-pat="outline"] { background: none; box-shadow: inset 0 0 0 5px var(--sw); }
 .ink-pat[data-pat="hatch"] { background: repeating-linear-gradient(45deg, var(--sw) 0 5px, transparent 5px 12px); }
-html[data-patterns="on"] .ink-word:not([data-pat="solid"]) { -webkit-text-fill-color: transparent; -webkit-text-stroke: 2px var(--c); -webkit-background-clip: text; background-clip: text; }
-html[data-patterns="on"] .ink-word[data-pat="stripes"] { background-image: repeating-linear-gradient(0deg, var(--c) 0 4px, transparent 4px 8px); }
-html[data-patterns="on"] .ink-word[data-pat="dots"] { background-image: radial-gradient(circle, var(--c) 2.5px, transparent 3px); background-size: 8px 8px; }
-html[data-patterns="on"] .ink-word[data-pat="hatch"] { background-image: repeating-linear-gradient(45deg, var(--c) 0 3px, transparent 3px 8px); }
+/* the word: an outline in the ink with a card-coloured inside (the fill is painted over the stroke, so the
+   overlapping strokes of the letters do not show), and the pattern laid over it */
+html[data-patterns="on"] .ink-word:not([data-pat="solid"]) { position: relative; -webkit-text-fill-color: var(--tile); -webkit-text-stroke: 5px var(--c); paint-order: stroke fill; letter-spacing: .05em; }
+html[data-patterns="on"] .ink-word:is([data-pat="stripes"], [data-pat="dots"], [data-pat="hatch"])::after {
+  content: attr(data-w); position: absolute; inset: 0; -webkit-text-fill-color: transparent; -webkit-text-stroke: 0; -webkit-background-clip: text; background-clip: text;
+}
+html[data-patterns="on"] .ink-word[data-pat="stripes"]::after { background-image: repeating-linear-gradient(0deg, var(--c) 0 4px, transparent 4px 8px); }
+html[data-patterns="on"] .ink-word[data-pat="dots"]::after { background-image: radial-gradient(circle, var(--c) 2.5px, transparent 3px); background-size: 8px 8px; }
+html[data-patterns="on"] .ink-word[data-pat="hatch"]::after { background-image: repeating-linear-gradient(45deg, var(--c) 0 3px, transparent 3px 8px); }

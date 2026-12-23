@@ -111,7 +111,7 @@ test('Letter Drift tiles keep their letter contrast', () => {
   for (const [mode, t] of Object.entries(modes)) assert.ok(cr(t['tile-ink'], t.tile) >= 7, mode);
 });
 
-test('Ink Clash inks are at least 7:1 on their card (DESIGN-v5 §2.3.3)', async () => {
-  const { COLOURS, CARD } = await import('../www/js/games/ink.js');
-  for (const c of COLOURS) assert.ok(cr(c.hex, CARD) >= 7, `${c.name} ${cr(c.hex, CARD).toFixed(2)}:1`);
+test('Ink Clash inks are at least 3:1 on the word card, light and dark (DESIGN-v6 §7.2)', async () => {
+  const { COLOURS } = await import('../www/js/games/ink.js');
+  for (const [mode, t] of Object.entries(modes)) for (const c of COLOURS) assert.ok(cr(c.hex, t.tile) >= 3, `${mode} ${c.name} ${cr(c.hex, t.tile).toFixed(2)}:1`);
 });
