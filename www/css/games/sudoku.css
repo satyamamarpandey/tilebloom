@@ -57,7 +57,7 @@ html[data-contrast="high"] .sdk-cell.sdk-peer { box-shadow: inset 0 0 0 1.5px va
   display: flex; align-items: center; justify-content: center; gap: 2px; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
 /* the button is the whole pitch (48 px or more on a 320 px phone); the drawn key sits inside it */
-.sdk-key::before { content: ''; position: absolute; inset: 0 2.5px; z-index: -1; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--b-edge); }
+.sdk-key::before { content: ''; position: absolute; inset: 0 2.5px; z-index: -1; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 max(1.5px, var(--edge)) var(--b-edge); }
 .sdk-keys[style*="--g:4"] .sdk-key::before { inset: 0 4px; }
 .sdk-key[aria-pressed="true"] { color: var(--b-lit-ink); }
 .sdk-key[aria-pressed="true"]::before { background: var(--b-lit); box-shadow: none; }
@@ -82,7 +82,7 @@ html[data-contrast="high"] .sdk-cell.sdk-peer { box-shadow: inset 0 0 0 1.5px va
 .sdk-notes {
   flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 8px; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 8px;
   border: 0; border-radius: var(--r-md); background: var(--surface); color: var(--ink);
-  box-shadow: inset 0 0 0 1.5px var(--b-edge);
+  box-shadow: inset 0 0 0 max(1.5px, var(--edge)) var(--b-edge);
   font: 600 calc(18px * var(--fs)) / 1.15 var(--sans);
 }
 .sdk-notes .sdk-sw { width: 40px; height: 24px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--b-edge); position: relative; flex: 0 0 auto; }
@@ -90,9 +90,6 @@ html[data-contrast="high"] .sdk-cell.sdk-peer { box-shadow: inset 0 0 0 1.5px va
 .sdk-notes[aria-pressed="true"] .sdk-sw { background: var(--accent); box-shadow: none; }
 .sdk-notes[aria-pressed="true"] .sdk-sw::after { left: 20px; background: var(--accent-ink); }
 .sdk-notes .sdk-onoff { min-width: 1.8em; text-align: left; }
-/* high contrast: secondary buttons have a 2 px edge (DESIGN-v6 §2.3) */
-html[data-contrast="high"] .sdk-notes, html[data-contrast="high"] .sdk-key[aria-pressed="false"]::before { box-shadow: inset 0 0 0 2px var(--b-edge); }
-
 @keyframes sdk-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { .sdk-cell.sdk-bad { animation: none; } }
 html.reduce-motion .sdk-cell.sdk-bad, body.reduce-motion .sdk-cell.sdk-bad { animation: none; }
