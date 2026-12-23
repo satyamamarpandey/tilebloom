@@ -71,6 +71,13 @@ async function runOne(vp, { theme, highContrast, textSize }) {
       const a = await page.evaluate(auditPage, STATES[name].primary || null);
       if (a.doc) problems.push(`${name}: scrolls sideways`);
       for (const k of ['off', 'small', 'clipped']) for (const o of a[k]) problems.push(`${name}: ${k} ${o}`);
+      const under = await page.evaluate((q) => { // the bottom tab bar never covers the main button
+        const b = q && document.querySelector(q), bar = document.querySelector('#tabbar');
+        if (!b || !bar.getClientRects().length || b.closest('.sheet-wrap, .modal, #calendar')) return false;
+        const p = b.getBoundingClientRect(), t = bar.getBoundingClientRect();
+        return p.right > t.left + 1 && p.left < t.right - 1 && p.bottom > t.top + 1;
+      }, STATES[name].primary || null);
+      if (under) problems.push(`${name}: primary under the tab bar`);
       if (a.primary && !(a.primary.visible && a.primary.inside)) problems.push(`${name}: primary not in view ${JSON.stringify(a.primary.box)}`);
       for (const c of await page.evaluate(contrastAudit)) problems.push(`${name}: contrast ${c}`);
     } catch (e) { problems.push(`${name}: ${e.message.split('\n')[0]}`); }
@@ -88,6 +95,55 @@ const plan = process.env.QA6 === 'full' ? SIZES.flatMap((vp) => LOOKS.map((l) =>
 for (const [vp, look] of plan) {
   test(`${vp[0]}×${vp[1]} ${look.theme}${look.highContrast ? ', high contrast' : ''}${look.textSize ? ', Extra large text' : ''}`, async () => {
     assert.deepEqual(await runOne(vp, look), []);
+  });
+}
+
+// Every game's screen: the title, lives, clock and tools each keep their own room, the board is inside its
+// card, and no word or number is wider than the tile or button it stands on.
+export function gameAudit() {
+  const bad = [], box = (e) => e.getBoundingClientRect();
+  const shown = (e) => { const s = getComputedStyle(e), b = box(e); return s.visibility !== 'hidden' && s.clipPath === 'none' && b.width > 3 && b.height > 3; };
+  const name = (e) => e.id || String(e.className.baseVal ?? e.className).split(' ')[0] || e.tagName;
+  const parts = [...document.querySelectorAll('#play .bar-btn, #play .p-title, #p-prompt, #p-clock, #p-lives, #play .p-tools .btn, #play .play-card')].filter(shown);
+  parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => {
+    if (a.contains(b) || b.contains(a)) return;
+    const p = box(a), q = box(b);
+    const x = Math.min(p.right, q.right) - Math.max(p.left, q.left), y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
+    if (x > 2 && y > 4) bad.push(`${name(a)} and ${name(b)} overlap ${x.toFixed(0)}×${y.toFixed(0)}`);
+  }));
+  // on a phone held sideways the stage itself is the card (.play-card has no box there)
+  const card = [document.querySelector('#play .play-card'), document.querySelector('#p-stage')].map(box).find((b) => b.width);
+  const scrolls = (e) => { for (let a = e.parentElement; a && a.id !== 'play'; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowY) && a.scrollHeight > a.clientHeight + 1) return true; return false; };
+  for (const e of document.querySelectorAll('#p-stage button, #p-stage svg, #p-stage [class*="cell"], #p-stage [class*="slot"], #p-stage [class*="card"], #p-stage .fg-top, #p-stage .fg-bar')) {
+    if (!shown(e) || scrolls(e)) continue;
+    const b = box(e);
+    if (b.left < card.left - 2 || b.right > card.right + 2 || b.top < card.top - 2 || b.bottom > card.bottom + 2) bad.push(`${name(e)} outside the card ${[b.left - card.left, b.top - card.top, card.right - b.right, card.bottom - b.bottom].map(Math.round)}`);
+  }
+  const walk = document.createTreeWalker(document.querySelector('#p-stage'), NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const home = n.data.trim() && n.parentElement.closest('button, .ink-card, .q, .chain-card, .nextup-chip, .fg-top');
+    if (!home || !shown(home)) continue;
+    const r = document.createRange(); r.selectNodeContents(n);
+    const t = r.getBoundingClientRect(), h = box(home);
+    if (t.width && (t.left < h.left - 1 || t.right > h.right + 1)) bad.push(`"${n.data.trim()}" wider than ${name(home)} ${t.width.toFixed(0)}/${h.width.toFixed(0)}`);
+  }
+  return [...new Set(bad)];
+}
+const GAMES = ['spin', 'glow', 'vine', 'sum', 'ink', 'drift', 'stones', 'odd', 'twin', 'nextup', 'sudoku', 'path', 'piece', 'chain', 'forge'];
+const boardPlan = [...plan.map(([vp, l]) => [vp, l, 45]), ...[12, 100, 160].map((n) => [[568, 320], LOOKS[1], n]), [[640, 360], LOOKS[5], 100], [[320, 568], LOOKS[1], 100]];
+for (const [vp, look, level] of boardPlan) {
+  test(`all 15 games at ${vp[0]}×${vp[1]} ${look.theme}${look.highContrast ? ', high contrast' : ''}${look.textSize ? ', Extra large text' : ''}, level ${level}: nothing overlaps or spills`, async () => {
+    const page = await openAt(browser, srv.url, vp, seed(look.theme), look);
+    const problems = [];
+    for (const id of GAMES) {
+      await beginGame(page, id, level);
+      await page.waitForTimeout(350);
+      if (id === 'ink') await page.evaluate(() => { const w = document.querySelector('.ink-word'); if (w) w.textContent = 'ORANGE'; }); // the longest word
+      for (const p of await page.evaluate(gameAudit)) problems.push(`${id}: ${p}`);
+      await page.evaluate(() => { const T = window.__tilebloom; T.shell.state.phase = 'idle'; T.show('home'); });
+    }
+    assert.deepEqual(problems, []);
+    await close(page);
   });
 }
 

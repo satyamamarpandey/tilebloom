@@ -48,7 +48,7 @@ test('the map opens from results → More → All levels (not from pause) and ba
   await page.waitForSelector('#intro:not(.hidden)');
   await levelsFromResults(page);
   assert.equal((await page.textContent('#gmap-title')).trim(), 'Spin Hunt');
-  assert.equal((await page.textContent('#gmap-campaign')).trim(), 'Level 1 of 200');
+  assert.equal((await page.textContent('#gmap-campaign')).trim(), 'Level 1');
   await page.click('#gmap-back');
   await page.waitForSelector('#intro:not(.hidden)');
   noErrors(page);
@@ -58,8 +58,7 @@ test('the map opens from results → More → All levels (not from pause) and ba
 test('level map: one header line, groups of ten by number, finish plaque and endless', async () => {
   const page = await open(browser, srv.url);
   await gmap(page, 'spin', 34, stars(33));
-  assert.match(await page.textContent('#gmap-campaign'), /of 200/);
-  assert.equal((await page.textContent('#gmap-campaign')).trim(), 'Level 34 of 200');
+  assert.equal((await page.textContent('#gmap-campaign')).trim(), 'Level 34');
   assert.doesNotMatch(await page.textContent('#gmap'), /Zone|Leaf|Stem| h left/);
   assert.equal(await page.locator('#gmap-finish').count(), 1);
   assert.match(await page.textContent('#gmap-finish'), /Level 200 · Campaign complete/);

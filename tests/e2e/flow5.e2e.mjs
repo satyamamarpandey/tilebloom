@@ -76,11 +76,11 @@ test('a fail: how far it got in words, no percent sign, Try again with How to pl
   await page.context().close();
 });
 
-test('intro: name, skill, "Level N of 200", the how-to picture and one line, Play; no wells', async () => {
+test('intro: name, skill, "Level N", the how-to picture and one line, Play; no wells', async () => {
   const page = await openAt(browser, srv.url, [360, 800], veteranSave());
   await openIntro(page, 'glow', 41);
   assert.equal((await page.textContent('#intro-name')).trim(), 'Glow Grid');
-  assert.match(await page.textContent('#intro-level'), /^Level 41 of 200/);
+  assert.match(await page.textContent('#intro-level'), /^Level 41$/);
   for (const sel of ['#intro-best', '#intro-goal', '#intro-stage']) assert.equal(await page.isVisible(sel), false, `${sel} hidden`);
   assert.equal(await page.textContent('#intro-skill'), 'Memory');
   assert.ok(await page.isVisible('#intro-art svg'));

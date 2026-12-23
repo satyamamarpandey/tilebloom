@@ -187,7 +187,7 @@ test('6.0.0 everywhere: package, app, settings row, Android fallback, iOS, What\
   assert.match(read('ios/App/App.xcodeproj/project.pbxproj'), /CURRENT_PROJECT_VERSION = 5;/);
   assert.doesNotMatch(read('ios/App/App.xcodeproj/project.pbxproj'), /MARKETING_VERSION = 5\.2\.0;|CURRENT_PROJECT_VERSION = 4;/);
   assert.match(read('android/app/build.gradle'), /applicationId "com\.thinkbloom\.braingames"/);
-  assert.match(read('www/sw.js'), /const CACHE = 'tilebloom-v25'/);
+  assert.match(read('www/sw.js'), /const CACHE = 'tilebloom-v26'/);
   const { WHATS_NEW, whatsNewLines } = await import('../www/js/onboard.js');
   const lines = [
     'A new look, in light and dark.',

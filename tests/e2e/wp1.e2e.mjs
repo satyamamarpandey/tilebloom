@@ -100,7 +100,7 @@ for (const vp of VIEWPORTS) {
   });
 }
 
-test('tab bar: Today, Games, Me at the bottom on every device; only on the tabbed screens', async () => {
+test('tab bar: Today, Games, Me at the bottom, a 72 px rail at the left on a phone held sideways; only on the tabbed screens', async () => {
   for (const vp of [[390, 844], [844, 390], [1024, 1366], [768, 1024]]) {
     const page = await open(vp);
     assert.equal(await page.locator('#tabbar .tab').count(), 3);
@@ -113,12 +113,17 @@ test('tab bar: Today, Games, Me at the bottom on every device; only on the tabbe
       assert.equal(await page.locator('#tabbar [aria-current="page"]').count(), 1);
     }
     const box = await page.locator('#tabbar').boundingBox();
-    assert.ok(box.width > box.height, `bar at ${vp.join('×')}`);
-    assert.ok(box.y + box.height >= vp[1] - 1, 'at the bottom');
-    assert.ok(box.height >= 71.5, `72 high (${box.height})`);
-    // content never sits under the bar
     const home = await page.locator('#home').boundingBox();
-    assert.ok(home.y + home.height <= box.y + 1);
+    if (vp[1] <= 560) { // DESIGN-v6 §4: the rail
+      assert.ok(box.x <= 0.5 && Math.abs(box.width - 72) <= 1 && box.height >= vp[1] - 1, `rail ${JSON.stringify(box)}`);
+      assert.ok(home.x >= box.x + box.width - 1 && home.y + home.height >= vp[1] - 1, 'the screen is beside the rail, down to the bottom');
+    } else {
+      assert.ok(box.width > box.height, `bar at ${vp.join('×')}`);
+      assert.ok(box.y + box.height >= vp[1] - 1, 'at the bottom');
+      assert.ok(box.height >= 71.5, `72 high (${box.height})`);
+      // content never sits under the bar
+      assert.ok(home.y + home.height <= box.y + 1);
+    }
     for (const go of [
       () => openSettings(page),
       () => page.evaluate(() => window.__tilebloom.show('trophies')),

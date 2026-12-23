@@ -1075,6 +1075,8 @@ test('Missing Piece: a slip rings the answer and names the rule; the hint remove
   await tapEl(page, '[data-e2e-wrong]');
   assert.ok(await page.isVisible('.pc-rule'), 'the rule line shows');
   assert.ok((await page.textContent('.pc-rule')).length > 10);
+  const [rule, grid] = await page.evaluate(() => ['.pc-rule', '.pc-grid'].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; }));
+  assert.ok(rule.bottom <= grid.top, 'the rule covers nothing of the pattern');
   assert.equal(await page.locator('.pc-opt.is-answer').count(), 1);
   assert.equal(await dbg(page, 'd.trial().phase'), 'feedback');
   // it stays up for the 2 s slip and is gone with the next grid

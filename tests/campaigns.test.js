@@ -139,7 +139,7 @@ test('time left (5.2: no "about 3.5 h left" line on screen; the seconds stay for
 });
 
 test('labels', () => {
-  assert.equal(C.levelLabel('spin', 34), 'Level 34 of 200');
+  assert.equal(C.levelLabel('spin', 34), 'Level 34');
   assert.equal(C.levelLabel('spin', 214), 'Endless · Level 214');
   assert.equal(C.stageLabel('spin', 34), 'Levels 31–40');
   assert.equal(C.stageLabel('spin', 201), '');
