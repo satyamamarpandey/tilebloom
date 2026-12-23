@@ -2,6 +2,7 @@
 // "Good to know" with the features the player has already met in that game. Opened by the "i" buttons and, by the
 // shell, on a first play and after repeated fails (§4.3).
 import { gameById, isLoaded, withGame } from './games/index.js';
+import { centreArt } from './games/art.js';
 
 let env = null;
 const S = { id: null, step: 0, steps: [], feats: [], onClose: null, onShow: null, prevFocus: null, open: false, auto: false, playLabel: null };
@@ -51,6 +52,7 @@ function draw() {
   if (reduced()) art.innerHTML = `<div class="ht-frame on">${st.art(1)}</div>`;
   else art.innerHTML = `<div class="ht-frame f0">${st.art(0)}</div><div class="ht-frame f1">${st.art(1)}</div>`;
   art.classList.toggle('still', reduced());
+  centreArt(art);
   const timed = !!(env && env.data && env.data.v3.prefs && env.data.v3.prefs.clock === 'on');
   const text = timed && st.textTimed ? st.textTimed : st.text;
   $('#ht-step').textContent = text;

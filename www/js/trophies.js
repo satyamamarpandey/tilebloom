@@ -26,7 +26,7 @@ export function fmtDay(day) {
 // ---------------------------------------------------------------- the tile (one icon per group)
 const svg = (body) => `<svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 const GLYPH = {
-  'First steps': svg('<path d="M12 20.5V12"/><path d="M12 13.5c0-4-3-6.5-7-6.5 0 4 3 6.5 7 6.5z"/><path d="M12 11c0-4 3-6.5 7-6.5 0 4-3 6.5-7 6.5z"/>'),
+  'First steps': svg('<path d="M8 3.5l2.4 5M16 3.5l-2.4 5"/><circle cx="12" cy="14.5" r="6"/><path d="M10.6 13.2l1.6-1.2v5"/>'), // a medal
   Stars: ICONS.starOutline, Streak: ICONS.flame, 'Daily goal': ICONS.done, Daily: ICONS.calendar, Stages: ICONS.flag,
   Bosses: svg('<path d="M4.5 18.5 3.5 8l5 4L12 5l3.5 7 5-4-1 10.5z"/>'),
   Campaigns: ICONS.trophy, Mahjong: ICONS.twin, Zen: ICONS.sparkle, Level: ICONS.up, Words: ICONS.textSize, Focus: ICONS.target, Quests: ICONS.done,

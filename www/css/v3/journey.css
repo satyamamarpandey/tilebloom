@@ -18,13 +18,15 @@ button.stage-head:active { background: var(--well); }
 .jmap .finish.done .row-ic { background: var(--reward-soft); color: var(--reward-ink); }
 .jmap .finish:not(.done) { color: var(--muted); }
 
-.jmap .lvls { display: grid; grid-auto-rows: 1fr; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 4px 14px 18px; }
+.jmap .lvls { display: grid; grid-auto-rows: calc(60px * var(--ui)); grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 4px 14px 18px; }
 .jmap .lvl {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: calc(56px * var(--ui)); aspect-ratio: auto; padding: 5px 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 0; aspect-ratio: auto; padding: 0;
   border: 0; border-radius: 12px; background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line-strong); font: inherit; transition: transform var(--t-fast) var(--ease);
 }
 .jmap .lvl:active:not(:disabled) { transform: scale(.98); background: var(--well); }
 .jmap .lvl b { font-size: var(--t-body); font-weight: 600; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+/* two lines in every button: the number, then its stars, "Next", "Boss" or a lock, all in a line of one height */
+.jmap .lvl > :is(.lvl-stars, .lvl-word, .lvl-lock) { height: calc(18px * var(--fs)); display: flex; align-items: center; }
 .jmap .lvl-stars { display: flex; gap: 1px; color: var(--reward-deep); }
 .jmap .lvl-stars .ic { width: 13px; height: 13px; stroke-width: 2; }
 .jmap .lvl-word { font-size: var(--t-small); font-weight: 600; line-height: 1.1; letter-spacing: -.03em; }

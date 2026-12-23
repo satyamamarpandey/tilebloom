@@ -113,9 +113,9 @@ export function secondsLeft(data, id) { return (total(id) - clearedLevels(data, 
 // Whole-app play time for the campaigns, in seconds.
 export function totalSeconds() { return CAMPAIGN_IDS.reduce((a, id) => a + total(id) * AVG_SECONDS[id], 0); }
 
-// Player-facing level label: "Level 34 of 200" inside the campaign, "Endless · Level 214" after.
+// Player-facing level label: "Level 34" inside the campaign (the total stays out of the chrome), "Endless · Level 214" after.
 export function levelLabel(id, level) {
-  return level > total(id) ? `Endless · Level ${fmt(level)}` : `Level ${fmt(level)} of ${fmt(total(id))}`;
+  return level > total(id) ? `Endless · Level ${fmt(level)}` : `Level ${fmt(level)}`;
 }
 
 // Short group line: "Levels 31–40"; "" when endless.

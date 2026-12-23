@@ -19,10 +19,10 @@ function levelButton(n, cur, stars) {
   const boss = n % 10 === 0;
   const s = stars[n] || 0;
   const mark = cls === 'done' ? `<span class="lvl-stars">${[1, 2, 3].map((k) => (k <= s ? ICONS.star : ICONS.starOutline)).join('')}</span>`
-    : cls === 'current' ? '<span class="lvl-word">Next</span>' : `<span class="lvl-lock">${ICONS.lock}</span>`;
+    : cls === 'current' ? '<span class="lvl-word">Next</span>' : boss ? '<span class="lvl-word">Boss</span>' : `<span class="lvl-lock">${ICONS.lock}</span>`;
   const label = `Level ${n}${boss ? ', boss' : ''}${cls === 'done' ? `, ${s} star${s === 1 ? '' : 's'}` : cls === 'current' ? ', play next' : ', locked'}`;
   return `<button class="lvl ${cls}${boss ? ' boss' : ''}" data-glevel="${n}" aria-label="${label}"${cls === 'locked' ? ' disabled' : ''}>`
-    + `<b>${n}</b>${mark}${boss ? '<span class="lvl-word">Boss</span>' : ''}</button>`;
+    + `<b>${n}</b>${mark}</button>`;
 }
 
 // one block of ten: a row, and its grid unless the block is still locked

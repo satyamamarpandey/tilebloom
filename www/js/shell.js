@@ -11,6 +11,7 @@ import * as daily from './daily.js';
 import { resultTitle, resultLine, bannerFor, progressWords, phaseHint, countWord } from './flowcopy.js';
 import { campInfo } from './hub.js';
 import { openSheet as trophySheet } from './trophies.js';
+import { centreArt } from './games/art.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -62,11 +63,14 @@ function markOn(el, good) {
   const host = document.getElementById('play');
   if (!r || !r.width || !host) return;
   const m = document.createElement('span');
-  m.className = `fb-mark ${good ? 'mark-tick' : 'mark-cross'}`;
+  // an answer keeps its content in view: the mark sits on its top right corner
+  const ans = !!el.matches && el.matches('.ans'); // over the tick or cross these draw in the same corner
+  const corner = !!el.matches && el.matches('.ans, .tw-opt, .pc-opt, .glyph[data-v]');
+  m.className = `fb-mark ${good ? 'mark-tick' : 'mark-cross'}${corner ? ' fb-corner' : ''}`;
   m.setAttribute('aria-hidden', 'true');
   m.innerHTML = good ? ICONS.check : CROSS_SVG;
-  m.style.left = `${(r.left + r.width / 2).toFixed(1)}px`;
-  m.style.top = `${(r.top + r.height / 2).toFixed(1)}px`;
+  m.style.left = `${(corner ? r.right - (ans ? 18 : 8) : r.left + r.width / 2).toFixed(1)}px`;
+  m.style.top = `${(corner ? r.top + (ans ? 16 : 8) : r.top + r.height / 2).toFixed(1)}px`;
   host.appendChild(m);
   setTimeout(() => m.remove(), 600);
 }
@@ -298,11 +302,12 @@ export function openIntro(id, level, opts = {}) {
   $('#intro-name').textContent = g.name;
   $('#intro-skill').textContent = skillOf(g.skill).name;
   const c = campInfo(data, id);
-  $('#intro-level').innerHTML = (state.level > c.total ? `Endless · level ${state.level}` : `Level ${state.level} of ${c.total}`)
+  $('#intro-level').innerHTML = (state.level > c.total ? `Endless · level ${state.level}` : `Level ${state.level}`)
     + (spec.tag ? ` <span class="badge ${spec.tag.toLowerCase()}">${spec.tag}</span>` : '');
   // the first how-to picture and its line
   const st = g.help && g.help.steps && g.help.steps[0];
   $('#intro-art').innerHTML = st ? st.art(1) : '';
+  requestAnimationFrame(() => centreArt($('#intro-art'))); // measured once the screen is up
   $('#intro-line').textContent = st ? (!relaxed(data) && st.textTimed) || st.text : '';
   quietFirstFeats(g, spec);
   const lines = newsLines(g, spec);
