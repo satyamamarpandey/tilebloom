@@ -19,12 +19,9 @@
 .pc-q { font-weight: 600; font-size: max(16px, calc(var(--cell) * 0.45)); line-height: 1; }
 .pc-svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .pc-svg .pc-off { fill: currentColor; opacity: .3; }
-/* after a slip the rule is named for 2 s, laid over the foot of the grid so nothing moves */
-.pc-rule { position: absolute; left: 12px; right: 12px; bottom: 0; z-index: 2; margin: 0 auto; width: fit-content;
-  padding: 6px 14px; box-sizing: border-box; border-radius: var(--r-md); text-align: center; text-wrap: balance;
-  background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink);
-  font-weight: 600; font-size: calc(17px * var(--fs)); line-height: 1.25; }
-.pc-rule:empty { display: none; }
+/* after a slip the rule is named for 2 s in the title's place (piece.js keeps the title's height) */
+.p-prompt:has(> .pc-rule) { display: flex; align-items: center; justify-content: center; font: 600 min(calc(18px * var(--fs)), 5.4vw) / 1.2 var(--sans); letter-spacing: -.01em; }
+@media (orientation: landscape) and (max-height: 560px) { .p-prompt:has(> .pc-rule) { justify-content: flex-start; font-size: calc(16px * var(--fs)); } }
 
 .trials .pad.pc-pad { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0; box-sizing: border-box; }
 .trials .pad.pc-pad.pc-n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -60,5 +57,14 @@
 /* phone landscape: options in two columns beside the grid */
 @media (max-height: 560px) and (orientation: landscape) {
   .trials .pad.pc-pad, .trials .pad.pc-pad.pc-n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .trials.g-piece:not(.no-pad) .pad { width: min(42%, 340px); }
+  .pc-grid { --cell: max(40px, min(var(--pc-max, 104px), calc((100cqh - 8px) / 3), calc((100cqw - 6px) / 3))); }
+}
+/* the smallest phones with large text: the options give up height so the pattern keeps readable shapes */
+@media (max-height: 600px) and (orientation: portrait) {
+  html:is([data-text="l"], [data-text="xl"]) .trials.g-piece { gap: 8px; padding: 4px 0; }
+  html:is([data-text="l"], [data-text="xl"]) .pc-opt { height: 56px; }
+  html:is([data-text="l"], [data-text="xl"]) .trials.g-piece .stim-wrap::before { max-height: 4px; }
+  html:is([data-text="l"], [data-text="xl"]) .pc-grid { --cell: max(40px, min(var(--pc-max, 88px), calc((100cqh - 6px) / 3), calc((100cqw - 32px) / 3))); }
 }
 body.reduce-motion .pc-opt { transition: none; }

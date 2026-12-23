@@ -308,7 +308,7 @@ function mount(stage, spec, api) {
       if (hint) hint.enable(hintsLeft > 0);
     },
     softMiss(trial, value) {
-      say('Not a word: try another order');
+      say('Not a word. Try again.');
       cur.slotsEl.classList.remove('drift-no'); void cur.slotsEl.offsetWidth; cur.slotsEl.classList.add('drift-no');
       backAt = api.clock.now() + 380;
       return true;

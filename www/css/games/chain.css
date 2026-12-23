@@ -8,7 +8,7 @@
 .chain-lanes { display: flex; gap: 12px; justify-content: center; width: 100%; }
 .chain-lane { flex: 0 1 220px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .chain-card {
-  width: 100%; max-width: 220px; height: clamp(64px, calc(100cqh - 64px), 112px); box-sizing: border-box; padding: 4px 12px;
+  width: 100%; max-width: 220px; height: clamp(72px, calc(100cqh - 64px), 112px); box-sizing: border-box; padding: 4px 12px;
   display: flex; align-items: center; justify-content: center; border-radius: 16px;
   background: var(--b-cell); color: transparent; box-shadow: inset 0 0 0 1.5px var(--b-edge);
   font-weight: 600; letter-spacing: -.02em; font-size: calc(48px * var(--fs)); line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap;
@@ -33,6 +33,11 @@
 .chain-pad { flex: 0 0 auto; width: 100%; max-width: 480px; margin: 0 auto; box-sizing: border-box; padding: 0 4px; min-height: 0; }
 .chain-root .chain-pad { min-height: 140px; }  /* room kept for the answer, so the cards never move */
 .chain-root.chain-typed .chain-pad { min-height: 210px; }
+/* while the steps show there is nothing to answer: the number sits in the middle of the card and moves up
+   when the answers come (the room is kept, so nothing is re-laid) */
+.chain-show { transition: transform var(--t-base) var(--ease); }
+.chain-root:has(> .chain-pad:empty) .chain-show { transform: translateY(76px); }
+.chain-root.chain-typed:has(> .chain-pad:empty) .chain-show { transform: translateY(111px); }
 .chain-pad.chain-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .chain-root .ans {
   position: relative; min-height: 64px; min-width: 0; padding: 12px 8px; border: 0; border-radius: var(--r-md, 14px);
@@ -47,7 +52,7 @@
 /* right and wrong: an edge and a glyph in the corner */
 .chain-root .ans.is-good, .chain-root .ans.is-answer { box-shadow: inset 0 0 0 2px var(--b-right); }
 .chain-root .ans.is-bad { box-shadow: inset 0 0 0 2px var(--b-wrong); }
-.chain-root .ans:is(.is-good, .is-answer, .is-bad)::after { position: absolute; top: 6px; right: 8px; font: 700 calc(16px * var(--fs)) / 1 var(--sans); }
+.chain-root .ans:is(.is-good, .is-answer, .is-bad)::after { position: absolute; top: 5px; right: 7px; font: 700 calc(20px * var(--fs)) / 1 var(--sans); }
 .chain-root .ans:is(.is-good, .is-answer)::after { content: '✓'; color: var(--b-right); }
 .chain-root .ans.is-bad::after { content: '✕'; color: var(--b-wrong); }
 .chain-root .ans:disabled { cursor: default; color: var(--muted); }
@@ -64,7 +69,9 @@
   .chain-root { flex-direction: row; align-items: center; }
   .chain-show { align-self: stretch; }
   .chain-pad { width: min(46%, 380px); margin: 0; }
+  .chain-root:has(> .chain-pad:empty) .chain-show, .chain-root.chain-typed:has(> .chain-pad:empty) .chain-show { transform: translateX(calc(min(23%, 190px) + 6px)); }
 }
 body.reduce-motion .chain-card.chain-on { animation: none; }
+body.reduce-motion .chain-show { transition: none; }
 @media (prefers-reduced-motion: reduce) { .chain-card.chain-on { animation: none; } }
 .chain-two .chain-sub { font-size: calc(20px * var(--fs)); color: var(--ink); }

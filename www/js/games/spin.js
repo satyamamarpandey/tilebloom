@@ -304,6 +304,8 @@ function mount(stage, spec, api) {
     } else {
       for (const o of toks) o.glyph.setAttribute('transform', `rotate(${fmt(-th[o.tk.ring])})${m}`);
     }
+    // a found token's tick stays upright while the board turns (place: its ring after any swap)
+    if (spec.f.tumble) toks.forEach((o, i) => { if (o.found) o.glyph.setAttribute('transform', `rotate(${fmt(-th[place[i][0]])})${m}`); });
     lastMirror = fl.mirrored;
     if (move) {
       const ps = positions(spec, t, rm, place, move);

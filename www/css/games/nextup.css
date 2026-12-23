@@ -15,7 +15,7 @@
   font: 600 min(calc(32px * var(--fs)), calc((var(--w) - 10px) / (var(--d, 2) * .64))) / 1 var(--sans);
   font-variant-numeric: tabular-nums;
 }
-.nextup-chip.is-gap { background: var(--b-cell); box-shadow: none; border: 2px dashed var(--b-edge); font-size: calc(32px * var(--fs)); }
+.nextup-chip.is-gap { background: var(--b-cell); box-shadow: none; border: 2px dashed var(--b-edge); }
 @media (min-width: 600px) and (min-height: 561px) {
   .nextup-chips { --max: 92px; --gap-n: 12px; }
   .nextup-chips.n6 { --cols: 6; --gap-n: 8px; }
@@ -30,4 +30,8 @@
   .nextup-chips.n6 { gap: 6px 8px; }
   .nextup-chips.n6 .nextup-chip { height: 52px; font-size: min(calc(26px * var(--fs)), calc((var(--w) - 10px) / (var(--d, 2) * .64))); }
   .nextup-steps { margin-top: 6px; font-size: calc(17px * var(--fs)); line-height: 1.2; }
+}
+/* the narrowest phones held sideways with Extra large text: rows of three, so the numbers stay large */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 680px) {
+  html[data-text="xl"] .nextup-chips { --cols: 3; }
 }

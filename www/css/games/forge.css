@@ -53,7 +53,7 @@
 .fg-bar #p-hint.in-game { flex: 1 1 auto; min-width: max-content; padding: 0 8px; white-space: nowrap; }
 @media (min-width: 360px) { .fg-root { --fg-gap: 8px; } }
 @media (min-width: 360px) and (min-height: 760px) { .fg-root { gap: 16px; } }
-/* phone landscape: target and tiles on the left, signs and the bar on the right */
+/* tablets held sideways: target and tiles on the left, signs and the bar on the right */
 .fg-root.fg-land { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, min(50%, 300px)); grid-template-rows: auto auto 1fr auto; column-gap: 16px; align-content: center; justify-items: center; }
 .fg-land .fg-top { grid-column: 1; grid-row: 1; }
 .fg-land .fg-tiles { grid-column: 1; grid-row: 2 / span 3; align-self: start; }
@@ -61,6 +61,13 @@
 .fg-land .fg-op { flex: 0 1 auto; min-width: 48px; }
 .fg-land .fg-msg { grid-column: 2; grid-row: 2; }
 .fg-land .fg-bar { grid-column: 2; grid-row: 4; }
+.fg-root.fg-short { --fg-gap: 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: repeat(4, auto); column-gap: 14px; row-gap: 8px; align-content: center; justify-items: center; align-items: center; padding: 0; }
+.fg-short .fg-top, .fg-short .fg-msg, .fg-short .fg-bar { grid-column: 1 / -1; }
+.fg-short .fg-tnum { font-size: min(calc(48px * var(--fs)), 12.5vh); }
+.fg-short .fg-tiles { grid-column: 1; grid-row: 2; }
+.fg-short .fg-signs { grid-column: 2; grid-row: 2; display: grid; grid-template-columns: repeat(2, auto); gap: 8px; }
+.fg-short .fg-op { width: 50px; height: 50px; }
+.fg-short .fg-msg { min-height: 1.2em; line-height: 1.2; }
 @media (min-width: 600px) and (min-height: 700px) {
   .fg-root { --fg-gap: 12px; --fg-tw: 128px; }
   .fg-tile { height: var(--fg-th, 96px); font-size: calc(36px * var(--fs)); }

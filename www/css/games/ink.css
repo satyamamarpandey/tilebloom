@@ -23,15 +23,17 @@
 }
 .g-ink .stim.ink-card-ink { border-radius: var(--r-lg); }
 .g-ink .stim.ink-card-word { border-radius: 2px; border: 3px dashed var(--ink); }
-.ink-word { font-size: min(calc(56px * var(--fs)), 15vw); font-weight: 700; letter-spacing: 0; line-height: 1; user-select: none; }
+/* sized from its card: the longest word (ORANGE, 4.7 em with its pattern's edge) fits at every width */
+.g-ink .stim.ink-card { container-type: inline-size; }
+.ink-word { font-size: min(calc(56px * var(--fs)), calc((100cqi - 24px) / 4.7)); font-weight: 700; letter-spacing: 0; line-height: 1; user-select: none; }
 
 .ink-flip { animation: ink-flip .2s ease-in-out; }
 @keyframes ink-flip { 0% { transform: perspective(600px) rotateX(0); } 50% { transform: perspective(600px) rotateX(90deg); } 100% { transform: perspective(600px) rotateX(0); } }
 
 .g-ink .pad.ink-pad { flex: none; display: grid; gap: 12px; width: 100%; max-width: 520px; margin: 0 auto; padding-bottom: var(--safe-bottom, 0px); }
-.g-ink .pad.ink-pad-3 { grid-template-columns: repeat(3, 1fr); }
-.g-ink .pad.ink-pad-4 { grid-template-columns: repeat(2, 1fr); }
-.g-ink .pad.ink-pad-5 { grid-template-columns: repeat(6, 1fr); }
+.g-ink .pad.ink-pad-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.g-ink .pad.ink-pad-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.g-ink .pad.ink-pad-5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .g-ink .ink-pad-5 .ans.ink-sw { grid-column: span 2; }
 .g-ink .ink-pad-5 .ans.ink-sw:nth-child(n + 4) { grid-column: span 3; }
 
@@ -76,7 +78,9 @@ html[data-patterns="on"] .g-ink .ans.ink-sw:is(.is-good, .is-bad) { background: 
 .g-ink .ink-sw > span { font-size: max(16px, min(calc(16px * var(--fs)), calc((100cqi - 18px) / 4.4))); }
 @media (max-width: 359px) { .ink-sw span { padding: 5px 6px; letter-spacing: 0; } }
 @media (orientation: landscape) and (max-height: 520px) {
-  .g-ink .pad.ink-pad-3 { grid-template-columns: 1fr; }
+  .g-ink .pad.ink-pad-3 { grid-template-columns: minmax(0, 1fr); }
+  .g-ink .ink-sw > span { padding-inline: 4px; }
+  .g-ink .pad:is(.ink-pad-4, .ink-pad-5) { flex: 0 0 50%; gap: 10px 8px; }
   .g-ink .ink-pad-5 .ans.ink-sw { grid-column: span 3; }
   .g-ink .ink-pad-5 .ans.ink-sw:last-child { grid-column: 1 / -1; }
 }

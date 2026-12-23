@@ -244,7 +244,6 @@ function dialsArt(letters, marks, y = 46) {
     const edge = { lock: [C.right, 2.5], close: [C.hint, 2.5], out: ['none', 0] }[m] || [C.edge, 1.5];
     h += box(x, top, w, w, m === 'out' ? C.cell : C.tile, 9, edge[0], edge[1]);
     if (c) h += txt(x + w / 2, y + (m === 'lock' || m === 'close' ? 2 : 0), c.toUpperCase(), 18, m === 'out' ? C.muted : C.tileInk);
-    if (c && m === 'out') h += `<line x1="${x + 10}" y1="${y}" x2="${x + w - 10}" y2="${y}" stroke="${C.muted}" stroke-width="1.75"/>`;
     if (m === 'lock') h += `<path d="M${x + w - 12} ${top + 8} l2.5 2.5 l4.5 -5" fill="none" stroke="${C.right}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
     if (m === 'close') h += disc(x + w - 8, top + 8, 3, C.hint);
   });
@@ -536,21 +535,27 @@ function mount(stage, spec, api) {
       kbH = kbEl.getBoundingClientRect().height || kbH;
       avail = H - kbH - barH - 20;
     }
-    const byW = Math.floor((Math.min(W, 640) - 24 - (len - 1) * 6) / len);
+    let byW = Math.floor((Math.min(W, 640) - 24 - (len - 1) * 6) / len);
     let byH = Math.floor((avail - (G - 1) * 6) / G);
-    const collapse = byH < 36 && G > 4 && !showAll;
+    const small = byH < 36 && G > 4;
+    const collapse = small && !showAll;
+    // a phone held sideways has width to spare and no height: "N earlier guesses" stands beside the rows
+    const side = collapse && typeof matchMedia === 'function' && matchMedia('(orientation: landscape) and (max-height: 560px)').matches;
     const at = Math.min(used, G - 1); // the active row
     let shown = G, hidden = Math.max(0, at - 3);
     if (collapse) {
       // four rows, or three or two when four would be under 34 px (Extra large text on a small phone)
       for (shown = 4; ; shown--) {
         hidden = Math.max(0, at - shown + 1);
-        byH = Math.floor((avail - (hidden > 0 ? 54 : 0) - (shown - 1) * 6) / shown);
-        if (byH >= 34 || shown === 2) break;
+        byH = Math.floor((avail - (hidden > 0 && !side ? 54 : 0) - (shown - 1) * 6) / shown);
+        if (byH >= (side ? 40 : 34) || shown === 2) break;
       }
-    }
+      if (side && hidden > 0) byW = Math.floor((Math.min(W, 640) - 88 - 8 - (len - 1) * 6) / len);
+    } else if (small) byH = 44; // opened: every guess at a readable size, the board scrolls
+    board.classList.toggle('lock-side', side && hidden > 0);
+    root.classList.toggle('lock-large', side || (small && showAll));
     rowsEl.forEach((r, k) => r.classList.toggle('lock-hide', collapse && (k < hidden || k >= hidden + shown)));
-    earlier.hidden = !(collapse && hidden > 0) && !(showAll && byH < 36);
+    earlier.hidden = !(collapse && hidden > 0) && !(showAll && small);
     earlier.textContent = showAll ? 'Show fewer guesses' : `${hidden} earlier ${hidden === 1 ? 'guess' : 'guesses'}`;
     root.style.setProperty('--dial', Math.max(28, Math.min(72, byW, byH)) + 'px');
     root.classList.toggle('lock-scroll', byH < 28 || showAll);

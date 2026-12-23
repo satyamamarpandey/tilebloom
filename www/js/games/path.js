@@ -122,6 +122,7 @@ export function valid(board, line) {
   return { ok, covered: line.length, nextDot: Math.min(next + 1, dots.length) };
 }
 
+const OFF_LINE = 'Pick a square in line with the end'; // the longest message
 // The tap rule: → { line } or { error } (a short line for the player).
 export function step(board, line, cell) {
   const { g, dots } = board;
@@ -131,7 +132,7 @@ export function step(board, line, cell) {
   const head = line[line.length - 1];
   if (head === dots[dots.length - 1]) return { error: `The line ends on ${dots.length}` };
   const hr = Math.floor(head / g), hc = head % g, r = Math.floor(cell / g), c = cell % g;
-  if (hr !== r && hc !== c) return { error: 'Pick a square in line with the end' };
+  if (hr !== r && hc !== c) return { error: OFF_LINE };
   const d = hr === r ? (c > hc ? 1 : -1) : (r > hr ? g : -g);
   const ws = wallSet(board);
   const out = line.slice();
@@ -235,7 +236,16 @@ function mount(stage, spec, api) {
     // the bar's text shrinks a little, then wraps to two rows, when its words do not fit (large text on a narrow phone)
     barEl.style.width = Math.min(r.width, 480) + 'px';
     fitBar(barEl);
-    const barH = barEl.offsetHeight || 48, msgH = 28, gaps = 2 * 8;
+    // the room the longest message needs is always kept, so the board never moves when one shows
+    const probe = document.createElement('p');
+    probe.className = 'path-msg';
+    probe.textContent = OFF_LINE;
+    probe.style.cssText = 'position:absolute;visibility:hidden';
+    root.appendChild(probe);
+    const msgH = Math.max(20, probe.offsetHeight);
+    probe.remove();
+    msgEl.style.minHeight = msgH + 'px';
+    const barH = barEl.offsetHeight || 48, gaps = 2 * 8;
     const side = Math.max(0, Math.floor(Math.min(r.width, r.height - barH - msgH - gaps, 480) / g) * g);
     cell = side / g;
     boardEl.style.width = boardEl.style.height = side + 'px';

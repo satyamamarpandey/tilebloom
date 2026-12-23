@@ -256,7 +256,7 @@ function shapePath(s, cx, cy, r) {
     case 2: return `<rect x="${r1(cx - r * 0.8)}" y="${r1(cy - r * 0.8)}" width="${r1(r * 1.6)}" height="${r1(r * 1.6)}"/>`;
     case 3: return `<polygon points="${poly(5, -Math.PI / 2)}"/>`;
     case 4: {
-      const pts = Array.from({ length: 10 }, (_, k) => { const a = -Math.PI / 2 + (k * Math.PI) / 5, rr = k % 2 ? r * 0.45 : r; return `${r1(cx + rr * Math.cos(a))},${r1(cy + rr * Math.sin(a))}`; });
+      const pts = Array.from({ length: 10 }, (_, k) => { const a = -Math.PI / 2 + (k * Math.PI) / 5, rr = (k % 2 ? 0.5 : 1.12) * r; return `${r1(cx + rr * Math.cos(a))},${r1(cy + rr * Math.sin(a))}`; });
       return `<polygon points="${pts.join(' ')}"/>`;
     }
     case 5: { const w = r * 0.36; return `<polygon points="${[[-w, -r], [w, -r], [w, -w], [r, -w], [r, w], [w, w], [w, r], [-w, r], [-w, w], [-r, w], [-r, -w], [-w, -w]].map(([x, y]) => `${r1(cx + x)},${r1(cy + y)}`).join(' ')}"/>`; }
@@ -279,7 +279,7 @@ export function tileSvg(t) {
   const r = (t.count === 1 ? 30 : 19) * [0.6, 0.8, 1][t.size];
   const fill = t.fill === 0 ? 'none' : t.fill === 1 ? 'url(#pc-hatch)' : 'currentColor';
   const body = SLOTS[t.count].map(([x, y]) => `<g transform="rotate(${t.turn * 45} ${x} ${y})">${shapePath(t.shape, x, y, r)}</g>`).join('');
-  return `<svg class="pc-svg" viewBox="0 0 100 100" aria-hidden="true">${t.fill === 1 ? HATCH : ''}<g fill="${fill}" stroke="currentColor" stroke-width="4" stroke-linejoin="round">${body}</g></svg>`;
+  return `<svg class="pc-svg" viewBox="0 0 100 100" aria-hidden="true">${t.fill === 1 ? HATCH : ''}<g fill="${fill}" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round">${body}</g></svg>`;
 }
 const PLURAL = ['circles', 'triangles', 'squares', 'pentagons', 'stars', 'crosses'];
 const DOT_NAMES = ['top left', 'top middle', 'top right', 'middle left', 'centre', 'middle right', 'bottom left', 'bottom middle', 'bottom right'];
@@ -352,21 +352,24 @@ export default {
       prompt: () => 'Which tile fits?',
       renderStimulus(trial, el) {
         el.innerHTML = `<div class="pc-grid" role="img" aria-label="${trial.cells.map((c, i) => (i === trial.hole ? 'gap' : describe(c))).join('; ')}">${trial.cells.map((c, i) => `<div class="pc-cell${i === trial.hole ? ' pc-hole' : ''}">${i === trial.hole ? '<span class="pc-q">?</span>' : tileSvg(c)}</div>`).join('')}</div>`;
-        let p = el.parentElement.querySelector('.pc-rule');
-        if (!p) { p = document.createElement('p'); p.className = 'pc-rule'; p.setAttribute('aria-live', 'polite'); el.parentElement.appendChild(p); }
-        p.textContent = '';
+        const title = document.getElementById('p-prompt');
+        if (title) title.style.minHeight = '';
       },
       renderPad(trial, el, choose) {
         el.classList.add('pad-grid', 'pc-pad', `pc-n${trial.options.length}`);
         el.innerHTML = trial.options.map((o, i) => `<button class="pc-opt" data-v="${i}" aria-label="${describe(o)}">${tileSvg(o)}</button>`).join('');
         el.onclick = (e) => { const b = e.target.closest('.pc-opt'); if (b && !b.disabled) choose(+b.dataset.v, b); };
       },
-      // after a mistake: ring the right tile and name the rule (§6.3: the game teaches)
+      // after a mistake: ring the right tile and name the rule in the title (§6.3: the game teaches)
       onMiss(trial, root) {
         const a = root.querySelector(`.pc-opt[data-v="${trial.answer}"]`);
         if (a) a.classList.add('is-answer');
-        const p = root.querySelector('.pc-rule'), bad = root.querySelector('.pc-opt.is-bad');
-        if (p) p.textContent = mistakeWords(trial, bad ? +bad.dataset.v : null);
+        const bad = root.querySelector('.pc-opt.is-bad'), words = mistakeWords(trial, bad ? +bad.dataset.v : null);
+        // in the title's place and at its height: nothing covers the pattern and nothing moves
+        const title = document.getElementById('p-prompt');
+        if (title) title.style.minHeight = `${title.offsetHeight}px`;
+        api.setPrompt(`<span class="pc-rule">${words}</span>`);
+        if (api.say) api.say(words);
       },
       // removes two wrong options (§5.5)
       hint: { use(trial, root) {

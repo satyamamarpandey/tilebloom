@@ -32,13 +32,6 @@
 .stones-pond .stone { transition-property: transform, background-color, opacity; }
 .stones-pond.st-glide .stone { transition-property: left, top; }
 
-/* walk it back: the sign in the corner of the pond */
-.stones-badge {
-  position: absolute; top: -6px; right: -6px; z-index: 2; width: 40px; height: 40px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--ink); color: var(--surface); font: 600 calc(22px * var(--fs)) / 1 var(--sans);
-}
-.stones-badge[hidden] { display: none; }
 @keyframes st-in { from { transform: scale(.96); } }
 @keyframes st-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 body.reduce-motion .stone { transition: none !important; animation: none !important; }

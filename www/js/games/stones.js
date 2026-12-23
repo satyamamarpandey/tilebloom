@@ -135,10 +135,9 @@ function mount(stage, spec, api) {
   const rm = !!api.reducedMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const root = document.createElement('div');
   root.className = 'stones-root';
-  root.innerHTML = `<div class="stones-pond"><div class="stones-badge" hidden aria-hidden="true">${BACK}</div></div>`;
+  root.innerHTML = `<div class="stones-pond"></div>`;
   stage.appendChild(root);
   const pond = root.querySelector('.stones-pond');
-  const badge = root.querySelector('.stones-badge');
   const els = stones.map((_, i) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -194,7 +193,6 @@ function mount(stage, spec, api) {
     if (offset[0] !== r.offset[0] || offset[1] !== r.offset[1]) { offset = r.offset; place(); }
     api.setProgress(index + 1, total);
     api.setPrompt(r.reverse ? `Watch: walk it back ${BACK}` : 'Watch');
-    badge.hidden = !r.reverse;
     api.setTimer(1, r.recallMs / 1000);
     step = 0; lit = false;
     enter('ready', READY_MS);

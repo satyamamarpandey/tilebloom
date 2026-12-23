@@ -61,20 +61,19 @@ body.reduce-motion .drift-tile span { animation: none !important; }
 .drift-shuffle svg { width: 20px; height: 20px; flex: none; }
 
 @media (max-height: 560px) and (orientation: landscape) {
-  .drift-water { padding: 10px 6px; gap: 8px; }
-  .drift-row { gap: 8px; min-height: 54px; }
-  .drift-tile { width: 52px; height: 52px; }
-  .drift-slot { height: 46px; }
-}
-@media (max-height: 560px) and (max-width: 700px) and (orientation: landscape) {
-  .drift-slots { padding: 2px; gap: 4px; }
-  .drift-slot { min-width: 0; font-size: min(calc(26px * var(--fs)), 4vw); }
-  .drift-water { padding: 10px 2px; }
-  .drift-row { gap: 4px; }
-  .drift-tile { width: 46px; height: 46px; }
-  .drift-tools { gap: 6px; }
-  .drift-clear, .drift-shuffle { padding: 0 6px; font-size: calc(16px * var(--fs)); }
-  .drift-shuffle svg { display: none; }
+  /* held sideways: the slots over the tray, each with the whole width; the letters wrap as one group */
+  .trials.g-drift { flex-direction: column; justify-content: safe center; gap: 8px; padding: 4px 0; }
+  .trials.g-drift .stim-wrap { flex: 0 0 auto; align-self: auto; width: 100%; }
+  .trials.g-drift .stim-wrap::before, .trials.g-drift .stim-wrap::after { display: none; }
+  .trials.g-drift .stim { max-height: none; }
+  .trials.g-drift .pad { width: 100%; max-width: 480px; margin: 0 auto; gap: 8px; }
+  .drift-card { gap: 4px; }
+  .drift-water { flex-flow: row wrap; justify-content: center; padding: 10px 4px; gap: 8px; }
+  .drift-row { display: contents; }
+  .drift-msg { min-height: 1.4em; }
+  .drift-tile { width: 50px; height: 50px; }
+  .drift-slots { padding: 2px; }
+  .drift-slot { height: 48px; }
 }
 /* short phones: the tray and the slots close up so nothing reaches the clock */
 @media (max-height: 600px) and (orientation: portrait) {
@@ -83,5 +82,5 @@ body.reduce-motion .drift-tile span { animation: none !important; }
   .drift-slot { height: 48px; }
   .drift-slots { padding: 2px; }
   .drift-card { gap: 2px; }
-  .drift-msg { min-height: 0; line-height: 1.2; }
+  .drift-msg { min-height: 1.2em; line-height: 1.2; }
 }

@@ -410,11 +410,21 @@ function mount(stage, spec, api) {
   // large text on a small phone: the tiles and sign keys give up height (down to 48 px) until it fits
   function layout() {
     const r = stage.getBoundingClientRect();
-    root.classList.toggle('fg-land', r.width > r.height * 1.25);
+    const short = typeof matchMedia === 'function' && matchMedia('(orientation: landscape) and (max-height: 560px)').matches;
+    root.classList.toggle('fg-short', short); // a phone held sideways: the signs beside the tiles
+    root.classList.toggle('fg-land', !short && innerWidth > innerHeight && r.width > r.height * 1.25);
     root.style.removeProperty('--fg-th'); root.style.removeProperty('--fg-op');
     fitBar(barEl);
     if (root.classList.contains('fg-land')) return;
     const need = () => { const kids = [...root.children].filter((k) => k.offsetParent !== null); const gap = parseFloat(getComputedStyle(root).rowGap) || 0; return kids.reduce((a, k) => a + k.offsetHeight, 0) + gap * (kids.length - 1) + 12; };
+    if (short) {
+      // target, two or three rows of tiles, the message and the bar: the tiles take what is left
+      const rows = Math.ceil(board().tiles.length / (board().tiles.length === 4 ? 2 : 3));
+      const rest = ['.fg-top', '.fg-msg', '.fg-bar'].reduce((a, q) => a + root.querySelector(q).offsetHeight, 0) + 4 * 8;
+      const each = Math.floor((root.clientHeight - rest - (rows - 1) * 8) / rows);
+      root.style.setProperty('--fg-th', Math.max(48, Math.min(72, each)) + 'px');
+      return;
+    }
     let th = 72, op = 56;
     while (need() > root.clientHeight && th > 48) { th -= 4; op = Math.max(48, op - 4); root.style.setProperty('--fg-th', th + 'px'); root.style.setProperty('--fg-op', op + 'px'); }
   }

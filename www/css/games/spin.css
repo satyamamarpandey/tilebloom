@@ -26,11 +26,11 @@
 }
 .spin-bar { fill: var(--tile-ink); }
 
-/* colour noise (feature "colors"): four soft tints of the tile, colour means nothing */
-.spin-c0 .spin-disk { fill: color-mix(in srgb, var(--accent) 24%, var(--tile)); }
-.spin-c1 .spin-disk { fill: color-mix(in srgb, var(--good) 24%, var(--tile)); }
-.spin-c2 .spin-disk { fill: color-mix(in srgb, var(--reward) 38%, var(--tile)); }
-.spin-c3 .spin-disk { fill: color-mix(in srgb, var(--bad) 24%, var(--tile)); }
+/* noise (feature "colors"): four neutral grounds that mean nothing; good, bad and brass are never decoration */
+.spin-c0 .spin-disk { fill: var(--tile); }
+.spin-c1 .spin-disk { fill: var(--well); }
+.spin-c2 .spin-disk { fill: var(--accent-soft); }
+.spin-c3 .spin-disk { fill: color-mix(in srgb, var(--ink) 13%, var(--tile)); }
 
 /* ghosts: hollow, dashed outline (shape, not colour) */
 .spin-ghost .spin-disk {

@@ -185,9 +185,12 @@ function mount(stage, spec, api) {
   }
   if (rotate) api.onFrame(spin);
   window.addEventListener('resize', layout);
+  // the title and the status row settle after the first grid is drawn: size it again for the room that is left
+  const seen = typeof ResizeObserver === 'function' ? new ResizeObserver(layout) : null;
+  if (seen) seen.observe(stage);
 
   return {
-    destroy() { window.removeEventListener('resize', layout); handle.destroy(); },
+    destroy() { if (seen) seen.disconnect(); window.removeEventListener('resize', layout); handle.destroy(); },
     debug: handle.debug,
   };
 }

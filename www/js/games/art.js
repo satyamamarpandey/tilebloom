@@ -1,7 +1,7 @@
 // Tiny SVG helpers for the how-to illustrations (DESIGN-v4 §4.2). Every scene is a 240×140 viewBox;
-// text is never smaller than 10 px. Pure string builders, no DOM. 6.0 (DESIGN-v6 §7.1): colours are the
-// board tokens, never literals, so one picture serves light, dark and high contrast. The scene brings
-// its own ground (a card with an edge) and its own ink.
+// text is never smaller than 10 px. Pure string builders, no DOM (centreArt aside). 6.0 (DESIGN-v6 §7.1): colours are the
+// board tokens, never literals, so one picture serves light, dark and high contrast. The card it sits
+// in (.intro-art, .ht-art) draws the ground and the edge.
 export const W = 240, H = 140;
 // the board colours by name, for fills and strokes in a scene
 export const C = {
@@ -9,8 +9,18 @@ export const C = {
   lit: 'var(--b-lit)', litInk: 'var(--b-lit-ink)', soft: 'var(--accent-soft)', tile: 'var(--tile)', tileInk: 'var(--tile-ink)', tileEdge: 'var(--tile-edge)',
   right: 'var(--b-right)', wrong: 'var(--b-wrong)', hint: 'var(--b-hint)', entry: 'var(--b-entry)', given: 'var(--b-given)', star: 'var(--reward-deep)',
 };
-const GROUND = 'background:var(--surface);color:var(--ink);border-radius:inherit;box-shadow:inset 0 0 0 var(--edge) var(--line)';
+const GROUND = 'color:var(--ink)';
 export const svg = (inner) => `<svg viewBox="0 0 240 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" font-family="Inter, system-ui, sans-serif" style="${GROUND}">${inner}</svg>`;
+// Puts what is drawn in the middle of its card: one shift for every picture in the box, so two frames stay
+// in step. Measured, because the scenes start with a clock bar, a row of stars or neither.
+export function centreArt(host) {
+  const pics = [...host.querySelectorAll('svg[viewBox="0 0 240 140"]')];
+  let top = Infinity, end = -Infinity;
+  for (const p of pics) { const b = p.getBBox(); if (b.height) { top = Math.min(top, b.y); end = Math.max(end, b.y + b.height); } }
+  if (end <= top) return;
+  const y = (top + end - H) / 2;
+  for (const p of pics) p.setAttribute('viewBox', `0 ${y.toFixed(1)} ${W} ${H}`);
+}
 export const tap = (x, y) => `<circle class="ht-tap" cx="${x}" cy="${y}" r="16" style="stroke:var(--ink)"/>`;
 export const txt = (x, y, s, size = 16, fill = 'currentColor', weight = 600, anchor = 'middle') =>
   `<text x="${x}" y="${y}" font-size="${Math.max(10, size)}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}" dominant-baseline="central">${s}</text>`;
