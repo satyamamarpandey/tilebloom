@@ -1,125 +1,47 @@
-/* Thinkbloom v3 · meta.css · owner: WP4 (docs/DESIGN-v3.md §11).
-   Quests (#quests), week dots (#wk-week, #wd-week), weekly goal, Trophies (#trophy-grid),
-   result chips (#r-badges content), records (#records content), toasts (#toasts). */
+/* Brain Games · meta.css (DESIGN-v6 §6.12): the trophy tile, the Trophies screen, the trophy sheet and
+   the small notices (#toasts). */
 
-/* ------------------------------------------------------------ daily quests */
-#quests { display: flex; flex-direction: column; gap: var(--sp-2, 8px); }
-#quests .q-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-#quests .q-title { font-size: calc(18px * var(--fs)); line-height: 1.2; font-weight: 650; }
-.q-ring { position: relative; display: inline-flex; align-items: center; gap: 6px; font-size: calc(16px * var(--fs)); font-weight: 650; color: var(--muted); }
-.q-ring svg { width: 28px; height: 28px; transform: rotate(-90deg); }
-.q-ring circle { fill: none; stroke-width: 4; }
-.q-ring-bg { stroke: var(--stroke); }
-.q-ring-fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset var(--t-fill, 600ms) var(--ease, ease); }
-#quests .quest { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 10px;
-  background: var(--glass-2); border-radius: var(--r-md, 16px); }
-#quests .q-ic { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--glass-3); color: var(--ink); }
-#quests .q-ic .ic { width: 18px; height: 18px; }
-#quests .q-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-#quests .q-text { font-size: calc(16px * var(--fs)); line-height: 1.25; font-weight: 600; color: var(--ink); }
-#quests .q-bar { display: block; height: 4px; border-radius: 2px; background: var(--stroke); overflow: hidden; }
-#quests .q-bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
-#quests .q-val, #quests .q-xp { flex: 0 0 auto; font-size: calc(16px * var(--fs)); font-weight: 650; font-variant-numeric: tabular-nums; color: var(--muted); }
-#quests .q-check { flex: 0 0 24px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
-  box-shadow: inset 0 0 0 2px var(--stroke-strong); }
-#quests .quest.done .q-check { background: var(--good); box-shadow: none; color: var(--surface); }
-#quests .quest.done .q-check .ic { width: 16px; height: 16px; stroke-width: 3; }
-#quests .quest.done .q-ic { background: var(--well); color: var(--good); }
-#quests .quest.done .q-xp { color: var(--good); }
-#quests .quest.done .q-text { color: var(--muted); }
-#quests .q-foot { color: var(--faint); font-size: calc(16px * var(--fs)); }
+/* ---------------------------------------------------------------- the tile: brass when earned */
+.medal { display: inline-grid; place-items: center; flex: 0 0 auto; width: var(--m, 48px); height: var(--m, 48px); border-radius: calc(var(--m, 48px) * .27); background: var(--reward-soft); color: var(--reward-ink); }
+.medal .ic { width: 54%; height: 54%; }
+.medal.locked { background: var(--well); color: var(--muted); }
+html[data-contrast="high"] .medal.earned { box-shadow: inset 0 0 0 1.5px var(--line-strong); }
 
-/* ------------------------------------------------------------ trophies screen */
-#trophies .list { width: min(560px, 100%); }
-.trophy-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-content: start; }
-.trophy-grid .t-summary { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
-  background: var(--glass-1); border-radius: var(--r-lg, 24px); box-shadow: var(--e-1); }
-.t-sum-bar, .t-bar { display: block; height: 6px; border-radius: 3px; background: var(--stroke); overflow: hidden; }
-.t-sum-bar i, .t-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
-.trophy { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px;
-  min-height: 148px; min-width: 44px; padding: 12px 6px 10px; border: 0; border-radius: var(--r-md, 16px); font: inherit; color: var(--ink);
-  background: var(--glass-1); box-shadow: var(--e-1); cursor: pointer;
-  animation: tb-rise var(--t-slow, 320ms) var(--ease, ease) both; animation-delay: calc(var(--i, 0) * 30ms); }
-.trophy.locked { background: transparent; box-shadow: inset 0 0 0 1.5px var(--stroke); }
-.trophy.earned.tier-3 { box-shadow: inset 0 0 0 1.5px var(--reward-deep); }
-.trophy.earned.tier-2 { box-shadow: inset 0 0 0 1.5px var(--reward-deep); }
-.trophy.earned.tier-1 { box-shadow: inset 0 0 0 1.5px var(--reward-deep); }
-.trophy:active { transform: scale(.97); }
-.trophy:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.t-medal { display: block; line-height: 0; }
-.t-medal .medal { width: 52px; height: auto; }
-.trophy.locked .t-medal .medal { filter: none; }
-.t-name { font-size: calc(16px * var(--fs)); line-height: 1.2; font-weight: 650; text-align: center;
-  max-width: 100%; overflow-wrap: break-word; text-wrap: balance; }
-.trophy.locked .t-name { color: var(--muted); }
-.t-date, .t-prog { font-size: calc(16px * var(--fs)); font-weight: 600; color: var(--faint); font-variant-numeric: tabular-nums; }
-.trophy .t-bar { width: 72%; margin-top: auto; }
-.trophy .t-date { margin-top: auto; color: var(--muted); }
-.t-new { position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent);
-  box-shadow: 0 0 0 2px var(--surface); }
-html[data-contrast="high"] .trophy.locked { box-shadow: none; outline: 2px dashed var(--line-strong); outline-offset: -2px; }
-/* sheet body (inside #m-body) */
-.t-sheet { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
-.t-sheet .medal { width: 88px; height: auto; }
-.t-sheet-desc { font-size: calc(18px * var(--fs)); line-height: 1.35; font-weight: 600; }
-.t-sheet-status { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 650; font-size: calc(16px * var(--fs)); width: 100%; }
-.t-sheet-status .t-bar { width: 70%; }
+/* ---------------------------------------------------------------- the screen */
+#trophies .list { gap: var(--sp-3); }
+.trophy-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-tap); }
+.trophy-grid .t-none { grid-column: 1 / -1; margin: 0 2px 4px; }
+.trophy-grid .t-classic { grid-column: 1 / -1; margin: 12px 2px 0; }
+.trophy {
+  display: flex; flex-direction: column; align-items: flex-start; min-width: 0; min-height: calc(132px * var(--ui)); padding: 14px;
+  border: var(--edge) solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow); color: var(--ink);
+  font: inherit; text-align: left; transition: transform var(--t-fast) var(--ease);
+}
+.trophy:active { transform: scale(.98); background: var(--well); }
+.t-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; width: 100%; margin-bottom: 10px; }
+.t-name { font-size: var(--t-body); font-weight: 600; line-height: 1.2; letter-spacing: -.01em; max-width: 100%; overflow-wrap: break-word; }
+.t-date, .t-rule, .t-prog { margin-top: 4px; font-size: var(--t-small); line-height: 1.3; font-weight: 500; color: var(--muted); max-width: 100%; overflow-wrap: break-word; }
+.t-date, .t-prog { font-variant-numeric: tabular-nums; }
+.t-prog { font-weight: 600; }
+/* a plain edge is enough here: the tile, the icon and the rule already say it is not earned */
+html[data-contrast="high"] .trophy.locked:not(:focus-visible) { outline: none; }
+@media (min-width: 600px) { .trophy-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .trophy { padding: 16px; } }
+@media (min-width: 1000px) { .trophy-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 359px) { .trophy { padding: 12px; } }
 
-@media (min-width: 600px) {
-  #trophies .list { width: min(720px, 100%); }
-  .trophy-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-  .t-medal .medal { width: 60px; }
-}
-@media (min-width: 960px) {
-  #trophies .list { width: min(1040px, 100%); }
-  .trophy-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-}
-@media (orientation: landscape) and (max-height: 560px) {
-  #trophies .list { width: min(900px, 100%); }
-  .trophy-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .trophy { min-height: 132px; }
-}
-@media (max-width: 359px) {
-  .trophy-grid { gap: 8px; }
-  .trophy { padding: 10px 4px 8px; min-height: 138px; }
-  .t-medal .medal { width: 46px; }
-  #quests .quest { gap: 8px; padding: 8px; }
-  #quests .q-ic { flex-basis: 30px; width: 30px; height: 30px; }
-}
+/* ---------------------------------------------------------------- the trophy sheet (#modal) */
+#m-stars .medal { margin: 4px auto 8px; }
+#m-stars .medal .ic { width: 54%; height: 54%; }
+.t-sheet-desc, .t-sheet-status { display: block; }
+.t-sheet-status { margin-top: 4px; font-size: var(--t-small); font-variant-numeric: tabular-nums; }
 
-/* ------------------------------------------------------------ result chips + records */
-.r-badges:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.r-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px 4px 6px; border-radius: var(--r-pill, 999px);
-  background: var(--glass-3); box-shadow: inset 0 0 0 1px var(--stroke);
-  font-size: calc(16px * var(--fs)); font-weight: 650; color: var(--ink); animation: tb-pop var(--t-slow, 320ms) var(--spring, ease) both; }
-.r-chip .ic { width: 18px; height: 18px; color: var(--good); }
-.r-chip .medal { width: 20px; height: auto; }
-/* ------------------------------------------------------------ toasts: never intercept input */
-#toasts { pointer-events: none; }
+/* ---------------------------------------------------------------- notices: never take a tap */
 #toasts, #toasts * { pointer-events: none !important; }
-.tb-toast { display: flex; align-items: center; gap: 8px; max-width: min(360px, calc(100vw - 32px)); min-height: 40px; padding: 6px 14px 6px 8px;
-  border-radius: var(--r-pill, 999px); background: var(--sheet); color: var(--ink);
-  box-shadow: var(--e-2), inset 0 0 0 1px var(--stroke);
-  font-size: calc(16px * var(--fs)); font-weight: 650; animation: tb-drop 240ms var(--spring, ease) both;
-  transition: opacity 280ms ease, transform 280ms ease; }
-.tb-toast .ic { width: 22px; height: 22px; padding: 3px; border-radius: 50%; background: var(--well); color: var(--good); flex: 0 0 auto; }
-.tb-toast .medal { width: 24px; height: auto; flex: 0 0 auto; }
-.tb-toast.toast-badge { box-shadow: var(--e-2), inset 0 0 0 1px var(--reward-deep); }
-.tb-toast.out { opacity: 0; transform: translateY(-8px); }
-
-@keyframes tb-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@keyframes tb-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
-@keyframes tb-drop { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
-
-body.reduce-motion .trophy, body.reduce-motion .r-chip, body.reduce-motion .tb-toast, body.reduce-motion .wd-week .day.today { animation: tb-fade 120ms linear both; animation-delay: 0s; }
-body.reduce-motion .tb-toast.out { transform: none; }
-body.reduce-motion .q-ring-fg { transition: none; }
-@media (prefers-reduced-motion: reduce) {
-  .trophy, .r-chip, .tb-toast, .wd-week .day.today { animation: tb-fade 120ms linear both; animation-delay: 0s; }
-  .tb-toast.out { transform: none; }
+.tb-toast {
+  display: flex; align-items: center; gap: 10px; max-width: min(420px, calc(100vw - 32px)); min-height: 48px; padding: 8px 16px 8px 10px;
+  border-radius: var(--r-md); background: var(--ink); color: var(--bg); font-size: var(--t-small); font-weight: 600; line-height: 1.3;
+  animation: tb-fade var(--t-base) var(--ease) both; transition: opacity var(--t-slow) var(--ease);
 }
-@keyframes tb-fade { from { opacity: 0; } to { opacity: 1; } }
-
-/* narrow phone, Extra large text: two trophies a row, so a name never breaks inside a word */
-@media (max-width: 374px) { html[data-text="xl"] .trophy-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tb-toast > .ic { flex: 0 0 auto; width: 22px; height: 22px; }
+.tb-toast.out { opacity: 0; }
+@keyframes tb-fade { from { opacity: 0; } }
