@@ -82,9 +82,9 @@ test('high contrast values are the ones in the CSS', () => {
   }
 });
 
-// Letter Lock (DESIGN-v4 §6.1) and Letter Drift: marks are told apart by shape first (solid dial with
-// a notch, dashed ring, small disc with a struck-through letter); each letter must still read on its
-// own fill in both themes, with and without high contrast.
+// Letter Lock and Letter Drift (DESIGN-v6 §7.2): a mark is an edge plus a corner glyph (tick, dot) or,
+// for Out, no edge and a struck-through letter; each letter must read on its own fill, and each edge
+// and glyph against the tile, in both themes, with and without high contrast.
 test('Letter Lock: locked, close and out dials and keys read in every mode', () => {
   const css = read('css/games/vine.css');
   const token = (sel, prop) => { const m = bodyOf(css, sel).match(new RegExp(`(?:^|[;\\s])${prop}:[^;]*?var\\(--(?!dial)([a-z-]+)\\)`)); assert.ok(m, `${sel} ${prop}`); return m[1]; };
@@ -95,9 +95,15 @@ test('Letter Lock: locked, close and out dials and keys read in every mode', () 
     at(token('.lock-dial.mk-lock', 'color'), token('.lock-dial.mk-lock', 'background'), 4.5, 'locked letter');
     at(token('.lock-key.mk-lock > span', 'color'), token('.lock-key.mk-lock > span', 'background'), 4.5, 'locked key');
     at('ink', token('.lock-dial.mk-close', 'background'), 4.5, 'close letter');
-    at(token('.lock-dial.mk-close', 'border'), token('.lock-dial.mk-close', 'background'), 3, 'close ring');
-    at(token('.lock-dial.mk-close', 'border'), 'surface', 3, 'close ring on the board');
-    at(token('.lock-dial.mk-out b', 'color'), token('.lock-dial.mk-out::before', 'background'), 4.5, 'out letter');
+    for (const [mark, name] of [['mk-lock', 'locked'], ['mk-close', 'close']]) {
+      const edge = token(`.lock-dial.${mark}`, 'box-shadow');
+      at(edge, token(`.lock-dial.${mark}`, 'background'), 3, `${name} edge`);
+      at(edge, 'surface', 3, `${name} edge on the board`);
+      at(token(`.lock-dial.${mark}::before`, 'background'), token(`.lock-dial.${mark}`, 'background'), 3, `${name} glyph`);
+      at(token(`.lock-key.${mark} > span`, 'box-shadow'), token(`.lock-key.${mark} > span`, 'background'), 3, `${name} key edge`);
+    }
+    at('lock-ink', 'lw', 3, 'the tick on its corner');
+    at(token('.lock-dial.mk-out', 'color'), token('.lock-dial.mk-out', 'background'), 4.5, 'out letter');
     at('ink', token('.lock-key > span', 'background'), 4.5, 'key letter');
     at(token('.lock-key.mk-out > span', 'color'), token('.lock-key.mk-out > span', 'background'), 4.5, 'out key');
     at('ink', token('.lock-key.mk-close > span', 'background'), 4.5, 'close key');
