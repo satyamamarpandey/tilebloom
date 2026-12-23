@@ -1,7 +1,7 @@
 // Letter Lock (DESIGN-v4 §6.1; replaces Word Vine on the same id `vine`): find the hidden word. Type a
 // guess on the on-screen keyboard; every letter is marked Locked (right letter, right place), Close
-// (in the word, other place) or Out (not in the word). Our own look: circular dials on a rail, marks
-// by shape first, our palette. build() is pure and deterministic; mount() reads time only from
+// (in the word, other place) or Out (not in the word). Marks are an edge plus a corner tick
+// or dot, never colour alone (DESIGN-v6 §7.2). build() is pure and deterministic; mount() reads time only from
 // api.clock. The word of the day (buildDaily) is the same for every player on a day.
 import { pressable } from './press.js';
 import { baseSpec, clamp, curve } from '../progress.js';
@@ -9,7 +9,7 @@ import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { answersOf, isAnswer } from '../words/answers.js';
 import { isGuess } from '../words/guess.js';
-import { svg, txt, disc, tap as tapRing, goalArt } from './art.js';
+import { svg, txt, disc, box, C, tap as tapRing, goalArt } from './art.js';
 
 const ID = 'vine';
 export const MAX_LEVELS = 200;
@@ -237,21 +237,21 @@ export const scoreOf = (spec, guessPart, leftMs) => Math.round((100 * spec.len +
 // ---------------------------------------------------------------- how-to scenes
 // letters: an array of 5 ('' = empty dial); marks: null or per-dial marks
 function dialsArt(letters, marks, y = 46) {
-  const r = 18, gap = 44, x0 = 120 - ((letters.length - 1) * gap) / 2;
-  let h = `<line x1="${x0 - 24}" y1="${y}" x2="${x0 + (letters.length - 1) * gap + 24}" y2="${y}" stroke="rgba(255,255,255,.3)" stroke-width="2"/>`;
+  const w = 38, gap = 44, x0 = 120 - ((letters.length - 1) * gap) / 2;
+  let h = '';
   letters.forEach((c, i) => {
-    const m = marks ? marks[i] : null, x = x0 + i * gap;
-    if (m === 'close') h += `<circle cx="${x}" cy="${y}" r="${r}" fill="rgba(0,0,0,.3)" stroke="#6fd3ff" stroke-width="4" stroke-dasharray="6 4"/>`;
-    else if (m === 'lock') h += disc(x, y, r, '#d9e86a');
-    else if (m === 'out') h += disc(x, y, r - 4, 'rgba(255,255,255,.18)');
-    else h += `<circle cx="${x}" cy="${y}" r="${r}" fill="rgba(0,0,0,.3)" stroke="rgba(255,255,255,.5)" stroke-width="2"/>`;
-    if (c) h += txt(x, y, c.toUpperCase(), 16, m === 'lock' ? '#1c2a06' : '#fff', 800);
-    if (c && m === 'out') h += `<line x1="${x - 8}" y1="${y}" x2="${x + 8}" y2="${y}" stroke="#fff" stroke-width="2"/>`;
+    const m = marks ? marks[i] : null, x = x0 + i * gap - w / 2, top = y - w / 2;
+    const edge = { lock: [C.right, 2.5], close: [C.hint, 2.5], out: ['none', 0] }[m] || [C.edge, 1.5];
+    h += box(x, top, w, w, m === 'out' ? C.cell : C.tile, 9, edge[0], edge[1]);
+    if (c) h += txt(x + w / 2, y + (m === 'lock' || m === 'close' ? 2 : 0), c.toUpperCase(), 18, m === 'out' ? C.muted : C.tileInk);
+    if (c && m === 'out') h += `<line x1="${x + 10}" y1="${y}" x2="${x + w - 10}" y2="${y}" stroke="${C.muted}" stroke-width="1.75"/>`;
+    if (m === 'lock') h += `<path d="M${x + w - 12} ${top + 8} l2.5 2.5 l4.5 -5" fill="none" stroke="${C.right}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (m === 'close') h += disc(x + w - 8, top + 8, 3, C.hint);
   });
   return h;
 }
-const kbArt = (hi) => [...'QWERTYUIOP'].map((c, i) => `<rect x="${12 + i * 22}" y="100" width="19" height="28" rx="4" fill="${c === hi ? '#d9e86a' : 'rgba(255,255,255,.16)'}"/>`
-  + txt(21.5 + i * 22, 114, c, 12, c === hi ? '#1c2a06' : '#fff', 700)).join('');
+const kbArt = (hi) => [...'QWERTYUIOP'].map((c, i) => box(11 + i * 22, 100, 20, 28, c === hi ? C.lit : C.tile, 5, c === hi ? 'none' : C.edge, 1.25)
+  + txt(21 + i * 22, 114, c, 12, c === hi ? C.litInk : C.tileInk)).join('');
 const STONE = ['lock', 'out', 'close', 'out', 'lock'];
 
 export default {
@@ -262,7 +262,7 @@ export default {
   help: {
     steps: [
       { text: 'Find the hidden word. Type a guess, then Enter.', art: (f) => svg(dialsArt(f ? ['s', 't', 'o', 'n', 'e'] : ['s', 't', '', '', ''], null) + kbArt(f ? 'E' : 'O') + tapRing(f ? 65.5 : 197.5, 114)) },
-      { text: 'Filled: locked in. Dashed: in the word, elsewhere.', art: (f) => svg(dialsArt(['s', 't', 'o', 'n', 'e'], f ? STONE : null) + dialsArt(f ? ['s', '', '', '', 'e'] : ['', '', '', '', ''], f ? ['lock', null, null, null, 'lock'] : null, 100)) },
+      { text: 'Tick: right place. Dot: in the word, other place.', art: (f) => svg(dialsArt(['s', 't', 'o', 'n', 'e'], f ? STONE : null) + dialsArt(f ? ['s', '', '', '', 'e'] : ['', '', '', '', ''], f ? ['lock', null, null, null, 'lock'] : null, 100)) },
       { text: '3 stars: solve it with 2 guesses to spare.', art: goalArt('Solve it early') },
     ],
   },
@@ -302,7 +302,7 @@ function mount(stage, spec, api) {
   root.className = `lock-root${rm ? ' lock-rm' : ''}`;
   root.style.setProperty('--len', len);
   const dial = (i) => `<span class="lock-dial" data-i="${i}"><b></b></span>`;
-  const rowHtml = (r) => `<div class="lock-row" data-r="${r}" role="group"><i class="lock-rail" aria-hidden="true"></i>${Array.from({ length: len }, (_, i) => dial(i)).join('')}</div>`;
+  const rowHtml = (r) => `<div class="lock-row" data-r="${r}" role="group">${Array.from({ length: len }, (_, i) => dial(i)).join('')}</div>`;
   let layoutName = keysFor(api.keys ? api.keys() : null, typeof innerWidth === 'number' ? innerWidth : 360);
   const keyHtml = (c, az) => (c === 'enter'
     ? `<button type="button" class="lock-key lock-enter" data-k="enter" aria-label="Enter" disabled><span>${az ? 'Enter' : ENTER_SVG}</span></button>`
@@ -432,9 +432,8 @@ function mount(stage, spec, api) {
       if (instant || rm) apply();
       else {
         d.querySelector('b').textContent = word[i].toUpperCase();
-        d.classList.add('lock-turn');
-        d.style.animationDelay = `${i * REVEAL_STEP}ms`;
-        setTimeout(() => { if (!destroyed) apply(); }, i * REVEAL_STEP + 90);
+        // the marks come in one after another; the class goes again, so a row shown later does not replay it
+        setTimeout(() => { if (destroyed) return; apply(); d.classList.add('lock-turn'); setTimeout(() => d.classList.remove('lock-turn'), 260); }, i * REVEAL_STEP + 90);
       }
     });
     rowsEl[r].setAttribute('aria-label', `Guess ${r + 1}: ${word.toUpperCase()}`);
@@ -462,26 +461,26 @@ function mount(stage, spec, api) {
     if (waiting) { waiting = false; if (api.coachDone) api.coachDone(); }
     const { locks, close } = accept(word);
     if (api.guessMade) api.guessMade(word, history.map((h) => h.word));
-    say(`Guess ${used}: ${locks} locked, ${close} close`, 2200);
+    say(`${locks} locked, ${close} close`, 2200);
     if (word === answer) {
       phase = 'won';
       msg.textContent = `${answer.toUpperCase()}: unlocked in ${used} ${used === 1 ? 'guess' : 'guesses'}`;
       msg.classList.add('on');
       msgUntil = 0;
-      api.feedback('good', used, rowsEl[used - 1]);
+      api.feedback('good', used); // the dials carry the marks
       hud();
       paintActive();
       revealUntil = api.clock.now() + (rm ? 300 : len * REVEAL_STEP + 500);
       return;
     }
-    api.feedback('bad', 0, rowsEl[used - 1]);
+    api.feedback('bad', 0);
     if (used >= G) return lose();
     row = Array(len).fill('');
     given = Array(len).fill(false);
     for (const i of kept) { row[i] = answer[i]; given[i] = true; }
     paintActive();
     hud();
-    scrollActive();
+    layout(); // a collapsed board shows the new row
   }
 
   function lose() {
@@ -517,8 +516,8 @@ function mount(stage, spec, api) {
 
   // ---- layout: dial size from the space left above the keyboard; short stages scroll the board
   // The board fills what the keyboard leaves (DESIGN-v5 §2.7.3): dial = min(width, height share),
-  // capped at 72 px. When six rows cannot be 36 px high, only the last three guesses and the active
-  // row show, under a line "N earlier guesses" that opens the rest in place.
+  // capped at 72 px. When six rows cannot be 36 px high, only four rows (or fewer) show: the last
+  // guesses and the active row, under a line "N earlier guesses" that opens the rest in place.
   function layout() {
     if (destroyed) return;
     const W = stage.clientWidth, H = stage.clientHeight;
@@ -526,7 +525,7 @@ function mount(stage, spec, api) {
     root.classList.remove('lock-tight');
     let kbH = kbEl.getBoundingClientRect().height || 156;
     const barH = root.querySelector('.lock-bar').getBoundingClientRect().height || 34;
-    let avail = H - kbH - barH - 16;
+    let avail = H - kbH - barH - 20; // the gaps and the padding
     // a short stage (Extra large text on a small phone): the keys give up some height, never below
     // 36 px, so at least one row of dials stays in view
     if (avail < 44) {
@@ -535,19 +534,24 @@ function mount(stage, spec, api) {
       root.style.setProperty('--kh', Math.max(36, Math.floor(k0 - (44 - avail) / n)) + 'px');
       root.classList.add('lock-tight');
       kbH = kbEl.getBoundingClientRect().height || kbH;
-      avail = H - kbH - barH - 16;
+      avail = H - kbH - barH - 20;
     }
     const byW = Math.floor((Math.min(W, 640) - 24 - (len - 1) * 6) / len);
-    let byH = Math.floor((avail - (G - 1) * 4) / G);
-    const hidden = Math.max(0, Math.min(used, G - 1) - 3);
+    let byH = Math.floor((avail - (G - 1) * 6) / G);
     const collapse = byH < 36 && G > 4 && !showAll;
-    rowsEl.forEach((r, k) => r.classList.toggle('lock-hide', collapse && (k < Math.min(used, G - 1) - 3 || k > used)));
+    const at = Math.min(used, G - 1); // the active row
+    let shown = G, hidden = Math.max(0, at - 3);
+    if (collapse) {
+      // four rows, or three or two when four would be under 34 px (Extra large text on a small phone)
+      for (shown = 4; ; shown--) {
+        hidden = Math.max(0, at - shown + 1);
+        byH = Math.floor((avail - (hidden > 0 ? 54 : 0) - (shown - 1) * 6) / shown);
+        if (byH >= 34 || shown === 2) break;
+      }
+    }
+    rowsEl.forEach((r, k) => r.classList.toggle('lock-hide', collapse && (k < hidden || k >= hidden + shown)));
     earlier.hidden = !(collapse && hidden > 0) && !(showAll && byH < 36);
     earlier.textContent = showAll ? 'Show fewer guesses' : `${hidden} earlier ${hidden === 1 ? 'guess' : 'guesses'}`;
-    if (collapse) {
-      const shown = Math.min(4, Math.min(used, G - 1) + 1);
-      byH = Math.floor((avail - (hidden > 0 ? 40 : 0) - (shown - 1) * 4) / Math.max(shown, 4));
-    }
     root.style.setProperty('--dial', Math.max(28, Math.min(72, byW, byH)) + 'px');
     root.classList.toggle('lock-scroll', byH < 28 || showAll);
     scrollActive();
@@ -572,7 +576,7 @@ function mount(stage, spec, api) {
     if (r && board.scrollHeight > board.clientHeight) board.scrollTop = Math.max(0, r.offsetTop - board.clientHeight + r.offsetHeight + 4);
   }
   let ro = null;
-  if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(layout); ro.observe(stage); }
+  if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(layout); ro.observe(stage); ro.observe(root.querySelector('.lock-bar')); }
 
   // ---- input: buttons only (no text input, so the system keyboard never opens)
   const press = (b) => {
