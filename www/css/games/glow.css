@@ -9,9 +9,9 @@
 .glow-cell {
   position: relative; min-width: 0; min-height: 0; padding: 0; margin: 0; border: 0;
   border-radius: var(--r-sm, 10px); cursor: pointer;
-  background: var(--surface-2, rgba(255,255,255,.16));
-  box-shadow: inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14)), var(--shadow-1, 0 4px 0 rgba(0,0,0,.25));
-  color: #fff; display: flex; align-items: center; justify-content: center;
+  background: var(--surface-2);
+  box-shadow: var(--shadow-1);
+  color: var(--ink); display: flex; align-items: center; justify-content: center;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 .glow-cell .ic { width: 44%; height: 44%; max-width: 32px; max-height: 32px; }
@@ -20,29 +20,29 @@
 
 .glow-cell.glow-lit {
   background: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent), 0 0 22px 4px var(--accent), var(--shadow-1, 0 4px 0 rgba(0,0,0,.25));
+  box-shadow: 0 0 0 2px var(--accent);
 }
 /* 5.2 review marks (DESIGN-v5.2 §1.4): each differs by fill, border and glyph; none is amber */
 .glow-cell.glow-good {
-  background: var(--good, #3ddc97); color: #0b3a26;
-  box-shadow: 0 0 0 2px var(--good, #3ddc97), var(--shadow-1, 0 4px 0 rgba(0,0,0,.25));
+  background: var(--good); color: var(--surface);
+  box-shadow: 0 0 0 2px var(--good), var(--shadow-1);
   animation: glow-pop .12s ease-out;
 }
 .glow-cell.glow-bad {
-  background: var(--bad, #ff6b6b); color: #fff; box-shadow: none;
+  background: var(--bad); color: var(--surface); box-shadow: none;
   animation: glow-shake .3s;
 }
 .glow-cell.glow-missed {
-  background: transparent; color: var(--ink, #fff); box-shadow: none;
-  outline: 3px dashed var(--ink, #fff); outline-offset: -3px;
+  background: transparent; color: var(--ink); box-shadow: none;
+  outline: 3px dashed var(--ink); outline-offset: -3px;
 }
 .glow-cell.glow-missed .ic { stroke: none; }
-.glow-root.glow-perfect .glow-grid { filter: drop-shadow(0 0 10px var(--good, #3ddc97)); }
+.glow-root.glow-perfect .glow-grid { outline: 3px solid var(--good); outline-offset: 4px; border-radius: var(--r-md); }
 
 .glow-badge {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  background: var(--accent); color: var(--accent-ink, #3a2500); box-shadow: var(--shadow-2, 0 12px 30px rgba(0,0,0,.3));
+  background: var(--accent); color: var(--accent-ink); box-shadow: var(--shadow-2);
   pointer-events: none;
 }
 .glow-badge[hidden] { display: none; }
@@ -57,15 +57,15 @@ body.reduce-motion .glow-grid { transition: none; }
 @media (prefers-reduced-motion: reduce) { .glow-cell { transition: none; animation: none !important; } }
 
 /* 4.0 (DESIGN-v4 §6.4): ring tiles (do not tap) differ by shape: an outline with a centre dot */
-.glow-cell.glow-ring { background: transparent; box-shadow: inset 0 0 0 3px var(--ink, #fff); }
-.glow-cell.glow-ring::after { content: ''; width: 22%; height: 22%; border-radius: 50%; background: var(--ink, #fff); }
+.glow-cell.glow-ring { background: transparent; box-shadow: inset 0 0 0 3px var(--ink); }
+.glow-cell.glow-ring::after { content: ''; width: 22%; height: 22%; border-radius: 50%; background: var(--ink); }
 .glow-badge.glow-mirror-badge { top: auto; bottom: -12px; transform: translate(-50%, 100%); width: 48px; height: 48px; }
 .glow-badge.glow-mirror-badge .ic { width: 28px; height: 28px; }
 
 /* DESIGN-v5 §2.3.3: a lit tile is filled and has a 4 px white inner ring; with "Patterns on colours"
    it also shows a centre dot. */
-.glow-cell.glow-lit { box-shadow: inset 0 0 0 4px #fff, 0 0 0 2px var(--accent), 0 0 22px 4px var(--accent), var(--shadow-1, 0 4px 0 rgba(0,0,0,.25)); }
-html[data-patterns="on"] .glow-cell.glow-lit::after { content: ''; width: 24%; height: 24%; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(0, 0, 0, .55); }
+.glow-cell.glow-lit { box-shadow: inset 0 0 0 4px var(--accent-ink), 0 0 0 2px var(--accent); }
+html[data-patterns="on"] .glow-cell.glow-lit::after { content: ''; width: 24%; height: 24%; border-radius: 50%; background: var(--accent-ink); }
 
 /* 5.2: the review prompt breaks between its parts only */
 #p-prompt .glow-part { white-space: nowrap; }

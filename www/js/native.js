@@ -57,6 +57,14 @@ export function openStoreListing() {
   } catch { return false; }
 }
 
+// Status and navigation bar icons (SystemBars, part of Capacitor core): light icons on the dark theme,
+// dark icons on the light one. The web has only meta[name=theme-color].
+export async function setBarStyle(theme) {
+  const p = plugin('SystemBars');
+  if (!p || !p.setStyle) return false;
+  try { await p.setStyle({ style: theme === 'dark' ? 'DARK' : 'LIGHT' }); return true; } catch { return false; }
+}
+
 export async function copyText(text) {
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true; }
@@ -169,5 +177,5 @@ export async function cancelNotifs(ids) {
 export const api = {
   APP_VERSION, APP_STORE_ID, PACKAGE_ID, MARKET_URL, LISTING_URL, isNative, platform,
   plugin, requestReview, openStoreListing, storeListingUrl, share, shareFile, copyText,
-  notifPermission, requestNotifPermission, scheduleNotifs, cancelNotifs, createChannel, onNotifTap,
+  notifPermission, requestNotifPermission, scheduleNotifs, cancelNotifs, createChannel, onNotifTap, setBarStyle,
 };

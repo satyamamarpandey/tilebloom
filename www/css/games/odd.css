@@ -7,29 +7,30 @@
 .odd-grid {
   --odd-cell: 56px; --odd-gap: 6px;
   display: grid; gap: var(--odd-gap); padding: var(--odd-gap);
-  border-radius: var(--r-lg, 24px); background: var(--surface, var(--panel, rgba(255, 255, 255, .1)));
-  box-shadow: inset 0 0 0 1px var(--stroke, rgba(255, 255, 255, .14));
+  border-radius: var(--r-lg, 24px); background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--stroke);
   will-change: transform;
 }
 .g-odd .glyph {
   width: var(--odd-cell); height: var(--odd-cell); min-width: 44px; min-height: 44px;
   display: flex; align-items: center; justify-content: center; padding: 12%; box-sizing: border-box;
-  border: 0; border-radius: var(--r-sm, 10px); background: rgba(0, 0, 0, .14); cursor: pointer;
-  color: var(--paper, var(--tile, #fffaf0));
+  border: 0; border-radius: var(--r-sm, 10px); background: var(--b-cell); cursor: pointer;
+  color: var(--ink);
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
-.g-odd .glyph.odd-t1 { color: #f6e3b4; }
-.g-odd .glyph.odd-t2 { color: #d9e8ef; }
+html[data-contrast="high"] .g-odd .glyph { border: 1px solid var(--line); }
+.g-odd .glyph.odd-t1 { color: var(--ink); }
+.g-odd .glyph.odd-t2 { color: var(--muted); }
 .odd-svg { width: 100%; height: 100%; display: block; pointer-events: none; overflow: visible; }
 
-.g-odd .glyph:active { background: rgba(255, 255, 255, .12); }
-.g-odd .glyph.is-good { background: color-mix(in srgb, var(--good, #3ddc97) 45%, transparent); box-shadow: 0 0 0 3px var(--good, #3ddc97); animation: odd-pop .12s ease-out; }
-.g-odd .glyph.is-bad { background: color-mix(in srgb, var(--bad, #ff6b6b) 45%, transparent); box-shadow: 0 0 0 3px var(--bad, #ff6b6b); }
-.g-odd .glyph.is-answer { box-shadow: 0 0 0 3px var(--good, #3ddc97), 0 0 0 6px rgba(0, 0, 0, .4); background: color-mix(in srgb, var(--good, #3ddc97) 30%, transparent); }
+.g-odd .glyph:active { background: var(--line); }
+.g-odd .glyph.is-good { background: color-mix(in srgb, var(--good) 45%, transparent); box-shadow: 0 0 0 3px var(--good); animation: odd-pop .12s ease-out; }
+.g-odd .glyph.is-bad { background: color-mix(in srgb, var(--bad) 45%, transparent); box-shadow: 0 0 0 3px var(--bad); }
+.g-odd .glyph.is-answer { box-shadow: 0 0 0 3px var(--good); background: color-mix(in srgb, var(--good) 30%, transparent); }
 @keyframes odd-pop { 50% { transform: scale(1.12); } }
 
 body.reduce-motion .g-odd .glyph { animation: none !important; }
 body.reduce-motion .odd-grid { transform: none !important; }
 
 /* "Patterns on colours": no tint noise (DESIGN-v5 §2.3.3) */
-html[data-patterns="on"] .g-odd .glyph.odd-t1, html[data-patterns="on"] .g-odd .glyph.odd-t2 { color: var(--paper, var(--tile, #fffaf0)); }
+html[data-patterns="on"] .g-odd .glyph.odd-t1, html[data-patterns="on"] .g-odd .glyph.odd-t2 { color: var(--ink); }

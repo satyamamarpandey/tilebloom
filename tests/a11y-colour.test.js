@@ -76,20 +76,16 @@ test('Glow Grid review: right, missed and wrong differ by glyph and border, and 
   assert.ok(!/glow-flick/.test(glowCss) && !/flicker/.test(glowCss), 'no decoy style');
 });
 
-test('Glow Grid review marks: 3:1 against the tile and the board with High contrast, every theme', async () => {
-  const T = JSON.parse(fs.readFileSync(new URL('../www/css/v3/theme-colors.json', import.meta.url)));
-  const hx = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const over = (top, under) => { const [r, g, b, a] = top; return [r * a + under[0] * (1 - a), g * a + under[1] * (1 - a), b * a + under[2] * (1 - a)]; };
-  const lum = (rgb) => { const [r, g, b] = rgb.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  const tile = [255, 255, 255, 0.22]; // --glass-3 with High contrast
-  for (const [id, th] of Object.entries(T.themes)) {
-    for (const stop of ['bg1', 'bg2']) {
-      const board = over(T.highContrast.overlay, hx(th[stop])), base = over(tile, board);
-      for (const [name, c] of [['right', T.good], ['missed', T.ink], ['wrong', T.bad]]) {
-        assert.ok(ratio(hx(c), base) >= 3, `${id} ${stop} ${name} on the tile ${ratio(hx(c), base).toFixed(2)}`);
-        assert.ok(ratio(hx(c), board) >= 3, `${id} ${stop} ${name} on the board ${ratio(hx(c), board).toFixed(2)}`);
-      }
+// 6.0: the marks sit on an empty cell (--well) on the play card (--surface); both themes, High contrast on and off.
+test('Glow Grid review marks: 3:1 against the tile and the board, light, dark and High contrast', async () => {
+  const { modes, cr } = await import('../tools/contrast.mjs');
+  for (const [mode, t] of Object.entries(modes)) {
+    for (const [name, c] of [['right', t.good], ['missed', t.ink], ['wrong', t.bad]]) {
+      for (const under of ['well', 'surface', 'bg']) assert.ok(cr(c, t[under]) >= 3, `${mode} ${name} on ${under} ${cr(c, t[under]).toFixed(2)}`);
     }
+    // the glyph drawn on a right or wrong cell is the card colour (glow.css)
+    for (const k of ['good', 'bad']) assert.ok(cr(t.surface, t[k]) >= 4.5, `${mode}: glyph on --${k}`);
   }
+  assert.match(ruleOf('.glow-cell.glow-good'), /color:\s*var\(--surface\)/);
+  assert.match(ruleOf('.glow-cell.glow-bad'), /color:\s*var\(--surface\)/);
 });

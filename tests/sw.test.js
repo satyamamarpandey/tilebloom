@@ -10,8 +10,8 @@ const src = fs.readFileSync(path.join(www, 'sw.js'), 'utf8');
 const FILES = new Function(`return ${src.match(/const FILES = ([\s\S]*?\]);\n/)[1]}`)();
 const walk = (d) => fs.readdirSync(path.join(www, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name).split(path.sep).join('/')]));
 
-test('sw.js precaches every js and css file (the games load lazily, so offline needs them all)', () => {
-  const all = [...walk('js'), ...walk('css')].filter((f) => /\.(js|css)$/.test(f));
+test('sw.js precaches every js, css and font file (the games load lazily, so offline needs them all)', () => {
+  const all = [...walk('js'), ...walk('css'), ...walk('fonts')].filter((f) => /\.(js|css|woff2|txt)$/.test(f));
   assert.deepEqual(all.filter((f) => !FILES.includes(f)), []);
   assert.deepEqual(FILES.filter((f) => f !== './' && !fs.existsSync(path.join(www, f))), []);
   assert.match(src, /const CACHE = 'tilebloom-v\d+'/);

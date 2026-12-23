@@ -325,7 +325,7 @@ test('migrateV5 (WP5): prefs are created with their defaults and keep a choice a
   const M = await import('../www/js/meta.js');
   const d = { v3: {} };
   M.migrateV5(d);
-  assert.deepEqual(d.v3.prefs, { clock: 'off', clockAsked: false, timedTip: false, patterns: false, keys: null, run: 0 });
+  assert.deepEqual(d.v3.prefs, { clock: 'off', clockAsked: false, timedTip: false, patterns: false, keys: null, run: 0, appearance: 'auto' });
   const e = { v3: { prefs: { patterns: true } } };
   M.migrateV5(e);
   M.migrateV5(e);
@@ -406,4 +406,22 @@ test('migrateV5 (WP17) on five era saves: no throw, nobody loses a game, gen 5, 
   // ink was a stage-2 game in 4.0 and stays owned even though 5.0 opens it after stage 4
   const e = v40new(); chain(e);
   assert.ok(e.v3.owned.includes('ink'));
+});
+
+test('migrateLook (6.0): the old default colour moves to cobalt once; a later choice stays', async () => {
+  const M = await import('../www/js/meta.js');
+  for (const [had, want] of [['jade', 'cobalt'], [undefined, 'cobalt'], ['gold', 'gold'], ['ink', 'ink'], ['ocean', 'ocean']]) {
+    const d = { v3: {}, settings: had ? { theme: had } : {} };
+    assert.equal(M.migrateLook(d), true, `${had}: runs`);
+    assert.equal(d.settings.theme, want, String(had));
+    assert.equal(d.v3.look, 6);
+  }
+  const d = { v3: {}, settings: { theme: 'jade' } };
+  M.migrateLook(d);
+  d.settings.theme = 'jade'; // the player picks Jade again
+  assert.equal(M.migrateLook(d), false, 'the second run does nothing');
+  assert.equal(d.settings.theme, 'jade');
+  // the defaults must not carry the marker, or an old save would look migrated
+  const { ensureV3 } = M;
+  assert.equal(ensureV3({}).look, undefined);
 });

@@ -17,9 +17,8 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const fmtN = (n) => Math.round(n).toLocaleString('en-US');
 const icon = (name, fb = 'star') => ICONS[name] || ICONS[fb] || '';
 const skillOf = (k) => P.SKILLS.find((s) => s.key === k) || { name: k, icon: 'eye' };
-const THEME_SWATCH = { lavender: ['#4b2e83', '#8a63d2'], sunset: ['#7a2b3a', '#e07a4f'], ocean: ['#08314f', '#1a7fa8'], sakura: ['#6b2848', '#e889a8'], ink: ['#2b2a28', '#6e6a62'], gold: ['#3a1c05', '#b5831f'] };
 
-let env = null; // { data, save, show, confetti, toast, sfx, buzz, current(), showGmap, applySettings? }
+let env = null; // { data, save, show, toast, sfx, buzz, current(), showGmap, applySettings? }
 export const state = {
   phase: 'idle', gameId: null, level: 0, spec: null, result: null, summary: null, handle: null, slot: null, wsum: null, from: null,
   coach: false,
@@ -41,26 +40,6 @@ export function reducedMotion() {
     return !!(env && env.data.settings.reduceMotion) || document.body.classList.contains('reduce-motion')
       || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   } catch { return false; }
-}
-
-// 14 small sparks from an element's centre, drawn in #confetti (pointer-events: none). §1.5
-export function burst(el, n = 14) {
-  if (!el || reducedMotion()) return;
-  const box = document.getElementById('confetti');
-  if (!box) return;
-  const r = el.getBoundingClientRect();
-  if (!r.width) return;
-  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  const colors = ['var(--accent)', 'var(--star, #ffd76a)', 'var(--sk-attention, #6fd3ff)', 'var(--sk-memory, #c4a5ff)', 'var(--sk-speed, #ffc266)', 'var(--sk-flex, #ff9cc7)', 'var(--sk-logic, #5fe3ab)'];
-  for (let i = 0; i < n; i++) {
-    const s = document.createElement('b');
-    s.className = 'spark';
-    const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
-    const d = 28 + Math.random() * 26;
-    s.style.cssText = `left:${cx}px;top:${cy}px;--dx:${(Math.cos(a) * d).toFixed(1)}px;--dy:${(Math.sin(a) * d).toFixed(1)}px;background:${colors[i % colors.length]}`;
-    box.appendChild(s);
-    setTimeout(() => s.remove(), 750);
-  }
 }
 
 // ---------------------------------------------------------------- clock / loop
@@ -270,7 +249,7 @@ function useHint() {
 // ---------------------------------------------------------------- results sequencer
 // Steps run on timers; a tap on the card (outside a button) or reduced motion jumps every step
 // to its end state. Buttons never wait for the sequence (constraint 4).
-const SEQ = { timers: [], anims: [], pending: [], card: null, confetti: 0 };
+const SEQ = { timers: [], anims: [], pending: [], card: null };
 function seqStop() {
   SEQ.timers.forEach(clearTimeout);
   SEQ.anims.forEach((a) => a.kill());
@@ -288,7 +267,6 @@ function seqSkip() {
 function seqStart(card, steps, instant) {
   seqStop();
   SEQ.card = card;
-  SEQ.confetti = 0;
   card.classList.toggle('skip', !!instant);
   SEQ.pending = steps.slice().sort((a, b) => a.at - b.at);
   if (instant) return seqSkip();
@@ -302,11 +280,6 @@ function seqStart(card, steps, instant) {
   }
 }
 const later = (ms, fn) => SEQ.timers.push(setTimeout(fn, ms));
-function confettiOnce() {
-  if (reducedMotion() || SEQ.confetti >= 2) return;
-  SEQ.confetti++;
-  env.confetti();
-}
 function reveal(el, instant) {
   if (!el) return;
   if (!instant) void el.offsetWidth;
@@ -340,10 +313,9 @@ function xpFill(bar, chip, from, to, instant) {
       const wrapEl = bar.parentElement;
       wrapEl.classList.remove('flash'); void wrapEl.offsetWidth; wrapEl.classList.add('flash');
       chipTo();
-      if (chip) { chip.classList.remove('pop'); void chip.offsetWidth; chip.classList.add('pop'); burst(chip); }
+      if (chip) { chip.classList.remove('pop'); void chip.offsetWidth; chip.classList.add('pop'); }
       env.sfx.levelUp();
       env.buzz('success');
-      confettiOnce();
       setBar(bar, 0);
       void bar.offsetWidth;
       later(80, () => setBar(bar, to.frac, 420));
@@ -975,16 +947,15 @@ function renderResults(r, s, wsum) {
         if (i) { sp.classList.add('shown'); return; }
         const off = sp.classList.contains('off');
         sp.classList.add(off ? 'in' : 'pop');
-        if (!off) { env.sfx.star(k + 1); env.buzz('medium'); later(120, () => burst(sp)); }
+        if (!off) { env.sfx.star(k + 1); env.buzz('medium'); }
       } });
     });
-    if (s.stars === 3 || boss) steps.push({ at: 800, fn: (i) => { if (!i) confettiOnce(); } });
   } else {
     env.sfx.fail();
   }
   steps.push({ at: r.passed ? 900 : 300, fn: (i) => {
     reveal(ban, i);
-    if (!i && banner) { env.sfx.badge(); env.buzz('success'); burst(ban.querySelector('.ic-wrap')); }
+    if (!i && banner) { env.sfx.badge(); env.buzz('success'); }
   } });
   if (state.autoNext) {
     const go2 = state.autoNext;
@@ -1248,7 +1219,6 @@ function practiceDone(r) {
     sub.innerHTML = `<b>+10 points</b>`;
     go2.textContent = 'Start stage 1';
     go2.onclick = () => { box.classList.add('hidden'); startWorkout(); };
-    if (!reducedMotion()) env.confetti();
     env.sfx.win();
   } else {
     helpOf(data).seen[pr.id] = true;
@@ -1283,7 +1253,7 @@ function openGoal(g) {
   goalAfter = null;
   const n = g.streak || P.shownStreak(data);
   // 5.2 (DESIGN-v5.2 §2.9): the flame and number, "Today's goal done", "24 days in a row", Continue;
-  // "You earned a spare day." when it applies. No points. Confetti only over a pass.
+  // "You earned a spare day." when it applies. No points.
   $('#gs-count').textContent = String(n);
   $('#gs-line').textContent = `${fmtN(n)} day${n === 1 ? '' : 's'} in a row`;
   $('#gs-rain').hidden = !g.rain;
@@ -1292,7 +1262,6 @@ function openGoal(g) {
   cont.onclick = closeGoal;
   setTimeout(() => cont.focus({ preventScroll: true }), 0);
   const passed = !!(state.result && state.result.passed);
-  if (!reducedMotion()) { burst($('#gs-count')); if (passed) confettiOnce(); }
   env.sfx.badge();
   const first = Object.values((data.streak || {}).days || {}).filter((v) => v === 1).length === 1;
   events.emit('goal-shown', { first, streak: n, milestone: g.milestone || 0, passed });
@@ -1358,7 +1327,7 @@ export function showWorkoutDone(wsum) {
     { at: 300, fn: (i) => { reveal($rv('#wd-slots'), i); reveal($rv('#wd-stars'), i); } },
     { at: 450, fn: (i) => {
       reveal($rv('#wd-reward'), i);
-      if (!i && won.length) { burst(rw.querySelector('.ut-ic')); env.sfx.badge(); confettiOnce(); }
+      if (!i && won.length) { env.sfx.badge(); }
     } },
     { at: 600, fn: (i) => { reveal($rv('#wd-break'), i); } },
   ];

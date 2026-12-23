@@ -1,11 +1,11 @@
 /* Letter Lock (DESIGN-v4 §6.1; game id `vine`). Our own look: circular dials on a thin rail, marks
-   shown by shape first and colour second. Locked = solid dial (--sk-words) with a padlock notch;
-   Close = thick dashed ring (--sk-attention) with ↔ under the letter; Out = small dim disc, letter
+   shown by shape first and colour second. Locked = solid dial (--lw) with a padlock notch;
+   Close = thick dashed ring (--lc) with ↔ under the letter; Out = small dim disc, letter
    struck through. Keyboard keys: 48 px high; each key's hit area covers the gaps (no dead zone). */
 .lock-root {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
   gap: 6px; padding: 0 0 4px; box-sizing: border-box;
-  --lw: var(--sk-words, #d9e86a); --lc: var(--sk-attention, #6fd3ff); --lock-ink: #1c2a06; --dial: 44px;
+  --lw: var(--good); --lc: var(--reward-ink); --lock-ink: var(--surface); --dial: 44px;
 }
 .lock-board {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
@@ -15,19 +15,19 @@
 .lock-row { position: relative; display: flex; gap: 4px; justify-content: center; flex: none; }
 .lock-rail {
   position: absolute; left: calc(var(--dial) * -.15); right: calc(var(--dial) * -.15); top: 50%; height: 2px; margin-top: -1px;
-  border-radius: 1px; background: var(--stroke-strong, rgba(255,255,255,.28)); pointer-events: none;
+  border-radius: 1px; background: var(--stroke-strong); pointer-events: none;
 }
 .lock-dial {
   position: relative; width: var(--dial); height: var(--dial); border-radius: 50%; box-sizing: border-box; flex: none;
   display: flex; align-items: center; justify-content: center;
-  background: var(--glass-2, rgba(6,14,11,.44)); box-shadow: inset 0 0 0 2px var(--stroke, rgba(255,255,255,.14));
-  font: 800 calc(var(--dial) * .46) / 1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink, #fff);
+  background: var(--glass-2); box-shadow: inset 0 0 0 2px var(--stroke);
+  font: 650 calc(var(--dial) * .46) / 1 var(--sans); color: var(--ink);
   text-transform: uppercase; -webkit-tap-highlight-color: transparent;
 }
 .lock-dial b { position: relative; font-weight: inherit; }
-.lock-active .lock-dial { box-shadow: inset 0 0 0 2px var(--stroke-strong, rgba(255,255,255,.28)); cursor: pointer; }
-.lock-active .lock-dial.lock-next { box-shadow: inset 0 0 0 3px var(--accent, #3ddc97); }
-.lock-dial.lock-filled { background: rgba(0, 0, 0, .34); }
+.lock-active .lock-dial { box-shadow: inset 0 0 0 2px var(--stroke-strong); cursor: pointer; }
+.lock-active .lock-dial.lock-next { box-shadow: inset 0 0 0 3px var(--accent); }
+.lock-dial.lock-filled { background: var(--well); }
 
 /* Locked: solid, dark letter, padlock notch at the bottom */
 .lock-dial.mk-lock { background: var(--lw); color: var(--lock-ink); box-shadow: none; }
@@ -36,15 +36,15 @@
   border-radius: 2px 2px 3px 3px; background: var(--lock-ink); opacity: .55;
 }
 /* Close: thick dashed ring, no fill, ↔ under the letter */
-.lock-dial.mk-close { background: rgba(0, 0, 0, .34); box-shadow: none; border: max(3px, calc(var(--dial) * .08)) dashed var(--lc); }
+.lock-dial.mk-close { background: var(--well); box-shadow: none; border: max(3px, calc(var(--dial) * .08)) dashed var(--lc); }
 .lock-dial.mk-close::after {
   content: '↔'; position: absolute; left: 0; right: 0; bottom: 4%; text-align: center;
   font-size: max(16px, calc(var(--dial) * .24)); line-height: 1; color: var(--lc);
 }
 /* Out: a small flat disc, the letter struck through */
 .lock-dial.mk-out { background: transparent; box-shadow: none; }
-.lock-dial.mk-out::before { content: ''; position: absolute; inset: 14%; border-radius: 50%; background: rgba(0, 0, 0, .34); }
-.lock-dial.mk-out b { color: var(--muted, rgba(255,255,255,.78)); text-decoration: line-through; text-decoration-thickness: 2px; }
+.lock-dial.mk-out::before { content: ''; position: absolute; inset: 14%; border-radius: 50%; background: var(--well); }
+.lock-dial.mk-out b { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 2px; }
 
 .lock-turn { animation: lock-turn .24s ease-out both; }
 @keyframes lock-turn { 0% { transform: rotate(0); } 60% { transform: rotate(-70deg) scale(.92); } 100% { transform: rotate(0); } }
@@ -52,7 +52,7 @@
 @keyframes lock-shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 
 .lock-msg {
-  min-height: 20px; font-size: calc(16px * var(--fs)); font-weight: 700; color: var(--ink, #fff); text-align: center; line-height: 20px;
+  min-height: 20px; font-size: calc(16px * var(--fs)); font-weight: 600; color: var(--ink); text-align: center; line-height: 20px;
   opacity: 0; transition: opacity .15s; flex: none; padding: 0 8px;
 }
 .lock-msg.on { opacity: 1; }
@@ -64,29 +64,29 @@
 .lock-krow1 { padding: 0 5%; }
 .lock-key {
   position: relative; flex: 1 1 0; min-width: 0; height: 48px; padding: 0 2px; margin: 0; border: 0; background: transparent;
-  color: var(--ink, #fff); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-  font: 800 calc(18px * var(--fs)) / 1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  font: 650 calc(18px * var(--fs)) / 1 var(--sans);
 }
 .lock-key > span {
   position: absolute; inset: 0 2px; border-radius: 7px; display: flex; align-items: center; justify-content: center;
-  /* a light glass over a dark base, so a letter reads on the lightest theme too */
-  background: linear-gradient(var(--surface-2, rgba(255,255,255,.12)), var(--surface-2, rgba(255,255,255,.12))) rgba(0, 0, 0, .3);
-  box-shadow: inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14)), 0 2px 0 rgba(0,0,0,.25);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--b-edge);
   pointer-events: none;
 }
 .lock-key.lock-enter, .lock-key.lock-del { flex: 1.5 1 0; }
-.lock-key.lock-enter > span { background: var(--accent, #3ddc97); color: var(--accent-ink, #06331f); }
+.lock-key.lock-enter > span { background: var(--accent); color: var(--accent-ink); }
 .lock-key.lock-enter:disabled > span { opacity: .45; }
 .lock-key.mk-lock > span { background: var(--lw); color: var(--lock-ink); box-shadow: none; }
-.lock-key.mk-close > span { background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 2px var(--lc); outline: 2px dashed var(--lc); outline-offset: -2px; }
-.lock-key.mk-out > span { background: rgba(0, 0, 0, .34); color: var(--muted, rgba(255,255,255,.78)); text-decoration: line-through; }
+.lock-key.mk-close > span { background: var(--well); box-shadow: inset 0 0 0 2px var(--lc); outline: 2px dashed var(--lc); outline-offset: -2px; }
+.lock-key.mk-out > span { background: var(--well); color: var(--muted); text-decoration: line-through; }
 /* pressed key: an enlarged preview above the finger (a plain highlight under reduced motion) */
-.lock-key.lock-press > span { filter: brightness(1.25); }
+.lock-key.lock-press > span { box-shadow: inset 0 0 0 3px var(--accent); }
+.lock-key.lock-enter.lock-press > span { box-shadow: inset 0 0 0 3px var(--ink); }
 .lock-key.lock-press:not(.lock-enter):not(.lock-del)::after {
   content: attr(data-k); position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%);
   min-width: 40px; height: 48px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
-  background: var(--sheet, #14201b); color: var(--ink, #fff); text-transform: uppercase; font-size: calc(26px * var(--fs));
-  box-shadow: 0 8px 20px rgba(0,0,0,.4), inset 0 0 0 1px var(--stroke, rgba(255,255,255,.14)); pointer-events: none; z-index: 2;
+  background: var(--sheet); color: var(--ink); text-transform: uppercase; font-size: calc(26px * var(--fs));
+  box-shadow: inset 0 0 0 1px var(--stroke); pointer-events: none; z-index: 2;
 }
 .lock-rm .lock-key.lock-press::after { display: none; }
 .lock-rm .lock-turn, .lock-rm .lock-shake { animation: none; }
@@ -99,9 +99,9 @@ body.reduce-motion .lock-key.lock-press::after { display: none; }
 /* DESIGN-v5 §2.7.3: two keyboards and a board that fills the stage */
 .lock-bar { flex: none; width: 100%; max-width: 640px; display: flex; align-items: center; gap: 8px; min-height: 34px; }
 .lock-bar .lock-msg { flex: 1 1 auto; min-width: 0; }
-.lock-layout { flex: none; min-height: 48px; padding: 0 14px; border: 0; border-radius: var(--r-pill, 999px); background: var(--glass-3, rgba(255,255,255,.16));
-  box-shadow: inset 0 0 0 2px var(--stroke-strong, rgba(255,255,255,.45)); color: var(--ink, #fff); font: 800 calc(16px * var(--fs)) / 1 system-ui, sans-serif; cursor: pointer; }
-.lock-earlier { flex: none; min-height: 48px; padding: 0 14px; border: 0; background: none; color: var(--ink, #fff); font: 700 calc(16px * var(--fs)) / 1.2 system-ui, sans-serif; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.lock-layout { flex: none; min-height: 48px; padding: 0 14px; border: 0; border-radius: var(--r-pill, 999px); background: var(--glass-3);
+  box-shadow: inset 0 0 0 2px var(--stroke-strong); color: var(--ink); font: 650 calc(16px * var(--fs)) / 1 var(--sans); cursor: pointer; }
+.lock-earlier { flex: none; min-height: 48px; padding: 0 14px; border: 0; background: none; color: var(--ink); font: 600 calc(16px * var(--fs)) / 1.2 var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .lock-earlier[hidden], .lock-row.lock-hide { display: none; }
 .lock-kb { max-width: 640px; }
 .lock-kb[data-layout="az"] { gap: 4px; }

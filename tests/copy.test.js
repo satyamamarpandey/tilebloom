@@ -181,7 +181,7 @@ test('5.2.0 everywhere: package, app, settings row, Android fallback, iOS, What\
   assert.match(read('ios/App/App.xcodeproj/project.pbxproj'), /CURRENT_PROJECT_VERSION = 4;/);
   assert.doesNotMatch(read('ios/App/App.xcodeproj/project.pbxproj'), /MARKETING_VERSION = 5\.1\.0;|CURRENT_PROJECT_VERSION = 3;/);
   assert.match(read('android/app/build.gradle'), /applicationId "com\.thinkbloom\.braingames"/);
-  assert.match(read('www/sw.js'), /const CACHE = 'tilebloom-v23'/);
+  assert.match(read('www/sw.js'), /const CACHE = 'tilebloom-v24'/);
   const { WHATS_NEW, whatsNewLines } = await import('../www/js/onboard.js');
   const lines = [
     'Glow Grid: no more extra lights after the pattern, and clearer marks for right, missed and wrong.',

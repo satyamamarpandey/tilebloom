@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Game dev harness</title>
-<link rel="stylesheet" href="../css/style.css"><link rel="stylesheet" href="../css/games.css">
+<link rel="stylesheet" href="../css/style.css"><link rel="stylesheet" href="../css/games.css"><link rel="stylesheet" href="../css/v3/tokens.css">
 <style>body{display:flex;flex-direction:column;height:100vh;margin:0}#hud{font:13px monospace;padding:6px;color:#fff;background:#0008}
 #bar{height:6px;background:#ffd166}#stage{position:relative;flex:1;min-height:0;margin:6px}</style></head>
-<body class="theme-jade"><div id="hud"></div><div id="bar"></div><div id="stage"></div>
+<body class="theme-cobalt"><div id="hud"></div><div id="bar"></div><div id="stage"></div>
 <script type="module">
 const q = new URLSearchParams(location.search);
 const id = q.get('game') || 'spin', level = +(q.get('level') || 1);

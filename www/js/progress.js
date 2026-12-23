@@ -134,11 +134,11 @@ export function playerLevel(xp = 0) {
 }
 
 // ---------------------------------------------------------------- unlocks
-export const THEME_PLV = { jade: 1, night: 1, lavender: 5, sunset: 7, ocean: 9, sakura: 12, ink: 15, gold: 20 };
-const THEME_NAMES = { lavender: 'Lavender', sunset: 'Sunset', ocean: 'Ocean', sakura: 'Sakura', ink: 'Ink & Paper', gold: 'Imperial Gold' };
-// Themes unlock by rank; games by Mind Trail stages (DESIGN-v3.3 §4.2).
+export const THEME_PLV = { cobalt: 1, jade: 1, night: 1, lavender: 5, sunset: 7, ocean: 9, sakura: 12, ink: 15, gold: 20 };
+const THEME_NAMES = { lavender: 'Lavender', sunset: 'Sunset', ocean: 'Ocean', sakura: 'Sakura', ink: 'Ink', gold: 'Gold' };
+// Colours (kind 'theme') unlock by rank; games by Mind Trail stages (DESIGN-v3.3 §4.2).
 export const UNLOCKS = Object.entries(THEME_PLV).filter(([, v]) => v > 1)
-  .map(([id, plv]) => ({ plv, kind: 'theme', id, label: `${THEME_NAMES[id]} theme` }))
+  .map(([id, plv]) => ({ plv, kind: 'theme', id, label: `${THEME_NAMES[id]} colour` }))
   .sort((a, b) => a.plv - b.plv);
 
 // Stages finished so far (derived from the trail; no counter of its own).

@@ -138,3 +138,22 @@ test('4.0: a round trip keeps v3.pace, help, feats and word; a 3.3 code with Mah
   assert.ok(o.data.v3.pace.spin.shift < 0, 'second wind and the cushion make spin start slower');
   assert.ok(o.data.v3.owned.includes('spin'));
 });
+
+test('6.0: a 5.2 backup on the old default colour restores as cobalt, any other colour stays', async () => {
+  const { migrateLook } = await import('../www/js/meta.js');
+  for (const [had, want] of [['jade', 'cobalt'], ['gold', 'gold'], ['ocean', 'ocean']]) {
+    const d = veteran();
+    d.settings.theme = had;
+    const r = decode(encode(d));
+    assert.equal(r.ok, true);
+    migrateLook(r.data); // the app runs this on every load, after the restore reloads the page
+    assert.equal(r.data.settings.theme, want, had);
+  }
+  // a 6.0 backup carries the marker, so a player who chose Jade keeps it
+  const d = veteran();
+  d.settings.theme = 'jade';
+  d.v3.look = 6;
+  const r = decode(encode(d));
+  migrateLook(r.data);
+  assert.equal(r.data.settings.theme, 'jade');
+});

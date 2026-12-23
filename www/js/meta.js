@@ -28,7 +28,7 @@ const V3_DEFAULTS = () => ({
   week: { key: null, paid: false }, campaignsDone: {}, rate: { asks: [], lastVersion: null },
   remind: { on: false, hour: 19, minute: 0, asked: 0, lapses: 0, lastOpen: null, paused: false, timeSet: false }, coached: false, trail: null, owned: null,
   gen: 3, pace: {}, help: { seen: {}, auto: {} }, feats: {}, word: { day: null, guesses: [], done: false, won: false, n: 0, best: 0 }, warm: false,
-  prefs: { clockAsked: false, timedTip: false, patterns: false, keys: null, run: 0 },
+  prefs: { clockAsked: false, timedTip: false, patterns: false, keys: null, run: 0, appearance: 'auto' }, days: {},
   goal: { day: null, n: 0 }, daily: { day: null, slots: {}, log: {}, full: 0 }, rcGift: false,
 });
 // Fills missing v3 keys (storage.js does the same on load; this keeps raw test fixtures safe).
@@ -145,7 +145,7 @@ export function migrateV4(data, day = P.today()) {
 
 // 5.0 (DESIGN-v5 §6.11): runs after migrateV4 while v3.gen !== 5, then writes gen = 5. Every step
 // checks its own key first, so running it again changes nothing.
-export const PREFS_DEFAULTS = () => ({ clockAsked: false, timedTip: false, patterns: false, keys: null, run: 0 });
+export const PREFS_DEFAULTS = () => ({ clockAsked: false, timedTip: false, patterns: false, keys: null, run: 0, appearance: 'auto' });
 export function migrateV5(data, day = P.today()) {
   const v = ensureV3(data);
   if (v.gen === 5) return false;
@@ -188,6 +188,19 @@ export function migrateV51(data) {
   v.prefs.timedTip = true;
   v.prefs.run = 0;
   v.clock51 = true;
+  return true;
+}
+
+// 6.0 (DESIGN-v6 §10, §12): the full-screen themes became colours. Runs once: a save still on jade, the
+// old default, moves to cobalt; any other theme stays as that colour. v3.look marks it done, so a player
+// who then picks Jade keeps it. A 5.2 backup restored later has no marker and is moved on load.
+export const LOOK = 6;
+export function migrateLook(data) {
+  const v = ensureV3(data);
+  if (v.look === LOOK) return false;
+  data.settings = obj(data.settings);
+  if (!data.settings.theme || data.settings.theme === 'jade') data.settings.theme = 'cobalt';
+  v.look = LOOK;
   return true;
 }
 

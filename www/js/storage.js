@@ -5,7 +5,7 @@ const DEFAULTS = {
   // are ignored and are no longer created.
   level: 1,
   stars: {},
-  settings: { sound: true, haptics: true, theme: 'jade', textSize: 'm', highContrast: false, adaptive: true },
+  settings: { sound: true, haptics: true, theme: 'cobalt', textSize: 'm', highContrast: false, adaptive: true },
   saved: null,
   // v2 (DESIGN-v2 §6)
   xp: 0,
@@ -43,8 +43,12 @@ const DEFAULTS = {
     word: { day: null, guesses: [], done: false, won: false, n: 0, best: 0 }, // §6.1 word of the day
     // 5.0 (DESIGN-v5 §6.11): play and display preferences; keys null = by device
     // clock ('off' Relaxed | 'on' Timed) is left out: meta.migrateV5 decides it from the save
-    prefs: { clockAsked: false, timedTip: false, patterns: false, keys: null, run: 0 },
+    // appearance: 'auto' (follows the device) | 'light' | 'dark'
+    prefs: { clockAsked: false, timedTip: false, patterns: false, keys: null, run: 0, appearance: 'auto' },
     warm: false,          // §4.5: warm-up round finished or skipped
+    // 6.0 (DESIGN-v6 §12). `look` (6 once meta.migrateLook has run) is left out on purpose: a default
+    // here would mark an old save as migrated
+    days: {},             // 'YYYY-MM-DD' -> { n: games finished, sk: { memory: 2, ... } }, 14 days kept
   },
 };
 export const GAME_IDS = ['spin', 'glow', 'vine', 'sum', 'sudoku', 'drift', 'ink', 'path', 'forge', 'stones', 'piece', 'odd', 'chain', 'twin', 'nextup'];

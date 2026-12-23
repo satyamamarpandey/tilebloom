@@ -98,26 +98,25 @@ $('#modal').addEventListener('pointerdown', () => { modalArmed = true; }, true);
 const ghostClick = (e) => !!e && e.detail > 0 && !modalArmed;
 const modalOpen = () => !$('#modal').classList.contains('hidden');
 
-// Confetti (DESIGN-v3 §1.5): at most 60 pieces in the theme accent plus the five skill colours.
-const CONFETTI_MAX = 60;
-function confetti() {
-  if (data.settings.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const box = $('#confetti');
-  const cs = getComputedStyle(document.body);
-  const colors = ['--accent', '--sk-attention', '--sk-memory', '--sk-speed', '--sk-flex', '--sk-logic']
-    .map((v) => cs.getPropertyValue(v).trim()).map((c, i) => c || ['#f2b544', '#6fd3ff', '#c4a5ff', '#ffc266', '#ff9cc7', '#5fe3ab'][i]);
-  const room = CONFETTI_MAX - box.querySelectorAll(':scope > i:not(.spark)').length;
-  for (let i = 0; i < room; i++) {
-    const p = document.createElement('i');
-    p.style.left = Math.random() * 100 + 'vw';
-    p.style.background = colors[i % colors.length];
-    p.style.animationDuration = 1.8 + Math.random() * 1.8 + 's';
-    p.style.animationDelay = Math.random() * 0.5 + 's';
-    box.appendChild(p);
-  }
-  clearTimeout(confetti.t);
-  confetti.t = setTimeout(() => box.querySelectorAll(':scope > i:not(.spark)').forEach((p) => p.remove()), 4500);
+// Appearance (DESIGN-v6 §11.1): 'auto' follows the device, also while the app is open. The inline script in
+// index.html makes the same choice before the first paint.
+const darkQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+const appearance = () => { const a = data.v3.prefs && data.v3.prefs.appearance; return a === 'light' || a === 'dark' ? a : 'auto'; };
+const resolvedTheme = () => { const a = appearance(); return a === 'auto' ? (darkQuery && darkQuery.matches ? 'dark' : 'light') : a; };
+function applyAppearance() {
+  const root = document.documentElement, theme = resolvedTheme();
+  root.dataset.appearance = appearance();
+  root.dataset.theme = theme;
+  // the system bars take the page colour (--bg) and icons that read on it
+  $('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--bg').trim();
+  native.setBarStyle(theme);
 }
+function setAppearance(v) {
+  data.v3.prefs.appearance = v === 'light' || v === 'dark' ? v : 'auto';
+  save();
+  applyAppearance();
+}
+if (darkQuery) darkQuery.addEventListener('change', () => { if (appearance() === 'auto') applyAppearance(); });
 
 function applySettings() {
   const s = data.settings;
@@ -125,6 +124,7 @@ function applySettings() {
   // display settings live on <html> so body.className stays exactly theme-<id> (DESIGN-v3 §0)
   document.documentElement.dataset.text = s.textSize || 'm';
   document.documentElement.dataset.contrast = s.highContrast ? 'high' : 'normal';
+  applyAppearance();
   // patterns on colours (§2.3.3): the player's choice, always on in high contrast
   document.documentElement.dataset.patterns = s.highContrast || (data.v3.prefs && data.v3.prefs.patterns) ? 'on' : 'off';
   document.documentElement.dataset.clock = data.v3.prefs && data.v3.prefs.clock === 'on' ? 'on' : 'off';
@@ -227,6 +227,7 @@ function migrateAll() {
   meta.migrateV4(data);
   meta.migrateV5(data);
   meta.migrateV51(data);
+  meta.migrateLook(data);
 }
 // asks twice (§2.6.7): a destructive action is never one tap
 function eraseAll() { const s = reset(); Object.assign(data, s); migrateAll(); save(); applySettings(); show('home'); toast('Progress reset'); }
@@ -294,14 +295,14 @@ const oldSave = ((data.v3 && data.v3.gen) || 0) < 4 && Object.values(data.games 
 if (oldSave) { try { await loadAll(); } catch (e) { console.error(e); } }
 migrateAll();
 save();
-shell.init({ data, save, show, confetti, toast, modal, sfx, buzz, current: () => current, showGmap, applySettings });
+shell.init({ data, save, show, toast, modal, sfx, buzz, current: () => current, showGmap, applySettings });
 howto.init({ data, save, buzz, sfx, startPractice: shell.startPractice, busy: () => ['play', 'paused', 'ready'].includes(shell.state.phase) });
 hub.init({ data, save, show, toast, modal, openIntro: shell.openIntro, playGame: shell.playGame, startWorkout: shell.startWorkout, startPractice: shell.startPractice, openDaily: shell.openDaily, openDailySlot: shell.openDailySlot, shareToday: shell.shareToday });
 // shared env for the feature modules (they talk to each other through events.js)
 const v3env = {
-  data, save, show, toast, modal, confetti, sfx, buzz, events, current: () => current,
+  data, save, show, toast, modal, sfx, buzz, events, current: () => current,
   openIntro: shell.openIntro, startWorkout: shell.startWorkout, startPractice: shell.startPractice, applySettings,
-  setClock: shell.setClock,
+  setClock: shell.setClock, setAppearance,
 };
 journey.init(v3env);
 trophies.init(v3env);
@@ -320,7 +321,7 @@ window.__tilebloom = {
   challenge,
   startWorkout: () => shell.startWorkout(),
   pace: (id) => (data.v3.pace || {})[id] || null,
-  show,
+  show, setAppearance,
   events, campaigns, meta, achievements, calendar, rate, remind, backup, native, onboard,
   journey, trophies, share, settings2,
 };

@@ -1,14 +1,31 @@
 <!DOCTYPE html>
-<html lang="en" data-text="m" data-contrast="normal">
+<html lang="en" data-text="m" data-contrast="normal" data-theme="light" data-appearance="auto">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-  <meta name="theme-color" content="#0f3d2e" />
+  <meta name="theme-color" content="#F5F2EA" />
+  <!-- light or dark, contrast and text size before the first paint; app.js (applySettings) keeps them -->
+  <script>
+    (function () {
+      var root = document.documentElement, d = {};
+      try { d = JSON.parse(localStorage.getItem('tilebloom.v1')) || {}; } catch (e) { /* first run */ }
+      var set = d.settings || {}, pick = d.v3 && d.v3.prefs && d.v3.prefs.appearance;
+      if (pick !== 'light' && pick !== 'dark') pick = 'auto';
+      var dark = pick === 'auto' ? !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) : pick === 'dark';
+      root.setAttribute('data-appearance', pick);
+      root.setAttribute('data-theme', dark ? 'dark' : 'light');
+      if (set.highContrast) root.setAttribute('data-contrast', 'high');
+      if (set.textSize === 'l' || set.textSize === 'xl') root.setAttribute('data-text', set.textSize);
+      document.querySelector('meta[name="theme-color"]').content = set.highContrast ? (dark ? '#000000' : '#FFFFFF') : dark ? '#0E1116' : '#F5F2EA';
+    })();
+  </script>
   <meta name="description" content="Brain Games: puzzles for words, math, memory and logic. Short levels, offline, no ads." />
   <title>Brain Games</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-512.png" />
+  <link rel="preload" href="fonts/Inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/Newsreader-latin-opsz.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/games.css" />
   <link rel="stylesheet" href="css/games/trials.css" />
@@ -38,7 +55,7 @@
   <link rel="stylesheet" href="css/v3/howto.css" />
   <link rel="stylesheet" href="css/v3/calendar.css" />
 </head>
-<body class="theme-jade">
+<body class="theme-cobalt">
   <!-- TODAY (DESIGN-v5 §2.6.1) -->
   <section id="home" class="screen">
     <div class="hub">

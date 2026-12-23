@@ -57,10 +57,10 @@ test('three text sizes: Normal 1, Large 1.15, Extra large 1.3; --fs and --ui mul
   assert.match(tokens, /--dev:\s*1\.35/);
 });
 
-test('body text is 18 px and the type scale matches §2.2', () => {
+test('body text is 18 px and the type scale matches DESIGN-v6 §3', () => {
   assert.match(tokens, /body\s*{[^}]*font-size:\s*calc\(18px \* var\(--fs\)\)/);
-  for (const [cls, px] of [['display', 48], ['h1', 30], ['h2', 24], ['t-body', 18], ['small', 16]]) {
-    assert.match(tokens, new RegExp(`\\.${cls}[ ,{][^}]*font-size:\\s*calc\\(${px}px \\* var\\(--fs\\)\\)`), cls);
+  for (const [cls, px] of [['display', 48], ['h1', 36], ['h2', 20], ['t-body', 18], ['small', 16]]) {
+    assert.match(tokens, new RegExp(`\\.${cls}[ ,{][^}]*font-size:\\s*(?:min\\()?calc\\(${px}px \\* var\\(--fs\\)\\)`), cls);
   }
 });
 
@@ -69,4 +69,25 @@ test('.micro capitals are gone from the markup and styles', () => {
   assert.doesNotMatch(html, /class="[^"]*\bmicro\b/);
   for (const f of cssFiles) assert.doesNotMatch(fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), /\.micro\b/, f);
   assert.doesNotMatch(html, /<option value="s">/);
+});
+
+test('the two fonts are bundled with their licences, declared, preloaded and cached offline', () => {
+  const sw = new Function(`return ${fs.readFileSync(path.join(ROOT, 'www/sw.js'), 'utf8').match(/const FILES = ([\s\S]*?\]);\n/)[1]}`)();
+  const html = fs.readFileSync(path.join(ROOT, 'www/index.html'), 'utf8');
+  for (const f of ['Inter-latin-wght.woff2', 'Newsreader-latin-opsz.woff2']) {
+    const buf = fs.readFileSync(path.join(ROOT, 'www/fonts', f));
+    assert.equal(buf.subarray(0, 4).toString('latin1'), 'wOF2', f);
+    assert.ok(tokens.includes(`fonts/${f}`), `${f}: @font-face`);
+    assert.ok(html.includes(`fonts/${f}`), `${f}: preload`);
+    assert.ok(sw.includes(`fonts/${f}`), `${f}: sw.js`);
+  }
+  for (const f of ['Inter-LICENSE.txt', 'Newsreader-LICENSE.txt']) {
+    assert.match(fs.readFileSync(path.join(ROOT, 'www/fonts', f), 'utf8'), /SIL OPEN FONT LICENSE/i, f);
+    assert.ok(sw.includes(`fonts/${f}`), `${f}: sw.js`);
+  }
+  assert.doesNotMatch(tokens + html, /fonts\.(googleapis|gstatic)/, 'nothing is fetched from the network');
+});
+
+test('light, dark and high contrast are chosen by attributes, never by prefers-color-scheme in CSS', () => {
+  for (const f of cssFiles) assert.doesNotMatch(fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), /prefers-color-scheme/, f);
 });

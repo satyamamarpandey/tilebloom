@@ -1,131 +1,68 @@
 {
-  "_comment": "Colour tokens for the contrast unit test (tests/contrast.test.js). Keep in sync with css/style.css (themes) and css/v3/tokens.css (surfaces). DESIGN-v5 \u00a72.3.",
-  "overlay": [
-    0,
-    0,
-    0,
-    0.36
-  ],
-  "glass1": [
-    6,
-    14,
-    11,
-    0.5
-  ],
-  "glass2": [
-    6,
-    14,
-    11,
-    0.62
-  ],
-  "ink": "#ffffff",
-  "muted": [
-    255,
-    255,
-    255,
-    0.86
-  ],
-  "skills": {
-    "attention": "#6fd3ff",
-    "memory": "#c4a5ff",
-    "speed": "#ffc266",
-    "flex": "#ff9cc7",
-    "logic": "#5fe3ab",
-    "words": "#d9e86a"
+  "_comment": "The colours of DESIGN-v6 §2, §7.1: the one source the contrast tests and tools/contrast.mjs read. tests/contrast.test.js checks that css/v3/tokens.css and css/style.css hold the same values. highContrast lists only what changes. accents: [light, dark, soft light, soft dark, text on the dark accent].",
+  "light": {
+    "bg": "#F5F2EA",
+    "surface": "#FFFFFF",
+    "well": "#EFEBE1",
+    "ink": "#16202A",
+    "muted": "#4B5661",
+    "line": "#DDD6C7",
+    "line-strong": "#827C6E",
+    "accent": "#2B45C4",
+    "accent-ink": "#FFFFFF",
+    "accent-soft": "#EAECF9",
+    "good": "#1B6A45",
+    "bad": "#A63A22",
+    "reward": "#E2B04A",
+    "reward-ink": "#7A5200",
+    "reward-deep": "#A87200",
+    "reward-soft": "#F6EEDB",
+    "panel": "#16202A",
+    "panel-ink": "#F5F2EA",
+    "panel-muted": "#C5CAD0",
+    "panel-line": "#3A4652"
+  },
+  "dark": {
+    "bg": "#0E1116",
+    "surface": "#171B22",
+    "well": "#20262F",
+    "ink": "#F3F0E9",
+    "muted": "#B9C0C8",
+    "line": "#2C333D",
+    "line-strong": "#73808E",
+    "accent": "#A8B6FF",
+    "accent-ink": "#0D1540",
+    "accent-soft": "#2E3445",
+    "primary": "#F3F0E9",
+    "primary-ink": "#16202A",
+    "good": "#6FD3A0",
+    "bad": "#FF9C8A",
+    "reward": "#E9BE62",
+    "reward-ink": "#E9BE62",
+    "reward-deep": "#E9BE62",
+    "reward-soft": "#39352C",
+    "panel": "#20262F",
+    "panel-ink": "#F3F0E9",
+    "panel-muted": "#B9C0C8",
+    "panel-line": "#3A434F"
   },
   "highContrast": {
-    "glass1": [
-      0,
-      0,
-      0,
-      0.8
-    ],
-    "overlay": [
-      0,
-      0,
-      0,
-      0.72
-    ]
+    "light": { "bg": "#FFFFFF", "surface": "#FFFFFF", "well": "#FFFFFF", "muted": "#16202A", "line": "#827C6E", "line-strong": "#16202A", "accent": "#1B2E99", "accent-ink": "#FFFFFF", "accent-soft": "#FFFFFF", "reward-ink": "#5C3D00", "reward-deep": "#5C3D00", "panel-muted": "#F5F2EA", "panel-line": "#C5CAD0" },
+    "dark": { "bg": "#000000", "surface": "#0B0D11", "well": "#0B0D11", "muted": "#F3F0E9", "line": "#73808E", "line-strong": "#F3F0E9", "accent": "#C6CFFF", "accent-ink": "#0D1540", "accent-soft": "#0B0D11", "panel": "#0B0D11", "panel-muted": "#F3F0E9", "panel-line": "#73808E" }
   },
-  "themes": {
-    "jade": {
-      "bg1": "#0f3d2e",
-      "bg2": "#1d6b4c"
-    },
-    "night": {
-      "bg1": "#0c1222",
-      "bg2": "#24345e"
-    },
-    "lavender": {
-      "bg1": "#4b2e83",
-      "bg2": "#8a63d2"
-    },
-    "sunset": {
-      "bg1": "#7a2b3a",
-      "bg2": "#e07a4f"
-    },
-    "ocean": {
-      "bg1": "#08314f",
-      "bg2": "#1a7fa8"
-    },
-    "sakura": {
-      "bg1": "#6b2848",
-      "bg2": "#e889a8"
-    },
-    "ink": {
-      "bg1": "#2b2a28",
-      "bg2": "#6e6a62"
-    },
-    "gold": {
-      "bg1": "#3a1c05",
-      "bg2": "#b5831f"
-    }
-  },
-  "bad": "#ff8f8f",
-  "good": "#3ddc97",
-  "star": "#ffd76a",
   "accents": {
-    "jade": [
-      "#f2b544",
-      "#3a2500"
-    ],
-    "night": [
-      "#7fd1ff",
-      "#02233a"
-    ],
-    "lavender": [
-      "#ffcf4d",
-      "#3a2500"
-    ],
-    "sunset": [
-      "#ffe08a",
-      "#3a2500"
-    ],
-    "ocean": [
-      "#ffd166",
-      "#3a2500"
-    ],
-    "sakura": [
-      "#fff1a8",
-      "#3a2500"
-    ],
-    "ink": [
-      "#ff8a7a",
-      "#2a0a06"
-    ],
-    "gold": [
-      "#ffe9a3",
-      "#3a2500"
-    ]
+    "cobalt": ["#2B45C4", "#A8B6FF", "#EAECF9", "#2E3445", "#0D1540"],
+    "jade": ["#0E5C44", "#7FD6B0", "#E7EFEC", "#283939", "#10151C"],
+    "night": ["#2F3E5C", "#A9BCDD", "#EAECEF", "#2E3540", "#10151C"],
+    "lavender": ["#5B3BA8", "#C9B5FF", "#EFEBF6", "#333445", "#10151C"],
+    "sunset": ["#8F3210", "#FFB08F", "#F4EBE7", "#3C3333", "#10151C"],
+    "ocean": ["#0B5A6E", "#7FD0E6", "#E7EFF1", "#283841", "#10151C"],
+    "sakura": ["#99285A", "#FFAACB", "#F5EAEF", "#3C323D", "#10151C"],
+    "ink": ["#16202A", "#F3F0E9", "#E8E9EA", "#3A3D42", "#10151C"],
+    "gold": ["#6F4E00", "#E9BE62", "#F1EDE6", "#39352C", "#10151C"]
   },
-  "ink5": {
-    "card": "#141a26",
-    "colors": {
-      "blue": "#4db2ff",
-      "orange": "#ffa000",
-      "pink": "#ff7fc0",
-      "white": "#ffffff",
-      "green": "#5fe3ab"
-    }
+  "board": {
+    "light": { "tile": "#FFFFFF", "tile-ink": "#16202A" },
+    "dark": { "tile": "#262D37", "tile-ink": "#F3F0E9" }
   }
 }

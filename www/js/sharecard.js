@@ -1,4 +1,4 @@
-// Share cards (DESIGN-v5 §6.8): a 1080×1080 PNG with the theme's deep background, the app icon, one
+// Share cards (DESIGN-v5 §6.8): a 1080×1080 PNG with a plain ink background, the app icon, one
 // big line, one small line, "Brain Games" and "Free on Google Play". No QR code and no
 // personal data. layout() is pure (unit-tested); draw() and make() need a document.
 export const SIZE = 1080;
@@ -51,24 +51,16 @@ export function layout(kind, info = {}) {
   return { w: SIZE, h: SIZE, kind, boxes };
 }
 
-// The theme's colours, read from the body (CSS custom properties).
-export function themeColors(el = typeof document !== 'undefined' ? document.body : null) {
-  const cs = el && typeof getComputedStyle === 'function' ? getComputedStyle(el) : null;
-  const v = (k, d) => ((cs && cs.getPropertyValue(k)) || '').trim() || d;
-  return { bg1: v('--bg1', '#0f3d2e'), bg2: v('--bg2', '#1d6b4c'), accent: v('--accent', '#f2b544'), ink: '#ffffff', muted: 'rgba(255,255,255,.82)' };
+// The share palette (DESIGN-v6 §6.16) is fixed: ink ground, paper text, brass marks. It does not follow the
+// player's colour or the light and dark themes.
+export function themeColors() {
+  return { bg: '#16202A', accent: '#E2B04A', ink: '#F5F2EA', muted: '#C5CAD0' };
 }
 
 export function draw(canvas, L, { colors = themeColors(), icon = null, font = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' } = {}) {
   canvas.width = L.w; canvas.height = L.h;
   const c = canvas.getContext('2d');
-  const g = c.createLinearGradient(0, 0, L.w * 0.4, L.h);
-  g.addColorStop(0, colors.bg1); g.addColorStop(1, colors.bg2);
-  c.fillStyle = g;
-  c.fillRect(0, 0, L.w, L.h);
-  // a soft light in the top corner, as on the app's screens
-  const r = c.createRadialGradient(L.w * 0.8, L.h * 0.1, 10, L.w * 0.8, L.h * 0.1, L.w * 0.7);
-  r.addColorStop(0, 'rgba(255,255,255,.16)'); r.addColorStop(1, 'rgba(255,255,255,0)');
-  c.fillStyle = r;
+  c.fillStyle = colors.bg;
   c.fillRect(0, 0, L.w, L.h);
   c.textAlign = 'center';
   c.textBaseline = 'middle';

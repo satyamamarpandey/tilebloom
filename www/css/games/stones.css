@@ -4,33 +4,33 @@
 .stones-pond {
   position: relative; --sd: 56px;
   border-radius: 28px;
-  background: radial-gradient(90% 70% at 50% 40%, rgba(255, 255, 255, .08), rgba(255, 255, 255, 0) 70%);
+  background: none;
 }
 .stone {
   position: absolute; width: var(--sd); height: var(--sd); margin: calc(var(--sd) / -2) 0 0 calc(var(--sd) / -2);
   padding: 0; border: 0; border-radius: 50% 46% 52% 48%; cursor: pointer;
-  background: var(--surface-2, rgba(255, 255, 255, .16));
-  box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .18), inset 0 0 0 2px var(--stroke, rgba(255, 255, 255, .22)), 0 4px 0 rgba(0, 0, 0, .25);
-  color: var(--ink, #fff); display: flex; align-items: center; justify-content: center;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1.5px var(--b-edge);
+  color: var(--ink); display: flex; align-items: center; justify-content: center;
   transition: transform .12s ease-out, background-color .12s;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 .stone:nth-child(3n) { border-radius: 46% 52% 48% 54%; }
 .stone:nth-child(3n+1) { border-radius: 52% 48% 46% 50%; }
-.stone:focus-visible { outline: 3px solid var(--accent, #f2b544); outline-offset: 3px; }
-.stone-n { font: 800 calc(22px * var(--fs)) / 1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; }
+.stone:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.stone-n { font: 650 calc(22px * var(--fs)) / 1 var(--sans); font-variant-numeric: tabular-nums; }
 .stones-root:not([data-phase="recall"]) .stone { cursor: default; }
 
 .stone.st-lit {
   transform: scale(1.18);
-  background: var(--accent, #f2b544);
-  box-shadow: 0 0 0 5px var(--ink, #fff), 0 0 24px 6px var(--accent, #f2b544);
+  background: var(--accent);
+  box-shadow: 0 0 0 5px var(--ink);
 }
 .stone.st-replay { transform: scale(1.08); }
-.stone.st-ripple { background: transparent; box-shadow: none; outline: 3px dashed var(--ink, #fff); outline-offset: 2px; }
-.stone.st-tap { background: var(--good, #3ddc97); color: #06301f; box-shadow: 0 0 0 3px var(--good, #3ddc97), 0 4px 0 rgba(0, 0, 0, .25); animation: st-pop .14s ease-out; }
-.stone.st-bad { background: var(--bad, #ff6b6b); color: #3a0606; animation: st-shake .3s; }
-.stones-root.st-perfect .stones-pond { filter: drop-shadow(0 0 10px var(--good, #3ddc97)); }
+.stone.st-ripple { background: transparent; box-shadow: none; outline: 3px dashed var(--ink); outline-offset: 2px; }
+.stone.st-tap { background: var(--good); color: var(--surface); box-shadow: 0 0 0 3px var(--good); animation: st-pop .14s ease-out; }
+.stone.st-bad { background: var(--bad); color: var(--surface); animation: st-shake .3s; }
+.stones-root.st-perfect .stones-pond { outline: 3px solid var(--good); outline-offset: 4px; border-radius: var(--r-md); }
 
 .stones-pond.st-glide .stone { transition: left .6s ease-in-out, top .6s ease-in-out; }
 .stones-pond.st-fade .stone { opacity: 0; transition: opacity .15s; }
@@ -40,8 +40,8 @@
 .stones-badge {
   position: absolute; top: -6px; right: -6px; z-index: 2; width: 40px; height: 40px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  background: var(--accent, #f2b544); color: var(--accent-ink, #3a2500); font: 800 calc(24px * var(--fs)) / 1 system-ui, sans-serif;
-  box-shadow: 0 4px 0 rgba(0, 0, 0, .25);
+  background: var(--accent); color: var(--accent-ink); font: 650 calc(24px * var(--fs)) / 1 var(--sans);
+  box-shadow: none;
 }
 @keyframes st-pop { 50% { transform: scale(1.12); } }
 @keyframes st-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
