@@ -156,3 +156,20 @@ enter animation and look faded; use `intro-settled` for the intro.
    celebrations (H6, H8).
 7. Add the missing product layer: onboarding, achievements, daily quests, reminders, share,
    backup, rate (H10, H12, H14).
+
+## 8. Addendum: 6.0.0 (DESIGN-v6, December 2026)
+
+The findings above describe v2. The look they were made on is gone: 6.0 has one light and one dark
+theme, high contrast on either, nine accent colours and board tokens. What replaced this audit's manual pass:
+
+- `tests/e2e/qa6.e2e.mjs`: twenty screens and sheets at five phone and tablet sizes both ways up, over
+  light, dark, high contrast and Extra large text (overflow, clipped text, targets, the primary button
+  in view, text contrast against what is painted behind it); all nine colours on Today, Glow Grid and
+  Settings in both themes; a 5.2 save on each of the eight old themes; a start with no network, fonts
+  included. The default run covers every size and every look; `QA6=full` runs all 80 combinations.
+- `tests/contrast.test.js` and `tests/board-colours.test.js`: every token pair, and no colour literal
+  in a board.
+
+Found and fixed in that pass, all on a 320 px high screen (the smallest phones held sideways): Glow
+Grid's 6 × 6 cells were 43 px, the calendar's Close was below the edge, and with large text Today's
+main button was too; with large text the calendar's weekday names also ran into each other.
