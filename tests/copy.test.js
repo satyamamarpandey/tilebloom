@@ -46,7 +46,7 @@ test('the icon is a B of three pieces on flat ink (6.0 §9), with no petals and 
   for (const d of ['x="146" y="112" width="80" height="288" rx="16"', 'M242 112h40a68 68 0 0 1 0 136h-40z', 'M242 264h64a68 68 0 0 1 0 136h-64z']) assert.ok(svg.includes(d), d);
   assert.deepEqual([...new Set(svg.match(/#[0-9A-F]{6}/gi))].sort(), ['#16202A', '#2F3B48', '#E2B04A', '#F5F2EA']); // ink, keyline, brass, paper
   assert.match(read('android/app/src/main/res/values/ic_launcher_background.xml'), /#16202A/);
-  const res = 'android/app/src/main/res';
+  const res = path.join(root, 'android/app/src/main/res');
   for (const d of fs.readdirSync(res).filter((x) => /^drawable/.test(x) && !/-night/.test(x) && fs.existsSync(`${res}/${x}/splash.png`))) {
     assert.ok(fs.existsSync(`${res}/${d.replace(/^drawable(-port|-land)?/, '$&-night')}/splash.png`), `${d}: dark splash`);
   }
