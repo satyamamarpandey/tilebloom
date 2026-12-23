@@ -86,7 +86,7 @@ const B = [1, 0, 0, 4, 0, 4, 1, 0, 4, 0, 0, 1, 0, 1, 4, 0];
 const SOL = [1, 2, 3, 4, 3, 4, 1, 2, 4, 3, 2, 1, 2, 1, 4, 3];
 function boardArt(f, step) {
   const u = 26, x0 = 22, y0 = 18;
-  let s = box(x0 - 3, y0 - 3, 4 * u + 6, 4 * u + 6, C.tile, 6, C.ink, 2);
+  let s = box(x0, y0, 4 * u, 4 * u, C.tile, 2);
   for (let i = 0; i < 16; i++) {
     const r = Math.floor(i / 4), c = i % 4, x = x0 + c * u, y = y0 + r * u;
     const hl = step === 2 && f && r === 1;
@@ -96,7 +96,7 @@ function boardArt(f, step) {
     if (step === 2 && r === 1) v = SOL[i];
     if (v) s += txt(x + u / 2, y + u / 2, v, 16, B[i] ? C.given : C.entry, B[i] ? 650 : 500);
   }
-  s += `<path d="M${x0 + 2 * u} ${y0 - 3}V${y0 + 4 * u + 3}M${x0 - 3} ${y0 + 2 * u}H${x0 + 4 * u + 3}" stroke="${C.ink}" stroke-width="2"/>`;
+  s += `<path d="M${x0 + 2 * u} ${y0}V${y0 + 4 * u}M${x0} ${y0 + 2 * u}H${x0 + 4 * u}" stroke="${C.ink}" stroke-width="2"/>` + box(x0, y0, 4 * u, 4 * u, 'none', 2, C.ink, 2);
   for (let n = 1; n <= 4; n++) s += tileBox(150, 10 + (n - 1) * 30, 64, 26, 7) + txt(182, 23 + (n - 1) * 30, n, 16);
   if (step === 1) s += f ? tap(182, 53) : tap(x0 + u * 1.5, y0 + u / 2);
   if (step === 2 && !f) s += cross(x0 + u * 1.5, y0 + u * 1.5);
