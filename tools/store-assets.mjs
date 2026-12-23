@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve, launch, veteranSave } from '../tests/e2e/harness.mjs';
-import { INK, PAPER, BRASS, DARK, PAPER_ON_DARK, pieces, word } from './brand.mjs';
+import { INK, PAPER, BRASS, DARK, PAPER_ON_DARK, pieces, word, sub } from './brand.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(root, 'fastlane/metadata/android/en-US/images');
@@ -181,15 +181,16 @@ await frame('phone', path.join(OUT, 'phoneScreenshots'), 1080, 1920, 0.74);
 await captureRaw(800, 1200, 'tab');
 await frame('tab', path.join(OUT, 'tenInchScreenshots'), 1600, 2560, 0.82);
 
-// feature graphic 1024x500: the mark without its tile, the wordmark and one line, on flat ink
+// feature graphic 1024x500: the mark without its tile, the wordmark, "Brain Games" and two lines, on flat ink
 const fg = await browser.newPage({ viewport: { width: 1024, height: 500 } });
 await fg.setContent(`${FONTS}<body style="margin:0;width:1024px;height:500px;overflow:hidden;background:${INK};color:${PAPER};position:relative">
   <svg style="position:absolute;left:0;top:0" width="1024" height="500" viewBox="0 0 1024 500">
-    <svg x="20" y="55" width="390" height="390" viewBox="0 0 512 512">${pieces()}</svg>
-    ${word(372, 250, 98, PAPER)}
+    <svg x="22" y="65" width="370" height="370" viewBox="0 0 512 512">${pieces()}</svg>
+    ${word(392, 190, 104, PAPER)}
+    ${sub(396, 266, 44, PAPER)}
   </svg>
-  <div style="position:absolute;left:378px;top:280px;font:500 32px/1.3 Inter;color:#C5CAD0;white-space:nowrap">Words, math, memory and logic</div>
-  <div style="position:absolute;left:378px;top:332px;font:600 26px/1.3 Inter;color:${BRASS};white-space:nowrap">3,000 levels · Offline · No ads</div>
+  <div style="position:absolute;left:396px;top:306px;font:500 32px/1.3 Inter;color:#C5CAD0;white-space:nowrap">Words, math, memory and logic</div>
+  <div style="position:absolute;left:396px;top:356px;font:600 26px/1.3 Inter;color:${BRASS};white-space:nowrap">3,000 levels · Offline · No ads</div>
 </body>`);
 await fg.evaluate(() => document.fonts.ready);
 await fg.screenshot({ path: path.join(OUT, 'featureGraphic.png') });

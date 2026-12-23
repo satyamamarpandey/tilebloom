@@ -733,7 +733,7 @@ test('Me: the rank card and four rows; each row opens its screen and Back return
   assert.deepEqual(await page.$$eval('#records .rec-l', (els) => els.map((e) => e.textContent)), ['Best run', 'Days played', 'Levels done']);
   assert.match(await page.textContent('#records'), /Best run\s*23 days/);
   assert.doesNotMatch(await page.textContent('#records'), / of 3,000|Most stars in a day/);
-  assert.equal((await page.textContent('#skills .st-cap')).trim(), 'Based on your play in Brain Games only.');
+  assert.equal((await page.textContent('#skills .st-cap')).trim(), 'Based on your play in HyperFocus only.');
   assert.equal(await page.locator('#records-screen, #me-records').count(), 0);
   // Android back from a sub-screen returns to Me
   await page.keyboard.press('Escape');

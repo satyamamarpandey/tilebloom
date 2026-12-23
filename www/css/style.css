@@ -1,4 +1,4 @@
-/* Brain Games base styles. Tokens and components: css/v3/tokens.css; navigation, responsive layouts,
+/* HyperFocus base styles. Tokens and components: css/v3/tokens.css; navigation, responsive layouts,
    settings and sheets: css/v3/shell.css. */
 :root {
   /* env() is 0 on old Android WebViews; Capacitor's SystemBars (insetsHandling: css) injects --safe-area-inset-* */

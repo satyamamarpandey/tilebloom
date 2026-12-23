@@ -24,7 +24,7 @@ test('every box inside the card, none overlapping, every text at least 44 px and
     const L = S.layout(kind, info);
     assert.equal(L.w, 1080); assert.equal(L.h, 1080);
     assert.equal(L.boxes.filter((b) => b.type === 'mark').length, 1, kind);
-    assert.deepEqual([L.boxes[0].type, L.boxes[1].text, L.boxes[1].face], ['mark', 'Brain Games', 'serif'], `${kind}: the mark and the name come first`);
+    assert.deepEqual([L.boxes[0].type, L.boxes[1].text, L.boxes[1].face], ['mark', 'HyperFocus', 'serif'], `${kind}: the mark and the name come first`);
     assert.ok(L.boxes[0].x < 100 && L.boxes[0].y < 100, `${kind}: the mark is top left`);
     for (const b of L.boxes) {
       assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.w <= 1080 && b.y + b.h <= 1080, `${kind}: ${b.text || b.type} inside`);
@@ -40,7 +40,7 @@ test('every box inside the card, none overlapping, every text at least 44 px and
 test('the lines and stars of each kind, the name and the listing lines; no personal data', () => {
   const starsOf = (k, i) => S.layout(k, i).boxes.filter((b) => b.type === 'stars').map((b) => b.n);
   const texts = (k, i) => S.layout(k, i).boxes.filter((b) => b.type === 'text').map((b) => b.text);
-  assert.deepEqual(texts('session', { name: 'Math Rush', level: 12, stars: 3, score: 2340 }), ['Brain Games', '2,340', 'Math Rush · level 12', 'Free on Google Play']);
+  assert.deepEqual(texts('session', { name: 'Math Rush', level: 12, stars: 3, score: 2340 }), ['HyperFocus', '2,340', 'Math Rush · level 12', 'Free on Google Play']);
   assert.deepEqual(starsOf('session', { name: 'Math Rush', level: 12, stars: 3, score: 2340 }), [3]);
   assert.deepEqual(texts('stage', { stage: 9, streak: 24 }).slice(1, 3), ['Stage 9 done', '24 days in a row']);
   assert.deepEqual(texts('streak', { streak: 30 }).slice(1, 2), ['30 days in a row']);

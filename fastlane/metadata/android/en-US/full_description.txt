@@ -1,42 +1,26 @@
-Brain games for all ages, easy to read and easy to play: big text and big buttons, a clock you can turn off, and five new puzzles every day.
+HyperFocus is a collection of fifteen brain games you can play in a few quiet minutes. There are memory games, logic puzzles, word games, math games and games that ask for all your focus, with five new puzzles to solve every day. The text and buttons are big, there are no ads, and everything works offline.
 
-★ EASY TO SEE, EASY TO TAP
-Three text sizes, light and dark, high contrast and big buttons in every game. Letter Lock has big A to Z keys.
+A FEW MINUTES A DAY
+Each day brings a hidden word to guess, a mini sudoku, a path to draw, a number puzzle and a fifth game that changes. They are the same for everyone, so you can compare results with a friend. Play three games to reach your daily goal and keep your streak going. A calendar shows the days you played, and a spare day can cover one you miss.
 
-★ NO TIME PRESSURE
-Every game has a clock. Turn it off in Settings and take your time.
+MEMORY GAMES
+In Glow Grid, tiles light up and go dark, and you tap them from memory. Stepping Stones shows you a path to repeat, sometimes backwards. Number Chain asks you to keep a running total in your head.
 
-★ FIVE NEW PUZZLES EVERY DAY
-A daily word, a mini sudoku, a one-path puzzle, a number puzzle and a daily mix. A calendar shows your days.
-
-★ 15 BRAIN GAMES, 3,000 LEVELS
-3,000 levels in 300 zones, then endless play. Levels adapt to you: harder when you fly, gentler when you are stuck.
-
-WORD GAMES
-• Letter Lock: guess the hidden word.
-• Letter Drift: untangle floating letters into a word.
-
-MATH AND NUMBER GAMES
-• Math Rush: add, subtract, multiply and divide.
-• Number Chain: keep a running total in your head.
-• Number Forge: join numbers to hit the target.
+FOCUS GAMES
+Spin Hunt has you find numbers in order while the board turns. In Odd Bloom you look for the one shape that is different. Ink Clash shows a word in the wrong colour and asks you to follow the rule, which keeps switching.
 
 LOGIC PUZZLES
-• Mini Sudoku: 4×4 and 6×6 sudoku.
-• One Path: draw one line through every square.
-• Missing Piece: find the tile that fits the pattern.
-• Twin Turn: spot the same shape, turned.
-• Next Up: find the rule behind a sequence.
+Mini Sudoku comes in 4×4 and 6×6 grids. One Path is solved with a single line through every square. Missing Piece asks which tile completes a pattern, Twin Turn hides a matching shape among mirror images, and Next Up gives you a number sequence with a gap to fill.
 
-MEMORY AND ATTENTION GAMES
-• Glow Grid, Stepping Stones: remember what lit up.
-• Spin Hunt, Odd Bloom: find it fast while everything moves.
-• Ink Clash: follow the rule when your eyes say otherwise.
+WORD GAMES AND MATH GAMES
+Guess the hidden word in Letter Lock, or tap drifting letters in order to spell one in Letter Drift. Math Rush is quick mental arithmetic, and Number Forge gives you a handful of numbers to combine into a target.
 
-★ HINTS AND HOW-TOS
-Every game has a short how-to, a practice round and hints when you need them.
+BRAIN TRAINING AT YOUR OWN PACE
+There are 3,000 levels in 300 zones, and you can keep playing after the last one. Levels get harder when you do well and ease off when you are stuck. If you would rather not race, turn the clock off in Settings and take your time. Every game has a short how-to and a practice round, and most of them offer a hint.
 
-★ YOURS, OFFLINE
-No ads, no account, no tracking, nothing to buy. Works without internet. Colour-blind-friendly patterns, reduced motion, 9 colours and 41 trophies to earn.
+COMFORTABLE TO USE
+Choose from three text sizes, a light or dark look and high contrast. You can also turn on colour-blind-friendly patterns or reduce motion. There are 41 trophies to earn and nine colours, some of which open as you play.
 
-Brain Games is for practice and fun. It is not a medical product.
+There is no account to create, nothing to buy and no tracking. Your progress stays on your device.
+
+HyperFocus is for practice and fun. It is not a medical product.

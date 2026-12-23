@@ -1,4 +1,4 @@
-# Brain Games
+# HyperFocus: Brain Games
 
 Short, original brain games for **Android, iOS and the web**: word puzzles, mental math, memory and
 logic, played as three-game stages. **3,000 levels in 300 zones** across fifteen games, then endless
@@ -10,7 +10,7 @@ replaces the visual parts of the older specs), building on [docs/DESIGN-v5.2.md]
 [docs/DESIGN-v3.2.md](docs/DESIGN-v3.2.md), [docs/DESIGN-v3.md](docs/DESIGN-v3.md) and
 [docs/DESIGN-v2.md](docs/DESIGN-v2.md) (game rules, curve, stars, XP, the overall score).
 
-Until 3.3 the app was called Tilebloom and also had Mahjong Solitaire and Zen Hunt; 4.0 retired both
+The app was called Brain Games until 6.0. Until 3.3 it was called Tilebloom and also had Mahjong Solitaire and Zen Hunt; 4.0 retired both
 (saves keep XP, streak, colours, brain-game progress and earned trophies).
 
 ## Games

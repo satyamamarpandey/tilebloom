@@ -1,4 +1,4 @@
-/* Brain Games · howto.css (DESIGN-v6 §6.5): the how-to sheet. Every rule is scoped to #howto. */
+/* HyperFocus · howto.css (DESIGN-v6 §6.5): the how-to sheet. Every rule is scoped to #howto. */
 #howto { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: var(--scrim); padding: calc(16px + var(--safe-top)) 0 0; }
 #howto.hidden { display: none; }
 #howto [hidden] { display: none !important; }

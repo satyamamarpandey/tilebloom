@@ -1,3 +1,4 @@
+The app is now called HyperFocus.
 A new look, in light and dark.
 Your colours are in Settings, under Colour.
 See your week on Me.

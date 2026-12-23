@@ -109,6 +109,6 @@ test('shareText: per-slot marks, no streak line under 2', () => {
   D.finish(d, MON, 'forge', { passed: true, stars: 3 });
   D.finish(d, MON, 'mix', { passed: false });
   D.finish(d, MON, 'mix', { passed: false });
-  assert.equal(D.shareText(d, MON, 24), "Brain Games · Today's 5 puzzles · 14 Dec\n4 of 5 solved · 10 stars\nLetter Lock 4/6\nMini Sudoku ★★★\nOne Path ★★☆↻\nNumber Forge ★★★\nSpin Hunt ✕\n24 days in a row");
-  assert.equal(D.shareText(fresh(), MON, 1), "Brain Games · Today's 5 puzzles · 14 Dec\n0 of 5 solved · 0 stars\nLetter Lock –\nMini Sudoku –\nOne Path –\nNumber Forge –\nSpin Hunt –");
+  assert.equal(D.shareText(d, MON, 24), "HyperFocus · Today's 5 puzzles · 14 Dec\n4 of 5 solved · 10 stars\nLetter Lock 4/6\nMini Sudoku ★★★\nOne Path ★★☆↻\nNumber Forge ★★★\nSpin Hunt ✕\n24 days in a row");
+  assert.equal(D.shareText(fresh(), MON, 1), "HyperFocus · Today's 5 puzzles · 14 Dec\n0 of 5 solved · 0 stars\nLetter Lock –\nMini Sudoku –\nOne Path –\nNumber Forge –\nSpin Hunt –");
 });

@@ -1,0 +1,1 @@
+focus,memory,logic,puzzle,sudoku,word,math,training,concentration,daily

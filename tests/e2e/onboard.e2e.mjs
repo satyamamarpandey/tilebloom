@@ -40,7 +40,7 @@ for (const size of [[320, 568], [390, 844]]) {
     const taps = { n: 0 };
     await page.waitForSelector('#onboard:not(.hidden)');
     assert.equal(await page.getAttribute('#onboard', 'role'), 'dialog');
-    assert.match(await page.textContent('#onboard'), /Brain Games/);
+    assert.match(await page.textContent('#onboard'), /HyperFocus/);
     await noScroll(page, 'welcome page');
     assert.deepEqual(await page.$$eval('#onboard button', (b) => b.map((x) => x.textContent.trim())), ['Play'], 'one button');
     assert.deepEqual(await page.evaluate(() => { const o = document.querySelector('#onboard').getBoundingClientRect(), s = document.querySelector('#onboard .ob-sheet'); return [o.width, o.height, s.scrollHeight - s.clientHeight]; }), [...size, 0], 'the whole page, nothing to scroll');

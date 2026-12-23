@@ -66,6 +66,7 @@ function bind() {
 // ---------------------------------------------------------------- what's new (§8.6)
 export const WHATS_NEW = {
   '6.0.0': [
+    'The app is now called HyperFocus.',
     'A new look, in light and dark.',
     'Your colours are in Settings, under Colour.',
     'See your week on Me.',

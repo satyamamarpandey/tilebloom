@@ -163,7 +163,7 @@ export async function sendTest() {
   try { if (native.createChannel) await native.createChannel(CHANNEL); } catch { /* ignore */ }
   return native.scheduleNotifs([{ id: TEST_ID, at: new Date(Date.now() + 5000), ...TEXTS.A1, channelId: CHANNEL.id }]);
 }
-export const DENIED_LINE = 'Notifications are off for Brain Games. You can allow them in your phone’s settings.';
+export const DENIED_LINE = 'Notifications are off for HyperFocus. You can allow them in your phone’s settings.';
 export const PAUSED_LINE = 'Reminders were paused while you were away.';
 
 // ---------------------------------------------------------------- the time picker (§4.3)

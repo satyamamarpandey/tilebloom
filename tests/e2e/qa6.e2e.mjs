@@ -177,7 +177,7 @@ test('a 5.2 save on each of the eight themes opens in that colour (Jade, the old
     const want = id === 'jade' ? 'cobalt' : id;
     assert.equal(await page.evaluate(() => document.body.className), `theme-${want}`, id);
     await page.waitForSelector('#modal:not(.hidden) .wn-list'); // What's new, once
-    assert.deepEqual(await page.$$eval('#modal .wn-list li', (l) => l.map((x) => x.textContent)), ['A new look, in light and dark.', 'Your colours are in Settings, under Colour.', 'See your week on Me.']);
+    assert.deepEqual(await page.$$eval('#modal .wn-list li', (l) => l.map((x) => x.textContent)), ['The app is now called HyperFocus.', 'A new look, in light and dark.', 'Your colours are in Settings, under Colour.', 'See your week on Me.']);
     assert.equal(await page.locator('#modal .seg-look').count(), 1);
     await page.locator('#m-actions .btn').first().click();
     const d = await page.evaluate(() => ({ level: window.__tilebloom.data.games.spin.level, best: window.__tilebloom.data.streak.best }));

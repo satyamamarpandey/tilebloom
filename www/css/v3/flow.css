@@ -1,4 +1,4 @@
-/* Brain Games · flow.css (DESIGN-v6 §6.5, §6.9): intro, results and stage complete. Each is a page: a
+/* HyperFocus · flow.css (DESIGN-v6 §6.5, §6.9): intro, results and stage complete. Each is a page: a
    scrolling column and, under it, a fixed dock with the actions. Play and pause: css/games.css. */
 
 #intro [hidden], #results [hidden], #wdone [hidden] { display: none !important; }

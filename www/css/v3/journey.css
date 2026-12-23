@@ -1,4 +1,4 @@
-/* Brain Games · journey.css (DESIGN-v6 §6.4): the level map in #gmap-list. A row for every ten levels; an
+/* HyperFocus · journey.css (DESIGN-v6 §6.4): the level map in #gmap-list. A row for every ten levels; an
    open row shows its ten buttons, five to a line (ten on wide screens). */
 #gmap { --page-w: 640px; }
 .list.jmap { gap: 0; padding-bottom: 32px; }

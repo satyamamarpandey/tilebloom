@@ -344,12 +344,16 @@ async function releaseSuite() {
   assert.ok(!/Android Debug/.test(sig), 'release APK is not signed with the debug key');
   console.log('  ' + sig.split('\n').find((l) => /certificate DN/.test(l)));
   step('release APK signature verifies');
+  const badging = execSync(`"${process.env.ANDROID_HOME}/build-tools/$(ls ${process.env.ANDROID_HOME}/build-tools | sort -V | tail -1)/aapt2" dump badging ${apk}`, { encoding: 'utf8', shell: '/bin/bash', maxBuffer: 16 << 20 });
+  assert.match(badging, /^application-label:'HyperFocus'$/m, 'the name under the launcher icon');
+  step('the launcher label is HyperFocus');
   adb(`install -r -g ${apk}`);
   adb(`shell pm clear ${PKG}`);
   adb('logcat -c');
   await launchApp();
   // 6.0: a fresh install opens the welcome page (an aria-modal dialog that hides Home from the
   // accessibility tree); Back leaves it
+  await waitFor(/^HyperFocus$/, 40000);
   await waitFor(/^Short puzzles for every day\.$/, 40000);
   shot('10-release-welcome');
   adb('shell input keyevent 4');

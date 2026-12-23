@@ -1073,7 +1073,7 @@ export function dailyShareText(data = env.data) {
   const d = new Date(w.day + 'T12:00:00');
   const date = `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]}`;
   const score = w.won ? `${w.guesses.length}/6` : 'X/6';
-  return `Brain Games · Letter Lock · ${date} · ${score}\n${g.shareRows ? g.shareRows(w.guesses, answer) : ''}`;
+  return `HyperFocus · Letter Lock · ${date} · ${score}\n${g.shareRows ? g.shareRows(w.guesses, answer) : ''}`;
 }
 function dailyDone() {
   const data = env.data;

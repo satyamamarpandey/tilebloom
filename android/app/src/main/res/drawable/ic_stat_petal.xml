@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The mark in one colour for reminder notifications (DESIGN-v6 §8, §9). The system tints it. The file
+<!-- The mark in one colour for reminder notifications (DESIGN-v6 §8, §9: the H and its focal point). The system tints it. The file
      keeps its old name: native.js and scheduled reminders refer to it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="344"
-    android:viewportHeight="344">
+    android:viewportWidth="412"
+    android:viewportHeight="412">
     <group
-        android:translateX="-88"
-        android:translateY="-84">
+        android:translateX="-50"
+        android:translateY="-50">
         <path
             android:fillColor="#FFFFFFFF"
-            android:pathData="M162,112h48a16,16 0,0 1,16 16v256a16,16 0,0 1,-16 16h-48a16,16 0,0 1,-16 -16v-256a16,16 0,0 1,16 -16z"/>
+            android:pathData="M108 104h84a24 24 0 0 1 24 24v58.72a80 80 0 0 0 0 138.56V384a24 24 0 0 1-24 24h-84a24 24 0 0 1-24-24V128a24 24 0 0 1 24-24z"/>
         <path
             android:fillColor="#FFFFFFFF"
-            android:pathData="M242,112h40a68,68 0,0 1,0 136h-40z"/>
+            android:pathData="M404 104h-84a24 24 0 0 0-24 24v58.72a80 80 0 0 1 0 138.56V384a24 24 0 0 0 24 24h84a24 24 0 0 0 24-24V128a24 24 0 0 0-24-24z"/>
         <path
             android:fillColor="#FFFFFFFF"
-            android:pathData="M242,264h64a68,68 0,0 1,0 136h-64z"/>
+            android:pathData="M256,204a52,52 0,1 1,0 104a52,52 0,1 1,0 -104z"/>
     </group>
 </vector>

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PILLARS } from '../tools/brand.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
@@ -31,19 +32,26 @@ test('no forbidden claims in README, store text, index.html or the app code', ()
 test('README, PLAY_STORE.md and both store descriptions state "3,000 levels" (5.0: fifteen brain games)', () => {
   for (const f of ['README.md', 'PLAY_STORE.md', `${META}/full_description.txt`]) assert.match(read(f), /3,000 levels in 300 zones/, f);
   for (const f of ['README.md', 'PLAY_STORE.md', ...walk('fastlane/metadata', ['.txt'])]) assert.doesNotMatch(read(f), /2,000 levels|200 zones|4,100|410 stages/, f);
-  // the short description of §6.10, exactly (80 of 80)
+  // the owner's short description, exactly (78 of 80)
   const short = read(`${META}/short_description.txt`).trim();
-  assert.equal(short, 'Brain games for all ages: words, math, memory, logic. Big text, no ads, offline.');
+  assert.equal(short, 'Daily brain games: memory, focus, logic, word and math puzzles to play offline');
   assert.ok([...short].length <= 80);
-  assert.match(read(`${META}/full_description.txt`), /15 BRAIN GAMES, 3,000 LEVELS/);
+  assert.match(read(`${META}/full_description.txt`), /fifteen brain games/);
+  // the topics people look for, in sentences; nothing about conditions or getting better at concentrating
+  const full = read(`${META}/full_description.txt`);
+  for (const w of ['brain games', 'focus', 'memory games', 'logic puzzles', 'word games', 'math games', 'brain training']) assert.ok(full.toLowerCase().includes(w), w);
+  for (const f of FILES) assert.doesNotMatch(read(f), /\bADHD\b|\b(improves?|boosts?|sharpens?|increases?) (your )?(focus|concentration|attention|memory)/i, f);
   // no other publisher's trademark in the listing or the app (DESIGN-v3.3 §7)
   for (const f of FILES) assert.doesNotMatch(read(f), /wordle/i, f);
 });
 
-test('the icon is a B of three pieces on flat ink (6.0 §9), with no petals and no Mahjong tile artwork; the splash has a dark twin', () => {
+test('the icon is an H around a brass point on flat ink (6.0 §9), with no petals and no Mahjong tile artwork; the splash has a dark twin', () => {
   const svg = read('www/icons/icon.svg');
   assert.doesNotMatch(svg, /<ellipse|Gradient|<text/);
-  for (const d of ['x="146" y="112" width="80" height="288" rx="16"', 'M242 112h40a68 68 0 0 1 0 136h-40z', 'M242 264h64a68 68 0 0 1 0 136h-64z']) assert.ok(svg.includes(d), d);
+  for (const d of [...PILLARS, '<circle cx="256" cy="256" r="52" fill="#E2B04A"/>']) assert.ok(svg.includes(d), d);
+  // the same mark on the challenge page and the share card
+  for (const d of PILLARS) for (const f of ['site/c/index.html', 'www/js/sharecard.js']) assert.ok(read(f).includes(d), f);
+  for (const f of ['site/c/index.html', 'www/js/sharecard.js', 'www/icons/icon.svg', 'android/app/src/main/res/drawable/ic_stat_petal.xml']) assert.doesNotMatch(read(f), /68[ ,]68/, `${f}: the old B`);
   assert.deepEqual([...new Set(svg.match(/#[0-9A-F]{6}/gi))].sort(), ['#16202A', '#2F3B48', '#E2B04A', '#F5F2EA']); // ink, keyline, brass, paper
   assert.match(read('android/app/src/main/res/values/ic_launcher_background.xml'), /#16202A/);
   const res = path.join(root, 'android/app/src/main/res');
@@ -55,15 +63,27 @@ test('the icon is a B of three pieces on flat ink (6.0 §9), with no petals and 
   assert.match(read('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml'), /<monochrome android:drawable="@mipmap\/ic_launcher_monochrome"\/>/);
 });
 
-test('the listing and the app are called Brain Games', () => {
-  assert.equal(read(`${META}/title.txt`).trim(), 'Brain Games');
-  assert.match(read('www/index.html'), /<title>Brain Games[^<]*<\/title>/);
-  assert.match(read('www/manifest.webmanifest'), /"name": "Brain Games/);
-  assert.equal(JSON.parse(read('capacitor.config.json')).appName, 'Brain Games');
-  assert.match(read('android/app/src/main/res/values/strings.xml'), /<string name="app_name">Brain Games<\/string>/);
-  assert.match(read('ios/App/App/Info.plist'), /<key>CFBundleDisplayName<\/key>\s*<string>Brain Games<\/string>/);
+test('the store title is HyperFocus: Brain Games and the launcher label HyperFocus', () => {
+  assert.equal(read(`${META}/title.txt`).trim(), 'HyperFocus: Brain Games');
+  assert.match(read('www/index.html'), /<title>HyperFocus: Brain Games<\/title>/);
+  const man = JSON.parse(read('www/manifest.webmanifest'));
+  assert.deepEqual([man.name, man.short_name], ['HyperFocus: Brain Games', 'HyperFocus']);
+  assert.equal(JSON.parse(read('capacitor.config.json')).appName, 'HyperFocus');
+  assert.match(read('android/app/src/main/res/values/strings.xml'), /<string name="app_name">HyperFocus<\/string>/);
+  assert.match(read('android/app/src/main/res/values/strings.xml'), /<string name="title_activity_main">HyperFocus<\/string>/);
+  assert.match(read('ios/App/App/Info.plist'), /<key>CFBundleDisplayName<\/key>\s*<string>HyperFocus<\/string>/);
+  const keys = read('fastlane/metadata/en-US/keywords.txt').trim();
+  assert.equal(keys, 'focus,memory,logic,puzzle,sudoku,word,math,training,concentration,daily');
+  assert.ok(keys.length <= 100);
+  // "Brain Games" is only ever the second half of the full name (the What's-new history aside)
+  for (const f of ['README.md', 'PLAY_STORE.md', 'PRIVACY.html', 'site/c/index.html', 'capacitor.config.json', 'www/index.html', 'www/privacy.html', 'www/licenses.html', 'www/manifest.webmanifest', ...walk('www/js', ['.js']), ...walk('fastlane/metadata', ['.txt'])]) {
+    const src = read(f).replace(/export const WHATS_NEW = \{[\s\S]*?\n\};/, '').replace('called Brain Games until 6.0', '');
+    assert.doesNotMatch(src.replaceAll('HyperFocus: Brain Games', ''), /Brain Games/, f);
+  }
+  // the root privacy page is www/privacy.html with its two paths written from the root
+  assert.equal(read('PRIVACY.html'), read('www/privacy.html').replace('url(fonts/', 'url(www/fonts/').replace('href="index.html"', 'href="www/index.html"'));
   // no player-facing Tilebloom left (the save key, cache name and keystore file keep the old name)
-  for (const f of ['www/index.html', 'www/privacy.html', 'www/licenses.html', 'www/manifest.webmanifest', ...walk('fastlane/metadata', ['.txt'])]) {
+  for (const f of ['PRIVACY.html', 'site/c/index.html', 'www/index.html', 'www/privacy.html', 'www/licenses.html', 'www/manifest.webmanifest', ...walk('fastlane/metadata', ['.txt'])]) {
     assert.doesNotMatch(read(f), /Tilebloom/, f);
   }
 });
@@ -95,16 +115,16 @@ test('Play Store text limits: title ≤ 30, short ≤ 80, full ≤ 4,000, releas
 });
 
 test('the disclaimer and the Overall score caption stay', () => {
-  assert.match(read(`${META}/full_description.txt`), /Brain Games is for practice and fun\. It is not a medical product\./);
-  assert.match(read('www/index.html'), /Brain Games is for practice and fun\. It is not a medical product\./);
-  assert.match(read('www/index.html'), /Based on your play in Brain Games only\./);
+  assert.match(read(`${META}/full_description.txt`), /HyperFocus is for practice and fun\. It is not a medical product\./);
+  assert.match(read('www/index.html'), /HyperFocus is for practice and fun\. It is not a medical product\./);
+  assert.match(read('www/index.html'), /Based on your play in HyperFocus only\./);
 });
 
 test('no rating pre-prompt anywhere in the app (in-app review policy)', () => {
   // comment lines are skipped (rate.js documents the rule by quoting the forbidden question)
   for (const f of ['www/index.html', ...walk('www/js', ['.js'])]) {
     const code = read(f).split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l)).join('\n');
-    assert.doesNotMatch(code, /enjoying (tilebloom|thinkbloom|brain games)|like (the|this) app|rate us/i, f);
+    assert.doesNotMatch(code, /enjoying (tilebloom|thinkbloom|brain games|hyperfocus)|like (the|this) app|rate us/i, f);
   }
 });
 
@@ -187,24 +207,24 @@ test('6.0.0 everywhere: package, app, settings row, Android fallback, iOS, What\
   assert.match(read('ios/App/App.xcodeproj/project.pbxproj'), /CURRENT_PROJECT_VERSION = 5;/);
   assert.doesNotMatch(read('ios/App/App.xcodeproj/project.pbxproj'), /MARKETING_VERSION = 5\.2\.0;|CURRENT_PROJECT_VERSION = 4;/);
   assert.match(read('android/app/build.gradle'), /applicationId "com\.thinkbloom\.braingames"/);
-  assert.match(read('www/sw.js'), /const CACHE = 'tilebloom-v26'/);
+  assert.match(read('www/sw.js'), /const CACHE = 'tilebloom-v27'/);
   const { WHATS_NEW, whatsNewLines } = await import('../www/js/onboard.js');
   const lines = [
+    'The app is now called HyperFocus.',
     'A new look, in light and dark.',
     'Your colours are in Settings, under Colour.',
     'See your week on Me.',
   ];
   assert.deepEqual(WHATS_NEW[V], lines);
-  assert.deepEqual(whatsNewLines('5.2.0'), lines, 'from 5.2: the three lines');
-  assert.deepEqual(whatsNewLines('5.1.0'), lines, 'from 5.1: the same three (the 5.2 words have changed again)');
-  // the store listing's What's new: the same three lines
+  assert.deepEqual(whatsNewLines('5.2.0'), lines, 'from 5.2: the four lines');
+  assert.deepEqual(whatsNewLines('5.1.0'), lines, 'from 5.1: the same four (the 5.2 words have changed again)');
+  // the store listing's What's new: the same four lines
   assert.equal(read(`${META}/changelogs/default.txt`).trim(), lines.join('\n'));
   // from 5.0: also 5.1's line
   assert.deepEqual(whatsNewLines('5.0.0'), [...lines, WHATS_NEW['5.1.0'][0]]);
-  // a player coming from 4.x also hears about 5.0, but not about Relaxed; five lines at most
+  // a player coming from 4.x hears about the clock too, but not about Relaxed; five lines at most
   const from4 = whatsNewLines('4.0.0');
-  assert.deepEqual(from4.slice(0, 4), [...lines, WHATS_NEW['5.1.0'][0]]);
-  assert.equal(from4.length, 5);
+  assert.deepEqual(from4, [...lines, WHATS_NEW['5.1.0'][0]]);
   assert.ok(!from4.some((l) => /Relaxed/.test(l)));
   assert.deepEqual(whatsNewLines(null), from4, 'the Settings row shows the same five');
   assert.deepEqual(WHATS_NEW['5.0.0'].length, 5, '5.0.0 kept as history');

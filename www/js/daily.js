@@ -132,7 +132,7 @@ export function shareText(data, dayKey, streak = 0, have = shipped) {
     return `${r.title} ${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}${r.second ? '↻' : ''}`;
   };
   // 5.2: the puzzles go by their games' names, one to a line (DESIGN-v5.2 §2.3)
-  const lines = [`Brain Games · Today's 5 puzzles · ${dt.getUTCDate()} ${MON[dt.getUTCMonth()]}`, `${solved} of 5 solved · ${stars} star${stars === 1 ? '' : 's'}`, ...rows.map(cell)];
+  const lines = [`HyperFocus · Today's 5 puzzles · ${dt.getUTCDate()} ${MON[dt.getUTCMonth()]}`, `${solved} of 5 solved · ${stars} star${stars === 1 ? '' : 's'}`, ...rows.map(cell)];
   if (streak >= 2) lines.push(`${streak} days in a row`);
   return lines.join('\n');
 }

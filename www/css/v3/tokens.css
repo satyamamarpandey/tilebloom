@@ -1,4 +1,4 @@
-/* Brain Games · tokens.css (docs/DESIGN-v6.md §2 to §5): colour, type, space, elevation, motion and the
+/* HyperFocus · tokens.css (docs/DESIGN-v6.md §2 to §5): colour, type, space, elevation, motion and the
    shared components (.card2, .row, .btn, .chip, .bar-btn, .sheet, .switch, .seg, .pring, .bar).
    html[data-theme="light|dark"] picks the theme (app.js applySettings; an inline script in index.html
    sets it before the first paint), html[data-contrast="high"] works on either. The accent of the chosen

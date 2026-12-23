@@ -1,4 +1,4 @@
-# Publishing Brain Games on Google Play
+# Publishing HyperFocus: Brain Games on Google Play
 
 Everything the Play Console asks for is prepared in this repo. This is the
 order to do it in.
@@ -59,7 +59,7 @@ and run `npx cap sync android && cd android && ./gradlew bundleRelease`.
    *Personal* accounts created after Nov 13, 2023 must run a **closed test with at least 12
    testers for 14 days in a row** before they can publish to production. *Organization*
    accounts (with a D-U-N-S number) currently skip this.
-2. **Create app:** name *Brain Games*, default language English (US), **Game**, **Free**.
+2. **Create app:** name *HyperFocus: Brain Games*, default language English (US), **Game**, **Free**.
 3. **App signing:** accept *Play App Signing*. Upload the first AAB and Play registers your upload key from it.
 4. **Testing → Internal testing:** create a release, upload the `.aab`, add yourself as a tester,
    install from the opt-in link, and play a few levels on a real phone.
@@ -85,7 +85,7 @@ gambling, language, controlled substances, user interaction / chat, sharing loca
 digital purchases: **No** to all. Expected rating: *Everyone / PEGI 3*.
 
 **Target audience:** 13+ is simplest. If you include under‑13 age groups, the app must also
-follow the Families policy. Brain Games has no ads and collects no data, so it should qualify,
+follow the Families policy. HyperFocus has no ads and collects no data, so it should qualify,
 but you'll answer extra questions.
 
 **Data safety:**
@@ -98,14 +98,15 @@ but you'll answer extra questions.
 **Government / financial / health / news apps:** No.
 
 **Store listing:**
-- App name: `title.txt` · Short description: `short_description.txt` · Full description: `full_description.txt`
+- App name: `title.txt` ("HyperFocus: Brain Games"; the label under the icon is "HyperFocus") · Short description: `short_description.txt` · Full description: `full_description.txt`
 - App icon: `images/icon.png` (512×512) · Feature graphic: `images/featureGraphic.png` (1024×500)
 - Phone screenshots: `images/phoneScreenshots/1–8.png` · Tablet: `images/tenInchScreenshots/1–8.png` (regenerate with `node tools/store-assets.mjs`; captions as DESIGN-v5 §6.10, look as DESIGN-v6; run it again after any screen changes) · Icons, launcher sets, light and dark splash screens: `node tools/make-icons.mjs` (the mark and the wordmark are in `tools/brand.mjs`)
-- Before the 6.0 icon goes on the listing: run a similarity and trademark search on the mark (DESIGN-v6 §15)
+- App Store keywords, if the iOS app ships: `fastlane/metadata/en-US/keywords.txt` (at most 100 characters)
+- Before the 6.0 icon and the name HyperFocus go on the listing: run a similarity and trademark search on both (DESIGN-v6 §15)
 - Category: **Games → Puzzle** · Tags: Puzzle, Brain games or Logic if offered, Word, Number / Math, Offline
-- Headline numbers: **3,000 levels in 300 zones** across fifteen brain games, then endless play. Short description (80 of 80): "Brain games for all ages: words, math, memory, logic. Big text, no ads, offline." Allowed words: brain games, for all ages, easy to read, no time pressure; nothing about health, ageing or getting cleverer (see Copy rules). Never use the name of another publisher's word game in the listing, keywords or screenshots.
+- Headline numbers: **3,000 levels in 300 zones** across fifteen brain games, then endless play. Short description (78 of 80): "Daily brain games: memory, focus, logic, word and math puzzles to play offline" Allowed words: brain games, for all ages, easy to read, no time pressure; nothing about health, ageing or getting cleverer (see Copy rules). Never use the name of another publisher's word game in the listing, keywords or screenshots.
 - Credits: the word games use SCOWL (Kevin Atkinson, permissive notice in `www/licenses.html`) and `cuss` (MIT) as a build-time filter; nothing is sent anywhere, so Data safety is unchanged. Present play time as information, never as a deadline.
-- Copy rules: describe it as focus *training* and *practice*, with no claims about effects outside the game and no health claims (Play policy on misleading claims). The word list is in `docs/DESIGN-v2.md` §1 and `tests/copy.test.js` checks the store text and the app. The app says "Brain Games is for practice and fun. It is not a medical product." Never present it as a test of ability.
+- Copy rules: describe it as focus *training* and *practice*, with no claims about effects outside the game and no health claims (Play policy on misleading claims). The word list is in `docs/DESIGN-v2.md` §1 and `tests/copy.test.js` checks the store text and the app. The app says "HyperFocus is for practice and fun. It is not a medical product." Never present it as a test of ability.
 - Contact email: yours (required)
 
 ## 4. Before every release
@@ -137,7 +138,7 @@ notes, straight to a Play track. One-time setup:
    *Keys → Add key → JSON* to download the key file.
 3. **Give it access in Play Console.** Go to *Users and permissions → Invite new users* and enter
    the service account's email, which ends in `iam.gserviceaccount.com`. Under *App
-   permissions*, add Brain Games and tick **Release to testing tracks**. Tick **Release to
+   permissions*, add HyperFocus and tick **Release to testing tracks**. Tick **Release to
    production** only if you want that. Then click *Invite user*. The permission can take a
    few minutes to apply.
 4. **Add the GitHub secrets.** Add the four signing secrets from section 1, plus one more:

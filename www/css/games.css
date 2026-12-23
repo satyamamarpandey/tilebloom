@@ -1,4 +1,4 @@
-/* Brain Games · games.css (DESIGN-v6 §6.6, §6.7): small shared primitives, the play screen, the pause sheet.
+/* HyperFocus · games.css (DESIGN-v6 §6.6, §6.7): small shared primitives, the play screen, the pause sheet.
    Components: css/v3/tokens.css. Hub: css/v3/hub.css. Intro, results, stage complete: css/v3/flow.css. */
 
 .grow { flex: 1; min-width: 0; }

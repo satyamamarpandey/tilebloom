@@ -1,4 +1,4 @@
-/* Brain Games · calendar.css (DESIGN-v6 §6.13, §6.15): what is inside the goal sheet (#goal) and the month
+/* HyperFocus · calendar.css (DESIGN-v6 §6.13, §6.15): what is inside the goal sheet (#goal) and the month
    calendar (#calendar). The sheets themselves: css/v3/extras.css. */
 #goal [hidden], #calendar [hidden], #goal-row[hidden] { display: none !important; }
 

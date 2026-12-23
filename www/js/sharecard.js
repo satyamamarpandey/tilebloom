@@ -33,8 +33,8 @@ const rule = (y) => ({ type: 'rule', x: PAD, y, w: WIDE, h: 2 });
 // → { w, h, kind, boxes: [{ type: 'mark' | 'text' | 'stars' | 'cross' | 'dash' | 'rule', x, y, w, h, … }] }
 export function layout(kind, info = {}) {
   const boxes = [
-    { type: 'mark', x: PAD, y: 76, w: 92, h: 116 },
-    line('Brain Games', 84, 100, 76, { face: 'serif', x: 200, w: SIZE - PAD - 200 }),
+    { type: 'mark', x: PAD, y: 85, w: 112, h: 99 },
+    line('HyperFocus', 84, 100, 76, { face: 'serif', x: 218, w: SIZE - PAD - 218 }),
   ];
   if (kind === 'daily') {
     const dt = new Date(`${info.day || '2026-01-01'}T12:00:00Z`);
@@ -50,7 +50,7 @@ export function layout(kind, info = {}) {
     let big, small;
     if (kind === 'session') {
       boxes.push(starRow(info.stars, PAD, 318, 128, 28));
-      big = fmtN(info.score); small = `${info.name || 'Brain Games'} · level ${fmtN(info.level || 1)}`;
+      big = fmtN(info.score); small = `${info.name || 'HyperFocus'} · level ${fmtN(info.level || 1)}`;
     } else if (kind === 'stage') { big = `Stage ${fmtN(info.stage || 1)} done`; small = info.streak >= 2 ? `${fmtN(info.streak)} days in a row` : 'Three games, every day'; }
     else { big = `${fmtN(info.streak || 1)} days in a row`; small = 'Today’s goal done'; }
     boxes.push(line(big, 492, 220, 216, { weight: 650 }));
@@ -71,9 +71,10 @@ const FACES = {
   sans: "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
   serif: "Newsreader, Georgia, 'Times New Roman', serif",
 };
-// the mark's three pieces (www/icons/icon.svg) without the tile, in a 228 × 288 box
-const MARK = [['M16 0h48a16 16 0 0 1 16 16v256a16 16 0 0 1-16 16H16a16 16 0 0 1-16-16V16A16 16 0 0 1 16 0z', 'ink'],
-  ['M96 0h40a68 68 0 0 1 0 136H96z', 'ink'], ['M96 152h64a68 68 0 0 1 0 136H96z', 'accent']];
+// the mark (www/icons/icon.svg) without the tile: two pillars and the brass point, in a 344 × 304 box at 84, 104
+const MARK = [['M108 104h84a24 24 0 0 1 24 24v58.72a80 80 0 0 0 0 138.56V384a24 24 0 0 1-24 24h-84a24 24 0 0 1-24-24V128a24 24 0 0 1 24-24z', 'ink'],
+  ['M404 104h-84a24 24 0 0 0-24 24v58.72a80 80 0 0 1 0 138.56V384a24 24 0 0 0 24 24h84a24 24 0 0 0 24-24V128a24 24 0 0 0-24-24z', 'ink'],
+  ['M256 204a52 52 0 0 1 0 104a52 52 0 0 1 0-104z', 'accent']];
 function star(c, cx, cy, r) {
   c.beginPath();
   for (let i = 0; i < 10; i++) {
@@ -93,7 +94,7 @@ export function draw(canvas, L, { colors = themeColors() } = {}) {
   c.lineCap = c.lineJoin = 'round';
   for (const b of L.boxes) {
     if (b.type === 'mark') {
-      c.save(); c.translate(b.x, b.y); c.scale(b.h / 288, b.h / 288);
+      c.save(); c.translate(b.x, b.y); c.scale(b.h / 304, b.h / 304); c.translate(-84, -104);
       for (const [d, col] of MARK) { c.fillStyle = colors[col]; c.fill(new Path2D(d)); }
       c.restore();
     } else if (b.type === 'rule') {
@@ -131,7 +132,7 @@ export function draw(canvas, L, { colors = themeColors() } = {}) {
 // The canvas does not wait for web fonts: load both faces first, but never hold up a share for long.
 async function loadFonts() {
   if (!document.fonts || !document.fonts.load) return;
-  const all = Promise.all(['600 64px Newsreader', '500 64px Inter', '600 64px Inter', '650 64px Inter'].map((f) => document.fonts.load(f, 'Brain Games 0123456789')));
+  const all = Promise.all(['600 64px Newsreader', '500 64px Inter', '600 64px Inter', '650 64px Inter'].map((f) => document.fonts.load(f, 'HyperFocus 0123456789')));
   await Promise.race([all.catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
 }
 // → Promise<Blob | null> (a PNG)

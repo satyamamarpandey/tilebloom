@@ -1,4 +1,4 @@
-# Brain Games 6.0: a new look
+# HyperFocus 6.0: a new look
 
 Version 6.0.0. This document replaces the visual parts of DESIGN-v3 to v5.2. Game rules, difficulty,
 scoring, the daily five, streaks, reminders and backup do not change.
@@ -313,10 +313,10 @@ Renders: `today-*.png`, `games-*.png`, `games-full-*.png`, `play-*.png`, `result
 
 ### 6.1 Welcome and onboarding (`onboard.js`, `#modal`)
 
-Page background, the mark at 72 px, "Brain Games" in the serif at 36, one line ("Short puzzles for
+Page background, the mark at 72 px, "HyperFocus" in the serif at 36, one line ("Short puzzles for
 every day."), a "Play" primary button and nothing else on the first page. The guided first game keeps
 its coach marks: a surface bubble with a 1.5 px ink edge and an ink arrow, 18 px text. "What's new"
-after the update is a sheet with three lines: "A new look, in light and dark.", "Your colours are in
+after the update is a sheet with four lines: "The app is now called HyperFocus.", "A new look, in light and dark.", "Your colours are in
 Settings, under Colour.", "See your week on Me." plus the Light / Dark / Auto choice inline (§11.1).
 
 ### 6.2 Today (`#home`, `hub.js` `render`)
@@ -412,7 +412,7 @@ Settings ("Text size, sound, appearance"). Fits 360 × 800 without scrolling.
 
 Top bar. A card with "Overall score" and the number at 48. The six skills as rows: skill icon in a
 neutral tile, name, a single-hue accent meter and the number. No skill colours. Caption kept: "Based on
-your play in Brain Games only." Records: three KPI cells on `--well` ("Best run", "Days played",
+your play in HyperFocus only." Records: three KPI cells on `--well` ("Best run", "Days played",
 "Levels done"), then "Best score per game" as a grouped list with neutral tiles.
 
 ### 6.12 Trophies (`#trophies`, `trophies.js`)
@@ -450,7 +450,7 @@ primary "Keep playing", text "Done". Reminder: serif question, time segments, "R
 ### 6.16 Share card (`sharecard.js`) and store art (`tools/store-assets.mjs`)
 
 1080 × 1080: ink ground `#16202A`, the mark top left, game and level in paper, stars in brass, the
-score in Inter 650, "Brain Games" in Newsreader (loaded with `document.fonts.load` before drawing).
+score in Inter 650, "HyperFocus" in Newsreader (loaded with `document.fonts.load` before drawing).
 `themeColors()` returns the fixed share palette; the player's colour is not used on the card.
 
 ### 6.17 `#too-old`, offline, errors
@@ -547,23 +547,30 @@ Android notification icon: `logo-mono.svg` at 24 dp, white on transparent.
 Files: `final/logo.svg` (app icon), `final/logo-mono.svg` (`currentColor`), `logo.png` (512),
 `logo-48.png`, `logo-sheet.png` (sizes 192 to 24, round mask, three wallpapers, mono, lockups).
 
-**The mark.** A capital B set from three playing pieces: a tall bar and two half-round pieces, with a
-12-unit gap between them. The lower piece is wider than the upper one, so the outline is not
-symmetrical, and it is the one brass piece: the piece that completes the letter. It reads as the
-initial and as "parts that fit", which is what the games are. No brain drawing, no petals, no gradient.
+> Changed after WP9: the owner renamed the app **HyperFocus** (full name and store title "HyperFocus: Brain
+> Games") and replaced the first 6.0 mark, a capital B of three playing pieces, with the H below.
+
+**Names.** "HyperFocus" is the launcher label, the web short name and the name in every screen, share
+text and card. "HyperFocus: Brain Games" is the store title, the page title, the web app's full name and
+the heading of the privacy and licence pages. The application id, storage keys and internal identifiers
+keep their old names.
+
+**The mark.** A capital H whose two pillars give way around one focal point. The point is the brass
+piece: the thing being focused on. No brain drawing, no petals, no gradient.
 
 | Part | Value |
 |---|---|
 | Ground | ink `#16202A`, radius 116 of 512, with a 6-unit inner keyline `#2F3B48` so the tile keeps its edge on black wallpapers |
-| Bar and upper piece | paper `#F5F2EA` |
-| Lower piece | brass `#E2B04A` (8.3:1 on the ground) |
-| Geometry (512 box, before the 1.1 scale about 250, 256) | bar `x146 y112 w80 h288 r16`; upper `M242 112h40a68 68 0 0 1 0 136h-40z`; lower `M242 264h64a68 68 0 0 1 0 136h-64z` |
+| Pillars | paper `#F5F2EA` |
+| Focal point | brass `#E2B04A` (8.3:1 on the ground) |
+| Geometry (512 box) | left `M108 104h84a24 24 0 0 1 24 24v58.72a80 80 0 0 0 0 138.56V384a24 24 0 0 1-24 24h-84a24 24 0 0 1-24-24V128a24 24 0 0 1 24-24z`; right: its mirror image; point: circle at 256, 256, r 52 |
 
 It holds at 24 px and under a round mask (`logo-sheet.png`). The monochrome version is the same three
-solid pieces; the gaps keep them apart without colour.
+solid shapes; the gap around the point keeps them apart without colour.
 
-**Wordmark.** "Brain Games" in Newsreader 600, tracking -1 at 54 px, ink on light and paper on dark,
-to the right of the tile with a gap of a quarter of the tile width. Ship it as outlines, not live text.
+**Wordmark.** "HyperFocus" in Newsreader 600, tracking -1 at 54 px, ink on light and paper on dark,
+with a smaller "Brain Games" in Inter 500, muted, under it. Shipped as outlines, not live text
+(`WORD` and `SUB` in `tools/brand.mjs`).
 
 **`tools/make-icons.mjs`** changes:
 
@@ -572,12 +579,13 @@ to the right of the tile with a gap of a quarter of the tile width. Ship it as o
   `BRASS = '#E2B04A'`, `KEYLINE = '#2F3B48'`. Remove the radial gradient `BG`.
 - `iconSvg({ shape })`: flat ink ground for `rounded`, `square` (iOS, store) and `circle`; the keyline
   only on `rounded`.
-- `layerSvg(mono)`: same `viewBox="-113 -113 738 738"`; the pieces fit inside the 66 dp safe circle
-  (the farthest corner is 203 units from the centre; the safe radius in that view box is 225). Android adaptive background
+- `layerSvg(mono)`: `viewBox="-174 -174 860 860"`; the mark fits inside the 66 dp safe circle (the
+  farthest corner is 220 units from the centre; the safe radius in that view box is 263). The round
+  legacy icon draws the mark at 0.8. Android adaptive background
   colour becomes `#16202A` in `android/app/src/main/res/values/ic_launcher_background.xml`.
-- `splashSvg(w, h)`: flat page colour `#F5F2EA`, the rounded icon at 240 u, and "Brain Games" under it
-  as outlined paths in ink (store the outline path once in the tool; do not rely on a font being
-  installed where the tool runs). The `opaque` page background in the screenshot step becomes the
+- `splashSvg(w, h)`: flat page colour `#F5F2EA`, the rounded icon at 240 u, "HyperFocus" under it
+  and a smaller "Brain Games" under that, as outlined paths (stored once in the
+  tool; do not rely on a font being installed where the tool runs). The `opaque` page background in the screenshot step becomes the
   page colour. A dark splash (`drawable-night*/splash.png`, `#0E1116`, paper word) is added for
   Android; iOS gets the dark variants of `Splash.imageset`.
 - Outputs are unchanged in name and size: `www/icons/icon.svg`, `icon-192/512/1024.png`, the fastlane
@@ -590,9 +598,8 @@ They become `#F5F2EA`, and `app.js` updates `meta[name=theme-color]` and the Cap
 whenever the resolved theme changes (`#0E1116` and light icons in dark).
 
 **Originality.** The mark was drawn for this app and does not copy any mark the designers know of.
-All three design directions arrived at "a B from a bar and two bowls" on their own, which says the
-idea is easy to reach; nobody has run a similarity or trademark search. That search is a release task
-(§15), not something this document can settle.
+An H with a dot is an easy idea to reach; nobody has run a similarity or
+trademark search on the mark or the name. That search is a release task (§15), not something this document can settle.
 
 ---
 
@@ -843,7 +850,7 @@ and Settings; a 5.2 save on each of the eight themes; offline first launch (font
 
 ## 15. Open points
 
-1. **Logo search.** No similarity or trademark search has been run on the mark (§9). Do one before the
+1. **Logo and name search.** No similarity or trademark search has been run on the mark or on the name HyperFocus (§9). Do one before the
    store listing changes.
 2. **Serif metrics.** Newsreader is used for one title per screen and capped by viewport width; if any
    title still wraps badly at 320 px with Extra large text after WP2, that title drops to 32.

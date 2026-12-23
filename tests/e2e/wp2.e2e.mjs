@@ -242,7 +242,7 @@ test('Settings at 360 wide: the everyday rows on one level under 1,300 px, sub-l
   await page.click('#btn-settings-more');
   await page.waitForSelector('#settings-more:not(.hidden)');
   assert.equal((await page.textContent('#settings-more .g-title')).trim(), 'More settings');
-  assert.deepEqual((await labels('settings-more')).slice(0, 6), ['Adjust to me', 'Reduce motion', 'Word keyboard', 'Back up', 'Restore', 'Share Brain Games']);
+  assert.deepEqual((await labels('settings-more')).slice(0, 6), ['Adjust to me', 'Reduce motion', 'Word keyboard', 'Back up', 'Restore', 'Share HyperFocus']);
   for (const id of ['#btn-reset', '#btn-rate', '#btn-whatsnew', '#btn-tour', '#privacy-link', '#licenses-link', '#app-version']) assert.equal(await page.locator(`#settings-more ${id}`).count(), 1, id);
   assert.deepEqual(await tall('settings-more'), []);
   // Back returns to Settings, then to Me

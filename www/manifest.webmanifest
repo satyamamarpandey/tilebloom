@@ -1,6 +1,6 @@
 {
-  "name": "Brain Games",
-  "short_name": "Brain Games",
+  "name": "HyperFocus: Brain Games",
+  "short_name": "HyperFocus",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait",

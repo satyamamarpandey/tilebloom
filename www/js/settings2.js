@@ -19,7 +19,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // card: an optional Promise<Blob> (a share card made when the button appeared, so the tap shares at once)
 async function doShare(text, card = null) {
   const blob = card ? await card : null;
-  const r = blob ? await native.shareFile({ blob, title: 'Brain Games', text }) : await native.share({ title: 'Brain Games', text });
+  const r = blob ? await native.shareFile({ blob, title: 'HyperFocus', text }) : await native.share({ title: 'HyperFocus', text });
   if (r === 'copied') env.toast('Copied');
   else if (r === 'failed') env.toast('Could not share on this device');
   return r;
@@ -85,7 +85,7 @@ function openExport() {
   ta.onfocus = () => ta.select();
   $('#backup-copy').onclick = async () => { env.toast((await native.copyText(code)) ? 'Copied' : 'Select the code and copy it'); };
   $('#backup-share').onclick = async () => {
-    const r = await native.share({ title: 'Brain Games backup', text: code });
+    const r = await native.share({ title: 'HyperFocus backup', text: code });
     if (r === 'copied') env.toast('Copied');
   };
   const dl = $('#backup-download');

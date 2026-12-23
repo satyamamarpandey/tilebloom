@@ -58,7 +58,7 @@ test('What\'s new in 6.0 has the same control, and Settings shows what was picke
     document.getElementById('m-body').innerHTML = o.whatsNewBody('5.2.0', '6.0.0');
     document.getElementById('modal').classList.remove('hidden');
   });
-  assert.deepEqual(await page.$$eval('#modal .wn-list li', (l) => l.map((x) => x.textContent)), ['A new look, in light and dark.', 'Your colours are in Settings, under Colour.', 'See your week on Me.']);
+  assert.deepEqual(await page.$$eval('#modal .wn-list li', (l) => l.map((x) => x.textContent)), ['The app is now called HyperFocus.', 'A new look, in light and dark.', 'Your colours are in Settings, under Colour.', 'See your week on Me.']);
   await page.click('#modal .seg-look [data-v="dark"]');
   assert.equal(await theme(page), 'dark');
   assert.deepEqual(await checked(page, '#modal'), ['Dark']);

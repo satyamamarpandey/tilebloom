@@ -252,7 +252,7 @@ test('rate: a tap during the wait or leaving the screen cancels the ask', async 
 });
 
 // ---------------------------------------------------------------- settings: rate, backup
-test('settings: Rate Brain Games opens the listing (never the review API); backup code restores progress', async () => {
+test('settings: Rate HyperFocus opens the listing (never the review API); backup code restores progress', async () => {
   const sum = { level: 37, stars: { 1: 3, 2: 2 }, best: {}, plays: 40, top: [] };
   const page = await openWith({ tutorialDone: true, xp: 900, games: { sum }, streak: { count: 4, best: 4, last: today(), freezes: 0, days: {} } });
   const sumLevel = () => page.evaluate(() => window.__tilebloom.data.games.sum.level);
@@ -264,8 +264,8 @@ test('settings: Rate Brain Games opens the listing (never the review API); backu
   });
   await openSettings(page);
   await page.evaluate(() => window.__tilebloom.show('settings-more'));
-  assert.equal((await page.textContent('#btn-rate')).trim(), 'Rate Brain Games');
-  assert.equal((await page.textContent('#btn-share-app')).trim(), 'Share Brain Games');
+  assert.equal((await page.textContent('#btn-rate')).trim(), 'Rate HyperFocus');
+  assert.equal((await page.textContent('#btn-share-app')).trim(), 'Share HyperFocus');
   await page.click('#btn-rate');
   const opened = await page.evaluate(() => window.__opened);
   assert.equal(opened.length, 1);
@@ -317,7 +317,7 @@ test('share: app share copies on the web and toasts "Copied"; result share text'
   await page.evaluate(() => window.__tilebloom.show('settings-more'));
   await page.click('#btn-share-app');
   await page.waitForFunction(() => window.__copied.length === 1);
-  assert.match(await page.evaluate(() => window.__copied[0]), /^Brain Games: quick puzzles for words, math, memory and logic\. Offline, no ads\.\nhttps:\/\/play\.google\.com\/store\/apps\/details\?id=com\.thinkbloom\.braingames$/);
+  assert.match(await page.evaluate(() => window.__copied[0]), /^HyperFocus: quick puzzles for words, math, memory and logic\. Offline, no ads\.\nhttps:\/\/play\.google\.com\/store\/apps\/details\?id=com\.thinkbloom\.braingames$/);
   assert.match(await page.textContent('#toast'), /Copied/);
   await beginFree(page, 'glow', 1);
   await playGlow(page);
@@ -325,7 +325,7 @@ test('share: app share copies on the web and toasts "Copied"; result share text'
   await page.click('#r-share');
   await page.click('#m-actions .btn.primary'); // 6.0: Share my result, or challenge a friend
   await page.waitForFunction(() => window.__copied.length === 2);
-  assert.match(await page.evaluate(() => window.__copied[1]), /^Brain Games · Glow Grid level 1 · ★★★ · [\d,]+ points\nhttps:\/\/play\.google\.com\//);
+  assert.match(await page.evaluate(() => window.__copied[1]), /^HyperFocus · Glow Grid level 1 · ★★★ · [\d,]+ points\nhttps:\/\/play\.google\.com\//);
   noErrors(page);
   await page.context().close();
 });
@@ -347,14 +347,14 @@ test('share cards (WP18): with canShare true the share gets a PNG over 20 KB and
   assert.equal(a.files.length, 1);
   assert.equal(a.files[0].type, 'image/png');
   assert.ok(a.files[0].size > 20000, `${a.files[0].size} bytes`);
-  assert.match(a.text, /^Brain Games · Glow Grid level 1 · ★★★ · [\d,]+ points\nhttps:\/\/play\.google\.com\//);
+  assert.match(a.text, /^HyperFocus · Glow Grid level 1 · ★★★ · [\d,]+ points\nhttps:\/\/play\.google\.com\//);
   await stub(false);
   await page.click('#r-share');
   await page.click('#m-actions .btn.primary'); // 6.0: Share my result, or challenge a friend
   await page.waitForFunction(() => window.__shared.length === 1);
   const b = await page.evaluate(() => window.__shared[0]);
   assert.equal(b.files.length, 0);
-  assert.match(b.text, /^Brain Games · Glow Grid level 1/);
+  assert.match(b.text, /^HyperFocus · Glow Grid level 1/);
   noErrors(page);
   await page.context().close();
 });
@@ -536,7 +536,7 @@ test('reminders: not asked on the web when unsupported; denied permission says s
   await page.click('#remind-on'); // the switch flips back once the OS denies
   await page.waitForSelector('#remind-note:not([hidden])');
   assert.equal(await page.isChecked('#remind-on'), false);
-  assert.equal((await page.textContent('#remind-note')).trim(), 'Notifications are off for Brain Games. You can allow them in your phone’s settings.');
+  assert.equal((await page.textContent('#remind-note')).trim(), 'Notifications are off for HyperFocus. You can allow them in your phone’s settings.');
   assert.equal(await page.evaluate(() => window.__tilebloom.data.v3.remind.on), false);
   // from the question too
   await page.evaluate(() => { const r = window.__tilebloom.data.v3.remind; r.asked = 0; });
@@ -547,7 +547,7 @@ test('reminders: not asked on the web when unsupported; denied permission says s
   await continueGoal(page);
   await answerRemind(page, 'Remind me');
   await page.waitForFunction(() => document.getElementById('m-title').textContent === 'Reminder not set' && !document.getElementById('modal').classList.contains('hidden'));
-  assert.match(await page.textContent('#m-body'), /Notifications are off for Brain Games/);
+  assert.match(await page.textContent('#m-body'), /Notifications are off for HyperFocus/);
   noErrors(page);
   await page.context().close();
 });

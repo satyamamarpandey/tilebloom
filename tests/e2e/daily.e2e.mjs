@@ -314,7 +314,7 @@ test('Share today copies the day in marks, with no letters or numbers from a puz
   const d = new Date();
   const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
   const mix = await T(page, async () => { const D = await import('./js/daily.js'); return D.setFor(window.__tilebloom.progress.today())[4].title; });
-  assert.equal(text, `Brain Games · Today's 5 puzzles · ${d.getDate()} ${mon}\n1 of 5 solved · 3 stars\nLetter Lock ✕\nMini Sudoku ★★★\nOne Path ✕\nNumber Forge ✕\n${mix} ✕\n3 days in a row\nhttps://play.google.com/store/apps/details?id=com.thinkbloom.braingames`);
+  assert.equal(text, `HyperFocus · Today's 5 puzzles · ${d.getDate()} ${mon}\n1 of 5 solved · 3 stars\nLetter Lock ✕\nMini Sudoku ★★★\nOne Path ✕\nNumber Forge ✕\n${mix} ✕\n3 days in a row\nhttps://play.google.com/store/apps/details?id=com.thinkbloom.braingames`);
   noErrors(page);
   await page.context().close();
 });
