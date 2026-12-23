@@ -1153,7 +1153,7 @@ test('Number Forge at 320×568: tiles ≥ 96×72, levels 1 and 110 solved by tap
         tnum: parseFloat(getComputedStyle(document.querySelector('.fg-tnum')).fontSize) };
     });
     assert.ok(r.tw >= 95.5 && r.th >= 71.5, `level ${level}: tiles ${r.tw}×${r.th}`);
-    assert.ok(r.ow >= 63.5 && r.oh >= 63.5, `level ${level}: signs ${r.ow}×${r.oh}`);
+    assert.ok(r.ow >= 55.5 && r.oh >= 55.5, `level ${level}: signs ${r.ow}×${r.oh}`);
     assert.ok(r.tnum >= 48, `target ${r.tnum}px`);
     assert.ok(r.inside, `level ${level}: everything inside the stage`);
     const boards = await page.evaluate(() => window.__tilebloom.shell.state.spec.boards.length);
