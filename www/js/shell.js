@@ -1174,14 +1174,18 @@ function openGoal(g) {
   if (!el) return;
   goalAfter = null;
   const n = g.streak || P.shownStreak(data);
-  // 5.2 (DESIGN-v5.2 §2.9): the flame and number, "Today's goal done", "24 days in a row", Continue;
-  // "You earned a spare day." when it applies. No points.
-  $('#gs-count').textContent = String(n);
+  // DESIGN-v6 §6.15: the full ring, "Today's goal done", "24 days in a row", "You earned a spare day." when
+  // it applies; Keep playing stays on the result, Done goes to Today. No points.
   $('#gs-line').textContent = `${fmtN(n)} day${n === 1 ? '' : 's'} in a row`;
   $('#gs-rain').hidden = !g.rain;
   el.classList.remove('hidden');
   const cont = $('#gs-continue');
   cont.onclick = closeGoal;
+  $('#gs-done').onclick = () => {
+    goalAfter = null; state.autoNext = null;
+    closeGoal();
+    seqStop(); state.phase = 'idle'; env.show('home');
+  };
   setTimeout(() => cont.focus({ preventScroll: true }), 0);
   const passed = !!(state.result && state.result.passed);
   env.sfx.badge();

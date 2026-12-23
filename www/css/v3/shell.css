@@ -131,7 +131,6 @@ html[data-screen="play"] #toasts { top: calc(var(--safe-top) + 64px); }
   font: inherit; font-size: calc(18px * var(--fs)); font-weight: 600; line-height: 1.3;
 }
 .set-card > * + * { box-shadow: inset 0 1px 0 var(--line); }
-.set-card > .theme-swatches, .set-card > .set-hint, .set-card > select.vh + .theme-swatches { box-shadow: none; }
 .setting > .s-ic { flex: 0 0 24px; color: var(--ink); }
 .setting > .s-ic .ic { width: 24px; height: 24px; }
 .setting > .s-label { flex: 1 1 auto; min-width: 0; }
@@ -142,23 +141,27 @@ html[data-screen="play"] #toasts { top: calc(var(--safe-top) + 64px); }
 .setting > input[type="checkbox"] { order: 2; }
 button.setting:active, a.setting:active { background: var(--well); }
 /* a row that holds a segmented control: label on top, segments under it */
-.setting.set-block { flex-wrap: wrap; }
+.setting.set-block { padding-block: 16px; row-gap: 12px; }
 .setting.set-block > .seg { flex: 1 1 100%; }
 /* the drawn tick is turned, so it needs a little more room than the flex gap */
 .seg > button[aria-checked="true"]::before { margin-right: 3px; }
-/* "drawn in their own size" (§2.6.7): the three text-size segments */
-.seg-text [data-v="m"] { font-size: calc(18px * var(--dev)); }
-.seg-text [data-v="l"] { font-size: calc(18px * 1.15 * var(--dev)); }
-.seg-text [data-v="xl"] { font-size: calc(18px * 1.3 * var(--dev)); }
+/* three choices stay on one line at every width; the longest word ("Extra large") may take two lines */
+.seg-look > button, .seg-text > button { flex: 1 1 0; min-width: 0; padding-inline: 4px; }
+.seg-text > [data-v="m"], .seg-text > [data-v="xl"] { flex-grow: 1.25; }
+@media (max-width: 359px) {
+  html[data-text="xl"] .setting .seg-text > button { flex: 1 1 100%; }
+  html[data-text="xl"] .seg-look > button { flex: 1 1 auto; }
+  html[data-text="l"] .theme-swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 419px) { html[data-text="xl"] .theme-swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .setting input[type="time"] {
   -webkit-appearance: none; appearance: none; flex: 0 1 auto; min-width: 0; max-width: 50%; min-height: 56px; margin: 0;
   padding: 0 12px; border: 0; border-radius: var(--r-md); box-shadow: inset 0 0 0 1.5px var(--line-strong);
   background: transparent; color: var(--ink); font: inherit; font-size: calc(20px * var(--fs)); font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
-.set-hint { padding: 0 16px 16px; }
 /* colour (§10): nine cells in three columns, a disc and its name; the chosen one has an ink edge and a tick */
-.theme-swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 8px 16px 16px; }
+.theme-swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 12px 16px 16px; }
 .swatch {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 72px; padding: 8px 4px; border: 1.5px solid var(--line);
   border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: var(--t-small); font-weight: 600; line-height: 1.2; text-align: center;
@@ -167,8 +170,7 @@ button.setting:active, a.setting:active { background: var(--well); }
 .swatch .sw-dot .ic { width: 16px; height: 16px; stroke-width: 3; }
 .swatch[aria-checked="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .swatch:active { background: var(--well); }
-.swatch.locked, .swatch .sw-rank { color: var(--muted); }
-.swatch .sw-rank { font-weight: 500; }
+.swatch.locked { color: var(--muted); }
 #set-data > .btn.danger { margin-top: 4px; }
 #btn-reset { width: 100%; }
 #settings .about, #settings-more .about { margin-top: 0; }
@@ -195,14 +197,11 @@ button.setting:active, a.setting:active { background: var(--well); }
 .setting { flex-wrap: wrap; row-gap: 2px; }
 .setting > .s-sub { flex: 1 1 100%; order: 3; margin: 0 0 0 36px; }
 .set-sub-group > * + * { box-shadow: inset 0 1px 0 var(--line); }
-.set-theme .set-head { min-height: calc(56px * var(--ui)); padding-bottom: 0; }
+.set-theme .set-head { min-height: 0; padding-block: 16px 0; }
 /* colour names break at spaces only; three columns where a name would not fit */
 .swatch .sw-name { overflow-wrap: normal; word-break: normal; hyphens: none; font-size: calc(16px * var(--fs)); }
 .setting > .s-label { flex: 1 1 0; }
 .setting.set-block > .s-label { flex: 1 1 auto; }
-@media (max-width: 419px) { #settings-more .topbar span.bar-btn.spacer { display: none; } }
+@media (max-width: 419px) { #settings-more .topbar span.bar-btn.spacer, #gmap .topbar span.bar-btn.spacer { display: none; } }
 /* a row scrolled flush to the top stays 12 px from Back (B13) */
 #settings > .topbar, #settings-more > .topbar { padding-bottom: 12px; }
-
-/* "Normal" keeps room for its tick beside the two larger labels */
-.seg-text > [data-v="m"] { flex-grow: 1.25; }

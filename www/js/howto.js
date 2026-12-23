@@ -1,4 +1,4 @@
-// How-to sheet (DESIGN-v4 §4.2, DESIGN-v5 §2.6.8): up to three illustrated steps per game, then a page
+// How-to sheet (DESIGN-v6 §6.5): up to three illustrated steps per game, then a page
 // "Good to know" with the features the player has already met in that game. Opened by the "i" buttons and, by the
 // shell, on a first play and after repeated fails (§4.3).
 import { gameById, isLoaded, withGame } from './games/index.js';
@@ -33,8 +33,8 @@ function draw() {
   const art = $('#ht-art');
   art.hidden = twists;
   fl.hidden = !twists;
-  $('#ht-dots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i === S.step ? 'on' : ''}"></i>`).join('');
-  // 5.2: no Back on the first page; Next is full width there
+  $('#ht-count').textContent = n > 1 ? `${S.step + 1} of ${n}` : '';
+  // no Back on the first page; Next is full width there
   $('#ht-prev').disabled = S.step === 0;
   $('#ht-prev').hidden = S.step === 0;
   const last = S.step >= n - 1;
@@ -53,7 +53,7 @@ function draw() {
   art.classList.toggle('still', reduced());
   const timed = !!(env && env.data && env.data.v3.prefs && env.data.v3.prefs.clock === 'on');
   const text = timed && st.textTimed ? st.textTimed : st.text;
-  $('#ht-step').innerHTML = `<b class="ht-n">${S.step + 1}</b><span>${esc(text)}</span>`;
+  $('#ht-step').textContent = text;
 }
 // "Try a practice round" is on the last page always, except while a level is under way
 const canPractice = () => !!(env && env.startPractice && !(env.busy && env.busy()));

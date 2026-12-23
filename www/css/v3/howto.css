@@ -1,28 +1,23 @@
-/* Thinkbloom 4.0 · howto.css (DESIGN-v4 §4.2): the how-to bottom sheet. Every rule is scoped to #howto. */
-#howto {
-  position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center;
-  background: var(--scrim);
-  padding: var(--safe-top, 0px) var(--safe-r, 0px) 0 var(--safe-l, 0px);
-}
+/* Brain Games · howto.css (DESIGN-v6 §6.5): the how-to sheet. Every rule is scoped to #howto. */
+#howto { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: var(--scrim); padding: calc(16px + var(--safe-top)) 0 0; }
 #howto.hidden { display: none; }
-#howto [hidden] { display: none !important; } /* 5.2: e.g. Back on the first page */
+#howto [hidden] { display: none !important; }
 #howto .ht-sheet {
-  width: 100%; max-width: 480px; max-height: 100%; overflow-y: auto;
-  display: flex; flex-direction: column; gap: var(--sp-3, 12px);
-  padding: var(--sp-4, 16px) var(--sp-4, 16px) calc(var(--sp-4, 16px) + var(--safe-bottom, 0px));
-  border-radius: var(--r-lg, 24px) var(--r-lg, 24px) 0 0;
-  animation: ht-up var(--t-base, 200ms) var(--ease, ease) both;
+  width: min(560px, 100%); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; display: flex; flex-direction: column; gap: 14px;
+  padding: 20px calc(var(--gutter) + var(--safe-r)) 0 calc(var(--gutter) + var(--safe-l));
+  border-width: var(--edge) 0 0; border-radius: var(--r-lg) var(--r-lg) 0 0; animation: ht-up var(--t-base) var(--ease) both;
 }
-#howto .ht-head { display: flex; align-items: flex-start; gap: var(--sp-2, 8px); }
+#howto .ht-sheet > * { flex-shrink: 0; }
+#howto .ht-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 #howto .ht-titles { flex: 1; min-width: 0; }
-#howto .ht-titles .h2 { margin: 0; overflow-wrap: break-word; }
-#howto .ht-again { color: var(--accent); font-weight: 600; margin-bottom: 2px; }
+#howto #ht-count { margin-top: 2px; font-variant-numeric: tabular-nums; }
+#howto #ht-count:empty { display: none; }
+#howto .ht-again { font-weight: 600; line-height: 1.35; }
 #howto .ht-art {
-  position: relative; width: 100%; aspect-ratio: 240 / 140; max-height: 32vh; border-radius: var(--r-md, 16px);
+  position: relative; width: 100%; aspect-ratio: 240 / 140; max-height: 34vh; border-radius: var(--r-md);
   /* the pictures (js/games/art.js) are still drawn for a dark ground: use the ink panel in both themes.
      Once they take the board tokens (DESIGN-v6 §7.1), this becomes var(--surface) with an edge. */
-  background: var(--panel); color: var(--panel-ink); box-shadow: inset 0 0 0 1px var(--panel-line); overflow: hidden;
-  touch-action: pan-y;
+  background: var(--panel); color: var(--panel-ink); box-shadow: inset 0 0 0 1px var(--panel-line); overflow: hidden; touch-action: pan-y;
 }
 #howto .ht-frame { position: absolute; inset: 0; display: grid; place-items: center; }
 #howto .ht-frame svg { width: 100%; height: 100%; display: block; }
@@ -31,26 +26,32 @@
 #howto .ht-art.still .ht-frame { animation: none; opacity: 1; }
 #howto .ht-tap { fill: none; stroke: var(--panel-ink); stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: ht-ring 1.2s ease-out infinite; }
 #howto .ht-art.still .ht-tap { animation: none; }
-#howto .ht-step { margin: 0; display: flex; gap: var(--sp-2, 8px); align-items: baseline; font-size: calc(18px * var(--fs)); line-height: 1.35; font-weight: 600; color: var(--ink); min-height: 2.7em; }
-#howto .ht-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-size: calc(16px * var(--fs)); }
-#howto .ht-feats { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 2px; color: var(--muted); }
-#howto .ht-nav { display: flex; align-items: center; justify-content: space-between; }
-#howto .ht-nav .icon-btn[disabled] { opacity: .35; }
-#howto .ht-dots { display: flex; gap: 8px; }
-#howto .ht-dots i { width: 8px; height: 8px; border-radius: 99px; background: var(--stroke-strong); }
-#howto .ht-dots i.on { width: 22px; background: var(--accent); }
-#howto .ht-actions { display: flex; gap: 12px; }
-#howto .ht-actions .btn { flex: 1; }
+/* two lines are kept, so Next stays where it is from page to page */
+#howto .ht-step { margin: 0; font-size: var(--t-body); line-height: 1.4; font-weight: 500; color: var(--ink); min-height: 2.8em; }
+#howto .ht-step:has(.ht-twists) { min-height: 0; }
+#howto .ht-twists { font-size: var(--t-h2); font-weight: 650; letter-spacing: -.015em; }
+#howto .ht-feats { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: var(--t-body); line-height: 1.4; color: var(--ink); }
+#howto .ht-actions { position: sticky; bottom: 0; z-index: 1; display: flex; gap: 12px; padding: 4px 0 calc(16px + var(--safe-bottom)); background: var(--surface); }
+#howto .ht-actions .btn { flex: 1 1 0; }
+#howto .ht-actions .btn.ghost { flex: 0 0 auto; min-width: 96px; }
 @keyframes ht-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes ht-a { 0% { opacity: 1; } 50% { opacity: 0; } }
 @keyframes ht-b { 0% { opacity: 0; } 50% { opacity: 1; } }
 @keyframes ht-ring { 0% { transform: scale(.7); opacity: 1; } 100% { transform: scale(1.35); opacity: 0; } }
+@media (min-width: 600px) and (min-height: 561px) {
+  #howto { align-items: center; padding: 16px; }
+  #howto .ht-sheet { padding: 24px 28px 0; border-width: var(--edge); border-radius: var(--r-lg); }
+  #howto .ht-actions { padding-bottom: 24px; }
+}
+/* phones held sideways: the picture left, the words and buttons right */
 @media (orientation: landscape) and (max-height: 560px) {
-  #howto { align-items: center; }
-  #howto .ht-sheet { max-width: 720px; border-radius: var(--r-lg, 24px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--sp-4, 16px); row-gap: var(--sp-2, 8px); padding: var(--sp-3, 12px) var(--sp-4, 16px); }
+  #howto { align-items: center; padding: 8px calc(8px + var(--safe-r)) calc(8px + var(--safe-bottom)) calc(8px + var(--safe-l)); }
+  #howto .ht-sheet { width: min(760px, 100%); border-width: var(--edge); border-radius: var(--r-lg); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 16px; padding: 12px 16px 0; }
   #howto .ht-head { grid-column: 1 / 3; }
-  #howto .ht-art { grid-column: 1; grid-row: 2 / 6; max-height: none; align-self: start; }
-  #howto .ht-step, #howto .ht-feats, #howto .ht-nav, #howto .ht-actions { grid-column: 2; }
+  #howto .ht-art { grid-column: 1; grid-row: 2 / 7; max-height: none; align-self: start; margin-bottom: 12px; }
+  #howto .ht-again, #howto .ht-step, #howto .ht-feats, #howto #ht-show, #howto .ht-actions { grid-column: 2; }
+  #howto .ht-step { min-height: 0; }
+  #howto .ht-actions { padding-bottom: 12px; }
 }
 body.reduce-motion #howto .ht-sheet { animation: none; }
 @media (prefers-reduced-motion: reduce) { #howto .ht-sheet, #howto .ht-frame.f0, #howto .ht-frame.f1, #howto .ht-tap { animation: none; } #howto .ht-frame.f0 { opacity: 0; } }

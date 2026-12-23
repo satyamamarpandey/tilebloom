@@ -73,15 +73,17 @@ function show(id) {
 }
 function showGmap(gameId) { if (!journey.renderGmap(gameId)) hub.renderGmap(gameId); show('gmap'); }
 
-function modal({ title, body = '', stars = null, actions }) {
+// art: markup above the title (a trophy's tile). An action is [label, fn, look]: true = the filled button,
+// false = a text button, 'danger' = the red edge, nothing = a plain button.
+function modal({ title, body = '', stars = null, art = '', actions }) {
   $('#m-title').textContent = title;
   $('#m-body').innerHTML = body;
-  $('#m-stars').innerHTML = stars == null ? '' : [1, 2, 3].map((i) => `<span class="${i <= stars ? '' : 'off'}">${i <= stars ? ICONS.star : ICONS.starOutline}</span>`).join('');
+  $('#m-stars').innerHTML = stars == null ? art : [1, 2, 3].map((i) => `<span class="${i <= stars ? '' : 'off'}">${i <= stars ? ICONS.star : ICONS.starOutline}</span>`).join('');
   const box = $('#m-actions');
   box.innerHTML = '';
   actions.forEach(([label, fn, primary]) => {
     const b = document.createElement('button');
-    b.className = 'btn' + (primary ? ' primary' : primary === false ? ' ghost' : '');
+    b.className = 'btn' + (primary === 'danger' ? ' danger' : primary ? ' primary' : primary === false ? ' ghost' : '');
     b.textContent = label;
     b.onclick = (e) => { if (ghostClick(e)) return; closeModal(); fn && fn(); };
     box.appendChild(b);
@@ -110,12 +112,23 @@ function applyAppearance() {
   // the system bars take the page colour (--bg) and icons that read on it
   $('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--bg').trim();
   native.setBarStyle(theme);
+  syncAppearance();
+}
+// the Auto / Light / Dark control: in Settings and on the What's new sheet
+function syncAppearance() {
+  $$('.seg-look [data-v]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === appearance())));
 }
 function setAppearance(v) {
   data.v3.prefs.appearance = v === 'light' || v === 'dark' ? v : 'auto';
   save();
   applyAppearance();
 }
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.seg-look [data-v]');
+  if (!b) return;
+  setAppearance(b.dataset.v);
+  sfx.tap(); buzz();
+});
 if (darkQuery) darkQuery.addEventListener('change', () => { if (appearance() === 'auto') applyAppearance(); });
 
 function applySettings() {
@@ -133,7 +146,7 @@ function applySettings() {
 }
 
 // ---------------------------------------------------------------- settings
-// Theme select with short labels, the unlock rule as a hint line, and a swatch row.
+// Colour (DESIGN-v6 §10): nine named discs; the line under the heading names the next one to open.
 const themeOk = (t) => themeOwned(data, t);
 // Settings (DESIGN-v5 §2.6.7): segments and named swatches drive the hidden selects, which stay
 // in the DOM and in sync (tests and applySettings read them).
@@ -149,14 +162,14 @@ function renderSettings() {
   sel.innerHTML = THEMES.map((t) => `<option value="${t.id}" ${themeOk(t) ? '' : 'disabled'}>${t.name}${themeOk(t) ? '' : ' · locked'}</option>`).join('');
   const next = THEMES.find((t) => !themeOk(t));
   const hint = $('#theme-hint');
-  hint.textContent = next ? `Next: ${next.name} at rank ${rankOf(next) || ''}`.trim() : '';
+  hint.textContent = next ? `${next.name} opens at rank ${rankOf(next)}` : '';
   hint.hidden = !next;
   const sw = $('#theme-swatches');
   sw.innerHTML = THEMES.map((t) => {
     const ok = themeOk(t), on = data.settings.theme === t.id;
     const r = rankOf(t);
     return `<button class="swatch${ok ? '' : ' locked'}" role="radio" data-swatch="${t.id}" aria-checked="${on}" aria-pressed="${on}" aria-label="${t.name}${ok ? '' : `, opens at rank ${r}`}"${ok ? '' : ' aria-disabled="true"'}>`
-      + `<span class="sw-dot" data-swatch="${t.id}">${ok ? (on ? ICONS.check : '') : ICONS.lock}</span><span class="sw-name">${t.name}</span>${ok ? '' : `<span class="sw-rank">Rank ${r}</span>`}</button>`;
+      + `<span class="sw-dot" data-swatch="${t.id}">${ok ? (on ? ICONS.check : '') : ICONS.lock}</span><span class="sw-name">${t.name}</span></button>`;
   }).join('');
   sw.hidden = false;
   $$('[data-set]').forEach((el) => {
@@ -166,6 +179,7 @@ function renderSettings() {
   });
   syncPrefs();
   syncSegs();
+  syncAppearance();
 }
 function syncPrefs() {
   shell.syncStyleSegs();
@@ -235,7 +249,7 @@ $('#btn-reset').onclick = () => modal({
   title: 'Reset all progress?', body: 'Levels, stars, points and your streak will be erased.',
   actions: [['Keep my progress', null, true], ['Reset', () => setTimeout(() => modal({
     title: 'Are you sure?', body: 'This cannot be undone.',
-    actions: [['Keep my progress', null, true], ['Erase everything', eraseAll]],
+    actions: [['Keep my progress', null, true], ['Erase everything', eraseAll, 'danger']],
   }), 0)]],
 });
 
@@ -302,7 +316,7 @@ hub.init({ data, save, show, toast, modal, openIntro: shell.openIntro, playGame:
 const v3env = {
   data, save, show, toast, modal, sfx, buzz, events, current: () => current,
   openIntro: shell.openIntro, startWorkout: shell.startWorkout, startPractice: shell.startPractice, applySettings,
-  setClock: shell.setClock, setAppearance,
+  setClock: shell.setClock, setAppearance, syncAppearance,
 };
 journey.init(v3env);
 trophies.init(v3env);

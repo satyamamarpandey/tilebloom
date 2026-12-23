@@ -1,90 +1,103 @@
-/* Thinkbloom v3 · extras.css · owner: WP5 (docs/DESIGN-v3.md §11).
-   Onboarding overlay (§7.2), what's-new card (§8.6), reminder offer (§8.2), backup sheet (§8.4),
-   share buttons (§8.3). Tokens from tokens.css (§1.1–1.3) with static fallbacks. */
+/* Brain Games · extras.css (DESIGN-v6 §6.1, §6.14, §6.15, §6.17): the parts every sheet shares, the welcome
+   page, What's new, the reminder picker, the backup cards and the "update your system" page. */
 
-/* author display rules would otherwise beat the [hidden] attribute */
-#onboard [hidden], #howto [hidden], #wd-remind[hidden], #wd-remind [hidden], #backup-panel[hidden], #backup-panel [hidden],
-#set-remind[hidden], #remind-note[hidden], #btn-rate[hidden], #r-share[hidden], #wd-share[hidden] { display: none !important; }
+#onboard [hidden], #howto [hidden], #backup-panel[hidden], #backup-panel [hidden],
+#set-remind[hidden], #remind-note[hidden], #btn-rate[hidden], #r-share[hidden] { display: none !important; }
 
-/* ---------------------------------------------------------------- welcome sheet (DESIGN-v4 §4.5) */
+/* ---------------------------------------------------------------- shared by the sheets (§5) */
+.sheet-title { margin: 0; font-family: var(--serif); font-size: calc(24px * var(--fs)); line-height: 1.15; font-weight: 600; letter-spacing: -.02em; font-variation-settings: 'opsz' 36; color: var(--ink); overflow-wrap: break-word; text-wrap: balance; }
+/* the goal sheet and the calendar: from the bottom edge on phones, a centred card on tablets */
+#goal, #calendar { z-index: 55; align-items: flex-end; padding: calc(16px + var(--safe-top)) 0 0; }
+#goal .sheet, #calendar .sheet {
+  width: min(560px, 100%); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  display: flex; flex-direction: column; border-width: var(--edge) 0 0; border-radius: var(--r-lg) var(--r-lg) 0 0;
+  padding: 24px calc(var(--gutter) + var(--safe-r)) 0 calc(var(--gutter) + var(--safe-l)); animation: sheet-up var(--t-base) var(--ease);
+}
+#goal .sheet > *, #calendar .sheet > * { flex-shrink: 0; }
+/* the buttons stay in reach when a short screen makes the sheet scroll */
+#goal .actions, #calendar .actions { position: sticky; bottom: 0; z-index: 1; margin-top: 8px; padding: 12px 0 calc(16px + var(--safe-bottom)); background: var(--surface); }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
+@media (min-width: 600px) and (min-height: 561px) {
+  #goal, #calendar { align-items: center; padding: 16px; }
+  #goal .sheet, #calendar .sheet { width: min(calc(420px * var(--dev)), 100%); border-width: var(--edge); border-radius: var(--r-lg); padding-inline: 28px; }
+}
+/* phones held sideways: two columns, so the button is in reach without covering anything */
+@media (orientation: landscape) and (max-height: 560px) {
+  #goal, #calendar { align-items: center; padding: 8px calc(8px + var(--safe-r)) calc(8px + var(--safe-bottom)) calc(8px + var(--safe-l)); }
+  #goal .sheet, #calendar .sheet { display: grid; align-content: safe center; column-gap: 24px; padding: 16px 20px; border-width: var(--edge); border-radius: var(--r-lg); }
+  #goal .actions, #calendar .actions { position: static; margin: 0; padding: 0; }
+  #goal .sheet { width: min(640px, 100%); grid-template-columns: minmax(0, 1fr) minmax(180px, 220px); }
+  #goal .sheet > * { grid-column: 1; }
+  #goal .actions { grid-column: 2; grid-row: 1 / span 4; align-self: center; }
+  #calendar .sheet { width: min(860px, 100%); grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); row-gap: 8px; }
+  #calendar .sheet > * { grid-column: 2; }
+  #calendar #cal-body { grid-column: 1; grid-row: 1 / span 6; }
+  #calendar .cal-mname .m-full { display: none; }
+  #calendar .cal-mname .m-short { display: inline; }
+}
+body.reduce-motion #goal .sheet, body.reduce-motion #calendar .sheet { animation: none; }
+
+/* ---------------------------------------------------------------- welcome (§6.1): a page, not a sheet */
 #onboard {
-  position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center;
-  background: var(--scrim);
-  padding: var(--safe-top, 0px) var(--safe-r, 0px) var(--safe-bottom, 0px) var(--safe-l, 0px);
+  position: fixed; inset: 0; z-index: 50; display: flex; justify-content: center; background: var(--bg); color: var(--ink);
+  padding: var(--safe-top) var(--safe-r) var(--safe-bottom) var(--safe-l);
 }
 #onboard.hidden { display: none; }
-#onboard .ob-sheet {
-  position: relative; width: 100%; max-width: 480px; display: flex; flex-direction: column; align-items: center; text-align: center;
-  color: var(--ink); border-radius: var(--r-lg, 24px) var(--r-lg, 24px) 0 0;
-  padding: var(--sp-5, 24px) var(--sp-5, 24px) calc(var(--sp-5, 24px) + var(--safe-bottom, 0px)); gap: var(--sp-3, 12px);
-  max-height: 100%; overflow-y: auto;
-}
-#onboard .ob-art { width: 88px; height: 88px; display: grid; place-items: center; }
-#onboard .ob-art img { width: 88px; height: 88px; border-radius: 22px; }
-.ob-title { margin: 0; font-size: calc(28px * var(--fs)); line-height: 1.15; font-weight: 650; letter-spacing: -.01em; overflow-wrap: break-word; }
-.ob-body { margin: 0; max-width: 34ch; font-size: calc(18px * var(--fs)); line-height: 1.4; font-weight: 600; color: var(--muted); }
-#ob-start { align-self: stretch; }
-#ob-skip { min-height: 48px; min-width: 96px; padding: 10px 16px; color: var(--muted); font-size: calc(18px * var(--fs)); }
-@media (orientation: landscape) and (max-height: 560px) {
-  #onboard { align-items: center; }
-  #onboard .ob-sheet { border-radius: var(--r-lg, 24px); padding: var(--sp-4, 16px); gap: var(--sp-2, 8px); }
-  #onboard .ob-art, #onboard .ob-art img { width: 56px; height: 56px; }
-}
+#onboard .ob-sheet { width: min(calc(480px * var(--dev)), 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; padding: 24px var(--gutter); text-align: center; }
+#onboard .ob-mid { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding-block: 24px; }
+#onboard .ob-mark { width: calc(72px * var(--dev)); height: calc(72px * var(--dev)); margin-bottom: 8px; }
+.ob-body { margin: 0; font-size: var(--t-body); line-height: 1.45; color: var(--muted); }
+#ob-start { flex: 0 0 auto; width: 100%; }
 
-/* ---------------------------------------------------------------- what's new list (sheet) */
-.wn-list { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; font-size: var(--t-body); line-height: 1.4; font-weight: 600; color: var(--ink); text-align: left; }
+/* ---------------------------------------------------------------- What's new (#modal) */
+.wn-list { margin: 0 0 20px; padding-left: 1.2em; display: flex; flex-direction: column; gap: 8px; font-size: var(--t-body); line-height: 1.4; color: var(--ink); text-align: left; }
+.wn-list:last-child { margin-bottom: 0; }
 
-/* ---------------------------------------------------------------- reminder offer (goal sheet) and picker (§4.2, §4.3) */
-#wd-remind { display: flex; flex-direction: column; gap: var(--sp-3, 12px); padding: var(--sp-3, 12px); border-radius: var(--r-md, 16px);
-  background: var(--glass-2); text-align: left; }
-#wd-remind .rm-q { font-weight: 600; font-size: calc(18px * var(--fs)); }
-#wd-remind .rm-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px); }
-#wd-remind .rm-row .btn { flex: 1 1 auto; }
-#wd-remind .rm-note { color: var(--muted); }
-.rm-picker { display: flex; flex-direction: column; gap: var(--sp-2, 8px); width: 100%; }
-.rm-seg > button { flex: 1 1 calc(50% - 1px); min-height: 56px; }
-.rm-seg > button:nth-child(odd) { box-shadow: none; }
-.rm-seg > button:nth-child(n+3) { box-shadow: inset 0 1px 0 var(--stroke-strong); }
-.rm-seg > button:nth-child(4) { box-shadow: inset 1px 1px 0 var(--stroke-strong); }
-.rm-fine { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2, 8px); }
-.rm-fine .rm-step { flex: 0 1 auto; min-height: 56px; padding-inline: var(--sp-3, 12px); }
-.rm-fine .rm-step:disabled { opacity: .38; }
+/* ---------------------------------------------------------------- the reminder time (Settings and the question) */
+.rm-picker { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.rm-seg > button { flex: 1 1 calc(50% - 6px); }
+#modal .rm-picker { margin-top: 16px; }
+#rq-line { display: block; }
+.rm-fine { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 4px; }
+.rm-fine .rm-step { flex: 0 1 auto; padding-inline: 8px; }
 .rm-fine .rm-time { flex: 1 1 auto; text-align: center; font-size: var(--t-h2); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
-/* ---------------------------------------------------------------- settings rows owned by WP5 */
-#set-remind .set-note { padding: 0 var(--sp-4, 16px); color: var(--muted); }
+/* narrow, large text: the time over its two buttons */
+@media (max-width: 359px) { html[data-text="xl"] .rm-fine { column-gap: 8px; } html[data-text="xl"] .rm-fine .rm-time { order: -1; flex-basis: 100%; } html[data-text="xl"] .rm-fine .rm-step { flex: 1 1 0; } }
 #remind-picker-box { flex: 1 1 100%; width: 100%; }
 #remind-test { width: 100%; }
-#backup-panel { display: flex; flex-direction: column; gap: var(--sp-3, 12px); padding: var(--sp-4, 16px); border-radius: var(--r-lg, 24px);
-  background: var(--surface); box-shadow: var(--e-3); color: var(--ink); }
-#backup-panel .bk-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2, 8px); }
-#backup-panel .bk-close { flex: 0 0 44px; font-size: calc(22px * var(--fs)); }
+#set-remind .set-note { padding: 4px 16px 14px 52px; }
+
+/* ---------------------------------------------------------------- back up and restore (§6.14) */
+#backup-panel {
+  display: flex; flex-direction: column; gap: 12px; padding: 20px; scroll-margin-top: 4px;
+  border: var(--edge) solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow); color: var(--ink);
+}
 #backup-panel p { margin: 0; }
+/* the title and Close share a line when they fit, and wrap rather than spill */
+#backup-panel .bk-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+#backup-panel .bk-head .sheet-title { flex: 1 1 calc(110px * var(--fs)); min-width: 0; }
+#backup-panel .bk-close { flex: none; }
 #backup-panel .bk-sum { color: var(--ink); font-weight: 600; }
-#backup-panel textarea { width: 100%; min-height: 96px; resize: vertical; padding: 10px 12px; border-radius: var(--r-md, 16px); border: 0;
-  background: var(--glass-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--stroke);
-  font: calc(16px * var(--fs)) / 1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; user-select: text; -webkit-user-select: text; }
-#backup-panel .bk-row { display: flex; flex-wrap: wrap; gap: var(--sp-2, 8px); }
-#backup-panel .bk-row .btn { flex: 1 1 auto; min-height: 48px; text-align: center; text-decoration: none; color: inherit; font-size: calc(18px * var(--fs)); }
-#backup-panel .btn.tonal { background: var(--glass-3); box-shadow: inset 0 0 0 1px var(--stroke); }
-#backup-panel .btn.primary { min-height: 52px; }
-#backup-panel .bk-result { display: flex; flex-direction: column; gap: var(--sp-3, 12px); }
+#backup-panel textarea {
+  width: 100%; min-height: 104px; resize: none; padding: 12px; border: 0; border-radius: var(--r-md); background: var(--well); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line-strong);
+  font: calc(16px * var(--fs)) / 1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; user-select: text; -webkit-user-select: text;
+}
+#backup-panel textarea::placeholder { color: var(--muted); opacity: 1; }
+#backup-panel .bk-row { display: flex; flex-wrap: wrap; gap: 12px; }
+#backup-panel .bk-row .btn { flex: 1 1 auto; text-decoration-color: currentColor; }
+#backup-panel a.btn { text-decoration: none; }
+#backup-panel .bk-result { display: flex; flex-direction: column; gap: 12px; }
 #backup-panel .bk-result:empty { display: none; }
-#backup-panel .bk-compare { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2, 8px); }
-#backup-panel .bk-compare .well { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--r-md, 16px); background: var(--glass-2); }
-#backup-panel .bk-bad { color: var(--warn); font-weight: 600; }
-#backup-panel .bk-confirm { display: flex; flex-direction: column; gap: var(--sp-2, 8px); }
-@media (max-width: 359px) { #backup-panel .bk-compare { grid-template-columns: 1fr; } }
+#backup-panel .bk-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(130px * var(--ts))), 1fr)); gap: 8px; }
+#backup-panel .bk-side { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: var(--r-md); background: var(--well); }
+html[data-contrast="high"] #backup-panel .bk-side { box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+#backup-panel .bk-bad { color: var(--bad); font-weight: 600; }
+#backup-panel .bk-confirm { display: flex; flex-direction: column; gap: 12px; }
 
-/* ---------------------------------------------------------------- share icon buttons */
-#r-share .ic, #wd-share .ic { width: 22px; height: 22px; }
-
-/* 5.2 (B5, B13): Close fits its button; backup buttons and trophies 12 px apart */
-#backup-panel .bk-row { gap: 12px; }
-#backup-panel .bk-close { flex: none; width: auto; padding: 0 16px; }
-.trophy-grid { gap: 12px; }
-@media (max-width: 359px) { .trophy-grid { gap: 12px; } }
-/* the sheet's title and Close share a line when they fit, and wrap rather than spill (XL text, 320 wide) */
-#backup-panel .bk-head { flex-wrap: wrap; }
-#backup-panel .bk-head .h2 { flex: 1 1 auto; min-width: 0; }
+/* ---------------------------------------------------------------- "Please update your system" (§6.17). An old
+   WebView draws this one: plain rules, nothing newer than custom properties */
+#too-old { z-index: 100; align-items: center; background: var(--bg); color: var(--ink); overflow-y: auto; }
+#too-old h1 { font-family: var(--serif); font-size: calc(32px * var(--fs)); line-height: 1.15; max-width: 420px; }
+#too-old p { margin: 16px 0 24px; font-size: var(--t-body); max-width: 420px; color: var(--muted); }
+#too-old p b { color: var(--ink); }
+#too-old .btn { min-height: 56px; text-decoration: none; }

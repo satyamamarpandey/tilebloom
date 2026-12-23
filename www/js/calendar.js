@@ -1,6 +1,7 @@
-// Month calendar sheet (DESIGN-v5 §3.4). monthGrid is pure; open() fills #calendar.
-// Marks, shape first: tick in a filled circle = goal done; flower = all five daily puzzles solved;
-// drop = covered by a spare day; ring = today; a plain number = no play.
+// Month calendar sheet (DESIGN-v6 §6.13). monthGrid is pure; open() fills #calendar.
+// Marks, shape first: a filled disc = played; the disc with a star over it = all five daily puzzles solved
+// (mark 'flower'); a hollow disc with a drop = covered by a spare day (mark 'rain'); an ink ring around
+// it = today; a plain number = no play.
 import * as P from './progress.js';
 import { ICONS } from './icons.js';
 
@@ -62,13 +63,17 @@ export function streakLine(data, D = P.today()) {
   const s = P.shownStreak(data, D), best = (data.streak || {}).best || 0;
   return s > 0 ? `${s} day${s === 1 ? '' : 's'} in a row · best ${Math.max(best, s)}` : `No streak yet · best ${best}`;
 }
-export const rainLine = (data) => `Spare days: ${Math.min(P.RAIN.cap, (data.streak || {}).freezes || 0)} of ${P.RAIN.cap}. A spare day covers a day you miss.`;
+// "23 days in a row · best 23 · 2 spare days"
+export function summaryLine(data, D = P.today()) {
+  const n = Math.min(P.RAIN.cap, (data.streak || {}).freezes || 0);
+  return `${streakLine(data, D)} · ${n} spare day${n === 1 ? '' : 's'}`;
+}
 
-const markIcon = (m) => (m === 'flower' ? ICONS.star : m === 'goal' ? ICONS.check : m === 'rain' ? ICONS.drop : '');
+const markIcon = (m) => (m === 'flower' ? ICONS.star : m === 'rain' ? ICONS.drop : '');
 export function gridHTML(g) {
   const head = DOW.map((d, i) => `<span><i class="d3">${d}</i><i class="d2">${DOW2[i]}</i></span>`).join('');
   const cells = g.cells.map((c) => (c
-    ? `<span class="cal-cell${c.mark ? ` m-${c.mark}` : ''}${c.today ? ' today' : ''}${c.future ? ' future' : ''}" data-day="${c.key}" role="img" aria-label="${c.label}"><b>${c.n}</b>${c.mark ? `<span class="cal-mark">${markIcon(c.mark)}</span>` : ''}</span>`
+    ? `<span class="cal-cell${c.mark ? ` m-${c.mark}` : ''}${c.today ? ' today' : ''}${c.future ? ' future' : ''}" data-day="${c.key}" role="img" aria-label="${c.label}"><b>${c.n}</b>${markIcon(c.mark) ? `<span class="cal-mark">${markIcon(c.mark)}</span>` : ''}</span>`
     : '<span class="cal-cell pad" aria-hidden="true"></span>')).join('');
   return `<div class="cal-head" aria-hidden="true">${head}</div><div class="cal-grid" id="cal-grid">${cells}</div>`;
 }
@@ -90,8 +95,7 @@ function paint() {
   pv.setAttribute('aria-label', `Previous month, ${MONTHS[pm.month]}`);
   nx.setAttribute('aria-label', `Next month, ${MONTHS[nm.month]}`);
   $('#cal-body').innerHTML = gridHTML(g);
-  $('#cal-streak').textContent = streakLine(data);
-  $('#cal-rain-t').textContent = rainLine(data);
+  $('#cal-streak').textContent = summaryLine(data);
 }
 export function open() {
   const el = $('#calendar');
@@ -113,8 +117,8 @@ export function init(e) {
   env = e;
   const el = $('#calendar');
   if (!el) return;
-  for (const [sel, ic] of [['#cal-prev .cal-ic', 'back'], ['#cal-next .cal-ic', 'chevronR'], ['#cal-rain .ic-wrap', 'drop'],
-    ['.cal-legend .lg-goal', 'check'], ['.cal-legend .lg-flower', 'star'], ['.cal-legend .lg-rain', 'drop']]) {
+  for (const [sel, ic] of [['#cal-prev .cal-ic', 'back'], ['#cal-next .cal-ic', 'chevronR'],
+    ['.cal-legend .lg-flower', 'star'], ['.cal-legend .lg-rain', 'drop']]) {
     const t = el.querySelector(sel);
     if (t) t.innerHTML = ICONS[ic];
   }

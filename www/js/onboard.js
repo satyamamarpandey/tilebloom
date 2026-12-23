@@ -1,13 +1,10 @@
-// First launch (DESIGN-v4 §4.5): one welcome sheet over Home, then the Spin Hunt warm-up (a practice
-// round) as the first win; Settings → "Replay the welcome tour" replays the warm-up. Also the
-// what's-new card (DESIGN-v3 §8.6).
-import { ICONS } from './icons.js';
+// First launch (DESIGN-v6 §6.1): a welcome page with one button, then the Spin Hunt warm-up (a practice
+// round) as the first win; Settings → "Replay the welcome" replays the warm-up. Also the What's new sheet.
 import { APP_VERSION } from './native.js';
 
 let env = null;
 let tour = false, isOpen = false;
 const $ = (s) => document.querySelector(s);
-const icon = (k) => ICONS[k] || '';
 
 // → true only for a fresh save
 export function shouldShow(data) {
@@ -35,7 +32,7 @@ function finish() {
   env.data.v3.onboarded = true;
   env.save();
 }
-// Skip: straight to Home, no warm-up (Play then starts stage 1)
+// Android back or Escape: straight to Home, no warm-up (Play then starts stage 1)
 function skip() {
   const wasTour = tour;
   close();
@@ -46,7 +43,7 @@ function skip() {
   finish();
   if (env.show) env.show('home');
 }
-// Android back / Escape while the sheet is open: same as Skip. Returns true when handled.
+// Returns true when handled.
 export function back() {
   if (!isOpen) return false;
   skip();
@@ -54,7 +51,6 @@ export function back() {
 }
 
 function bind() {
-  $('#ob-skip').onclick = skip;
   $('#ob-start').onclick = () => {
     const wasTour = tour;
     close();
@@ -69,6 +65,11 @@ function bind() {
 
 // ---------------------------------------------------------------- what's new (§8.6)
 export const WHATS_NEW = {
+  '6.0.0': [
+    'A new look, in light and dark.',
+    'Your colours are in Settings, under Colour.',
+    'See your week on Me.',
+  ],
   '5.2.0': [
     'Glow Grid: no more extra lights after the pattern, and clearer marks for right, missed and wrong.',
     'Simpler screens: fewer buttons on Today, pause, results and Settings.',
@@ -117,13 +118,17 @@ export const WHATS_NEW = {
 // A player coming from before 5.1 also sees 5.1's line, and from before 5.0 (and the Settings row,
 // seen = null) 5.0's lines too, not the Relaxed one: 5.1 is timed. Five lines at most.
 const before = (a, b) => { const x = String(a).split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== y[i]) return (x[i] || 0) < y[i]; return false; };
-export const whatsNewLines = (seen = APP_VERSION) => {
-  const lines = [...(WHATS_NEW[APP_VERSION] || [])];
+export const whatsNewLines = (seen = APP_VERSION, version = APP_VERSION) => {
+  const lines = [...(WHATS_NEW[version] || [])];
   for (const v of ['5.1.0', '5.0.0']) {
-    if (v !== APP_VERSION && before(v, APP_VERSION) && (!seen || before(seen, v))) lines.push(...WHATS_NEW[v].filter((l) => !/Relaxed/.test(l)));
+    if (v !== version && before(v, version) && (!seen || before(seen, v))) lines.push(...WHATS_NEW[v].filter((l) => !/Relaxed/.test(l)));
   }
   return lines.slice(0, 5);
 };
+// The body of the sheet: the lines and, from 6.0, the light and dark choice (§11.1).
+export const whatsNewBody = (seen, version = APP_VERSION) => `<ul class="wn-list">${whatsNewLines(seen, version).map((l) => `<li>${l}</li>`).join('')}</ul>`
+  + (before(version, '6.0.0') ? '' : `<div class="seg seg-look" role="radiogroup" aria-label="Appearance">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]
+    .map(([v, name]) => `<button type="button" role="radio" data-v="${v}">${name}</button>`).join('')}</div>`);
 const isFreshSave = (data) => !((data.v3.sessions || 0) > 0 || (+data.xp || 0) > 0);
 
 // After an update, a sheet (#modal) lists the new things once, with one button OK (§2.6.1).
@@ -139,9 +144,10 @@ function renderWhatsNew() {
   env.save();
   env.modal({
     title: `What’s new in ${APP_VERSION}`,
-    body: `<ul class="wn-list">${whatsNewLines(seen).map((l) => `<li>${l}</li>`).join('')}</ul>`,
+    body: whatsNewBody(seen),
     actions: [['OK', null, true]],
   });
+  env.syncAppearance();
 }
 // Called at start-up after the hub is shown; shows #onboard when shouldShow(data).
 export function init(e) {

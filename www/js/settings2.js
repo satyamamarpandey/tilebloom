@@ -59,6 +59,7 @@ function panel(html) {
   p.innerHTML = html;
   p.hidden = false;
   p.querySelector('.bk-close').onclick = closePanel;
+  p.scrollIntoView({ block: 'start' });
   return p;
 }
 function closePanel() {
@@ -69,14 +70,14 @@ function closePanel() {
 }
 function openExport() {
   const code = backup.encode(env.data);
-  const p = panel(`<div class="bk-head"><b class="h2">Back up progress</b><button class="bar-btn bk-close">${ICONS.close || ""}<span>Close</span></button></div>
+  const p = panel(`<div class="bk-head"><h2 class="sheet-title">Back up progress</h2><button class="bar-btn bk-close">${ICONS.close || ""}<span>Close</span></button></div>
     <p class="small bk-sum">${esc(backup.summary(env.data))}</p>
     <p class="small">Save this code somewhere safe, like a note or an email to yourself. Paste it into “Restore from backup” on any device to get this progress back.</p>
     <textarea id="backup-code" readonly rows="4" aria-label="Backup code"></textarea>
     <div class="bk-row">
-      <button class="btn tonal" id="backup-copy">Copy</button>
-      <button class="btn tonal" id="backup-share">Share or save</button>
-      ${native.isNative || (typeof navigator !== 'undefined' && navigator.share) ? '' : '<a class="btn tonal" id="backup-download" download="thinkbloom-backup.txt">Download .txt</a>'}
+      <button class="btn" id="backup-copy">Copy</button>
+      <button class="btn" id="backup-share">Share or save</button>
+      ${native.isNative || (typeof navigator !== 'undefined' && navigator.share) ? '' : '<a class="btn" id="backup-download" download="thinkbloom-backup.txt">Download .txt</a>'}
     </div>
     <textarea id="import-code" hidden></textarea>`);
   const ta = p.querySelector('#backup-code');
@@ -93,10 +94,10 @@ function openExport() {
   }
 }
 function openImport() {
-  const p = panel(`<div class="bk-head"><b class="h2">Restore from backup</b><button class="bar-btn bk-close">${ICONS.close || ""}<span>Close</span></button></div>
+  const p = panel(`<div class="bk-head"><h2 class="sheet-title">Restore from backup</h2><button class="bar-btn bk-close">${ICONS.close || ""}<span>Close</span></button></div>
     <p class="small">Paste a backup code that starts with TB1.</p>
     <textarea id="import-code" rows="4" aria-label="Backup code" placeholder="TB1.…" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
-    <div class="bk-row"><button class="btn tonal" id="import-check">Check code</button></div>
+    <div class="bk-row"><button class="btn" id="import-check">Check code</button></div>
     <div id="import-result" class="bk-result" aria-live="polite"></div>
     <textarea id="backup-code" readonly hidden></textarea>`);
   const out = p.querySelector('#import-result');
@@ -108,8 +109,8 @@ function openImport() {
       return;
     }
     out.innerHTML = `<div class="bk-compare">
-        <div class="well"><span class="sec-title">Backup</span><span class="small">${esc(backup.summary(res.data))}</span></div>
-        <div class="well"><span class="sec-title">This device</span><span class="small">${esc(backup.summary(env.data))}</span></div>
+        <div class="bk-side"><b>Backup</b><span class="small">${esc(backup.summary(res.data))}</span></div>
+        <div class="bk-side"><b>This device</b><span class="small">${esc(backup.summary(env.data))}</span></div>
       </div>
       <button class="btn primary" id="import-replace">Replace my progress</button>`;
     $('#import-replace').onclick = () => {
@@ -117,7 +118,7 @@ function openImport() {
       const c = document.createElement('div');
       c.className = 'bk-confirm';
       c.innerHTML = `<p class="small">This replaces everything on this device with the backup. It can’t be undone.</p>
-        <div class="bk-row"><button class="btn primary" id="import-confirm">Yes, replace</button><button class="btn ghost" id="import-cancel">Cancel</button></div>`;
+        <div class="bk-row"><button class="btn danger" id="import-confirm">Yes, replace</button><button class="btn ghost" id="import-cancel">Cancel</button></div>`;
       out.appendChild(c);
       $('#import-cancel').onclick = () => { out.innerHTML = ''; };
       $('#import-confirm').onclick = () => restore(res.data);
@@ -135,9 +136,10 @@ function restore(d) {
 function showWhatsNew() {
   env.modal({
     title: 'What’s new',
-    body: `<ul class="wn-list">${onboard.whatsNewLines(null).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`,
+    body: onboard.whatsNewBody(null),
     actions: [['Close', null, true]],
   });
+  env.syncAppearance();
 }
 
 // ---------------------------------------------------------------- share buttons (results, workout done)
@@ -166,6 +168,7 @@ function wireShareButtons() {
     b.onclick = !(s.mode === 'level' || s.mode === 'challenge') ? result : () => shareSheet(result,
       () => doShare(challenge.text({ game: s.game, level: s.level, score: s.score, mode: s.relaxed ? 'r' : 't' })));
   });
+  ev.on('share-trophy', ({ name }) => { doShare(resultText('trophy', { name })); });
   // 5.2: the stage-done screen has no Share (DESIGN-v5.2 §2.8)
   // word of the day (DESIGN-v4 §6.1): the mark rows, then the link
   // Share today (§6.8) sends the five-puzzle card with it
