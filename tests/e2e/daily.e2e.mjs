@@ -211,7 +211,7 @@ test('a daily puzzle: on the clock (5.1), no level or pace change; a miss earns 
   const r = await T(page, () => ({ stars: window.__tilebloom.shell.state.summary.stars, slot: window.__tilebloom.data.v3.daily.slots.mix }));
   assert.ok(r.stars >= 1 && r.stars <= 2, `second-try stars ${r.stars}`);
   assert.deepEqual([r.slot.tries, r.slot.done, r.slot.won, r.slot.second], [2, true, true, true]);
-  assert.equal((await page.textContent('#r-next')).trim(), 'Next: Letter Lock');
+  assert.equal((await page.textContent('#r-next')).trim(), 'Next puzzle: Letter Lock');
   const after = await T(page, () => ({ g: window.__tilebloom.data.games.spin, pace: window.__tilebloom.pace('spin') }));
   const g0 = JSON.parse(before.g);
   assert.deepEqual([after.g.level, after.g.plays, JSON.stringify(after.g.stars)], [g0.level, g0.plays, JSON.stringify(g0.stars)], 'the game\'s level, plays and stars are untouched');

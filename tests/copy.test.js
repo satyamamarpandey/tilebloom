@@ -224,7 +224,7 @@ test('5.2: banned words are gone from www (WP3)', () => {
 test('5.2: the new words are used (spare day, Overall score, Today\'s 5 puzzles, Adjust to me, Play without a clock)', () => {
   const html = read('www/index.html');
   for (const w of ["Today's 5 puzzles", 'Adjust to me', 'Easier after misses, harder after wins', 'Play without a clock', 'For anyone who needs more time',
-    'Adds stripes and dots to colours', 'Skip the practice', 'Restart level', '>More<', 'Spare day', 'All 5 puzzles']) assert.ok(html.includes(w), w);
+    'Adds stripes and dots to colours', 'Skip the practice', 'Leave game', 'All levels', 'Spare day', 'All 5 puzzles']) assert.ok(html.includes(w), w);
   assert.match(read('www/js/calendar.js'), /Spare days: /);
   assert.match(read('www/js/hub.js'), /Overall score /);
   // 6.0 (DESIGN-v6 §6.9): "Brain score" is only left in the What's-new history

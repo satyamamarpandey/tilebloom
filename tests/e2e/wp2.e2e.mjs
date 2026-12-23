@@ -102,7 +102,7 @@ test('tablet: Math Rush answers and Spin board are centred in the stage', async 
   }
 });
 
-test('results: Next clickable at once; one banner in the card; More has no points or rank line (5.2)', async () => {
+test('results: Next clickable at once; one new thing in the list, then the rank row (6.0)', async () => {
   const page = await openAt(390, 844);
   await page.evaluate(() => { window.__tilebloom.data.xp = 95; });
   await passSum(page, 1);
@@ -113,23 +113,26 @@ test('results: Next clickable at once; one banner in the card; More has no point
   });
   assert.ok(hit, 'nothing covers #r-next');
   await page.waitForSelector('#r-banner:not([hidden])');
-  // one banner, in the order game, trophy, rank: a first clear also earns a trophy, so that shows
-  assert.match(await page.textContent('#r-banner'), /^New (trophy: .+|rank! Rank \d+)$/);
-  await page.click('#r-more');
-  assert.doesNotMatch(await page.textContent('#r-details'), /points|New rank/);
+  // one new thing, in the order game, trophy: a first clear also earns a trophy, so that shows
+  assert.match(await page.textContent('#r-banner'), /^\S.*, New trophy$/);
+  assert.match(await page.textContent('#r-rank'), /^Rank 2, New rank, \d+ of \d+ points$/);
+  // the row opens the trophy
+  await page.click('#r-banner');
+  assert.match(await page.textContent('body'), /First Bloom/);
   noErrors(page); await close(page);
 });
 
-test('fail state shows a progress bar with words and Try again', async () => {
+test('fail state: outline stars, how far it got in words, and Try again', async () => {
   const page = await openAt(390, 844);
   await page.evaluate(() => { const T = window.__tilebloom; T.startGame('spin', 3); T.howto.close(true); T.shell.begin(); });
   await page.waitForTimeout(300);
   await page.evaluate(() => window.__tilebloom.shell.state.handle.debug.setTimeLeft(0.1));
   await page.waitForSelector('#results:not(.hidden)');
   assert.equal(await page.isVisible('#r-progress'), true);
-  assert.equal(await page.isVisible('#r-stars'), false);
+  assert.equal(await page.getAttribute('#r-stars', 'aria-label'), '0 of 3 stars');
+  assert.equal(await page.locator('#r-stars .st').count(), 0, 'outlines only');
   assert.match(await page.textContent('#r-prog-words'), /^\d+ of \d+ numbers done$/);
-  assert.equal((await page.textContent('#r-title')).trim(), 'Time ran out');
+  assert.equal((await page.textContent('#r-title')).trim(), 'Out of time');
   assert.match(await page.textContent('#r-next'), /Try again/);
   noErrors(page); await close(page);
 });
@@ -151,18 +154,18 @@ test('reduced motion: results are final immediately', async () => {
   noErrors(page); await close(page);
 });
 
-test('stage complete: stars and Play stage N+1; no points bonus, Share, flame, week strip or daily lines (5.2)', async () => {
+test('stage complete: stars and Next stage; no points bonus, Share, flame, week strip or daily lines (5.2)', async () => {
   const page = await openAt(390, 844);
   await page.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ stage: 1, daily: false, streak: 4, milestone: 0, xp: 15, levelUp: 0, unlocked: [] }));
   await page.waitForTimeout(1500);
   for (const gone of ['#wd-week', '#wd-streak', '#wd-daily', '#wd-goal', '#wd-tomorrow', '#wd-milestone', '#wd-rain']) assert.equal(await page.locator(gone).count(), 0, gone);
   for (const gone of ['#wd-xp', '#wd-share']) assert.equal(await page.locator(gone).count(), 0, gone);
   assert.doesNotMatch(await page.textContent('#wdone'), /points/);
-  assert.deepEqual(await page.$$eval('#wdone .actions .btn', (b) => b.filter((x) => x.getClientRects().length).map((x) => x.textContent.trim())), ['Play stage 2', 'Home']);
+  assert.deepEqual(await page.$$eval('#wdone .actions .btn', (b) => b.filter((x) => x.getClientRects().length).map((x) => x.textContent.trim())), ['Next stage', 'Home']);
   await page.evaluate(() => window.__tilebloom.shell.showWorkoutDone({ stage: 2, daily: false, streak: 4, milestone: 0, xp: 15, levelUp: 0, unlocked: [] }));
   await page.waitForTimeout(1500);
-  assert.match(await page.textContent('#wd-title'), /^Stage 2 done!$/);
-  assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 3');
+  assert.match(await page.textContent('#wd-title'), /^Stage 2 complete$/);
+  assert.equal((await page.textContent('#wd-continue')).trim(), 'Next stage');
   noErrors(page); await close(page);
 });
 
@@ -203,7 +206,7 @@ test('instant next: Ready without #intro when nothing is new; the how-to alone w
     await page.waitForTimeout(25);
   }
   await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
-  assert.match(await page.textContent('#r-next'), /^Next: Glow Grid$/);
+  assert.match(await page.textContent('#r-next'), /^Continue with Glow Grid$/);
   await page.click('#r-next');
   await page.waitForSelector('#p-ready:not(.hidden)', { timeout: 3000 });
   assert.equal(await page.isVisible('#intro'), false, 'no intro: straight to Ready');

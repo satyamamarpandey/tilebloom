@@ -169,7 +169,7 @@ async function playStage(page, stage, { failFirst = false } = {}) {
     const g = await goalSheet(page);
     if (g) sheets.push(g);
     if (await page.isVisible('#results')) { // after a late Continue the stage-complete screen may already be up
-      assert.match((await page.textContent('#r-next')).trim(), k < 3 ? /^Next: \S/ : /^Continue$/);
+      assert.match((await page.textContent('#r-next')).trim(), k < 3 ? /^Continue with \S/ : /^Continue$/);
       await tapDrawn(page, '#r-next');
     }
   }
@@ -198,17 +198,17 @@ test('new player: Play, three games, Stage 1 complete, Play stage 2 at once (Mat
   assert.deepEqual(sheets1, ['1 day in a row'], 'the third game makes the day: the goal sheet once');
   // the reward: Math Rush is unlocked, and the next stage opens with it
   assert.ok(await page.isVisible('#wd-reward'), 'the reward banner shows');
-  assert.equal((await page.textContent('#wd-reward')).trim(), 'New game: Math Rush');
+  assert.equal((await page.textContent('#wd-reward')).trim(), 'Math Rush, New game');
   assert.match(await page.textContent('#wd-stars'), /\d of 9 stars/);
   assert.ok(await T(page, () => window.__tilebloom.data.v3.owned.includes('sum')));
   // stage 1 holds the day's first three games: the goal (+55), streak 1, the `workout` counter once
-  assert.match(await page.textContent('#wd-title'), /^Stage 1 done!$/);
+  assert.match(await page.textContent('#wd-title'), /^Stage 1 complete$/);
   const s1 = await T(page, () => ({ wsum: window.__tilebloom.shell.state.wsum, streak: window.__tilebloom.data.streak.count, days: window.__tilebloom.data.streak.days, workouts: window.__tilebloom.data.v3.counters.workouts, goal: window.__tilebloom.data.v3.goal }));
   assert.deepEqual([s1.wsum.daily, s1.wsum.xp, s1.streak, s1.days['2026-03-02'], s1.workouts], [false, 15, 1, 1, 1]);
   assert.deepEqual(s1.goal, { day: '2026-03-02', n: 3 });
   assert.equal(await page.locator('#wd-xp').count(), 0, '5.2: no points bonus line');
   assert.equal(await page.isVisible('#goal'), false);
-  assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 2');
+  assert.equal((await page.textContent('#wd-continue')).trim(), 'Next stage');
   assert.match(await page.getAttribute('#wd-continue', 'class'), /\bprimary\b/);
   // Play stage 2: no waiting, straight in
   const t0 = Date.now();
@@ -220,13 +220,13 @@ test('new player: Play, three games, Stage 1 complete, Play stage 2 at once (Mat
   // stage 2, same day, with a fail first: no second daily bonus, the streak stays 1
   const sheets2 = await playStage(page, 2, { failFirst: true });
   assert.deepEqual(sheets2, [], 'the goal sheet shows once a day');
-  assert.match(await page.textContent('#wd-title'), /^Stage 2 done!$/);
+  assert.match(await page.textContent('#wd-title'), /^Stage 2 complete$/);
   const s2 = await T(page, () => ({ wsum: window.__tilebloom.shell.state.wsum, streak: window.__tilebloom.data.streak.count, workouts: window.__tilebloom.data.v3.counters.workouts }));
   assert.deepEqual([s2.wsum.daily, s2.wsum.xp, s2.wsum.stage, s2.streak, s2.workouts], [false, 15, 2, 1, 1]);
   assert.equal(await T(page, () => window.__tilebloom.data.v3.goal.n), 7, 'a miss counts as a game');
   // 5.0 (§6.6): stage 2 opens Mini Sudoku, with the banner, and stage 3 starts with it
-  assert.equal((await page.textContent('#wd-reward')).trim(), 'New game: Mini Sudoku');
-  assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 3');
+  assert.equal((await page.textContent('#wd-reward')).trim(), 'Mini Sudoku, New game');
+  assert.equal((await page.textContent('#wd-continue')).trim(), 'Next stage');
   assert.ok(await T(page, () => window.__tilebloom.data.v3.owned.includes('sudoku')));
   // Home: state D, never told to wait
   await tapDrawn(page, '#wd-home');
@@ -451,7 +451,7 @@ test('a miss inside a stage offers "Skip this one"; it moves on and the game sti
   await page.context().close();
 });
 
-test('near miss: a fail past 75% says "So close!" and what was missing', async () => {
+test('near miss: a fail past 75% says what was missing', async () => {
   const page = await open(browser, srv.url, 'Pixel 7', { seed: { ...FRESH, settings: { sound: false, haptics: false } } });
   await T(page, () => { window.__tilebloom.startGame('glow', 2); window.__tilebloom.howto.close(true); window.__tilebloom.shell.begin(); });
   await page.waitForFunction(() => window.__tilebloom.shell.state.phase === 'play');
@@ -466,7 +466,7 @@ test('near miss: a fail past 75% says "So close!" and what was missing', async (
     await page.waitForTimeout(60);
   }
   await page.waitForSelector('#results:not(.hidden)', { timeout: 30000 });
-  assert.equal((await page.textContent('#r-title')).trim(), 'So close!');
+  assert.equal((await page.textContent('#r-title')).trim(), 'Out of lives');
   assert.match(await page.textContent('#r-line'), /^(One more round to go\. Try once more\?|The next try will be a little gentler\.)$/);
   assert.match(await page.textContent('#r-prog-words'), /^\d+ of \d+ rounds done$/);
   noErrors(page);

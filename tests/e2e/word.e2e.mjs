@@ -63,7 +63,6 @@ test('daily word: New today → Guess 2 of 6 after a reload → Solved; XP once;
   assert.equal(after.level, before.level, 'the Letter Lock level is not touched');
   assert.deepEqual([after.word.done, after.word.won, after.word.n, after.word.best], [true, true, 1, 2]);
   // share: the mark rows and the link
-  await page.click('#r-more'); // 5.2: Share is in More
   assert.ok(await page.isVisible('#r-share'));
   await page.click('#r-share');
   await page.waitForFunction(() => window.__copied.length === 1);
@@ -75,7 +74,7 @@ test('daily word: New today → Guess 2 of 6 after a reload → Solved; XP once;
   assert.match(lines[3], /^https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.thinkbloom\.braingames$/);
   assert.doesNotMatch(text, new RegExp(answer, 'i'), 'the answer is not given away');
   // Home: solved; opening it again shows the done card, and pays nothing
-  assert.equal((await page.textContent('#r-next')).trim(), 'Next: Mini Sudoku');
+  assert.equal((await page.textContent('#r-next')).trim(), 'Next puzzle: Mini Sudoku');
   await page.click('#r-home');
   await page.waitForSelector('#home:not(.hidden)');
   assert.equal(await meta(page), '3 of 3 stars');

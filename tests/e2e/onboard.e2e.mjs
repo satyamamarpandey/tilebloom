@@ -35,7 +35,7 @@ const noScroll = (page, where) => page.evaluate(() => {
 }).then((r) => assert.ok(r.doc <= 1 && r.sheet <= 1, `${where}: no scrolling needed ${JSON.stringify(r)}`));
 
 for (const size of [[320, 568], [390, 844]]) {
-  test(`fresh install at ${size.join('×')}: welcome sheet → warm-up → "Warm-up done!" in at most 12 taps`, async () => {
+  test(`fresh install at ${size.join('×')}: welcome sheet → warm-up → "Warm-up done" in at most 12 taps`, async () => {
     const page = await openAt(browser, srv.url, size, null);
     const taps = { n: 0 };
     await page.waitForSelector('#onboard:not(.hidden)');
@@ -58,7 +58,7 @@ for (const size of [[320, 568], [390, 844]]) {
       await page.waitForFunction((k) => { const d = window.__tilebloom.shell.state.handle?.debug; return !d || d.found() >= k; }, k, { timeout: 2000 });
     }
     await page.waitForSelector('#pdone:not(.hidden)', { timeout: 5000 });
-    assert.equal((await page.textContent('#pd-title')).trim(), 'Warm-up done!');
+    assert.equal((await page.textContent('#pd-title')).trim(), 'Warm-up done');
     assert.ok(taps.n <= 12, `${taps.n} taps to the first win`);
     const v3 = await T(page, () => window.__tilebloom.data.v3);
     assert.deepEqual([v3.warm, v3.onboarded], [true, true]);

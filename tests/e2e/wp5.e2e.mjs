@@ -321,9 +321,9 @@ test('share: app share copies on the web and toasts "Copied"; result share text'
   assert.match(await page.textContent('#toast'), /Copied/);
   await beginFree(page, 'glow', 1);
   await playGlow(page);
-  await page.click('#r-more'); // 5.2: Share is in More
   assert.equal(await visible(page, '#r-share'), true);
   await page.click('#r-share');
+  await page.click('#m-actions .btn.primary'); // 6.0: Share my result, or challenge a friend
   await page.waitForFunction(() => window.__copied.length === 2);
   assert.match(await page.evaluate(() => window.__copied[1]), /^Brain Games · Glow Grid level 1 · ★★★ · [\d,]+ points\nhttps:\/\/play\.google\.com\//);
   noErrors(page);
@@ -340,8 +340,8 @@ test('share cards (WP18): with canShare true the share gets a PNG over 20 KB and
   await stub(true);
   await beginFree(page, 'glow', 1);
   await playGlow(page);
-  await page.click('#r-more'); // 5.2: Share is in More
   await page.click('#r-share');
+  await page.click('#m-actions .btn.primary'); // 6.0: Share my result, or challenge a friend
   await page.waitForFunction(() => window.__shared.length === 1);
   const a = await page.evaluate(() => window.__shared[0]);
   assert.equal(a.files.length, 1);
@@ -350,6 +350,7 @@ test('share cards (WP18): with canShare true the share gets a PNG over 20 KB and
   assert.match(a.text, /^Brain Games · Glow Grid level 1 · ★★★ · [\d,]+ points\nhttps:\/\/play\.google\.com\//);
   await stub(false);
   await page.click('#r-share');
+  await page.click('#m-actions .btn.primary'); // 6.0: Share my result, or challenge a friend
   await page.waitForFunction(() => window.__shared.length === 1);
   const b = await page.evaluate(() => window.__shared[0]);
   assert.equal(b.files.length, 0);

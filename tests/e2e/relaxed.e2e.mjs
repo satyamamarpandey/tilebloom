@@ -45,7 +45,7 @@ test('No timer Spin Hunt: five hearts; the fifth wrong tap ends the level', asyn
     if (k < 4) assert.equal(await page.evaluate(() => window.__tilebloom.shell.state.phase), 'play', `after ${k + 1} wrong taps`);
   }
   await page.waitForSelector('#results:not(.hidden)');
-  assert.equal((await page.textContent('#r-title')).trim(), 'Not this time');
+  assert.equal((await page.textContent('#r-title')).trim(), 'Out of lives');
   noErrors(page);
   await page.context().close();
 });
@@ -125,7 +125,8 @@ test('5.1: on the clock every game shows a running countdown in large digits; cl
     });
     assert.equal(r.untimed, false, id);
     assert.ok(r.shown, `${id}: the clock row shows`);
-    assert.ok(r.px >= 27.9, `${id}: digits ${r.px} px`);
+    assert.ok(r.px >= 21.9, // 22 px since 6.0 (DESIGN-v6 §6.6)
+      `${id}: digits ${r.px} px`);
     assert.match(r.text, /^(\d+ s|\d+:\d\d)$/, `${id}: "${r.text}"`);
     // it runs: the bar goes down within a few seconds (memory games first show their pattern)
     await page.waitForFunction(() => +document.getElementById('p-timer').getAttribute('aria-valuenow') < 100, null, { timeout: 20000 });

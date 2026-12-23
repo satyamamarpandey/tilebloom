@@ -1,5 +1,5 @@
-// Play flow (DESIGN-v5 §2.6.4–2.6.6, WP4; DESIGN-v5.2 §2.8): results with More and one banner, no toast on results,
-// the simple intro, and the three-row HUD that never overlaps the stage.
+// Play flow (DESIGN-v5 §2.6.4–2.6.6, WP4; DESIGN-v5.2 §2.8): the results page with its dock and one new thing, no toast on results,
+// the intro, and the HUD that never overlaps the stage.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { serve, launch, openAt, FRESH, veteranSave, passSpin, failSpin, skipSequence, beginGame, openIntro } from './harness.mjs';
@@ -16,63 +16,59 @@ const inView = (page, sel) => page.evaluate((sel) => {
   return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight + 0.5 && r.left >= 0 && r.right <= innerWidth + 0.5;
 }, sel);
 
-test('results at 320×568: title, stars, one sentence and the accent button without scrolling; More holds the rest', async () => {
+test('results at 320×568: title, stars, one line and the whole dock without scrolling; the rest is on the page', async () => {
   const page = await openAt(browser, srv.url, [320, 568]);
   await passSpin(page, 1);
   await skipSequence(page);
   for (const sel of ['#r-title', '#r-stars', '#r-line', '#r-next']) assert.ok(await inView(page, sel), `${sel} is on screen`);
-  assert.match(await page.textContent('#r-title'), /^Level 1 done!$/);
+  assert.equal(await page.textContent('#r-title'), 'Level complete');
+  assert.equal(await page.textContent('#r-game'), 'Spin Hunt · Level 1');
   assert.match(await page.textContent('#r-stars-n'), /^[1-3] of 3 stars$/);
-  assert.match(await page.textContent('#sr-live'), /^Level 1 done! [1-3] of 3 stars\.$/, 'the live region says the result');
+  assert.match(await page.textContent('#sr-live'), /^Level complete\. [1-3] of 3 stars\.$/, 'the live region says the result');
   assert.equal(await page.locator('#results .btn.primary:visible').count(), 1, 'one accent button');
-  // 5.2: a pass shows Next level, Play again, Home and More; nothing else (More closes the card's
-  // scrolling part, just above the action row)
+  // 6.0 (DESIGN-v6 §6.9): the dock holds the next step, Play again, Share and Home; there is no More
   const shown = () => page.$$eval('#results .actions .btn', (bs) => bs.filter((b) => b.getClientRects().length).map((b) => b.textContent.trim()));
-  assert.deepEqual(await shown(), ['Next level', 'Play again', 'Home']);
-  assert.equal((await page.textContent('#r-more')).trim(), 'More');
-  assert.equal(await page.locator('#results .rc-body .btn:visible').count(), 0, 'no other button on the card');
-  // More: closed by default, opens in place with the score and the game's stats
-  assert.equal(await page.getAttribute('#r-more', 'aria-expanded'), 'false');
-  assert.equal(await page.isVisible('#r-details'), false);
-  await page.click('#r-more');
-  assert.equal(await page.getAttribute('#r-more', 'aria-expanded'), 'true');
-  assert.ok(await page.isVisible('#r-score'));
-  assert.ok(await page.locator('#r-stats .well').count() >= 1, 'the stat pairs');
-  // 5.2: then Share, Challenge a friend and All levels; no points, rank, unlock or Overall score line
-  assert.deepEqual(await page.$$eval('#r-details > .btn', (bs) => bs.filter((b) => b.getClientRects().length).map((b) => b.textContent.trim())), ['Share', 'Challenge a friend', 'All levels']);
-  assert.equal(await page.locator('#r-xp, #r-focus, #r-unlock, #r-badges, #r-stage').count(), 0);
-  assert.doesNotMatch(await page.textContent('#r-details'), /points|Rank \d|Overall score/);
-  await page.click('#r-more');
-  assert.equal(await page.isVisible('#r-details'), false);
+  assert.deepEqual(await shown(), ['Next level', 'Play again', 'Share', 'Home']);
+  for (const sel of ['#r-retry', '#r-share', '#r-home']) assert.ok(await inView(page, sel), `${sel} is on screen`);
+  assert.equal(await page.locator('#r-more, #r-details').count(), 0);
+  assert.equal(await page.locator('#results .rc-body .btn:visible').count(), 0, 'no other button on the page');
+  // the score and two stats are on the page, then the rank row and All levels
+  assert.match(await page.textContent('#r-score'), /\d/);
+  assert.ok(await page.locator('#r-stats .r-stat:visible').count() >= 1, 'the stat pairs');
+  assert.match(await page.textContent('#r-rank'), /^Rank \d+(, New rank)?, \d+ of \d+ points$/);
+  assert.ok(await page.isVisible('#r-levels'));
+  // Share asks what to send
+  await page.click('#r-share');
+  assert.deepEqual(await page.$$eval('#m-actions .btn', (bs) => bs.map((b) => b.textContent.trim())), ['Share my result', 'Challenge a friend', 'Close']);
   noErrors(page);
   await page.context().close();
 });
 
-test('a trophy is a banner inside the card, never a toast over results', async () => {
+test('a trophy is a row on the page, never a toast over results', async () => {
   const page = await openAt(browser, srv.url, [360, 800]);
   await passSpin(page, 1); // the first 3-star clear earns a trophy for a new player
   await page.waitForTimeout(300);
   assert.equal(await page.locator('#toasts > *').count(), 0, 'no toast on results');
   const banner = await page.evaluate(() => { const b = document.querySelector('#r-banner'); return b.hidden ? null : b.textContent.trim(); });
-  if (banner) assert.match(banner, /^New (game|trophy|rank)/);
+  if (banner) assert.match(banner, /New (game|trophy)$/);
   noErrors(page);
   await page.context().close();
 });
 
-test('a fail: a bar with words, no percent sign, Try again with How to play', async () => {
+test('a fail: how far it got in words, no percent sign, Try again with How to play', async () => {
   const page = await openAt(browser, srv.url, [360, 800]);
   await beginGame(page, 'sum', 3);
   await page.waitForFunction(() => window.__tilebloom.shell.state.handle?.debug.phase() === 'answer');
   const ans = await page.evaluate(() => window.__tilebloom.shell.state.handle.debug.trial().answer);
   await page.click(`.ans:not([data-v="${ans}"])`);
-  assert.match(await page.textContent('#sr-live'), /^(2 hearts left\. Not quite\.|Not quite\. 2 hearts left\.)$/, 'a slip is said in words');
+  assert.match(await page.textContent('#sr-live'), /^(2 lives left\. Not quite\.|Not quite\. 2 lives left\.)$/, 'a slip is said in words');
   await page.evaluate(() => { const T = window.__tilebloom; T.shell.pause(); document.querySelector('#pause-quit').click(); document.querySelector('#m-actions .btn:last-child').click(); });
   await failSpin(page, 3);
   await skipSequence(page);
   assert.ok(await page.isVisible('#r-progress'));
   const text = await page.textContent('#results');
   assert.ok(!/\d\s*%/.test(text), 'no percentages');
-  assert.match(await page.textContent('#r-title'), /^(Time ran out|Not this time|So close!)$/);
+  assert.match(await page.textContent('#r-title'), /^Out of time$/);
   assert.equal((await page.textContent('#r-next')).trim(), 'Try again');
   assert.ok(await page.isVisible('#r-help'));
   assert.equal(await page.isVisible('#r-skip'), false, 'no skip outside a stage');
@@ -80,12 +76,16 @@ test('a fail: a bar with words, no percent sign, Try again with How to play', as
   await page.context().close();
 });
 
-test('intro: name, "Level N of 200" and Start; no wells', async () => {
+test('intro: name, skill, "Level N of 200", the how-to picture and one line, Play; no wells', async () => {
   const page = await openAt(browser, srv.url, [360, 800], veteranSave());
   await openIntro(page, 'glow', 41);
   assert.equal((await page.textContent('#intro-name')).trim(), 'Glow Grid');
   assert.match(await page.textContent('#intro-level'), /^Level 41 of 200/);
-  for (const sel of ['#intro-best', '#intro-goal', '#intro-skill', '#intro-stage']) assert.equal(await page.isVisible(sel), false, `${sel} hidden`);
+  for (const sel of ['#intro-best', '#intro-goal', '#intro-stage']) assert.equal(await page.isVisible(sel), false, `${sel} hidden`);
+  assert.equal(await page.textContent('#intro-skill'), 'Memory');
+  assert.ok(await page.isVisible('#intro-art svg'));
+  assert.equal(await page.textContent('#intro-line'), 'Some tiles light up. Remember them.');
+  assert.deepEqual(await page.$$eval('#intro .btn', (b) => b.map((x) => x.textContent.trim())), ['Play', 'How to play']);
   assert.ok(await page.locator('#intro-new .ic-wrap').count() <= 1, 'at most one New line');
   assert.ok(await inView(page, '#intro-start'));
   noErrors(page);
@@ -114,14 +114,17 @@ test('level 1 of all 15 games: a prompt, one counter, no "New:" line for a save 
   await page.context().close();
 });
 
-test('the pause sheet: Resume, Restart level, How to play, Quit, 12 px apart; Quit asks "Leave this game?"', async () => {
+test('the pause sheet: Resume, Restart beside How to play, Leave game, 12 px apart; Leave game asks "Leave this game?"', async () => {
   const page = await openAt(browser, srv.url, [360, 800]);
   await beginGame(page, 'sum', 3);
   await page.evaluate(() => window.__tilebloom.shell.pause());
   await page.waitForSelector('#pause:not(.hidden)');
-  const bs = await page.$$eval('#pause .btn', (els) => els.filter((b) => b.getClientRects().length).map((b) => ({ t: b.textContent.trim(), top: b.getBoundingClientRect().top, bottom: b.getBoundingClientRect().bottom })));
-  assert.deepEqual(bs.map((b) => b.t), ['Resume', 'Restart level', 'How to play', 'Quit']);
-  for (let i = 1; i < bs.length; i++) assert.ok(bs[i].top - bs[i - 1].bottom >= 11.5, `${bs[i - 1].t} → ${bs[i].t}: ${bs[i].top - bs[i - 1].bottom} px`);
+  const bs = await page.$$eval('#pause .btn', (els) => els.filter((b) => b.getClientRects().length).map((b) => ({ t: b.textContent.trim(), r: b.getBoundingClientRect().toJSON() })));
+  assert.deepEqual(bs.map((b) => b.t), ['Resume', 'Restart', 'How to play', 'Leave game']);
+  const [resume, restart, how, leave] = bs.map((b) => b.r);
+  assert.equal(restart.top, how.top, 'side by side');
+  for (const [what, gap] of [['Resume → Restart', restart.top - resume.bottom], ['Restart → How to play', how.left - restart.right], ['Restart → Leave game', leave.top - restart.bottom]]) assert.ok(gap >= 11.5, `${what}: ${gap} px`);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('p-stage')).visibility), 'hidden', 'the board is not shown behind the sheet');
   await page.click('#pause-quit');
   await page.waitForSelector('#modal:not(.hidden)');
   assert.equal((await page.textContent('#m-title')).trim(), 'Leave this game?');

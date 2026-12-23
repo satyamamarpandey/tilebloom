@@ -178,7 +178,6 @@ export async function levelsFromResults(page) {
     if (await page.isVisible(sheet)) { await page.click(btn); await page.waitForTimeout(250); }
   }
   await skipSequence(page);
-  await page.click('#r-more');
   await page.click('#r-levels');
   await page.waitForSelector('#gmap:not(.hidden)');
 }

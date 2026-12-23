@@ -301,7 +301,7 @@ test('Spin Hunt: running out of time fails and offers a retry', async () => {
   await begin(page, 'spin', 3);
   await dbg(page, 'd.setTimeLeft(0.2)');
   await waitResults(page);
-  assert.match(await page.textContent('#r-title'), /Time/);
+  assert.match(await page.textContent('#r-title'), /^Out of time$/);
   assert.equal((await page.textContent('#r-next')).trim(), 'Try again');
   assert.equal(await page.evaluate(() => window.__tilebloom.data.games.spin.level), 1);
   noErrors(page);
@@ -333,7 +333,7 @@ for (const id of ['sum', 'ink', 'nextup', 'odd']) {
     const page = await open(browser, srv.url);
     await begin(page, id, 1);
     await playTrials(page);
-    assert.match(await page.textContent('#r-title'), /^Level 1 done!$/);
+    assert.match(await page.textContent('#r-title'), /^Level complete$/);
     assert.equal(await page.evaluate((id) => window.__tilebloom.data.games[id].level, id), 2);
     noErrors(page);
     await page.context().close();
@@ -349,7 +349,7 @@ test('trial games: three wrong answers end the level', async () => {
     await page.click(`.ans:not([data-v="${ans}"])`);
   }
   await waitResults(page);
-  assert.match(await page.textContent('#r-title'), /^(Not this time|So close!)$/);
+  assert.match(await page.textContent('#r-title'), /^Out of (time|lives)$/);
   assert.equal((await page.textContent('#r-next')).trim(), 'Try again');
   noErrors(page);
   await page.context().close();
@@ -573,7 +573,7 @@ async function playStage(page, stage) {
     // the third game of the day: the goal sheet over the results (DESIGN-v5 §3.2)
     if (await page.isVisible('#goal')) { sheets++; await page.click('#gs-continue'); await page.waitForSelector('#goal', { state: 'hidden' }); }
     if (await page.isVisible('#results')) {
-      assert.match(await page.textContent('#r-next'), s < 2 ? /^Next: / : /^Continue$/);
+      assert.match(await page.textContent('#r-next'), s < 2 ? /^Continue with / : /^Continue$/);
       await page.click('#r-next');
     }
   }
@@ -588,10 +588,10 @@ test('Stages: Play, three games, Play stage 2, the streak counts once a day', as
   await page.click('#btn-today');
   assert.equal(await playStage(page, 1), 1, 'the goal sheet once');
   await page.waitForTimeout(500);
-  assert.match(await page.textContent('#wd-title'), /^Stage 1 done!$/);
+  assert.match(await page.textContent('#wd-title'), /^Stage 1 complete$/);
   assert.equal(await page.evaluate(() => window.__tilebloom.data.streak.count), 1);
-  assert.equal((await page.textContent('#wd-continue')).trim(), 'Play stage 2');
-  assert.equal((await page.textContent('#wd-reward')).trim(), 'New game: Math Rush', 'stage 1 unlocks Math Rush: one banner');
+  assert.equal((await page.textContent('#wd-continue')).trim(), 'Next stage');
+  assert.equal((await page.textContent('#wd-reward')).trim(), 'Math Rush, New game', 'stage 1 unlocks Math Rush: one row');
   // Play stage 2: straight in, no waiting
   await page.click('#wd-continue');
   assert.equal(await playStage(page, 2), 0, 'not twice a day');
@@ -854,7 +854,7 @@ test('Letter Lock: a level is won by typing on the drawn keyboard', async () => 
   const page = await open(browser, srv.url);
   await begin(page, 'vine', 3);
   await playVine(page);
-  assert.match(await page.textContent('#r-title'), /^Level \d+ done!$/);
+  assert.match(await page.textContent('#r-title'), /^Level complete$/);
   assert.equal(await page.evaluate(() => window.__tilebloom.data.games.vine.level), 4);
   noErrors(page);
   await page.context().close();
@@ -895,7 +895,7 @@ for (const [w, h] of [[320, 568], [800, 1280]]) {
         await solveSudoku(page);
       }
       await waitResults(page);
-      assert.match(await page.textContent('#r-title'), new RegExp(`^Level ${level} done!$`));
+      assert.match(await page.textContent('#r-title'), /^Level complete$/);
       assert.equal(await page.locator('#r-stars span:not(.off)').count(), 3);
       await page.evaluate(() => window.__tilebloom.show('home'));
     }
@@ -980,7 +980,7 @@ for (const [w, h] of [[320, 568], [800, 1280]]) {
         for (const c of corners(sol, g)) await pathTap(page, c);
       }
       await waitResults(page);
-      assert.match(await page.textContent('#r-title'), new RegExp(`^(Level ${level} done!|Boss beaten!)$`));
+      assert.match(await page.textContent('#r-title'), /^Level complete$/);
       await page.evaluate(() => window.__tilebloom.show('home'));
     }
     noErrors(page);
@@ -1019,10 +1019,10 @@ test('One Path: Undo, cut back and Clear; a blocked tap changes nothing and says
   assert.equal((await dbg(page, 'd.line()')).length, 1);
   // 5.2: one prompt and one counter (boards)
   assert.match(await page.textContent('#p-prompt'), /^Draw one line from 1 to \d+$/);
-  assert.match(await page.textContent('#p-progress'), /^1 of \d+$/);
-  // the pause sheet: Resume, Restart level, How to play, Quit (no Give up, no All levels)
+  assert.match(await page.textContent('#p-progress'), /^Board 1 of \d+$/);
+  // the pause sheet: Resume, Restart, How to play, Leave game (no Give up, no All levels)
   await page.evaluate(() => window.__tilebloom.shell.pause());
-  assert.deepEqual(await page.$$eval('#pause .btn', (bs) => bs.filter((b) => b.getClientRects().length).map((b) => b.textContent.trim())), ['Resume', 'Restart level', 'How to play', 'Quit']);
+  assert.deepEqual(await page.$$eval('#pause .btn', (bs) => bs.filter((b) => b.getClientRects().length).map((b) => b.textContent.trim())), ['Resume', 'Restart', 'How to play', 'Leave game']);
   assert.equal(await page.locator('#pause-giveup').count(), 0);
   noErrors(page);
   await page.context().close();
@@ -1047,7 +1047,7 @@ test('Missing Piece at 320×568: options ≥ 92×64, levels 1 and 45 passed by t
     assert.ok(r.w >= 92 && r.h >= 64, `level ${level}: options ${r.w.toFixed(1)}×${r.h.toFixed(1)}`);
     assert.ok(r.inside, `level ${level}: grid and options inside the stage`);
     await playTrials(page);
-    assert.match(await page.textContent('#r-title'), new RegExp(`^(Level ${level} done!|Boss beaten!)$`));
+    assert.match(await page.textContent('#r-title'), /^Level complete$/);
     await page.evaluate(() => window.__tilebloom.show('home'));
   }
   noErrors(page);
@@ -1095,7 +1095,7 @@ test('Number Chain at 320×568: level 1 with buttons and level 30 typed; card te
     const r = await page.evaluate(() => ({ keys: document.querySelectorAll('#p-stage .np-key').length, ans: document.querySelectorAll('#p-stage .chain-opts .ans').length }));
     assert.deepEqual(r, level === 1 ? { keys: 0, ans: 4 } : { keys: 12, ans: 0 });
     await playChain(page);
-    assert.match(await page.textContent('#r-title'), new RegExp(`^(Level ${level} done!|Boss beaten!)$`));
+    assert.match(await page.textContent('#r-title'), /^Level complete$/);
     await page.evaluate(() => window.__tilebloom.show('home'));
   }
   noErrors(page);
@@ -1165,7 +1165,7 @@ test('Number Forge at 320×568: tiles ≥ 96×72, levels 1 and 110 solved by tap
       }
     }
     await waitResults(page);
-    assert.match(await page.textContent('#r-title'), new RegExp(`^(Level ${level} done!|Boss beaten!)$`));
+    assert.match(await page.textContent('#r-title'), /^Level complete$/);
     await page.evaluate(() => window.__tilebloom.show('home'));
   }
   noErrors(page);
@@ -1199,7 +1199,7 @@ test('Number Forge: an illegal join says why and changes nothing; Undo restores;
   // 5.2: Clear (not Start again), one prompt, the boards counter
   assert.equal((await page.textContent('.fg-again')).trim(), 'Clear');
   assert.match(await page.textContent('#p-prompt'), /^(Make the number|Use every tile)$/);
-  assert.match(await page.textContent('#p-progress'), /^1 of \d+$/);
+  assert.match(await page.textContent('#p-progress'), /^Board 1 of \d+$/);
   noErrors(page);
   await page.context().close();
 });

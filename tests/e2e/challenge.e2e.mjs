@@ -42,10 +42,11 @@ test('?g=spin&l=12&s=2340&m=r: "Beat 2,340", level 12 with shift 0, on the clock
   assert.equal(g.level, 1, 'the player\'s own level is not moved');
   assert.deepEqual(g.stars, {});
   assert.equal((await page.textContent('#r-next')).trim(), 'Play my level');
-  assert.equal(await T(page, () => document.querySelector('#r-challenge').hidden), false, 'Challenge a friend is offered');
+  assert.equal(await page.isVisible('#r-share'), true, 'Share is offered');
   // Challenge a friend shares the link text (the listing while no site is set)
   await T(page, () => { window.__copied = []; Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.__copied.push(t); } }, configurable: true }); });
-  await T(page, () => document.querySelector('#r-challenge').click());
+  await page.click('#r-share');
+  await page.click('#r-challenge'); // 6.0: in the Share sheet
   await page.waitForFunction(() => window.__copied.length === 1);
   assert.match(await T(page, () => window.__copied[0]), /^I scored [\d,]+ in Spin Hunt level 12\. Can you beat it\? https:\/\//);
   noErrors(page);

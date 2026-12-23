@@ -277,7 +277,7 @@ async function debugSuite() {
   await sleep(600);
   shot('06-results');
   assert.equal(await page.eval(() => window.__tilebloom.shell.state.result.passed), true);
-  assert.match(await page.text('#r-next'), /^Next: /);
+  assert.match(await page.text('#r-next'), /^Continue with /);
   step(`Spin Hunt level 1 won by tapping: "${(await page.text('#r-title')).trim()}"`);
 
   const haptic = await page.eval(async () => {
