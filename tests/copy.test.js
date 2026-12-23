@@ -40,10 +40,16 @@ test('README, PLAY_STORE.md and both store descriptions state "3,000 levels" (5.
   for (const f of FILES) assert.doesNotMatch(read(f), /wordle/i, f);
 });
 
-test('the icon is the thinking bloom: six petals in the skill colours, no Mahjong tile artwork', () => {
+test('the icon is a B of three pieces on flat ink (6.0 §9), with no petals and no Mahjong tile artwork; the splash has a dark twin', () => {
   const svg = read('www/icons/icon.svg');
-  assert.equal((svg.match(/<ellipse /g) || []).length, 6);
-  for (const c of ['#6fd3ff', '#c4a5ff', '#ffc266', '#ff9cc7', '#5fe3ab', '#d9e86a']) assert.ok(svg.includes(c), c);
+  assert.doesNotMatch(svg, /<ellipse|Gradient|<text/);
+  for (const d of ['x="146" y="112" width="80" height="288" rx="16"', 'M242 112h40a68 68 0 0 1 0 136h-40z', 'M242 264h64a68 68 0 0 1 0 136h-64z']) assert.ok(svg.includes(d), d);
+  assert.deepEqual([...new Set(svg.match(/#[0-9A-F]{6}/gi))].sort(), ['#16202A', '#2F3B48', '#E2B04A', '#F5F2EA']); // ink, keyline, brass, paper
+  assert.match(read('android/app/src/main/res/values/ic_launcher_background.xml'), /#16202A/);
+  const res = 'android/app/src/main/res';
+  for (const d of fs.readdirSync(res).filter((x) => /^drawable/.test(x) && !/-night/.test(x) && fs.existsSync(`${res}/${x}/splash.png`))) {
+    assert.ok(fs.existsSync(`${res}/${d.replace(/^drawable(-port|-land)?/, '$&-night')}/splash.png`), `${d}: dark splash`);
+  }
   assert.doesNotMatch(svg, /#c62f2b|#c9a86a|#fffaf0|tile|mahjong/i);
   for (const f of ['README.md', 'PLAY_STORE.md', 'tools/store-assets.mjs', 'tools/make-icons.mjs']) assert.doesNotMatch(read(f), /mahjong (tile|artwork|icon)/i, f);
   assert.match(read('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml'), /<monochrome android:drawable="@mipmap\/ic_launcher_monochrome"\/>/);
