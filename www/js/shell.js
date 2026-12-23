@@ -5,12 +5,12 @@ import { GAMES, gameById, isLoaded, withGame } from './games/index.js';
 import * as P from './progress.js';
 import { ICONS } from './icons.js';
 import * as events from './events.js';
-import * as campaigns from './campaigns.js';
 import * as meta from './meta.js';
 import * as howto from './howto.js';
 import * as daily from './daily.js';
-import { resultTitle, resultLine, bannerFor, progressWords } from './flowcopy.js';
+import { resultTitle, resultLine, bannerFor, progressWords, phaseHint, countWord } from './flowcopy.js';
 import { campInfo } from './hub.js';
+import { openSheet as trophySheet } from './trophies.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -28,10 +28,7 @@ export const state = {
   practice: null, // { id, warm } while a practice round runs
   chip: null,     // pace chip for this play: 'slower' | 'up' | null (DESIGN-v4 §5.5)
   news: [],       // feature keys announced for this play (§5.4)
-  xpFrom: 0,      // player-level fraction before the last session (results XP bar starts here)
   xpBefore: 0,    // data.xp before the last session
-  xpPreBonus: 0,  // data.xp after the session, before the stage bonus
-  freezesBefore: 0,
 };
 
 // reduced motion: the setting, the body class or the OS preference (DESIGN-v3 §1.5)
@@ -58,7 +55,7 @@ function loop(ts) {
 }
 
 // ---------------------------------------------------------------- HUD (§3.5)
-let streakRun = 0, lastScore = 0;
+let streakRun = 0;
 const CROSS_SVG = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 function markOn(el, good) {
   const r = el.getBoundingClientRect && el.getBoundingClientRect();
@@ -77,6 +74,7 @@ function markOn(el, good) {
 let srAt = 0, said10 = false, secsMax = 0;
 let livesTop = null, livesLeft = null; // the hearts a level started with and has left (mistakes = the difference)
 // Hints and Show again (DESIGN-v5 §5.5): one bar button under the board, registered by the game
+let promptHtml = null, promptSub = null;
 let hintCfg = null, hintsUsed = 0, hintCapped = false, hintFree = false;
 export function say(text) {
   const el = document.getElementById('sr-live');
@@ -97,7 +95,6 @@ const hud = {
     const fill = $('#p-timer-fill');
     fill.style.width = (f * 100).toFixed(2) + '%';
     const bar = $('#p-timer');
-    bar.classList.toggle('warn', f < 0.3 && f >= 0.15);
     bar.classList.toggle('low', f < 0.15);
     bar.setAttribute('aria-valuenow', String(Math.round(f * 100)));
     bar.setAttribute('aria-valuetext', `${(+secs).toFixed(1)} seconds left`);
@@ -107,7 +104,7 @@ const hud = {
     secsMax = Math.max(secsMax, +secs || 0);
     if (secsMax >= 20 && secs > 0 && secs <= 10 && !said10) { said10 = true; say('10 seconds left.'); }
     // close to zero (5.1): the last 10 s of a long clock, the last third of a short one. Colour, a
-    // shape (a warning sign and a striped bar) and words ("9 s left") change together.
+    // shape (a warning sign) and words ("9 s left") change together.
     const low = secs > 0 && f < 1 && (secsMax >= 20 ? secs <= 10 : f < 0.34);
     const row = bar.closest('.p-clock');
     if (row && row.classList.contains('low') !== low) {
@@ -124,34 +121,35 @@ const hud = {
     if (livesTop == null) livesTop = Math.max(3, n);
     livesTop = Math.max(livesTop, n);
     livesLeft = n;
-    el.innerHTML = Array.from({ length: livesTop }, (_, i) => `<span class="life${i < n ? '' : ' lost'}${i === n && n < prev ? ' just' : ''}">${ICONS.heart}</span>`).join('') + `<span class="life-n" aria-hidden="true">${n}</span>`;
-    el.setAttribute('aria-label', `${n} ${n === 1 ? 'heart' : 'hearts'}`);
-    if (n < prev) say(`${n} ${n === 1 ? 'heart' : 'hearts'} left.`);
+    el.innerHTML = Array.from({ length: livesTop }, (_, i) => `<span class="life${i < n ? '' : ' lost'}${i === n && n < prev ? ' just' : ''}">${ICONS.heart}</span>`).join('') + `<span class="life-n">${n} ${n === 1 ? 'life' : 'lives'}</span>`;
+    el.setAttribute('aria-label', `${n} ${n === 1 ? 'life' : 'lives'}`);
+    if (n < prev) say(`${n} ${n === 1 ? 'life' : 'lives'} left.`);
   },
   // unit: 'squares' etc. (One Path counts squares; those changes are not read out)
   setProgress(a, b, unit = '') {
     const el = $('#p-progress');
-    const t = `${a} of ${b}${unit ? ' ' + unit : ''}`;
-    if (el.textContent !== t && !unit) say(`Round ${a} of ${b}.`);
+    const word = countWord(state.gameId);
+    const t = `${word} ${a} of ${b}${unit ? ' ' + unit : ''}`;
     if (el.textContent === t) return;
-    // the unit ("squares") is its own span: on a narrow clock row it is read out but not drawn
-    el.textContent = `${a} of ${b}`;
-    if (unit) el.appendChild(Object.assign(document.createElement('span'), { className: 'p-unit', textContent: ' ' + unit }));
+    if (!unit) say(`${word} ${a} of ${b}.`);
+    // the word and the unit are their own spans: on a narrow row they are read out but not drawn
+    el.innerHTML = `<span class="p-word">${word} </span>${a} of ${b}${unit ? `<span class="p-unit"> ${esc(unit)}</span>` : ''}`;
   },
-  setPrompt(html) { $('#p-prompt').innerHTML = html; },
+  // the phase title ("Watch") and, for some, a one-line instruction under it (DESIGN-v6 §6.6)
+  setPrompt(html, sub = null) {
+    if (html === promptHtml && sub === promptSub) return;
+    promptHtml = html; promptSub = sub;
+    const el = $('#p-prompt'), se = $('#p-sub');
+    el.innerHTML = html;
+    const text = el.textContent.trim();
+    el.classList.toggle('is-mid', text.length > 18 && text.length <= 30);
+    el.classList.toggle('is-long', text.length > 30);
+    const line = sub != null ? sub : phaseHint(state.gameId, text);
+    se.hidden = line == null; // '' keeps the line's room, so the board does not move between phases
+    se.textContent = line || '\u00a0';
+  },
   setScore(n) {
     $('#p-score').textContent = fmtN(n);
-    const gain = Math.round(n - lastScore);
-    if (gain > 0 && state.phase === 'play') {
-      const g = $('#p-gain');
-      if (g && !reducedMotion()) {
-        g.textContent = `+${fmtN(gain)}`;
-        g.classList.remove('show');
-        void g.offsetWidth;
-        g.classList.add('show');
-      }
-    }
-    lastScore = n;
   },
   floater(text, kind = 'good') {
     const f = $('#p-floater');
@@ -249,17 +247,14 @@ function useHint() {
 // ---------------------------------------------------------------- results sequencer
 // Steps run on timers; a tap on the card (outside a button) or reduced motion jumps every step
 // to its end state. Buttons never wait for the sequence (constraint 4).
-const SEQ = { timers: [], anims: [], pending: [], card: null };
+const SEQ = { timers: [], pending: [], card: null };
 function seqStop() {
   SEQ.timers.forEach(clearTimeout);
-  SEQ.anims.forEach((a) => a.kill());
-  SEQ.timers = []; SEQ.anims = []; SEQ.pending = [];
+  SEQ.timers = []; SEQ.pending = [];
 }
 function seqSkip() {
   SEQ.timers.forEach(clearTimeout);
   SEQ.timers = [];
-  const anims = SEQ.anims; SEQ.anims = [];
-  anims.forEach((a) => { a.kill(); a.final(); });
   if (SEQ.card) SEQ.card.classList.add('skip');
   const p = SEQ.pending; SEQ.pending = [];
   for (const st of p) { try { st.fn(true); } catch (e) { console.error(e); } }
@@ -279,65 +274,12 @@ function seqStart(card, steps, instant) {
     }, st.at));
   }
 }
-const later = (ms, fn) => SEQ.timers.push(setTimeout(fn, ms));
 function reveal(el, instant) {
   if (!el) return;
   if (!instant) void el.offsetWidth;
   el.classList.add('in');
 }
-function countUp(el, from, to, ms, fmt, ticks = 0) {
-  let raf = 0, t0 = 0, ticked = 0;
-  const fin = () => { el.textContent = fmt(to); };
-  const step = (ts) => {
-    if (!t0) t0 = ts;
-    const p = Math.min(1, (ts - t0) / ms);
-    el.textContent = fmt(from + (to - from) * (1 - Math.pow(1 - p, 3)));
-    if (ticks && ticked < ticks && p >= (ticked + 1) / (ticks + 1)) { env.sfx.count(ticked); ticked++; }
-    if (p < 1) raf = requestAnimationFrame(step);
-  };
-  raf = requestAnimationFrame(step);
-  SEQ.anims.push({ kill: () => cancelAnimationFrame(raf), final: fin });
-}
-function setBar(el, frac, ms = 0) {
-  el.style.transition = ms ? `width ${ms}ms var(--ease, cubic-bezier(.2,.8,.2,1))` : 'none';
-  el.style.width = (Math.max(0, Math.min(1, frac)) * 100).toFixed(2) + '%';
-}
-// XP bar from the pre-session fraction to now, with the level-up moment in between (H6)
-function xpFill(bar, chip, from, to, instant) {
-  const chipTo = () => { if (chip) chip.innerHTML = `Level <b>${to.level}</b>`; };
-  if (instant) { setBar(bar, to.frac); chipTo(); return; }
-  env.sfx.fill();
-  if (to.level > from.level) {
-    setBar(bar, 1, 450);
-    later(520, () => {
-      const wrapEl = bar.parentElement;
-      wrapEl.classList.remove('flash'); void wrapEl.offsetWidth; wrapEl.classList.add('flash');
-      chipTo();
-      if (chip) { chip.classList.remove('pop'); void chip.offsetWidth; chip.classList.add('pop'); }
-      env.sfx.levelUp();
-      env.buzz('success');
-      setBar(bar, 0);
-      void bar.offsetWidth;
-      later(80, () => setBar(bar, to.frac, 420));
-    });
-    SEQ.anims.push({ kill() {}, final() { setBar(bar, to.frac); chipTo(); } });
-  } else {
-    void bar.offsetWidth;
-    setBar(bar, to.frac, 600);
-  }
-}
-
 // ---------------------------------------------------------------- intro (§3.4)
-function stageDots(id, level, data) {
-  const first = Math.floor((level - 1) / 10) * 10 + 1;
-  const gs = data.games[id];
-  let h = '<span class="st-dots" aria-hidden="true">';
-  for (let n = first; n < first + 10; n++) {
-    const cls = n < gs.level ? 'done' : n === level ? 'cur' : '';
-    h += `<i class="${cls}${n % 10 === 0 ? ' boss' : ''}"></i>`;
-  }
-  return h + '</span>';
-}
 export function openIntro(id, level, opts = {}) {
   if (!isLoaded(id)) return void withGame(id, () => openIntro(id, level, opts)); // lazy game code (§6.6)
   const g = gameById(id);
@@ -353,49 +295,26 @@ export function openIntro(id, level, opts = {}) {
   state.spec = buildSpec(g, state.level);
   state.phase = 'intro';
   const spec = state.spec;
-  const sk = skillOf(g.skill);
-  $('#intro-title').textContent = g.name;
   $('#intro-name').textContent = g.name;
-  const ic = $('#intro-icon');
-  ic.innerHTML = g.icon;
-  ic.style.setProperty('--skc', `var(--sk-${g.skill})`);
-  $('#intro .intro-card').style.setProperty('--skc', `var(--sk-${g.skill})`);
-  ic.style.color = `var(--sk-${g.skill})`;
-  const skel = $('#intro-skill');
-  skel.innerHTML = `<span class="ic-wrap" style="color:var(--sk-${g.skill})">${ICONS[sk.icon] || ''}</span>${esc(sk.name)}`;
-  skel.style.color = '';
+  $('#intro-skill').textContent = skillOf(g.skill).name;
   const c = campInfo(data, id);
   $('#intro-level').innerHTML = (state.level > c.total ? `Endless · level ${state.level}` : `Level ${state.level} of ${c.total}`)
     + (spec.tag ? ` <span class="badge ${spec.tag.toLowerCase()}">${spec.tag}</span>` : '');
-  let si = null;
-  try { si = campaigns.stageInfo(id, state.level); } catch { si = null; }
-  const stage = si && si.stages ? si.stage : Math.floor((state.level - 1) / 10);
-  const sname = (si && si.name) || campaigns.groupName(stage);
-  const inStage = ((state.level - 1) % 10) + 1;
-  const stEl = $('#intro-stage');
-  stEl.hidden = true; // 5.0: the level line says it (§2.6.5)
-  stEl.innerHTML = state.level > c.total
-    ? `<span>Endless · beyond Level ${c.total}</span>`
-    : `<span>Level ${state.level} of ${c.total}</span>`;
+  // the first how-to picture and its line
+  const st = g.help && g.help.steps && g.help.steps[0];
+  $('#intro-art').innerHTML = st ? st.art(1) : '';
+  $('#intro-line').textContent = st ? (!relaxed(data) && st.textTimed) || st.text : '';
   quietFirstFeats(g, spec);
   const lines = newsLines(g, spec);
   const nw = $('#intro-new');
   nw.hidden = !lines.length;
   // at most one "New:" line (§2.6.5); every twist is on the how-to sheet's last page
   nw.innerHTML = lines.slice(0, 1).map((l) => `<span class="ic-wrap">${icon('sparkle')}</span><span><b>New:</b> ${esc(l)}</span>`).join('');
-  const best = data.games[id].best[state.level], stars = data.games[id].stars[state.level] || 0;
-  $('#intro-best').innerHTML = best != null
-    ? `<span class="ic-wrap">${ICONS.star}</span><span><span class="cell-l">Best</span> <b>${fmtN(best)}</b> <span class="stars-sm">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span></span>`
-    : `<span class="ic-wrap">${ICONS.star}</span><span><span class="cell-l">Best</span> <b>Not played yet</b></span>`;
-  const goal = goalOf(g);
-  $('#intro-goal').innerHTML = goal ? `<span class="ic-wrap">${icon('target', 'check')}</span><span>${esc(goal)}</span>` : '';
   const wk = $('#intro-wk');
   wk.hidden = state.slot == null;
   if (state.slot != null) {
     const tr = P.ensureTrail(data);
-    const sl = tr.slots || [];
-    const dots = [0, 1, 2].map((i) => `<i class="${sl[i] && sl[i].done ? 'done' : i === state.slot ? 'cur' : ''}"></i>`).join('');
-    wk.innerHTML = `<span class="wk-dots" aria-hidden="true">${dots}</span><span class="iw-t"><span>Stage ${fmtN(tr.stage)} ·</span> <span>Game ${state.slot + 1} of 3</span></span>`;
+    wk.textContent = `Stage ${fmtN(tr.stage)} · Game ${state.slot + 1} of 3`;
   }
   const ez = $('#intro-ease');
   if (ez) {
@@ -502,7 +421,6 @@ function newsLines(g, spec) {
   if (state.mode !== 'level') return [];
   return newsKeys(g, spec).map((k) => g.feats[k]).filter(Boolean);
 }
-const goalOf = (g) => (g.help && g.help.steps && g.help.steps.length ? g.help.steps[g.help.steps.length - 1].text : '');
 // Does this play need the intro screen? Pure given `data`. 5.2 (DESIGN-v5.2 §2.8): only for a new
 // twist in a game played before, the pace line, or a level opened from the level map. A first play
 // shows the how-to instead (firstPlay).
@@ -540,6 +458,10 @@ function teardown() {
   coachDone();
 }
 
+// "Glow Grid" over "Level 27" in the bar; read out as one line
+function setTitle(name, sub, beat = false) {
+  $('#p-title').innerHTML = `<span class="pt-name">${esc(name)}</span><span class="vh"> · </span><span class="pt-sub"${beat ? ' id="p-beat"' : ''}>${esc(sub)}</span>`;
+}
 function mount() {
   dropGoal(); // a new round: the goal sheet of the last one is gone
   teardown();
@@ -550,14 +472,12 @@ function mount() {
   state.news = newsKeys(g, spec);
   t = 0; paused = false; finished = false;
   state.result = null; state.summary = null;
-  lastScore = 0;
-  $('#p-title').textContent = state.mode === 'practice' ? `${g.name} · Practice` : state.mode === 'daily' ? `${g.name} · Today`
-    : state.mode === 'challenge' ? `${g.name} · Beat ${fmtN(state.challenge.score)}` : `${g.name} · Level ${state.level}`;
-  const beat = $('#p-beat');
-  if (beat) { beat.hidden = state.mode !== 'challenge'; beat.innerHTML = state.mode === 'challenge' ? `<span class="ic-wrap">${icon('trophy')}</span>${esc(`Beat ${fmtN(state.challenge.score)}`)}` : ''; }
+  const sub = state.mode === 'practice' ? 'Practice' : state.mode === 'daily' ? 'Today' : state.mode === 'challenge' ? `Beat ${fmtN(state.challenge.score)}` : `Level ${state.level}`;
+  setTitle(g.name, sub, state.mode === 'challenge');
   $('#p-lives').hidden = true;
   $('#p-lives').innerHTML = '';
-  $('#p-prompt').innerHTML = '';
+  promptHtml = null;
+  hud.setPrompt('');
   $('#p-progress').textContent = '';
   said10 = false; secsMax = 0;
   livesTop = null; livesLeft = null;
@@ -569,17 +489,14 @@ function mount() {
   setCombo(0);
   hud.setScore(0);
   hud.setTimer(1, 0);
-  $('#p-timer').classList.remove('warn', 'low', 'flash');
+  $('#p-timer').classList.remove('low', 'flash');
   const ps = $('#pause .pause-sub');
-  if (ps) {
-    ps.textContent = state.mode !== 'level' ? $('#p-title').textContent : `${g.name} · Level ${state.level}`;
-  }
+  if (ps) ps.textContent = $('#p-title').textContent;
   env.show('play');
   const api = makeApi(spec);
   const stage = $('#p-stage');
   stage.className = `stage-${g.id}`;
   $('#play').classList.toggle('spin-on', g.id === 'spin');
-  $('#play').style.setProperty('--skc', `var(--sk-${g.skill})`);
   state.handle = g.mount(stage, spec, api);
   // a game without hearts on the clock: "4 of 12" joins the clock row, so the HUD keeps one row less
   const small = $('#play .small-row'), crow = $('#play .p-clock'), prog = $('#p-progress');
@@ -588,8 +505,8 @@ function mount() {
     (solo ? crow : small).appendChild(prog);
     small.classList.toggle('solo', solo);
   }
-  // a Hint / Show again button under the board makes the stage shorter: let the game measure again
-  if (tools && !tools.hidden) window.dispatchEvent(new Event('resize'));
+  // the prompt, the status row and a Hint button under the board take room from the stage: measure again
+  window.dispatchEvent(new Event('resize'));
   return api;
 }
 
@@ -619,7 +536,7 @@ function ready(resume = false) {
   const g = gameById(state.gameId);
   $('#p-ready-name').textContent = g.name;
   const pi = $('#p-ready .pr-icon');
-  if (pi) { pi.innerHTML = g.icon; pi.style.color = `var(--sk-${g.skill})`; }
+  if (pi) pi.innerHTML = g.icon;
   const pl = $('#p-ready .pr-level');
   if (pl) pl.textContent = state.mode === 'practice' ? 'Practice' : state.mode === 'daily' ? 'Today’s puzzle'
     : state.mode === 'challenge' ? `Level ${state.level} · Beat ${fmtN(state.challenge.score)}` : `Level ${state.level}`;
@@ -688,8 +605,10 @@ export function pause() {
   paused = true;
   state.phase = 'paused';
   syncStyleSegs();
-  // 5.2: four buttons (Resume, Restart level, How to play, Quit); Quit asks first
+  // Resume, Restart, How to play, Leave game; Leave asks first. The board is hidden behind the sheet
+  // (games.css), so a pause is no longer look at what must be remembered
   $('#pause').classList.remove('hidden');
+  $('#pause-resume').focus({ preventScroll: true });
 }
 export function resume() {
   if (state.phase !== 'paused') return;
@@ -726,8 +645,6 @@ function finish(r) {
   if (hintCapped && result.passed) { result.q = P.hintCap(result.q || 0, result.relaxed); result.hint = true; }
   state.result = result;
   state.xpBefore = data.xp || 0;
-  state.xpFrom = P.playerLevel(state.xpBefore).frac;
-  state.freezesBefore = (data.streak || {}).freezes || 0;
   const summary = P.record(data, result);
   summary.score = r.score || 0;
   if (state.mode === 'daily') {
@@ -751,7 +668,6 @@ function finish(r) {
     if (result.passed) { delete h.auto[id]; delete h.repeat[id]; }
     else if (state.news.length) h.repeat[id] = state.news.slice();
   }
-  state.xpPreBonus = data.xp || 0;
   // stage run: the stage summary is kept for the whole run, so "Finish stage" still has it after a retry
   let wsum = null;
   if (state.slot != null) {
@@ -774,15 +690,26 @@ function finish(r) {
   setTimeout(() => { teardown(); renderResults(result, summary, wsum); }, r.passed ? 450 : 650);
 }
 
+// the row of something new: a brass tile, its name and what it is
+const wonRow = (art, name, sub, chev = false) => `<span class="row-ic">${art}</span><span class="row-text"><span>${esc(name)}</span><span class="vh">, </span><span class="row-sub">${esc(sub)}</span></span>${chev ? `<span class="row-end is-chev">${icon('chevronR')}</span>` : ''}`;
+// mistakes made, as the game counts them, else the lives lost (null: the game counts none)
+function missesOf(r) {
+  const st = (r.stats || []).find(([k]) => k === 'Mistakes');
+  if (st) return +st[1];
+  if (r.mistakes != null) return r.mistakes;
+  return livesTop != null ? livesTop - livesLeft : null;
+}
 function outcome() {
   try { return meta.lastOutcome() || {}; } catch { return {}; }
 }
 
 
-
-let coachTipShown = false;
-// Results (DESIGN-v5 §2.6.6): title, stars (or a progress bar with words), one sentence, at most one
-// banner, one accent button; the numbers live under Details, closed by default.
+// A dock button's words, with an optional icon before them and a chevron after
+function label(btn, text, { lead = '', next = false } = {}) {
+  btn.innerHTML = `${lead ? icon(lead) : ''}<span>${esc(text)}</span>${next ? icon('chevronR') : ''}`;
+}
+// Results (DESIGN-v6 §6.9): the level, a serif title, the score panel (stars, words, score, two stats),
+// a list (new trophy or game, rank, tip) and a fixed dock whose main button is the next sensible step (§11.4).
 function renderResults(r, s, wsum) {
   seqStop();
   const g = gameById(r.game);
@@ -795,67 +722,62 @@ function renderResults(r, s, wsum) {
   card.classList.remove('skip');
   card.querySelectorAll('.rv').forEach((e) => e.classList.remove('in'));
   const timed = !(state.spec && state.spec.untimed);
-  const title = resultTitle({ ...r, boss, mode: state.mode }, { timed });
+  const title = resultTitle({ ...r, mode: state.mode }, { timed, livesOut: livesLeft === 0 });
   $('#r-title').textContent = title;
+  const daily5 = state.mode === 'daily';
+  $('#r-game').textContent = `${g.name} · ${daily5 ? 'Today' : `Level ${r.level}`}`;
 
-  // stars (pass) or a progress bar with words (fail)
+  // solid stars for the earned ones, outlines for the rest; the words say the same
   const starsEl = $('#r-stars');
-  starsEl.hidden = !r.passed;
-  starsEl.innerHTML = r.passed ? [1, 2, 3].map((i) => `<span class="${i <= s.stars ? 'st' : 'off'}">${i <= s.stars ? ICONS.star : ICONS.starOutline || ICONS.star}</span>`).join('') : '';
+  starsEl.innerHTML = [1, 2, 3].map((i) => `<span class="${i <= s.stars ? 'st' : 'off'}">${i <= s.stars ? ICONS.star : ICONS.starOutline}</span>`).join('');
   starsEl.setAttribute('aria-label', `${s.stars} of 3 stars`);
   const sn = $('#r-stars-n');
   sn.hidden = !r.passed || isWord();
   sn.textContent = `${s.stars} of 3 stars`;
-  const prEl = $('#r-progress');
-  const pr = Math.max(0, Math.min(1, r.progress || 0));
-  prEl.hidden = !!r.passed;
-  if (!r.passed) {
-    prEl.querySelector('.rp-bar i').style.width = `${(pr * 100).toFixed(1)}%`;
-    $('#r-prog-words').textContent = progressWords(r) || (pr >= 0.75 ? 'Nearly there' : 'Part of the way');
-  }
+  // a miss says how far it got
+  const pw = r.passed ? '' : progressWords(r) || '';
+  $('#r-progress').hidden = !pw;
+  $('#r-prog-words').textContent = pw;
+  $('#r-sep').hidden = sn.hidden && !pw;
   if (state.mode === 'challenge') {
     const goal = state.challenge.score;
-    $('#r-line').textContent = r.passed && (r.score || 0) > goal ? `You beat ${fmtN(goal)}!` : r.passed ? `Level done. ${fmtN(goal)} still to beat.` : `${fmtN(goal)} to beat. Try again?`;
-  } else $('#r-line').textContent = isWord() ? (r.passed ? 'See you tomorrow for a new word.' : 'A new word comes tomorrow.') : state.mode === 'daily' ? dailyLine(r, s) : resultLine(r, { ...s, eased: !!state.eased });
+    $('#r-line').textContent = r.passed && (r.score || 0) > goal ? `You beat ${fmtN(goal)}.` : r.passed ? `Level done. ${fmtN(goal)} still to beat.` : `${fmtN(goal)} to beat. Try again?`;
+  } else $('#r-line').textContent = isWord() ? (r.passed ? 'See you tomorrow for a new word.' : 'A new word comes tomorrow.') : state.mode === 'daily' ? dailyLine(r, s) : resultLine(r, { ...s, eased: !!state.eased, misses: missesOf(r) });
 
-  // More: the score and the game's stats
   const scoreEl = $('#r-score');
   scoreEl.textContent = fmtN(r.score || 0);
   $('#r-best').hidden = !s.newBest;
-  $('#r-stats').innerHTML = (r.stats || []).map(([k, v], i) => `<div class="well" style="--i:${i}"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
+  $('#r-stats').innerHTML = (r.stats || []).map(([k, v]) => `<div class="r-stat"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('');
   const tip = $('#r-tip');
   tip.hidden = !(r.tip && (!r.passed || s.stars < 3));
   tip.textContent = r.tip || '';
-  // 5.2 (DESIGN-v5.2 §2.8): More holds the score, the game's two stats, the tip, Share, Challenge a
-  // friend and All levels. Points, rank, unlocks and the Overall score live on Me.
-  const from = P.playerLevel(state.xpBefore);
-  const to = P.playerLevel(data.xp);
-  const lvUp = to.level > from.level ? to.level : 0;
+  // the rank row: where the points of this game went
+  const from = P.playerLevel(state.xpBefore), to = P.playerLevel(data.xp);
+  $('#r-rank').innerHTML = `<div class="r-rank-l"><b>Rank ${to.level}</b>${to.level > from.level ? '<span class="vh">, </span><span class="r-new">New rank</span>' : ''}<span class="vh">, </span><span class="small">${fmtN(to.into)} of ${fmtN(to.need)} points</span></div>`
+    + `<div class="bar" aria-hidden="true"><i style="width:${(to.frac * 100).toFixed(1)}%"></i></div>`;
   const out = outcome();
-  const det = $('#r-details'), more = $('#r-more');
-  det.hidden = true;
-  more.setAttribute('aria-expanded', 'false');
-  more.hidden = false; // 5.2: Share lives in More, so More is always there
-  more.onclick = () => { const open = det.hidden; det.hidden = !open; more.setAttribute('aria-expanded', String(open)); };
   $('#r-levels').hidden = state.mode !== 'level';
   $('#r-levels').onclick = () => { seqStop(); state.phase = 'idle'; state.from = 'intro'; state.level = data.games[r.game].level; env.showGmap(r.game); };
 
-  // one banner: a new game, a trophy or a rank (in that order); the others are in Details
+  // one new thing at most: a game, else a trophy (its row opens the trophy)
   const games = ((wsum && wsum.games) || []).map((u) => ({ id: u.id, name: u.label || (gameById(u.id) || {}).name }));
-  const banner = bannerFor({ games, badges: out.badges || [], rankUp: lvUp });
+  const banner = bannerFor({ games, badges: out.badges || [] });
   const ban = $('#r-banner');
   ban.hidden = !banner;
   if (banner) {
-    const art = banner.kind === 'game' ? (gameById(banner.id) || {}).icon || '' : banner.kind === 'trophy' ? icon('trophy') : icon('crown');
+    const trophy = banner.kind === 'trophy';
     ban.dataset.kind = banner.kind;
-    ban.innerHTML = `<span class="ic-wrap">${art}</span><span>${esc(banner.text)}</span>`;
+    ban.disabled = !trophy;
+    ban.innerHTML = wonRow(trophy ? icon('trophy') : (gameById(banner.id) || {}).icon || '', banner.name, banner.sub, trophy);
+    ban.onclick = trophy ? () => { seqSkip(); trophySheet(banner.id); } : null;
   }
   const live = $('#sr-live');
-  if (live) live.textContent = r.passed ? `${title} ${s.stars} of 3 stars.` : `${title}. ${progressWords(r) || ''}`.trim();
+  if (live) live.textContent = r.passed ? `${title}. ${s.stars} of 3 stars.` : `${title}. ${progressWords(r) || ''}`.trim();
 
   // actions
   // #r-share / #wd-share are wired by settings2.js on results-shown / wdone-shown
   const next = $('#r-next'), retry = $('#r-retry'), home = $('#r-home'), help = $('#r-help'), skip = $('#r-skip');
+  label(retry, 'Play again', { lead: 'redo' });
   retry.hidden = !r.passed; home.hidden = false; help.hidden = !!r.passed || state.mode === 'daily'; skip.hidden = true;
   // four misses in a row and more: offer a practice round (§5.3)
   const prac = $('#r-practice');
@@ -876,29 +798,29 @@ function renderResults(r, s, wsum) {
     const nx = daily.nextRow(rows);
     retry.hidden = true; home.hidden = true;
     if (daily.secondTryOpen(me)) {
-      next.textContent = 'Try again';
+      label(next, 'Try again');
       next.onclick = () => { seqStop(); openDailySlot(slot); };
       home.hidden = false;
     } else if (nx) {
-      next.textContent = `Next: ${nx.title}`;
+      label(next, `Next puzzle: ${nx.title}`, { next: true });
       next.onclick = () => { seqStop(); openDailySlot(nx.slot); };
       home.hidden = false;
     } else {
-      next.textContent = 'Home';
+      label(next, 'Back to Today');
       next.onclick = () => { seqStop(); state.phase = 'idle'; state.mode = 'level'; env.show('home'); };
     }
   } else if (state.mode === 'challenge') {
     // one round at the friend's level: again, or back to the player's own level
-    retry.textContent = 'Try again';
+    label(retry, 'Try again', { lead: 'redo' });
     retry.hidden = false;
     retry.onclick = () => { seqStop(); start(); };
-    next.textContent = 'Play my level';
+    label(next, 'Play my level', { next: true });
     next.onclick = () => { seqStop(); state.challenge = null; playGame(r.game); };
   } else if (inRun) {
     const nextSlot = tr.slots.findIndex((x) => !x.done);
     if (nextSlot < 0) {
       // last game of the stage: Continue → stage complete (also automatic after the sequence)
-      next.textContent = r.passed ? 'Continue' : 'Try again';
+      label(next, r.passed ? 'Continue' : 'Try again', { next: !!r.passed });
       if (r.passed) {
         next.onclick = () => { seqStop(); showWorkoutDone(state.wsum); };
         retry.hidden = true;
@@ -911,23 +833,22 @@ function renderResults(r, s, wsum) {
       const ng2 = gameById(tr.slots[nextSlot].game);
       const onward = () => { seqStop(); startSlot(nextSlot); };
       if (r.passed) {
-        next.textContent = `Next: ${ng2.name}`; next.onclick = onward;
-        retry.textContent = 'Play again'; retry.onclick = again;
+        label(next, `Continue with ${ng2.name}`, { next: true }); next.onclick = onward;
+        retry.onclick = again;
       } else {
-        next.textContent = 'Try again'; next.onclick = again;
+        label(next, 'Try again'); next.onclick = again;
         skip.hidden = false; skip.onclick = onward;
       }
     }
   } else if (r.passed) {
-    next.textContent = 'Next level';
+    label(next, 'Next level', { next: true });
     next.onclick = () => {
       seqStop(); state.slot = null; state.coach = false;
       enterGame(r.game, r.level + 1);
     };
-    retry.textContent = 'Play again';
     retry.onclick = () => { seqStop(); state.slot = null; state.coach = false; state.level = r.level; start(); };
   } else {
-    next.textContent = 'Try again';
+    label(next, 'Try again');
     next.onclick = () => { seqStop(); state.slot = null; state.coach = false; start(); };
   }
   home.onclick = () => { seqStop(); state.phase = 'idle'; env.show('home'); };
@@ -946,12 +867,13 @@ function renderResults(r, s, wsum) {
       steps.push({ at: 150 + 250 * k, fn: (i) => {
         if (i) { sp.classList.add('shown'); return; }
         const off = sp.classList.contains('off');
-        sp.classList.add(off ? 'in' : 'pop');
+        sp.classList.add('in');
         if (!off) { env.sfx.star(k + 1); env.buzz('medium'); }
       } });
     });
   } else {
     env.sfx.fail();
+    [...starsEl.children].forEach((sp) => sp.classList.add('shown'));
   }
   steps.push({ at: r.passed ? 900 : 300, fn: (i) => {
     reveal(ban, i);
@@ -1127,7 +1049,7 @@ function dailyResult(row) {
   go2.textContent = 'Share today';
   go2.onclick = () => shareToday();
   env.show('play');
-  $('#p-title').textContent = row.title;
+  setTitle(row.title, 'Today');
   box.classList.remove('hidden');
 }
 
@@ -1161,7 +1083,7 @@ function dailyDone() {
   go2.textContent = 'Share';
   go2.onclick = () => events.emit('share-daily', { text: dailyShareText(data) });
   env.show('play');
-  $('#p-title').textContent = 'Letter Lock · Today';
+  setTitle('Letter Lock', 'Today');
   box.classList.remove('hidden');
 }
 export function openDaily() {
@@ -1215,7 +1137,7 @@ function practiceDone(r) {
     data.xp = (data.xp || 0) + 10;
     helpOf(data).seen[pr.id] = true;
     env.save();
-    title.textContent = 'Warm-up done!';
+    title.textContent = 'Warm-up done';
     sub.innerHTML = `<b>+10 points</b>`;
     go2.textContent = 'Start stage 1';
     go2.onclick = () => { box.classList.add('hidden'); startWorkout(); };
@@ -1226,7 +1148,7 @@ function practiceDone(r) {
     const g = gameById(pr.id);
     const th = pr.then;
     const lv = th ? th.level : data.games[pr.id].level;
-    title.textContent = r && r.passed === false ? 'Nice try!' : 'Got it!';
+    title.textContent = r && r.passed === false ? 'Nice try' : 'Got it';
     sub.textContent = `${g.name} is ready when you are.`;
     go2.textContent = `Play level ${lv}`;
     go2.onclick = () => {
@@ -1289,26 +1211,22 @@ export function showWorkoutDone(wsum) {
   const card = $('#wdone .results-card');
   card.classList.remove('skip');
   card.querySelectorAll('.rv').forEach((e) => e.classList.remove('in'));
-  $('#wd-title').textContent = `Stage ${fmtN((wsum && wsum.stage) || tr.stage)} done!`;
-  $('#wd-slots').innerHTML = (tr.slots || []).map((s, i) => {
+  $('#wd-title').textContent = `Stage ${fmtN((wsum && wsum.stage) || tr.stage)} complete`;
+  $('#wd-slots').innerHTML = (tr.slots || []).map((s) => {
     const g = gameById(s.game);
-    return `<div class="wd-slot well" style="--i:${i}"><span class="ic-wrap" style="color:var(--sk-${g.skill})">${g.icon}</span><span class="grow">${esc(g.name)}</span><span class="wd-slot-stars"><span class="stars-sm" aria-hidden="true">${'★'.repeat(s.stars)}${'☆'.repeat(3 - s.stars)}</span> <span>${s.stars} of 3</span></span></div>`;
+    return `<div class="row"><span class="row-ic">${g.icon}</span><span class="row-text">${esc(g.name)}</span><span class="row-end"><span class="stars-sm" aria-hidden="true">${[1, 2, 3].map((i) => (i <= s.stars ? ICONS.star : ICONS.starOutline)).join('')}</span><span class="vh">${s.stars} of 3 stars</span></span></div>`;
   }).join('');
   // stars for the stage and the game this stage unlocked
   const got = (tr.slots || []).reduce((a, s) => a + (s.stars || 0), 0);
-  $('#wd-stars').innerHTML = `<span class="stars-sm" aria-hidden="true">★</span> ${got} of ${3 * (tr.slots || []).length} stars`;
+  $('#wd-stars').innerHTML = `${got} of ${3 * (tr.slots || []).length} stars`;
   const won = (wsum && wsum.games) || [];
   const rw = $('#wd-reward');
   rw.hidden = !won.length;
-  // one banner: the game this stage opened (§2.6.6)
+  // the game this stage opened
   rw.innerHTML = won.slice(0, 1).map((u) => {
     const g = gameById(u.id);
-    return `<span class="ic-wrap ut-ic" style="color:var(--sk-${g.skill})">${g.icon}</span><span>New game: ${esc(g.name)}</span>`;
+    return `<div class="row r-won">${wonRow(g.icon, g.name, 'New game')}</div>`;
   }).join('');
-  const contBtn = $('#wd-continue');
-  const nst = ((wsum && wsum.stage) || tr.stage) + 1;
-  // a stage that opened a game names it: the next stage starts with it (DESIGN-v5 §6.6)
-  if (contBtn) contBtn.textContent = `Play stage ${fmtN(nst)}`; // 5.2: no game name in the button
   sittingStages++;
   const brk = $('#wd-break');
   if (brk) brk.hidden = sittingStages < 5;
@@ -1363,96 +1281,10 @@ export function back() {
   return false;
 }
 
-// ---------------------------------------------------------------- one-time DOM structure
-// index.html (WP1) holds the elements; these wrappers give intro, HUD, results and workout
-// complete their v3 layout (sticky action row, two columns in landscape) without changing ids.
-function wrap(cls, nodes) {
-  const w = document.createElement('div');
-  w.className = cls;
-  const first = nodes.find(Boolean);
-  first.parentNode.insertBefore(w, first);
-  for (const n of nodes) if (n) w.appendChild(n);
-  return w;
-}
-function mk(tag, cls, html = '', attrs = {}) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  e.innerHTML = html;
-  for (const k in attrs) e.setAttribute(k, attrs[k]);
-  return e;
-}
+// a tap on the page (outside a button) ends the results sequence
 function structure() {
-  // intro: head (badge, level, stage) · body (new, rules, best/goal) · sticky actions
-  const ic = $('.intro-card');
-  if (ic && !ic.querySelector('.intro-body')) {
-    const head = wrap('intro-head', ['#intro-wk', '#intro-icon', '#intro-name', '#intro-level', '#intro-stage', '#intro-skill'].map($));
-    const body = wrap('intro-body', [$('#intro-new'), $('#intro-ease'), $('#intro-best'), $('#intro-goal')]);
-    head.after(body);
-    const coach = mk('div', 'intro-coach', `<span class="ic-wrap">${icon('sparkle')}</span>No rush. The first round waits for you.`, { id: 'intro-coach' });
-    coach.hidden = true;
-    $('#intro-start').before(coach);
-    wrap('intro-actions', [coach, $('#intro-start')]);
-  }
-  // HUD (§2.6.4): [Pause … Help] / prompt / [hearts n · clock bar + seconds · "4 of 12"]
-  const rows = document.querySelectorAll('#play .hud-row');
-  if (rows.length === 2 && !$('#play .hud-mid')) {
-    const [top, small] = rows;
-    top.classList.add('hud-top');
-    const tb = top.querySelector('.title-block');
-    const mid = mk('div', 'hud-row hud-mid');
-    top.after(mid);
-    mid.appendChild($('#p-prompt'));
-    // the score, combo and title leave the HUD; they stay in the DOM, hidden
-    const sc = mk('div', 'hud-score');
-    sc.hidden = true;
-    top.appendChild(sc);
-    sc.appendChild(tb);
-    sc.appendChild($('#p-combo'));
-    sc.appendChild($('#p-score'));
-    sc.appendChild(mk('span', 'p-gain', '', { id: 'p-gain', 'aria-hidden': 'true' }));
-    top.insertBefore(mk('span', 'hud-gap'), $('#p-help'));
-    // a friend's challenge (§6.9): "Beat 2,340" stays in sight while playing, on its own line
-    const beat = mk('div', 'p-beat', '', { id: 'p-beat' });
-    beat.hidden = true;
-    top.after(beat);
-    // 5.1: the clock is its own row under hearts and progress: an icon, the bar and large digits
-    const clock = mk('div', 'hud-row p-clock');
-    small.after(clock);
-    clock.appendChild(mk('span', 'p-clock-ic', icon('clock'), { 'aria-hidden': 'true' }));
-    clock.appendChild($('#p-timer'));
-    clock.appendChild(mk('span', 'p-timer-secs', '', { id: 'p-timer-secs', 'aria-hidden': 'true' }));
-  }
-  // Ready overlay and pause sheet
-  const rn = $('#p-ready-name');
-  if (rn && !$('#p-ready .pr-icon')) {
-    rn.before(mk('div', 'pr-icon'));
-    rn.after(mk('div', 'pr-level'));
-    const rl = mk('div', 'pr-relaxed', 'No clock. Take your time.');
-    rl.hidden = true;
-    $('#p-ready .display').after(rl);
-    const chip = mk('div', 'pr-chip');
-    chip.hidden = true;
-    rn.before(chip);
-    rn.parentNode.appendChild(mk('div', 'pr-dots', '<i></i><i></i><i></i>', { 'aria-hidden': 'true' }));
-  }
-  const pc = $('#pause .pause-card');
-  if (pc && !pc.querySelector('.pause-sub')) pc.querySelector('.h1').after(mk('div', 'small pause-sub'));
-  // results: scrolling body + sticky action row
-  const rc = $('#results .results-card');
-  if (rc && !rc.querySelector('.rc-body')) {
-    wrap('rc-body', [...rc.children].filter((c) => !c.classList.contains('actions')));
-    for (const id of ['#r-title', '#r-banner']) $(id).classList.add('rv');
-    const sb = $('#r-share');
-    rc.addEventListener('click', (e) => { if (!e.target.closest('button')) seqSkip(); });
-  }
-  // stage complete
-  const wc = $('#wdone .results-card');
-  if (wc && !wc.querySelector('.rc-body')) {
-    wc.querySelector('h2').classList.add('wd-title', 'rv');
-    for (const id of ['#wd-slots', '#wd-stars', '#wd-reward', '#wd-break']) $(id).classList.add('rv');
-    wrap('rc-body', [...wc.children].filter((c) => !c.classList.contains('actions')));
-    wc.addEventListener('click', (e) => { if (!e.target.closest('button')) seqSkip(); });
-  }
+  $('#play .p-clock-ic').innerHTML = icon('clock');
+  for (const c of document.querySelectorAll('.results-card')) c.addEventListener('click', (e) => { if (!e.target.closest('button')) seqSkip(); });
 }
 
 export function init(e) {
@@ -1478,7 +1310,7 @@ export function init(e) {
   // Quit asks first (§2.6.4). From Back during play, "Keep playing" resumes at once.
   askLeave = (resumeOnStay) => {
     if (!env.modal) return quitNow();
-    env.modal({ title: dailyForfeit() || (state.mode === 'daily' && !isWord()) ? 'Leave this puzzle?' : 'Leave this game?', body: dailyForfeit() ? 'A heart is gone, so this counts as your try.' : 'This try will not count.', actions: [['Keep playing', resumeOnStay ? () => { if (state.phase === 'paused') resume(); } : null, true], ['Leave', quitNow]] });
+    env.modal({ title: dailyForfeit() || (state.mode === 'daily' && !isWord()) ? 'Leave this puzzle?' : 'Leave this game?', body: dailyForfeit() ? 'You lost a life, so this counts as your try.' : 'This try will not count.', actions: [['Keep playing', resumeOnStay ? () => { if (state.phase === 'paused') resume(); } : null, true], ['Leave', quitNow, false]] });
   };
   $('#wd-home').onclick = () => { seqStop(); env.show('home'); };
   $('#wd-continue').onclick = () => { seqStop(); nextStage(); };

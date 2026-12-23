@@ -1,11 +1,10 @@
 // Results and stage words (DESIGN-v5 §2.6.6). Pure helpers: no DOM, so node tests can import them.
 
-// The results title. r: { passed, level, boss, mode, guesses, progress, timeUp }; timed: the Timed mode.
-export function resultTitle(r, { timed = true } = {}) {
-  if (r.mode === 'daily') return r.passed ? `Solved in ${r.guesses}` : 'Not this time';
-  if (r.passed) return `Level ${r.level} done!`; // 5.2: a 10th level is "done" like any other
-  if (r.timeUp && timed) return 'Time ran out';
-  if ((r.progress || 0) >= 0.75) return 'So close!';
+// The results title. r: { passed, mode, guesses, timeUp }; timed: played on the clock; livesOut: no life left.
+export function resultTitle(r, { timed = true, livesOut = false } = {}) {
+  if (r.passed) return r.mode !== 'daily' ? 'Level complete' : r.guesses ? `Solved in ${r.guesses}` : 'Puzzle complete';
+  if (r.timeUp && timed) return 'Out of time';
+  if (livesOut) return 'Out of lives';
   return 'Not this time';
 }
 
@@ -16,13 +15,15 @@ export function progressWords(r) {
   return `${c.done} of ${c.of} ${c.unit || 'rounds'} done`;
 }
 
-// #r-line: exactly one sentence, fixed per case (§2.6.6).
+// #r-line: a short fixed line per case. s: { stars, misses (mistakes made, when the game counts them), eased }.
 export function resultLine(r, s = {}) {
   if (r.passed) {
     if (r.hint) return 'Solved with a hint: 2 stars at most.';
-    const stars = s.stars || 0;
-    if (stars >= 3) return 'No mistakes. Lovely.';
-    if (stars === 2) return 'One mistake. No mistakes earns 3 stars.';
+    const stars = s.stars || 0, n = s.misses;
+    if (n === 0) return 'No mistakes.';
+    if (n > 1) return stars >= 3 ? `${n} mistakes.` : `${n} mistakes. Fewer mistakes earn more stars.`;
+    if (stars >= 3) return n === 1 ? 'One mistake.' : 'No mistakes.';
+    if (stars === 2 || n === 1) return 'One mistake. No mistakes earns 3 stars.';
     return 'You made it. Fewer mistakes earn more stars.';
   }
   if (s.eased) return 'The next try will be a little gentler.';
@@ -36,17 +37,25 @@ export function resultLine(r, s = {}) {
   return 'Try once more?';
 }
 
-// One banner at most, in this order: a new game, a trophy, a rank (§2.6.6). The others go to More.
-// outcome: { games: [{ id, name }], badges: [{ id, name } | id], rankUp: number }
+// One new thing at most: a new game, else a trophy. A new rank shows on the rank row (DESIGN-v6 §6.9).
+// outcome: { games: [{ id, name }], badges: [{ id, name } | id] } → { kind, id, name, sub } or null
 export function bannerFor(outcome = {}) {
   const games = outcome.games || [];
-  if (games.length) return { kind: 'game', id: games[0].id, text: `New game: ${games[0].name}` };
-  const badges = outcome.badges || [];
-  if (badges.length) {
-    const b = badges[0];
-    const name = typeof b === 'string' ? b : b.name || b.id;
-    return { kind: 'trophy', id: typeof b === 'string' ? b : b.id, text: `New trophy: ${name}` };
-  }
-  if (outcome.rankUp) return { kind: 'rank', text: `New rank! Rank ${outcome.rankUp}` };
-  return null;
+  if (games.length) return { kind: 'game', id: games[0].id, name: games[0].name, sub: 'New game' };
+  const b = (outcome.badges || [])[0];
+  if (!b) return null;
+  return typeof b === 'string' ? { kind: 'trophy', id: b, name: b, sub: 'New trophy' } : { kind: 'trophy', id: b.id, name: b.name || b.id, sub: 'New trophy' };
 }
+
+// The line under a phase title in play (DESIGN-v6 §6.6). null: this game has none; '': an empty line, so the
+// board stays where it is when the title changes.
+const HINTS = {
+  glow: { Watch: 'Remember the lit tiles' },
+  stones: { Watch: 'Remember the order', 'Watch: walk it back': 'Remember the order' },
+  chain: { Watch: 'Keep the running total' },
+};
+export const phaseHint = (game, title) => (HINTS[game] ? HINTS[game][title] || '' : null);
+
+// "Round 1 of 7": what a game counts
+const COUNTS = { spin: 'Found', path: 'Board', forge: 'Board', sudoku: 'Board' };
+export const countWord = (game) => COUNTS[game] || 'Round';

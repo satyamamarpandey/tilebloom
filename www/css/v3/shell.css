@@ -204,8 +204,5 @@ button.setting:active, a.setting:active { background: var(--well); }
 /* a row scrolled flush to the top stays 12 px from Back (B13) */
 #settings > .topbar, #settings-more > .topbar { padding-bottom: 12px; }
 
-/* a long game name between two word buttons on a narrow phone with large text: the intro card already
-   shows the name, so the bar keeps it for screen readers only */
-@media (max-width: 359px) { html[data-text="l"] #intro-title, html[data-text="xl"] #intro-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 /* "Normal" keeps room for its tick beside the two larger labels */
 .seg-text > [data-v="m"] { flex-grow: 1.25; }

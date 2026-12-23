@@ -29,135 +29,210 @@
 .sec-title { margin: 6px 4px -4px; }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: var(--sp-2) var(--gutter) var(--sp-5); display: flex; flex-direction: column; }
 .stars-sm { font-size: calc(16px * var(--fs)); color: var(--reward-deep); letter-spacing: 1px; white-space: nowrap; }
+.stars-sm .ic { display: inline-block; width: 18px; height: 18px; vertical-align: -3px; }
 button:focus-visible, [role="button"]:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
-/* ---------------------------------------------------------------- play HUD (§3.5) */
-#play { display: flex; flex-direction: column; }
-.hud { padding: var(--sp-2) var(--gutter) var(--sp-1); display: flex; flex-direction: column; gap: var(--sp-2); width: min(720px, 100%); margin: 0 auto; }
+/* ---------------------------------------------------------------- play (DESIGN-v6 §6.6): the bar, the phase
+   title in the free band, then one card with the status row, the clock and the board */
+#play { --gutter: 12px; --in: 8px; --gap: var(--sp-3); display: flex; flex-direction: column; }
+#play::after { content: ''; flex: none; height: var(--gap); }
+.hud { flex: none; width: min(720px, 100%); margin: 0 auto; padding: var(--sp-3) var(--gutter) 0; }
 .hud-row { display: flex; align-items: center; gap: var(--gap-tap, 12px); }
-.hud-gap { flex: 1; }
-.p-beat { display: flex; align-self: center; align-items: center; gap: 6px; max-width: 100%; padding: 4px 14px; border-radius: 999px; background: var(--accent); color: var(--accent-ink);
-  font-size: calc(16px * var(--fs)); font-weight: 650; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
-.p-beat[hidden] { display: none; }
-.p-beat .ic-wrap { flex: none; width: 1.1em; height: 1.1em; }
-.hud-mid { justify-content: center; min-width: 0; }
-.hud-mid:has(.p-prompt:empty) { display: none; }
+.hud-top { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); gap: 8px; }
+.hud-top > #p-pause { justify-self: start; }
+.hud-top > #p-help { justify-self: end; }
+.p-title { min-width: 0; text-align: center; line-height: 1.2; }
+.p-title > .pt-name { display: block; font-size: calc(18px * var(--fs)); font-weight: 600; text-wrap: balance; }
+.p-title > .pt-sub { display: block; font-size: calc(16px * var(--fs)); font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.p-title > #p-beat { color: var(--accent); font-weight: 600; }
 .hud-score { display: none !important; }
-.p-prompt { flex: 1; min-width: 0; text-align: center; font-size: calc(24px * var(--fs)); line-height: 1.2; font-weight: 650; text-wrap: balance; }
-.p-prompt b { display: inline-block; min-width: 1.6em; padding: 0 8px; border-radius: var(--r-sm); background: var(--accent); color: var(--accent-ink); font-variant-numeric: tabular-nums; }
-#play.spin-on .p-prompt b { font-size: calc(24px * var(--fs)); padding: 2px 12px; }
-.hud-score { position: relative; min-width: 72px; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-.p-score { text-align: right; font-weight: 650; font-size: calc(22px * var(--fs)); font-variant-numeric: tabular-nums; }
-.p-combo { padding: 2px 8px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); font-size: calc(16px * var(--fs)); font-weight: 650; font-variant-numeric: tabular-nums; }
-.p-combo[hidden] { display: none; }
-.p-combo.bump { animation: hudPop var(--t-base) var(--spring); }
-.p-gain { position: absolute; right: 0; top: 100%; font-size: calc(16px * var(--fs)); font-weight: 650; color: var(--good); opacity: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
-.p-gain.show { animation: gainUp .7s var(--ease); }
-@keyframes gainUp { 0% { opacity: 0; transform: translateY(4px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
-@keyframes hudPop { 50% { transform: scale(1.18); } }
 
-.small-row { min-height: 28px; gap: var(--sp-3); justify-content: space-between; font-size: calc(16px * var(--fs)); }
-.p-lives { display: flex; align-items: center; gap: 2px; flex: none; color: var(--bad); }
-.p-lives .life-n { margin-left: 4px; color: var(--ink); font-weight: 650; }
+.hud-mid { flex: none; flex-direction: column; justify-content: center; gap: 4px; margin: auto; padding: 10px var(--gutter); max-width: 100%; min-width: 0; min-height: calc(56px * var(--fs)); }
+.p-prompt { max-width: 100%; text-align: center; font-family: var(--serif); font-size: min(calc(32px * var(--fs)), 9vw); line-height: 1.12; font-weight: 600; letter-spacing: -.02em; font-variation-settings: 'opsz' 36; text-wrap: balance; }
+.p-prompt.is-mid { font-size: min(calc(26px * var(--fs)), 7.4vw); }
+.p-prompt.is-long { font: 600 calc(18px * var(--fs)) / 1.35 var(--sans); letter-spacing: -.01em; }
+.p-prompt b { font-weight: 600; font-variant-numeric: tabular-nums; }
+/* the number to find is the thing to look at: an accent disc with its digit */
+#play.spin-on .p-prompt b { display: inline-block; min-width: 1.6em; padding: 0 10px; border-radius: var(--r-sm); background: var(--accent); color: var(--accent-ink); font-family: var(--sans); font-size: max(.86em, calc(16px * var(--fs))); line-height: 1.4; letter-spacing: -.02em; }
+.p-sub { font-size: calc(16px * var(--fs)); line-height: 1.4; font-weight: 500; color: var(--muted); text-align: center; }
+
+.play-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; width: calc(100% - 2 * var(--gutter)); max-width: 1000px; margin: 0 auto auto;
+  background: var(--surface); border-radius: var(--r-lg); box-shadow: 0 0 0 var(--edge) var(--line), var(--shadow); }
+html[data-theme="dark"] .play-card, html[data-contrast="high"] .play-card { box-shadow: 0 0 0 var(--edge) var(--line); }
+/* the board keeps a thin margin inside the card; the card is no taller than its board needs */
+#p-stage { position: relative; flex: 1; min-height: 0; margin: 0 var(--in) var(--in); }
+#play.spin-on { --in: 4px; } /* the disc's numbers need every pixel to stay 40 px apart */
+.play-card:has(> .stage-spin) { max-height: calc(min(100vw - 32px, 600px) + 76px * var(--fs)); }
+.play-card:has(> .stage-glow, > .stage-odd) { max-height: calc(min(100vw - 40px, 560px) + 116px * var(--fs)); }
+.play-card:has(> .stage-path) { max-height: calc(min(100vw - 40px, 480px) + 170px * var(--fs)); }
+.play-card:has(> .stage-sudoku) { max-height: calc(min(100vw - 40px, 480px) + 240px * var(--fs)); }
+.play-card:has(> .stage-stones) { max-height: calc(min(100vw - 40px, 480px) * 1.34 + 100px * var(--fs)); }
+.play-card:has(> .stage-forge) { max-height: calc(560px * var(--fs)); }
+.play-card:has(> .stage-chain) { max-height: calc(520px * var(--fs)); }
+.small-row { flex: none; min-height: 24px; margin: 14px 16px 0; justify-content: space-between; font-size: calc(16px * var(--fs)); font-weight: 600; line-height: 1.4; }
+.p-lives { display: flex; align-items: center; gap: 3px; flex: none; color: var(--ink); }
+.p-lives .life-n { margin-left: 6px; white-space: nowrap; }
 .p-lives[hidden] { display: flex !important; visibility: hidden; }
-#play.spin-on .p-lives { display: none !important; }
-.p-lives .ic { width: 24px; height: 24px; }
-.p-lives .life { transition: transform .25s, opacity .25s; }
-.p-lives .life.lost { opacity: .22; transform: scale(.8); color: var(--muted); }
-.p-clock { min-width: 0; min-height: 36px; gap: 4px 10px; flex-wrap: wrap; }
-.p-clock-ic { flex: none; display: flex; color: var(--ink); }
-.p-clock-ic .ic { width: 26px; height: 26px; }
-.p-timer { position: relative; flex: 1; min-width: 0; height: 14px; border-radius: var(--r-pill); background: var(--well); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
-#p-timer-fill { position: relative; height: 100%; width: 100%; border-radius: inherit; background: var(--accent); }
-.p-timer.warn #p-timer-fill { background: var(--warn); }
-.p-timer.low #p-timer-fill { background: var(--bad); }
-.p-timer.flash { animation: flashBad .3s; }
+#play.spin-on .p-lives[hidden] { display: none !important; }
+.p-lives .life .ic { width: 22px; height: 22px; }
+/* a lost life is an outline, not a fainter heart */
+.p-lives .life.lost { color: var(--line-strong); }
+.p-lives .life.lost .ic path { fill: none; }
+.p-progress { flex: none; margin-left: auto; text-align: right; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+.p-progress:empty { display: none; } /* 5.2: Letter Lock keeps one counter (the prompt) */
+.p-clock { flex: none; min-width: 0; min-height: 26px; margin: 10px 16px 2px; gap: 4px 12px; flex-wrap: wrap; }
+.p-clock-ic { flex: none; display: flex; color: var(--muted); }
+.p-clock-ic .ic { width: 24px; height: 24px; }
+.p-timer { position: relative; flex: 1 1 64px; min-width: 0; height: 10px; border-radius: var(--r-pill); background: var(--well); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+#p-timer-fill { height: 100%; width: 100%; border-radius: inherit; background: var(--accent); }
 /* large digits (5.1): "2:29", "42 s"; close to zero "9 s left" */
-.p-timer-secs { flex: none; min-width: 3.2ch; text-align: right; font-size: min(calc(28px * var(--fs)), 9vw); line-height: 1.1; font-weight: 650; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
-/* close to zero: colour, shape (a warning sign, a striped bar, a ring) and words change together */
+.p-timer-secs { flex: none; min-width: 2.4em; text-align: right; font-size: calc(22px * var(--fs)); line-height: 1.1; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* close to zero: colour, a warning sign and words change together */
+.p-timer.low #p-timer-fill, .p-clock.low #p-timer-fill { background: var(--bad); }
 .p-clock.low .p-clock-ic, .p-clock.low .p-timer-secs { color: var(--bad); }
-.p-clock.low .p-timer { box-shadow: 0 0 0 2px var(--bad); }
-.p-clock.low #p-timer-fill { background: repeating-linear-gradient(135deg, var(--bad) 0 6px, color-mix(in srgb, var(--bad) 45%, var(--ink)) 6px 10px); }
+.p-timer.flash { animation: flashBad .3s; }
+@keyframes flashBad { 40% { box-shadow: 0 0 0 3px var(--bad); } }
 .small-row.solo { display: none; }
-/* the bar keeps at least 64 px; a long "Board 1 of 2" at large text wraps to its own line */
-.p-clock .p-timer { flex-basis: 64px; }
-.p-clock .p-progress { min-width: 0; padding-left: 2px; margin-left: auto; }
+.p-clock:first-child, .small-row.solo + .p-clock { margin-top: 14px; }
+.p-clock .p-progress { min-width: 0; margin-left: 2px; font-size: calc(16px * var(--fs)); }
+.p-clock .p-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 419px) { .p-clock .p-unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
-.p-clock:has(.p-timer-off) .p-timer-secs, .p-clock:has(.p-timer-off) .p-clock-ic { visibility: hidden; }
-@keyframes pulse { 50% { opacity: .55; } }
-@keyframes flashBad { 0%, 100% { box-shadow: none; } 40% { box-shadow: 0 0 0 3px var(--bad); } }
+.p-clock:has(.p-timer-off) { display: none; }
 .p-floater { position: absolute; right: 0; top: 14px; font-weight: 650; font-size: calc(16px * var(--fs)); opacity: 0; pointer-events: none; z-index: 5; }
 .p-floater.show { animation: floatUp .9s ease-out; }
 .p-floater.good { color: var(--good); }
 .p-floater.bad { color: var(--bad); }
 @keyframes floatUp { 0% { opacity: 0; transform: translateY(6px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
-.p-progress { flex: none; min-width: 48px; text-align: right; font-weight: 600; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.p-progress:empty { display: none; } /* 5.2: Letter Lock keeps one counter (the prompt) */
-#play.spin-on .small-row { gap: var(--sp-3); }
+/* Play without a clock (DESIGN-v5 §2.8): no clock row */
+#play.untimed .p-clock { display: none; }
 
-#p-stage { position: relative; flex: 1; min-height: 0; margin: var(--sp-1) var(--gutter) var(--sp-3); background: var(--glass-1); border-radius: var(--r-lg); }
-#p-stage.stage-spin { margin: 4px 10px 10px; } /* keeps token spacing ≥ 40 px (27 units) at 320 px */
-/* Hint / Show again (DESIGN-v5 §5.5): one secondary button under the board */
-.p-tools { flex: none; display: flex; justify-content: center; margin: 0 var(--gutter) var(--sp-3); }
+/* a game's own second action (Show again, Hint) under the card */
+.p-tools { flex: none; width: min(560px, 100%); margin: 0 auto; padding: var(--gap) var(--gutter) 0; }
 .p-tools[hidden] { display: none; }
-.p-tools .hint-btn { min-height: calc(48px * var(--ui, 1)); padding: 0 20px; gap: 8px; }
-.p-tools .hint-btn:disabled { opacity: .45; }
-#p-hint.in-game { flex: none; min-height: 48px; padding: 0 14px; gap: 6px; border-radius: var(--r-pill, 999px); }
-#p-hint.in-game:disabled { opacity: .45; }
+.p-tools .hint-btn { width: 100%; }
+#p-hint.in-game { flex: none; min-height: 48px; padding: 0 14px; gap: 6px; }
 
-/* coach bubble (§7.3): never takes layout space, never takes taps */
-#coach { position: absolute; z-index: 15; left: var(--coach-x, 50%); top: var(--coach-top, 96px); transform: translateX(-50%);
-  max-width: min(320px, calc(100% - 32px)); padding: 10px 16px; border-radius: var(--r-md); background: var(--sheet); box-shadow: var(--e-3), inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
-  font-size: calc(16px * var(--fs)); font-weight: 600; text-align: center; pointer-events: none; animation: fade var(--t-base) var(--ease); }
+/* coach bubble (§6.1): a surface bubble with an ink edge and arrow; never takes layout space or taps */
+#coach { position: absolute; z-index: 15; left: var(--coach-x, 50%); top: var(--coach-top, 96px); transform: translateX(-50%); width: max-content;
+  max-width: min(320px, calc(100% - 32px)); padding: 10px 16px; border-radius: var(--r-md); background: var(--surface); border: 1.5px solid var(--ink);
+  font-size: calc(18px * var(--fs)); font-weight: 600; line-height: 1.35; text-align: center; pointer-events: none; animation: fade var(--t-base) var(--ease); }
 #coach[hidden] { display: none; }
-#coach::before { content: ""; position: absolute; left: 50%; top: -6px; width: 12px; height: 12px; background: inherit; transform: translateX(-50%) rotate(45deg); box-shadow: -1px -1px 0 color-mix(in srgb, var(--accent) 60%, transparent); }
+#coach::before { content: ""; position: absolute; left: 50%; top: -7px; width: 11px; height: 11px; margin-left: -6px; background: var(--surface); border: solid var(--ink); border-width: 1.5px 0 0 1.5px; transform: rotate(45deg); }
 
-/* Ready overlay: icon, name, level, 3-2-1 dots over 1 s */
-.p-ready { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: color-mix(in srgb, var(--bg) 96%, transparent); z-index: 20; animation: fade .2s; }
+/* Ready: the page colour, the game, "Ready" in the serif and "Tap to start"; three dots count the wait */
+.p-ready { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: var(--gutter); background: color-mix(in srgb, var(--bg) 96%, transparent); z-index: 20; animation: fade .2s; }
 .p-ready > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.pr-icon { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, currentColor 18%, var(--glass-2)); }
-.pr-icon:empty { display: none; }
-.pr-icon .ic { width: 40px; height: 40px; }
-.pr-level { font-size: calc(16px * var(--fs)); font-weight: 600; color: var(--muted); }
-.pr-dots { display: flex; gap: 10px; margin-top: 8px; }
-.pr-dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--glass-3); box-shadow: inset 0 0 0 1px var(--stroke-strong); }
+.pr-icon { width: 64px; height: 64px; margin-bottom: 8px; border-radius: 16px; display: grid; place-items: center; background: var(--well); }
+html[data-contrast="high"] .pr-icon { box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.pr-icon .ic { width: 34px; height: 34px; }
+.pr-name { display: flex; flex-direction: column; line-height: 1.3; }
+.p-ready .pr-word { margin-top: 14px; }
+.pr-tap { color: var(--muted); }
+.pr-relaxed { margin-top: 4px; }
+.pr-chip { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 12px; font-weight: 600; }
+.pr-chip[hidden] { display: none; }
+.pr-dots { display: flex; gap: 10px; margin-top: 14px; }
+.pr-dots i { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
 .p-ready.go .pr-dots i { animation: dotFill .25s var(--ease) forwards; }
-.p-ready.go .pr-dots i:nth-child(2) { animation-delay: .3s; }
-.p-ready.go .pr-dots i:nth-child(3) { animation-delay: .6s; }
+.p-ready.go .pr-dots i:nth-child(2) { animation-delay: .45s; }
+.p-ready.go .pr-dots i:nth-child(3) { animation-delay: .9s; }
 @keyframes dotFill { to { background: var(--accent); box-shadow: none; } }
 
-@media (min-width: 600px) and (min-height: 561px) {
-  #p-stage { margin: var(--sp-2) auto var(--sp-5); width: calc(100% - 2 * var(--gutter)); max-width: 1000px; }
+/* narrow phones with large text: the words in the bar stay, their icons give way to the game's name */
+@media (max-width: 419px) { html[data-text="xl"] .hud-top .bar-btn .ic-slot { display: none; } }
+@media (max-width: 379px) { html[data-text="l"] .hud-top .bar-btn .ic-slot { display: none; } .hud-top .bar-btn { padding: 0 12px; } }
+/* there the name can take two lines, so the level gives way (Ready and Pause show it) */
+@media (max-width: 359px) {
+  .p-title > .pt-name { font-size: calc(16px * var(--fs)); }
+  html[data-text="l"] .p-title > .pt-sub:not(#p-beat) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 419px) { html[data-text="xl"] .p-title > .pt-sub:not(#p-beat) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (max-width: 359px) {
+  #play { --gutter: 8px; --in: 4px; }
+  #play.spin-on { --in: 2px; }
+  .small-row, .p-clock { margin-left: 12px; margin-right: 12px; }
+  .p-lives .life .ic { width: 20px; height: 20px; }
+  .hud-top .bar-btn { padding: 0 9px; gap: 6px; }
+}
+/* four or five lives with large text: the word before the count gives way (it is still read out) */
+@media (max-width: 419px) { .small-row:has(.life:nth-child(4)) .p-word, html[data-text="xl"] .small-row .p-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+
+/* short phones in portrait: everything packs tighter and the board gets the room */
+@media (orientation: portrait) and (max-height: 700px) {
+  .hud { padding-top: var(--sp-2); }
+  .hud-mid { min-height: 0; padding-top: 6px; padding-bottom: 6px; }
+  .p-sub { display: none; }
+  .p-prompt { font-size: min(calc(26px * var(--fs)), 8vw); }
+  .p-prompt.is-mid { font-size: min(calc(22px * var(--fs)), 6.6vw); }
+  .p-prompt.is-long { font-size: calc(16px * var(--fs)); line-height: 1.25; }
+  #play { --gap: var(--sp-2); }
+  #p-stage { margin-bottom: 4px; }
+  .small-row { margin-top: 8px; }
+  .p-clock { margin-top: 4px; min-height: 24px; }
+  .small-row.solo + .p-clock { margin-top: 8px; }
+  .p-tools .hint-btn { min-height: 48px; }
 }
 
-/* short phones in portrait (5.1): the clock row costs height, so the HUD packs tighter */
-@media (orientation: portrait) and (max-height: 640px) {
-  .hud { padding-top: 4px; gap: 4px; }
-  .small-row { min-height: 24px; }
-  .p-clock { min-height: 28px; }
-  .p-timer-secs { line-height: 1; }
-  .p-prompt { font-size: calc(21px * var(--fs)); line-height: 1.15; }
+/* the smallest phones (320 x 568): the last few pixels, so no board reaches into the clock row */
+@media (orientation: portrait) and (max-height: 600px) {
+  .hud { padding-top: 4px; }
+  .hud-top .bar-btn { min-height: 48px; }
+  .hud-mid { padding-top: 2px; padding-bottom: 2px; }
+  .p-prompt { font-size: min(calc(24px * var(--fs)), 7.2vw); }
+  .small-row { margin-top: 6px; }
+  .p-clock { margin-top: 2px; }
+  #p-stage { margin-bottom: 2px; }
+  #play { --gap: 6px; }
 }
 
-/* phone landscape: HUD in a 168 px column on the left, stage on the right */
+/* phone landscape: bar, title, status and clock in a 176 px column, the board beside them */
 @media (orientation: landscape) and (max-height: 560px) {
-  #play { display: grid; grid-template-columns: 168px 1fr; grid-template-rows: 100%; }
-  .hud { grid-row: 1; grid-column: 1; width: auto; margin: 0; padding: var(--sp-2) 6px var(--sp-2) 10px; gap: 10px; }
-  .hud-top { flex-wrap: wrap; row-gap: 10px; }
-  .p-prompt { text-align: left; font-size: calc(18px * var(--fs)); }
-  .small-row { flex-wrap: wrap; row-gap: 8px; }
-  .p-clock { gap: 4px 6px; min-height: 0; flex-wrap: wrap; }
+  #play { display: grid; grid-template-columns: 176px minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; }
+  .hud { grid-row: 1; grid-column: 1; width: auto; margin: 0; padding: var(--sp-2) 6px 0 12px; }
+  .hud-top { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hud-top > #p-pause, .hud-top > #p-help { min-width: 0; padding: 0 4px; gap: 4px; justify-self: stretch; }
+  .hud-top .ic-slot { display: none; }
+  .p-title { grid-column: 1 / -1; grid-row: 2; text-align: left; }
+  .p-title > .pt-name, .p-title > .pt-sub { display: inline-block; margin-right: 6px; }
+  .hud-mid { grid-row: 2; grid-column: 1; margin: 0; padding: 6px 6px 0 12px; min-height: 0; align-items: flex-start; }
+  .p-prompt { text-align: left; font-size: calc(22px * var(--fs)); }
+  .p-prompt.is-mid { font-size: calc(20px * var(--fs)); }
+  .p-prompt.is-long { font-size: calc(16px * var(--fs)); line-height: 1.25; }
+  .p-sub { display: none; }
+  #play::after { display: none; }
+  .play-card { display: contents; }
+  .small-row { grid-row: 3; grid-column: 1; margin: 8px 6px 0 12px; flex-wrap: wrap; gap: 2px 8px; }
+  .p-clock { grid-row: 4; grid-column: 1; margin: 6px 6px 0 12px; gap: 6px 8px; }
   .p-clock .p-timer { order: 5; flex: 0 0 100%; }
-  .p-clock .p-progress { margin-left: auto; }
-  .p-timer-secs { font-size: calc(22px * var(--fs)); }
-  #p-stage, #p-stage.stage-spin { grid-row: 1; grid-column: 2; margin: 6px; }
-  .p-tools { grid-row: 1; grid-column: 1; align-self: end; justify-content: flex-start; margin: 0 6px 8px 10px; z-index: 2; }
-  #coach { left: 84px; top: auto; bottom: 12px; max-width: 152px; font-size: calc(16px * var(--fs)); padding: 8px 10px; }
+  .p-timer-secs { min-width: 0; }
+  .small-row .p-progress { margin-left: 0; }
+  html[data-text="xl"] .p-title > .pt-name { font-size: calc(16px * var(--fs)); }
+  html[data-text="xl"] .p-title > .pt-sub:not(#p-beat) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  html[data-text="xl"] .p-tools .hint-btn { font-size: calc(16px * var(--fs)); }
+  html[data-text="xl"] .p-tools .hint-btn :is(.ic, .ic-slot, .ic-wrap) { display: none; }
+  #p-stage { grid-row: 1 / -1; grid-column: 2; margin: 12px 12px 12px 8px; background: var(--surface); border-radius: 12px; box-shadow: 0 0 0 5px var(--surface), 0 0 0 calc(5px + var(--edge)) var(--line); }
+  .p-tools { grid-row: 6; grid-column: 1; width: auto; margin: 0; padding: 0 6px 8px 12px; z-index: 2; }
+  .p-tools .hint-btn { min-height: 48px; padding: 0 8px; }
+  #coach { left: 88px; top: auto; bottom: 12px; width: 156px; font-size: calc(16px * var(--fs)); padding: 8px 10px; }
   #coach::before { display: none; }
 }
 
-/* pause sheet */
-.pause { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--gutter); background: var(--bg); z-index: 30; }
+/* ---------------------------------------------------------------- pause and stage-game done (§6.7): a sheet over the scrim */
+.pause { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; background: var(--scrim); z-index: 30; animation: fade var(--t-base) var(--ease); }
+.pause-card { width: min(560px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; text-align: center;
+  padding: 24px calc(var(--gutter) + var(--safe-r)) calc(12px + var(--safe-bottom)) calc(var(--gutter) + var(--safe-l)); border-width: var(--edge) 0 0; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+.pause-title { margin: 0; font-family: var(--serif); font-size: calc(28px * var(--fs)); line-height: 1.15; font-weight: 600; letter-spacing: -.02em; font-variation-settings: 'opsz' 36; }
+.pause-sub, #pd-sub { margin: -6px 0 6px; }
+/* no peeking: what must be remembered is not behind the sheet */
+#play:has(#pause:not(.hidden)) #p-stage { visibility: hidden; }
+#play:has(#pdone:not(.hidden)) > :not(#pdone) { visibility: hidden; }
+@media (min-width: 600px) and (min-height: 561px) {
+  .pause { align-items: center; padding: 16px; }
+  .pause-card { width: min(460px, 100%); padding: 28px 28px 16px; border-width: var(--edge); border-radius: var(--r-lg); }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .pause-card { gap: 8px; padding-top: 14px; padding-bottom: calc(6px + var(--safe-bottom)); }
+}
 
 /* ---------------------------------------------------------------- level map (v2 fallback renderer) */
 #gmap .item .ic { width: 18px; height: 18px; }
@@ -184,5 +259,3 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 @keyframes fbMark { 0% { transform: scale(.6); opacity: 0; } 15% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 body.reduce-motion .fb-mark { animation: none; }
 
-/* narrow phones: the board keeps the width it had in 5.2 (Number Forge needs three 96 px tiles) */
-@media (max-width: 359px) { #play { --gutter: 12px; } }

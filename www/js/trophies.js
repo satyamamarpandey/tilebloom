@@ -147,7 +147,7 @@ export function updateDot() {
   box.innerHTML = n ? `<span aria-hidden="true">${n > 9 ? '9+' : n}</span><span class="vh">, ${n} new ${n === 1 ? 'trophy' : 'trophies'}</span>` : '';
 }
 
-function openSheet(id) {
+export function openSheet(id) {
   const a = byId(id);
   if (!a || !env || !env.modal) return;
   const data = env.data;

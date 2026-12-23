@@ -15,8 +15,6 @@ let env = null;
 const STORAGE_KEY = 'tilebloom.v1'; // storage.js KEY
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const SHARE_SVG = '<svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
-const shareIcon = () => ICONS.share || SHARE_SVG;
 
 // card: an optional Promise<Blob> (a share card made when the button appeared, so the tap shares at once)
 async function doShare(text, card = null) {
@@ -143,31 +141,30 @@ function showWhatsNew() {
 }
 
 // ---------------------------------------------------------------- share buttons (results, workout done)
+// Share on a finished level (DESIGN-v6 §6.9): the result, or a challenge a friend can play
+function shareSheet(result, challengeFriend) {
+  env.modal({ title: 'Share', body: '', actions: [['Share my result', result, true], ['Challenge a friend', challengeFriend], ['Close', null, false]] });
+  $('#m-actions').children[1].id = 'r-challenge';
+}
 const FOCUS = new Set(['spin', 'glow', 'sum', 'ink', 'odd', 'nextup']);
 let lastSession = null;
 function wireShareButtons() {
   const ev = env.events;
   ev.on('session', (s) => { lastSession = s || null; });
   ev.on('results-shown', (p) => {
-    const ch0 = $('#r-challenge');
-    if (ch0) ch0.hidden = true; // a pass only
     const b = $('#r-share');
     if (!b) return;
     const s = lastSession;
     b.hidden = !(p && p.passed && s);
     if (b.hidden) return;
-    if (!b.querySelector('svg')) b.innerHTML = shareIcon();
     const campaign = FOCUS.has(s.game) && s.level === 200 && s.firstClear;
     const text = campaign ? resultText('campaign', { game: s.game, levels: 200 })
       : resultText('session', { game: s.game, level: s.level, stars: s.stars, score: s.score });
-    // Details → Challenge a friend (§6.9): the level, the score and the play style
-    const ch = $('#r-challenge');
-    if (ch) {
-      ch.hidden = !(s.mode === 'level' || s.mode === 'challenge');
-      ch.onclick = () => doShare(challenge.text({ game: s.game, level: s.level, score: s.score, mode: s.relaxed ? 'r' : 't' }));
-    }
     const card = sharecard.make('session', { name: gameNameOf(s.game), level: s.level, stars: s.stars, score: s.score });
-    b.onclick = () => doShare(text, card);
+    const result = () => doShare(text, card);
+    // a level can also be sent as a challenge (§6.9 of v5): the level, the score and the play style
+    b.onclick = !(s.mode === 'level' || s.mode === 'challenge') ? result : () => shareSheet(result,
+      () => doShare(challenge.text({ game: s.game, level: s.level, score: s.score, mode: s.relaxed ? 'r' : 't' })));
   });
   // 5.2: the stage-done screen has no Share (DESIGN-v5.2 §2.8)
   // word of the day (DESIGN-v4 §6.1): the mark rows, then the link

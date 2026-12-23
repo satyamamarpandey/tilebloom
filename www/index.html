@@ -187,99 +187,119 @@
     </div>
   </section>
 
-  <!-- FOCUS GAME: INTRO -->
+  <!-- FOCUS GAME: INTRO (DESIGN-v6 §6.5) -->
   <section id="intro" class="screen hidden">
-    <header class="topbar"><button class="bar-btn" id="intro-back"><span class="ic-slot" data-icon="back"></span><span>Back</span></button><div class="title-block"><div class="g-title" id="intro-title">Game</div></div><button class="bar-btn" id="intro-help" aria-label="How to play"><span class="ic-slot" data-icon="info"></span><span>Help</span></button></header>
-    <div class="scroll"><div class="card2 intro-card">
+    <header class="topbar"><button class="bar-btn" id="intro-back"><span class="ic-slot" data-icon="back"></span><span>Back</span></button></header>
+    <div class="intro-body">
       <div class="intro-wk small" id="intro-wk" hidden></div>
-      <div class="intro-icon" id="intro-icon"></div>
-      <div class="h1 intro-name" id="intro-name">Game</div>
-      <div class="h2" id="intro-level">Level 1</div>
-      <div class="small" id="intro-stage" hidden></div>
-      <div class="intro-new" id="intro-new" hidden></div>
-      <div class="intro-ease" id="intro-ease" hidden></div>
-      <div class="small" id="intro-best" hidden></div>
-      <div class="small" id="intro-goal" hidden></div>
-      <div class="small skill-tag" id="intro-skill" hidden></div>
-      <button class="btn primary big" id="intro-start">Start</button>
-    </div></div>
+      <h1 class="h1 intro-name" id="intro-name">Game</h1>
+      <div class="intro-meta"><span id="intro-skill"></span><span aria-hidden="true"> · </span><span id="intro-level">Level 1</span></div>
+      <div class="intro-art" id="intro-art" aria-hidden="true"></div>
+      <p class="intro-line" id="intro-line"></p>
+      <div class="intro-note" id="intro-new" hidden></div>
+      <div class="intro-note" id="intro-ease" hidden></div>
+      <div class="intro-note" id="intro-coach" hidden>No rush. The first round waits for you.</div>
+    </div>
+    <div class="actions dock">
+      <button class="btn primary big" id="intro-start"><span class="ic-slot" data-icon="play"></span><span>Play</span></button>
+      <button class="btn ghost" id="intro-help">How to play</button>
+    </div>
   </section>
 
-  <!-- FOCUS GAME: PLAY -->
+  <!-- FOCUS GAME: PLAY (DESIGN-v6 §6.6): bar, phase title, then one card with the status, the clock and the board -->
   <section id="play" class="screen hidden">
     <div class="hud">
-      <div class="hud-row">
+      <div class="hud-row hud-top">
         <button class="bar-btn" id="p-pause"><span class="ic-slot" data-icon="pause"></span><span>Pause</span></button>
-        <div class="title-block"><div class="g-title" id="p-title">Game</div></div>
-        <div class="p-combo" id="p-combo" hidden></div>
-        <div class="p-score" id="p-score">0</div>
-        <button class="bar-btn" id="p-help" aria-label="How to play"><span class="ic-slot" data-icon="info"></span><span>Help</span></button>
+        <div class="p-title" id="p-title"></div>
+        <button class="bar-btn" id="p-help" aria-label="Help: how to play"><span class="ic-slot" data-icon="help"></span><span>Help</span></button>
       </div>
-      <div id="p-timer" class="p-timer" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="p-timer-fill"></div><span id="p-floater" class="p-floater"></span></div>
+      <div class="hud-score" hidden><div class="p-combo" id="p-combo" hidden></div><div class="p-score" id="p-score">0</div></div>
+    </div>
+    <div class="hud-row hud-mid"><div id="p-prompt" class="p-prompt"></div><div id="p-sub" class="p-sub" hidden></div></div>
+    <div id="coach" class="coach" hidden></div>
+    <div class="play-card">
       <div class="hud-row small-row">
-        <div id="p-lives" class="p-lives"></div>
-        <div id="p-prompt" class="p-prompt"></div>
+        <div id="p-lives" class="p-lives" role="img"></div>
         <div id="p-progress" class="p-progress"></div>
       </div>
+      <div class="hud-row p-clock">
+        <span class="p-clock-ic" aria-hidden="true"></span>
+        <div id="p-timer" class="p-timer" role="progressbar" aria-label="Time left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="p-timer-fill"></div><span id="p-floater" class="p-floater"></span></div>
+        <span class="p-timer-secs" id="p-timer-secs" aria-hidden="true"></span>
+      </div>
+      <div id="p-stage"></div>
     </div>
-    <div id="coach" class="coach" hidden></div>
-    <div id="p-stage"></div>
     <div id="p-tools" class="p-tools" hidden><button type="button" class="btn hint-btn" id="p-hint"><span>Hint</span></button></div>
-    <div id="p-ready" class="p-ready hidden" role="button" aria-label="Ready. Tap to start"><div><div class="h2" id="p-ready-name"></div><div class="display">Ready</div></div></div>
-    <div id="pause" class="pause hidden"><div class="card2 sheet pause-card"><div class="h1">Paused</div>
+    <div id="p-ready" class="p-ready hidden" role="button" aria-label="Ready. Tap to start"><div>
+      <div class="pr-chip" hidden></div>
+      <div class="pr-icon"></div>
+      <div class="pr-name"><b id="p-ready-name"></b><span class="pr-level small"></span></div>
+      <div class="h1 pr-word">Ready</div>
+      <div class="pr-tap">Tap to start</div>
+      <div class="pr-relaxed" hidden>No clock. Take your time.</div>
+      <div class="pr-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div></div>
+    <div id="pause" class="pause hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title"><div class="sheet pause-card"><h2 class="pause-title" id="pause-title">Paused</h2>
+      <div class="small pause-sub"></div>
       <button class="btn primary big" id="pause-resume">Resume</button>
-      <button class="btn" id="pause-restart">Restart level</button>
-      <button class="btn" id="pause-help"><span class="ic-slot" data-icon="info"></span><span>How to play</span></button>
-      <button class="btn ghost" id="pause-quit">Quit</button></div></div>
-    <div id="pdone" class="pause pdone hidden" role="dialog" aria-modal="true" aria-labelledby="pd-title"><div class="card2 sheet pause-card"><div class="h1" id="pd-title">Got it!</div>
+      <div class="btn-pair"><button class="btn" id="pause-restart">Restart</button><button class="btn" id="pause-help">How to play</button></div>
+      <button class="btn ghost" id="pause-quit">Leave game</button></div></div>
+    <div id="pdone" class="pause pdone hidden" role="dialog" aria-modal="true" aria-labelledby="pd-title"><div class="sheet pause-card"><h2 class="pause-title" id="pd-title">Got it</h2>
       <div class="small" id="pd-sub"></div>
       <button class="btn primary big" id="pd-go">Play level 1</button>
       <button class="btn ghost" id="pd-home">Home</button></div></div>
   </section>
 
-  <!-- FOCUS GAME: RESULTS -->
+  <!-- FOCUS GAME: RESULTS (DESIGN-v6 §6.9): a page with a fixed dock -->
   <section id="results" class="screen hidden">
-    <div class="scroll"><div class="card2 results-card">
-      <h2 id="r-title" class="h1">Level 1 done!</h2>
-      <div id="r-stars" class="stars" role="img"></div>
-      <div class="small r-stars-n" id="r-stars-n"></div>
-      <div id="r-progress" class="r-progress" hidden><div class="rp-bar" aria-hidden="true"><i></i></div><span class="rp-words" id="r-prog-words"></span></div>
-      <p id="r-line" class="r-line"></p>
-      <div id="r-banner" class="r-banner" hidden></div>
-      <div class="actions">
-        <button class="btn primary big" id="r-next">Next level</button>
-        <div class="r-pair">
-          <button class="btn" id="r-retry">Play again</button>
-          <button class="btn" id="r-help" hidden><span class="ic-slot" data-icon="info"></span><span>How to play</span></button>
-          <button class="btn" id="r-skip" hidden>Skip this one</button>
+    <div class="results-card">
+      <div class="rc-body">
+        <div class="r-kicker" id="r-game"></div>
+        <h1 id="r-title" class="h1 rv">Level complete</h1>
+        <div class="r-panel">
+          <div class="r-top">
+            <div id="r-stars" class="stars" role="img"></div>
+            <div class="r-cap"><span id="r-stars-n"></span><span id="r-progress" hidden><span id="r-prog-words"></span></span><span class="r-sep" id="r-sep"> · </span><span id="r-line"></span></div>
+            <div class="r-score-l">Score</div>
+            <div class="r-score" id="r-score">0</div>
+            <div class="badge-new" id="r-best" hidden><span class="ic-slot" data-icon="up"></span><span>New best</span></div>
+          </div>
+          <div id="r-stats" class="r-stats"></div>
         </div>
-        <button class="btn" id="r-practice" hidden>Try a practice round</button>
+        <div class="card2 group r-list">
+          <button class="row r-won rv" id="r-banner" hidden>New trophy</button>
+          <div class="r-rank" id="r-rank"></div>
+          <p id="r-tip" class="r-tip" hidden></p>
+          <button class="row r-plain" id="r-practice" hidden><span class="row-text">Try a practice round</span><span class="row-end is-chev"><span class="ic-slot" data-icon="chevronR"></span></span></button>
+          <button class="row r-plain" id="r-levels"><span class="row-text">All levels</span><span class="row-end is-chev"><span class="ic-slot" data-icon="chevronR"></span></span></button>
+        </div>
+      </div>
+      <div class="actions dock">
+        <button class="btn primary big" id="r-next">Next level</button>
+        <div class="btn-pair">
+          <button class="btn" id="r-retry"><span class="ic-slot" data-icon="redo"></span><span>Play again</span></button>
+          <button class="btn" id="r-help" hidden>How to play</button>
+          <button class="btn" id="r-skip" hidden>Skip this one</button>
+          <button class="btn" id="r-share" hidden><span class="ic-slot" data-icon="share"></span><span>Share</span></button>
+        </div>
         <button class="btn ghost" id="r-home">Home</button>
       </div>
-      <button class="link-btn r-more" id="r-more" aria-expanded="false" aria-controls="r-details"><span>More</span><span class="ic-slot" data-icon="chevronD"></span></button>
-      <div id="r-details" class="r-details" hidden>
-        <div class="r-score-line"><span>Score</span> <b id="r-score">0</b> <span class="badge-new" id="r-best" hidden>New best</span></div>
-        <div id="r-stats" class="r-stats"></div>
-        <div id="r-tip" class="r-tip small" hidden></div>
-        <button class="btn" id="r-share" hidden><span class="ic-slot" data-icon="share"></span><span>Share</span></button>
-        <button class="btn" id="r-challenge" hidden><span class="ic-slot" data-icon="share"></span><span>Challenge a friend</span></button>
-        <button class="btn" id="r-levels"><span class="ic-slot" data-icon="map"></span><span>All levels</span></button>
-      </div>
-    </div></div>
+    </div>
   </section>
 
   <!-- STAGE COMPLETE -->
   <section id="wdone" class="screen hidden">
-    <div class="scroll"><div class="card2 results-card">
-      <h2 class="h1" id="wd-title">Stage 1 done!</h2>
-      <div id="wd-slots" class="wd-slots"></div>
-      <div class="small wd-stars" id="wd-stars"></div>
-      <div id="wd-reward" class="wd-reward r-banner" hidden></div>
-      <div class="actions"><button class="btn primary big" id="wd-continue">Play stage 2</button><button class="btn ghost" id="wd-home">Home</button></div>
-      <div class="wd-extra">
-        <div class="small wd-break" id="wd-break" hidden>Five stages in a row. Good place for a break.</div>
+    <div class="results-card">
+      <div class="rc-body">
+        <h1 class="h1 wd-title rv" id="wd-title">Stage 1 complete</h1>
+        <div class="wd-stars rv" id="wd-stars"></div>
+        <div id="wd-slots" class="card2 group wd-slots rv"></div>
+        <div id="wd-reward" class="card2 group wd-reward rv" hidden></div>
+        <div class="small wd-break rv" id="wd-break" hidden>Five stages in a row. Good place for a break.</div>
       </div>
-    </div></div>
+      <div class="actions dock"><button class="btn primary big" id="wd-continue"><span>Next stage</span><span class="ic-slot" data-icon="chevronR"></span></button><button class="btn ghost" id="wd-home">Home</button></div>
+    </div>
   </section>
 
   <!-- PER-GAME LEVEL MAP -->
