@@ -2,11 +2,11 @@
   "appId": "com.thinkbloom.braingames",
   "appName": "Brain Games",
   "webDir": "www",
-  "backgroundColor": "#0f3d2e",
+  "backgroundColor": "#F5F2EA",
   "android": { "allowMixedContent": false },
   "ios": { "contentInset": "never" },
   "plugins": {
-    "SystemBars": { "insetsHandling": "css", "style": "DARK", "initialViewportFitValueHint": "cover" },
-    "LocalNotifications": { "smallIcon": "ic_stat_petal", "iconColor": "#5fe3ab" }
+    "SystemBars": { "insetsHandling": "css", "style": "DEFAULT", "initialViewportFitValueHint": "cover" },
+    "LocalNotifications": { "smallIcon": "ic_stat_petal", "iconColor": "#2B45C4" }
   }
 }
