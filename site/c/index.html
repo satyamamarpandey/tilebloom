@@ -8,18 +8,30 @@
 <!-- Challenge page (DESIGN-v5 §6.9). Publish next to the privacy page. Reads ?g=&l=&s=&m= and
      links to the store; it stores nothing and sends nothing anywhere. -->
 <style>
+  /* the 6.0 page: paper or dark, one accent button (DESIGN-v6 §2.1) */
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 18px/1.5 system-ui, -apple-system, Roboto, sans-serif;
-    color: #fff; background: linear-gradient(160deg, #0f3d2e, #1d6b4c); }
+    color: #16202A; background: #F5F2EA; }
   main { max-width: 520px; padding: 32px 24px; text-align: center; }
-  h1 { font-size: 30px; line-height: 1.25; margin: 0 0 12px; }
-  p { margin: 0 0 24px; color: rgba(255, 255, 255, .85); }
-  a.btn { display: block; padding: 16px 20px; margin: 0 0 16px; border-radius: 16px; background: #f2b544; color: #3a2500;
-    font-weight: 800; font-size: 20px; text-decoration: none; }
-  a.open { color: #fff; font-size: 18px; }
+  .mark { width: 72px; height: 72px; margin: 0 0 16px; }
+  h1 { font: 600 32px/1.15 Georgia, 'Times New Roman', serif; letter-spacing: -.02em; margin: 0 0 12px; }
+  p { margin: 0 0 24px; color: #4B5661; }
+  a.btn { display: block; padding: 18px 20px; margin: 0 0 16px; border-radius: 14px; background: #2B45C4; color: #FFFFFF;
+    font-weight: 600; font-size: 19px; line-height: 1.3; text-decoration: none; }
+  a.open { display: inline-block; padding: 12px; color: #16202A; font-weight: 600; font-size: 18px; text-underline-offset: 5px; }
+  a:focus-visible { outline: 3px solid #2B45C4; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  @media (prefers-color-scheme: dark) {
+    body { color: #F3F0E9; background: #0E1116; }
+    p { color: #B9C0C8; }
+    a.btn { background: #F3F0E9; color: #16202A; }
+    a.open { color: #F3F0E9; }
+    a:focus-visible { outline-color: #A8B6FF; }
+  }
 </style>
 </head>
 <body>
 <main>
+  <svg class="mark" viewBox="0 0 512 512" role="img" aria-label="Brain Games"><rect width="512" height="512" rx="116" fill="#16202A"/><rect x="3" y="3" width="506" height="506" rx="113" fill="none" stroke="#2F3B48" stroke-width="6"/><g transform="translate(250 256) scale(1.1) translate(-256 -256)"><rect x="146" y="112" width="80" height="288" rx="16" fill="#F5F2EA"/><path d="M242 112h40a68 68 0 0 1 0 136h-40z" fill="#F5F2EA"/><path d="M242 264h64a68 68 0 0 1 0 136h-64z" fill="#E2B04A"/></g></svg>
   <h1 id="title">Brain Games</h1>
   <p id="line">Short brain games for words, math, memory and logic. Big text, no ads, offline.</p>
   <a class="btn" id="store" href="https://play.google.com/store/apps/details?id=com.thinkbloom.braingames">Get it free on Google Play</a>
@@ -36,7 +48,7 @@
   if (NAMES[g] && l >= 1 && l <= 9999 && s >= 0 && s <= 1e7 && (m === 'r' || m === 't')) {
     const n = (x) => x.toLocaleString('en-US');
     document.getElementById('title').textContent = `Can you beat ${n(s)} in ${NAMES[g]} level ${n(l)}?`;
-    document.getElementById('line').textContent = m === 'r' ? 'Played Relaxed: no clock, take your time.' : 'Played Timed: beat the clock and the score.';
+    document.getElementById('line').textContent = m === 'r' ? 'No clock: take your time.' : 'Beat the clock and the score.';
     const store = `https://play.google.com/store/apps/details?id=com.thinkbloom.braingames&referrer=utm_source%3Dchallenge%26utm_medium%3Dshare%26utm_campaign%3D${g}`;
     document.getElementById('store').href = store;
     const open = document.getElementById('open');
