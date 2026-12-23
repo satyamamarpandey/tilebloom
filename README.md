@@ -1,7 +1,7 @@
 # HyperFocus: Brain Games
 
 Short, original brain games for **Android, iOS and the web**: word puzzles, mental math, memory and
-logic, played as three-game stages. **3,000 levels in 300 zones** across fifteen games, then endless
+logic, played as three-game stages. **3,000 levels, in groups of ten,** across fifteen games, then endless
 play. Big text and big buttons, light and dark, a clock you can turn off, five new puzzles every day,
 levels that adapt to you and a how-to in every game. Offline, ad-free. Design spec:
 [docs/DESIGN-v6.md](docs/DESIGN-v6.md) (6.0: the calm light and dark look, colours, the logo; it

@@ -38,7 +38,7 @@ Every run gets a higher `versionCode` automatically, which Play requires.
 
 ```bash
 jarsigner -keystore tilebloom-upload.jks -signedjar tilebloom-signed.aab \
-  thinkbloom-release-UNSIGNED.aab upload
+  hyperfocus-release-UNSIGNED.aab upload
 jarsigner -verify tilebloom-signed.aab
 ```
 
@@ -104,7 +104,7 @@ but you'll answer extra questions.
 - App Store keywords, if the iOS app ships: `fastlane/metadata/en-US/keywords.txt` (at most 100 characters)
 - Before the 6.0 icon and the name HyperFocus go on the listing: run a similarity and trademark search on both (DESIGN-v6 §15)
 - Category: **Games → Puzzle** · Tags: Puzzle, Brain games or Logic if offered, Word, Number / Math, Offline
-- Headline numbers: **3,000 levels in 300 zones** across fifteen brain games, then endless play. Short description (78 of 80): "Daily brain games: memory, focus, logic, word and math puzzles to play offline" Allowed words: brain games, for all ages, easy to read, no time pressure; nothing about health, ageing or getting cleverer (see Copy rules). Never use the name of another publisher's word game in the listing, keywords or screenshots.
+- Headline numbers: **3,000 levels, in groups of ten,** across fifteen brain games, then endless play. Short description (78 of 80): "Daily brain games: memory, focus, logic, word and math puzzles to play offline" Allowed words: brain games, for all ages, easy to read, no time pressure; nothing about health, ageing or getting cleverer (see Copy rules). Never use the name of another publisher's word game in the listing, keywords or screenshots.
 - Credits: the word games use SCOWL (Kevin Atkinson, permissive notice in `www/licenses.html`) and `cuss` (MIT) as a build-time filter; nothing is sent anywhere, so Data safety is unchanged. Present play time as information, never as a deadline.
 - Copy rules: describe it as focus *training* and *practice*, with no claims about effects outside the game and no health claims (Play policy on misleading claims). The word list is in `docs/DESIGN-v2.md` §1 and `tests/copy.test.js` checks the store text and the app. The app says "HyperFocus is for practice and fun. It is not a medical product." Never present it as a test of ability.
 - Contact email: yours (required)

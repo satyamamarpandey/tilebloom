@@ -103,7 +103,7 @@ const blobBase64 = (blob) => new Promise((resolve, reject) => {
   r.onerror = () => reject(r.error);
   r.readAsDataURL(blob);
 });
-export async function shareFile({ blob, name = 'thinkbloom.png', title, text } = {}) {
+export async function shareFile({ blob, name = 'hyperfocus.png', title, text } = {}) {
   if (blob) {
     const p = plugin('Share'), fs = plugin('Filesystem');
     if (p && fs) {

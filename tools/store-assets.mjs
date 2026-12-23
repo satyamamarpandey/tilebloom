@@ -18,9 +18,16 @@ fs.mkdirSync(raw, { recursive: true });
 const srv = await serve();
 const browser = await launch();
 
+// Every shot is taken on one made-up day, so the dates and the streak agree between them: Monday
+// 30 November 2026, with every day of the month played. The streak is 29 until that day's goal is reached.
+const DAY = '2026-11-30';
+const NOON = new Date(`${DAY}T12:00:00Z`);
+const monthDays = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`2026-11-${String(i + 1).padStart(2, '0')}`, 1]));
+
 // look: 'light' or 'dark' (Settings → Appearance); every shot uses the default colour
 async function gamePage(width, height, look, setup = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, timezoneId: 'UTC' });
+  await ctx.clock.install({ time: NOON });
   const page = await ctx.newPage();
   await page.addInitScript(([look, setup]) => {
     // v3 onboarded and what's new seen, so no welcome cards or what's-new card in the shots
@@ -36,7 +43,8 @@ const clean = (p) => p.evaluate(() => { document.getElementById('confetti').inne
 // A player a few weeks in (the audit's veteran save; v3 onboarded, what's new seen), past stage 17 so
 // every game is open
 const veteran = veteranSave();
-veteran.v3 = { ...veteran.v3, trail: { stage: 18, slots: null, prev: [], bonus: false }, owned: ['spin', 'glow', 'vine', 'sum', 'sudoku', 'drift', 'ink', 'path', 'forge', 'stones', 'piece', 'odd', 'chain', 'twin', 'nextup'] };
+veteran.streak = { ...veteran.streak, count: 29, best: 29, last: '2026-11-29', days: monthDays(29) };
+veteran.v3 = { ...veteran.v3, firstDay: '2026-10-20', trail: { stage: 18, slots: null, prev: [], bonus: false }, owned: ['spin', 'glow', 'vine', 'sum', 'sudoku', 'drift', 'ink', 'path', 'forge', 'stones', 'piece', 'odd', 'chain', 'twin', 'nextup'] };
 const relaxedVet = { ...veteran, v3: { ...veteran.v3, prefs: { ...(veteran.v3.prefs || {}), clock: 'off', clockAsked: true }, clock51: true } };
 
 const into = (p, id, level) => p.evaluate(([id, level]) => { const T = window.__tilebloom; T.startGame(id, level); T.howto.close(true); T.shell.begin(); }, [id, level]);
@@ -98,20 +106,25 @@ async function captureRaw(w, h, prefix) {
   await looked(p);
   await p.evaluate(() => { window.__tilebloom.show('games'); });
   await p.waitForTimeout(500);
+  // the last row that is mostly in view ends at the tab bar, not under it
+  await p.evaluate(() => {
+    const box = document.querySelector('#games .list'), floor = box.getBoundingClientRect().bottom;
+    const cut = [...document.querySelectorAll('#games .gcard')].map((el) => el.getBoundingClientRect()).find((r) => r.top < floor && r.bottom > floor);
+    if (cut && floor - cut.top > cut.height / 2) box.scrollBy({ top: Math.ceil(cut.bottom - floor), behavior: 'instant' });
+  });
+  await p.waitForTimeout(200);
   await p.screenshot({ path: `${raw}/${prefix}5.png` });
   await p.context().close();
   // 6: the calendar with a full month
   p = await gamePage(w, h, 'dark', veteran);
   await ready(p);
   await looked(p);
-  await p.evaluate(() => {
-    const T = window.__tilebloom, days = {};
-    for (let d = 1; d <= 30; d++) days[`2026-11-${String(d).padStart(2, '0')}`] = 1;
-    T.progress.setToday(() => '2026-11-30');
-    T.data.streak = { ...T.data.streak, count: 30, best: 30, last: '2026-11-30', days };
+  await p.evaluate(([day, days]) => {
+    const T = window.__tilebloom;
+    T.data.streak = { ...T.data.streak, count: 30, best: 30, last: day, days };
     T.show('games'); T.show('home');
     T.calendar.open(); setTimeout(() => document.activeElement.blur(), 100);
-  });
+  }, [DAY, monthDays(30)]);
   await p.waitForTimeout(500);
   await p.screenshot({ path: `${raw}/${prefix}6.png` });
   await p.context().close();
@@ -120,20 +133,28 @@ async function captureRaw(w, h, prefix) {
   await ready(p);
   await p.evaluate(() => window.__tilebloom.show('settings'));
   await p.waitForTimeout(400);
-  await p.evaluate(() => document.querySelector('#set-text').scrollIntoView({ block: 'start' }));
+  await p.evaluate(() => {
+    document.querySelector('#set-text').scrollIntoView({ block: 'start' });
+    // a tall screen reaches the end first: start at Colour then, so its heading is whole
+    const box = document.querySelector('#settings .list'), colour = document.querySelector('#set-theme');
+    const top = box.getBoundingClientRect().top, r = colour.getBoundingClientRect();
+    if (r.top < top && r.bottom > top + 1) colour.scrollIntoView({ block: 'start' });
+  });
   await p.waitForTimeout(300);
   await p.screenshot({ path: `${raw}/${prefix}7.png` });
   await p.context().close();
   // 8: three-star results with the Next button
   p = await gamePage(w, h, 'light', veteran);
   await ready(p);
+  await p.clock.pauseAt(new Date(NOON.getTime() + 60000)); // time moves only in the loop, so every run scores the same
   await into(p, 'sum', 41);
   for (let i = 0; i < 400; i++) {
     // answer after a human-like pause (about 1.2 s), so the results show a believable average time
     const ph = await p.evaluate(() => { const s = window.__tilebloom.shell.state; const el = s.handle && s.handle.debug.answerEl(); if (el) { const k = s.handle.debug.trial().index; const w = (window.__seen = window.__seen || {}); w[k] = (w[k] || 0) + 1; if (w[k] > 12) el.click(); } return s.phase; });
     if (ph === 'results') break;
-    await p.waitForTimeout(100);
+    await p.clock.runFor(100);
   }
+  await p.clock.resume();
   await p.waitForSelector('#results:not(.hidden)');
   await p.waitForTimeout(600);
   await p.evaluate(() => document.querySelector('#results .results-card').click()); // end of the celebration sequence

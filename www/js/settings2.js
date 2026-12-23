@@ -77,7 +77,7 @@ function openExport() {
     <div class="bk-row">
       <button class="btn" id="backup-copy">Copy</button>
       <button class="btn" id="backup-share">Share or save</button>
-      ${native.isNative || (typeof navigator !== 'undefined' && navigator.share) ? '' : '<a class="btn" id="backup-download" download="thinkbloom-backup.txt">Download .txt</a>'}
+      ${native.isNative || (typeof navigator !== 'undefined' && navigator.share) ? '' : '<a class="btn" id="backup-download" download="hyperfocus-backup.txt">Download .txt</a>'}
     </div>
     <textarea id="import-code" hidden></textarea>`);
   const ta = p.querySelector('#backup-code');

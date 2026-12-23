@@ -53,19 +53,19 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
             export TILEBLOOM_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"
             ./gradlew bundleRelease assembleRelease --no-daemon
-            cp app/build/outputs/bundle/release/app-release.aab ../dist/thinkbloom-release.aab
+            cp app/build/outputs/bundle/release/app-release.aab ../dist/hyperfocus-release.aab
           else
             # No upload key in this repo's secrets: build the AAB unsigned (sign it
             # yourself before uploading), and sign the test APK with a throwaway key.
             ./gradlew bundleRelease --no-daemon
-            cp app/build/outputs/bundle/release/app-release.aab ../dist/thinkbloom-release-UNSIGNED.aab
+            cp app/build/outputs/bundle/release/app-release.aab ../dist/hyperfocus-release-UNSIGNED.aab
             keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storetype PKCS12 -alias test -keyalg RSA -keysize 2048 \
               -validity 30 -storepass testtest -keypass testtest -dname "CN=Tilebloom CI test key" 2>/dev/null
             TILEBLOOM_KEYSTORE_FILE="$RUNNER_TEMP/test.jks" TILEBLOOM_KEYSTORE_PASSWORD=testtest \
               TILEBLOOM_KEY_ALIAS=test TILEBLOOM_KEY_PASSWORD=testtest ./gradlew assembleRelease --no-daemon
           fi
-          cp app/build/outputs/apk/release/app-release.apk ../dist/thinkbloom-release.apk
-          cp app/build/outputs/apk/debug/app-debug.apk ../dist/thinkbloom-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk ../dist/hyperfocus-release.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../dist/hyperfocus-debug.apk
           cp app/build/outputs/mapping/release/mapping.txt ../dist/ 2>/dev/null || true
           ls -la ../dist
       - uses: actions/upload-artifact@v4
@@ -100,8 +100,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu guest -feature -Vulkan -noaudio -no-boot-anim -camera-back none
           script: |
-            bash tests/device/run-ci.sh debug dist/thinkbloom-debug.apk
-            bash tests/device/run-ci.sh release dist/thinkbloom-release.apk
+            bash tests/device/run-ci.sh debug dist/hyperfocus-debug.apk
+            bash tests/device/run-ci.sh release dist/hyperfocus-release.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -130,9 +130,9 @@ jobs:
       - name: Launch on an iPhone simulator
         run: bash tests/device/ios.sh build/Build/Products/Debug-iphonesimulator/App.app
       - name: Package simulator build
-        run: cd build/Build/Products/Debug-iphonesimulator && zip -qr "$GITHUB_WORKSPACE/Tilebloom-simulator.zip" App.app
+        run: cd build/Build/Products/Debug-iphonesimulator && zip -qr "$GITHUB_WORKSPACE/HyperFocus-simulator.zip" App.app
       - uses: actions/upload-artifact@v4
-        with: { name: ios-simulator-app, path: Tilebloom-simulator.zip }
+        with: { name: ios-simulator-app, path: HyperFocus-simulator.zip }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ios-device-results, path: device-results/ }

@@ -30,7 +30,9 @@ test('no forbidden claims in README, store text, index.html or the app code', ()
 });
 
 test('README, PLAY_STORE.md and both store descriptions state "3,000 levels" (5.0: fifteen brain games)', () => {
-  for (const f of ['README.md', 'PLAY_STORE.md', `${META}/full_description.txt`]) assert.match(read(f), /3,000 levels in 300 zones/, f);
+  for (const f of ['README.md', 'PLAY_STORE.md', `${META}/full_description.txt`]) assert.match(read(f), /3,000 levels, in groups of ten,/, f);
+  // the app never says "zone" to the player, so the listing does not either
+  for (const f of walk('fastlane/metadata', ['.txt'])) assert.doesNotMatch(read(f), /\bzones?\b/i, f);
   for (const f of ['README.md', 'PLAY_STORE.md', ...walk('fastlane/metadata', ['.txt'])]) assert.doesNotMatch(read(f), /2,000 levels|200 zones|4,100|410 stages/, f);
   // the owner's short description, exactly (78 of 80)
   const short = read(`${META}/short_description.txt`).trim();
@@ -86,6 +88,11 @@ test('the store title is HyperFocus: Brain Games and the launcher label HyperFoc
   for (const f of ['PRIVACY.html', 'site/c/index.html', 'www/index.html', 'www/privacy.html', 'www/licenses.html', 'www/manifest.webmanifest', ...walk('fastlane/metadata', ['.txt'])]) {
     assert.doesNotMatch(read(f), /Tilebloom/, f);
   }
+  // the files a player shares or saves carry the current name
+  assert.match(read('www/js/native.js'), /name = 'hyperfocus\.png'/);
+  assert.match(read('www/js/settings2.js'), /download="hyperfocus-backup\.txt"/);
+  for (const f of ['www/index.html', ...walk('www/js', ['.js'])]) assert.doesNotMatch(read(f), /(thinkbloom|tilebloom)[\w-]*\.(png|txt)/i, f);
+  assert.match(read('ios/App/App/Info.plist'), /<key>CFBundleName<\/key>\s*<string>HyperFocus<\/string>/);
 });
 
 test('no Mahjong or Zen Hunt left in the app or the listing (What\'s new and comments aside)', () => {
