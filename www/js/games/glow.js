@@ -7,7 +7,7 @@ import { pressable } from './press.js';
 import { baseSpec, clamp, curve, trend, timeScale, starsFor } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
-import { svg, box, disc, tap as tapRing, goalArt } from './art.js';
+import { svg, box, cellBox, litBox, disc, check, tap as tapRing, goalArt, C } from './art.js';
 
 const ID = 'glow';
 export const OFFSET = 14; // d = curve(eff + 14)
@@ -117,8 +117,9 @@ function gridArt(lit, opts = {}) {
   for (let i = 0; i < 16; i++) {
     const x = 64 + (i % 4) * 28, y = 14 + Math.floor(i / 4) * 28;
     const on = lit.includes(i), ring = (opts.rings || []).includes(i), good = (opts.good || []).includes(i);
-    h += box(x, y, 24, 24, on ? '#c4a5ff' : good ? '#3ddc97' : 'rgba(255,255,255,.16)', 6, ring ? '#c4a5ff' : 'none', ring ? 3 : 0);
-    if (ring) h += disc(x + 12, y + 12, 3, '#c4a5ff');
+    if (on) h += litBox(x, y, 24);
+    else if (good) h += box(x, y, 24, 24, C.cell, 6, C.right, 2) + `<g transform="translate(${x + 12} ${y + 12}) scale(.6)">${check(0, 0)}</g>`;
+    else h += ring ? box(x, y, 24, 24, C.cell, 6, C.ink, 2.5) + disc(x + 12, y + 12, 3, C.ink) : cellBox(x, y, 24);
   }
   const tg = opts.tap != null ? tapRing(64 + (opts.tap % 4) * 28 + 12, 14 + Math.floor(opts.tap / 4) * 28 + 12) : '';
   return svg(h + tg);

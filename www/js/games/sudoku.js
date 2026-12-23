@@ -7,7 +7,7 @@ import { pressable } from './press.js';
 import { baseSpec, clamp, starsFor, E_MAX } from '../progress.js';
 import { mulberry32, hashString } from '../rng.js';
 import { ICONS } from '../icons.js';
-import { svg, box, txt, tap, cross, goalArt } from './art.js';
+import { svg, box, tileBox, txt, tap, cross, goalArt, C } from './art.js';
 import { BOX, carve, unitsOf, techniques } from './sudoku-gen.js';
 export { solveCount, techniques } from './sudoku-gen.js';
 
@@ -86,18 +86,18 @@ const B = [1, 0, 0, 4, 0, 4, 1, 0, 4, 0, 0, 1, 0, 1, 4, 0];
 const SOL = [1, 2, 3, 4, 3, 4, 1, 2, 4, 3, 2, 1, 2, 1, 4, 3];
 function boardArt(f, step) {
   const u = 26, x0 = 22, y0 = 18;
-  let s = box(x0 - 3, y0 - 3, 4 * u + 6, 4 * u + 6, 'rgba(255,255,255,.08)', 8);
+  let s = box(x0 - 3, y0 - 3, 4 * u + 6, 4 * u + 6, C.tile, 6, C.ink, 2);
   for (let i = 0; i < 16; i++) {
     const r = Math.floor(i / 4), c = i % 4, x = x0 + c * u, y = y0 + r * u;
     const hl = step === 2 && f && r === 1;
-    s += box(x + 1, y + 1, u - 2, u - 2, hl ? 'rgba(95,227,171,.28)' : 'rgba(255,255,255,.12)', 4);
+    s += box(x, y, u, u, hl ? C.soft : 'none', 0, C.grid, 1);
     let v = B[i];
     if (step === 1 && f && i === 1) v = SOL[1];
     if (step === 2 && r === 1) v = SOL[i];
-    if (v) s += txt(x + u / 2, y + u / 2, v, 16, '#fff', B[i] ? 800 : 600);
+    if (v) s += txt(x + u / 2, y + u / 2, v, 16, B[i] ? C.given : C.entry, B[i] ? 650 : 500);
   }
-  s += `<path d="M${x0 + 2 * u} ${y0 - 3}V${y0 + 4 * u + 3}M${x0 - 3} ${y0 + 2 * u}H${x0 + 4 * u + 3}" stroke="#fff" stroke-width="3"/>`;
-  for (let n = 1; n <= 4; n++) s += box(150, 10 + (n - 1) * 30, 64, 26, 'rgba(255,255,255,.16)', 6) + txt(182, 23 + (n - 1) * 30, n, 16);
+  s += `<path d="M${x0 + 2 * u} ${y0 - 3}V${y0 + 4 * u + 3}M${x0 - 3} ${y0 + 2 * u}H${x0 + 4 * u + 3}" stroke="${C.ink}" stroke-width="2"/>`;
+  for (let n = 1; n <= 4; n++) s += tileBox(150, 10 + (n - 1) * 30, 64, 26, 7) + txt(182, 23 + (n - 1) * 30, n, 16);
   if (step === 1) s += f ? tap(182, 53) : tap(x0 + u * 1.5, y0 + u / 2);
   if (step === 2 && !f) s += cross(x0 + u * 1.5, y0 + u * 1.5);
   return svg(s);

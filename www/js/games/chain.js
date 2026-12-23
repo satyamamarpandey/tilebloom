@@ -5,7 +5,7 @@
 import { dailyOf } from '../daily.js';
 import { pressable } from './press.js';
 import { baseSpec, clamp, starsFor } from '../progress.js';
-import { svg, box, txt, tap as tapRing, goalArt } from './art.js';
+import { svg, box, txt, tap as tapRing, goalArt, C } from './art.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { renderNumpad } from './numpad.js';
@@ -176,8 +176,8 @@ function practice() {
 export const buildDaily = (dayKey) => dailyOf(build, ID, dayKey);
 
 // how-to scenes: a start card, then a step card; the running total in a thought bubble
-const cardArt = (big, small, f) => box(70, 24, 100, 64, '#fffaf0', 14) + txt(120, 56, big, 30, '#26314f', 900)
-  + (small ? txt(120, 112, small, 15, 'rgba(255,255,255,.8)', 700) : '') + (f ? tapRing(196, 56) : '');
+const cardArt = (big, small, f) => box(70, 24, 100, 64, C.tile, 12, C.tileEdge, 1.5) + txt(120, 56, big, 30, C.tileInk, 650)
+  + (small ? txt(120, 112, small, 15, C.muted, 600) : '') + (f ? tapRing(196, 56) : '');
 const chainArt = (step) => (f) => svg(step === 1
   ? cardArt(f ? '+ 4' : '7', f ? 'step 1' : 'start', false)
   : cardArt(f ? '× 2' : '+ 4', f ? '7 + 4 = 11, × 2 = 22' : '7 + 4 = 11', false));

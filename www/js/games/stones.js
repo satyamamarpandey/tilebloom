@@ -5,7 +5,7 @@
 import { dailyOf } from '../daily.js';
 import { pressable } from './press.js';
 import { baseSpec, clamp, starsFor } from '../progress.js';
-import { svg, disc, txt, tap as tapRing, goalArt } from './art.js';
+import { svg, box, txt, tap as tapRing, goalArt, C } from './art.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 
@@ -99,8 +99,8 @@ export function placeOf(stone, offset = [0, 0]) {
 // how-to scenes: a 4 × 2 pond, a path of three stones
 const POND = [[40, 50], [93, 46], [147, 52], [200, 48], [40, 102], [93, 98], [147, 104], [200, 100]];
 const PATH = [4, 1, 6];
-const pondArt = (lit, nums, ring) => svg(POND.map(([x, y], i) => disc(x, y, 20, lit === i ? '#c4a5ff' : 'rgba(255,255,255,.16)')
-  + (nums[i] ? txt(x, y, nums[i], 15, '#1a1a1a') : '')).join('') + (ring != null ? tapRing(POND[ring][0], POND[ring][1]) : ''));
+const pondArt = (lit, nums, ring) => svg(POND.map(([x, y], i) => (lit === i ? box(x - 20, y - 19, 40, 38, C.lit, 12) + txt(x, y, PATH.indexOf(i) + 1, 16, C.litInk)
+  : box(x - 20, y - 19, 40, 38, C.tile, 12, nums[i] ? C.right : C.tileEdge, nums[i] ? 2 : 1.25) + (nums[i] ? txt(x, y, nums[i], 16, C.tileInk) : ''))).join('') + (ring != null ? tapRing(POND[ring][0], POND[ring][1]) : ''));
 function practice() {
   const spec = build(1);
   return { ...spec, level: 1, boss: false, practice: true, untimed: true, feats: [],

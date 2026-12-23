@@ -6,7 +6,7 @@ import { dailyOf } from '../daily.js';
 import { baseSpec, clamp, E_MAX } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
-import { svg, box, txt, disc, tap, goalArt, fitBar } from './art.js';
+import { svg, cellBox, txt, disc, tap, goalArt, fitBar, C } from './art.js';
 
 const ID = 'path';
 
@@ -167,12 +167,13 @@ const ART = [0, 1, 2, 5, 4, 3, 6, 7, 8], ART_DOTS = { 0: 1, 6: 2, 8: 3 };
 function pathArt(f, upto) {
   const u = 34, x0 = 69, y0 = 18;
   const cxy = (i) => [x0 + (i % 3) * u + u / 2, y0 + Math.floor(i / 3) * u + u / 2];
-  let s = box(x0 - 3, y0 - 3, 3 * u + 6, 3 * u + 6, 'rgba(255,255,255,.08)', 8);
-  for (let i = 0; i < 9; i++) s += box(x0 + (i % 3) * u + 1, y0 + Math.floor(i / 3) * u + 1, u - 2, u - 2, 'rgba(255,255,255,.12)', 5);
+  let s = '';
+  for (let i = 0; i < 9; i++) s += cellBox(x0 + (i % 3) * u + 1.5, y0 + Math.floor(i / 3) * u + 1.5, u - 3);
   const n = f ? upto : Math.max(1, upto - 3);
   const pts = ART.slice(0, n).map(cxy);
-  if (pts.length > 1) s += `<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#5fe3ab" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>`;
-  for (const [i, v] of Object.entries(ART_DOTS)) { const [x, y] = cxy(+i); s += disc(x, y, 12, '#fff') + txt(x, y, v, 15, '#1a1a1a', 800); }
+  if (pts.length > 1) s += `<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="${C.lit}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`;
+  for (const [x, y] of pts) s += disc(x, y, 6, C.lit);
+  for (const [i, v] of Object.entries(ART_DOTS)) { const [x, y] = cxy(+i); s += disc(x, y, 11, C.ink) + txt(x, y, v, 15, 'var(--surface)', 650); }
   if (f) { const [x, y] = cxy(ART[n - 1]); s += tap(x, y); }
   return svg(s);
 }
