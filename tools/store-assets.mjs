@@ -1,11 +1,12 @@
 // Generates the Google Play listing images from the real game:
 //   8 phone screenshots (1080x1920), 8 tablet screenshots (1600x2560) and the feature graphic
-//   (1024x500), scenes and captions as DESIGN-v5 §6.10.
+//   (1024x500). Scenes and captions as DESIGN-v5 §6.10, look as DESIGN-v6 §6.16 and §9.
 // Run: node tools/store-assets.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve, launch, veteranSave } from '../tests/e2e/harness.mjs';
+import { INK, PAPER, BRASS, DARK, PAPER_ON_DARK, pieces, word } from './brand.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(root, 'fastlane/metadata/android/en-US/images');
@@ -17,13 +18,15 @@ fs.mkdirSync(raw, { recursive: true });
 const srv = await serve();
 const browser = await launch();
 
-async function gamePage(width, height, theme = 'jade', setup = {}) {
+// look: 'light' or 'dark' (Settings → Appearance); every shot uses the default colour
+async function gamePage(width, height, look, setup = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
-  await page.addInitScript(([theme, setup]) => {
+  await page.addInitScript(([look, setup]) => {
     // v3 onboarded and what's new seen, so no welcome cards or what's-new card in the shots
-    localStorage.setItem('tilebloom.v1', JSON.stringify({ tutorialDone: true, ...setup, settings: { ...(setup.settings || {}), sound: false, haptics: false, theme } }));
-  }, [theme, setup]);
+    localStorage.setItem('tilebloom.v1', JSON.stringify({ tutorialDone: true, ...setup, settings: { sound: false, haptics: false, ...(setup.settings || {}), theme: 'cobalt' },
+      v3: { ...(setup.v3 || {}), look: 6, prefs: { ...((setup.v3 || {}).prefs || {}), appearance: look } } }));
+  }, [look, setup]);
   await page.goto(srv.url);
   await page.waitForSelector('#home:not(.hidden)');
   return page;
@@ -34,22 +37,25 @@ const clean = (p) => p.evaluate(() => { document.getElementById('confetti').inne
 // every game is open
 const veteran = veteranSave();
 veteran.v3 = { ...veteran.v3, trail: { stage: 18, slots: null, prev: [], bonus: false }, owned: ['spin', 'glow', 'vine', 'sum', 'sudoku', 'drift', 'ink', 'path', 'forge', 'stones', 'piece', 'odd', 'chain', 'twin', 'nextup'] };
-const relaxedVet = { ...veteran, v3: { ...veteran.v3, prefs: { ...(veteran.v3.prefs || {}), clock: 'off', clockAsked: true } } };
+const relaxedVet = { ...veteran, v3: { ...veteran.v3, prefs: { ...(veteran.v3.prefs || {}), clock: 'off', clockAsked: true }, clock51: true } };
 
 const into = (p, id, level) => p.evaluate(([id, level]) => { const T = window.__tilebloom; T.startGame(id, level); T.howto.close(true); T.shell.begin(); }, [id, level]);
+// the trophies this save earns at start have been looked at: no count on the Me tab
+const looked = (p) => p.evaluate(() => { const v = window.__tilebloom.data.v3; v.achSeen = { ...(v.achSeen || {}), ...Object.fromEntries(Object.keys(v.ach || {}).map((k) => [k, 1])) }; });
 const ready = (p) => p.waitForFunction(() => window.__tilebloom && window.__tilebloom.ready === true);
 
 // DESIGN-v5 §6.10: eight scenes, one caption each
 async function captureRaw(w, h, prefix) {
   // 1: Today with two of five done
-  let p = await gamePage(w, h, 'jade', veteran);
+  let p = await gamePage(w, h, 'light', veteran);
   await ready(p);
-  await p.evaluate(async () => { const D = await import('./js/daily.js'); const T = window.__tilebloom, k = T.progress.today(); D.finish(T.data, k, 'grid', { passed: true, stars: 3 }); D.finish(T.data, k, 'path', { passed: true, stars: 2 }); T.show('games'); T.show('home'); });
+  await looked(p);
+  await p.evaluate(async () => { const D = await import('./js/daily.js'); const T = window.__tilebloom, k = T.progress.today(); D.finish(T.data, k, 'grid', { passed: true, stars: 3 }); D.finish(T.data, k, 'path', { passed: true, stars: 2 }); T.data.v3.goal = { day: k, n: 2 }; T.show('games'); T.show('home'); });
   await p.waitForTimeout(500); await clean(p);
   await p.screenshot({ path: `${raw}/${prefix}1.png` });
   await p.context().close();
   // 2: Letter Lock with the A to Z keys, mid-guess
-  p = await gamePage(w, h, 'jade', { ...veteran, v3: { ...veteran.v3, prefs: { ...(veteran.v3.prefs || {}), keys: 'az' } } });
+  p = await gamePage(w, h, 'light', { ...veteran, v3: { ...veteran.v3, prefs: { ...(veteran.v3.prefs || {}), keys: 'az' } } });
   await ready(p);
   await into(p, 'vine', 12);
   await p.waitForTimeout(400);
@@ -61,16 +67,20 @@ async function captureRaw(w, h, prefix) {
   await p.waitForTimeout(900);
   await p.screenshot({ path: `${raw}/${prefix}2.png` });
   await p.context().close();
-  // 3: Glow Grid in Relaxed: the Ready overlay with its "no clock" line
-  p = await gamePage(w, h, 'lavender', relaxedVet);
+  // 3: Glow Grid without a clock, some of the lit tiles found
+  p = await gamePage(w, h, 'dark', relaxedVet);
   await ready(p);
-  await p.evaluate(() => { const T = window.__tilebloom; T.startGame('glow', 26); T.howto.close(true); T.shell.start(); });
-  await p.waitForSelector('#p-ready:not(.hidden)');
-  await p.waitForTimeout(450);
+  await into(p, 'glow', 26);
+  await p.waitForFunction(() => window.__tilebloom.shell.state.handle.debug.phase() === 'recall', null, { timeout: 30000 });
+  await p.evaluate(async () => {
+    const d = window.__tilebloom.shell.state.handle.debug, left = d.pattern();
+    for (const i of left.slice(0, Math.max(1, left.length - 2))) d.cellEl(i).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true }));
+  });
+  await p.waitForTimeout(700);
   await p.screenshot({ path: `${raw}/${prefix}3.png` });
   await p.context().close();
   // 4: Mini Sudoku 6×6, half filled
-  p = await gamePage(w, h, 'ocean', relaxedVet);
+  p = await gamePage(w, h, 'light', relaxedVet);
   await ready(p);
   await into(p, 'sudoku', 34);
   await p.waitForTimeout(1700);
@@ -79,40 +89,43 @@ async function captureRaw(w, h, prefix) {
     const e = d.empties();
     for (const i of e.slice(0, Math.floor(e.length / 2))) { d.cellEl(Math.floor(i / g), i % g).click(); d.padEl(d.solution(i)).click(); }
   });
-  await p.waitForTimeout(500);
+  await p.waitForTimeout(1500);
   await p.screenshot({ path: `${raw}/${prefix}4.png` });
   await p.context().close();
   // 5: the Games list
-  p = await gamePage(w, h, 'night', veteran);
+  p = await gamePage(w, h, 'light', veteran);
   await ready(p);
-  await p.evaluate(() => window.__tilebloom.show('games'));
+  await looked(p);
+  await p.evaluate(() => { window.__tilebloom.show('games'); });
   await p.waitForTimeout(500);
   await p.screenshot({ path: `${raw}/${prefix}5.png` });
   await p.context().close();
   // 6: the calendar with a full month
-  p = await gamePage(w, h, 'jade', veteran);
+  p = await gamePage(w, h, 'dark', veteran);
   await ready(p);
+  await looked(p);
   await p.evaluate(() => {
     const T = window.__tilebloom, days = {};
     for (let d = 1; d <= 30; d++) days[`2026-11-${String(d).padStart(2, '0')}`] = 1;
     T.progress.setToday(() => '2026-11-30');
     T.data.streak = { ...T.data.streak, count: 30, best: 30, last: '2026-11-30', days };
-    T.calendar.open();
+    T.show('games'); T.show('home');
+    T.calendar.open(); setTimeout(() => document.activeElement.blur(), 100);
   });
   await p.waitForTimeout(500);
   await p.screenshot({ path: `${raw}/${prefix}6.png` });
   await p.context().close();
-  // 7: Settings → Easy to see with Extra large text and High contrast on
-  p = await gamePage(w, h, 'jade', { ...veteran, settings: { textSize: 'xl', highContrast: true } });
+  // 7: Settings from Text size down, with Extra large text and High contrast on
+  p = await gamePage(w, h, 'light', { ...veteran, settings: { textSize: 'xl', highContrast: true, sound: true, haptics: true } });
   await ready(p);
   await p.evaluate(() => window.__tilebloom.show('settings'));
   await p.waitForTimeout(400);
-  await p.evaluate(() => document.querySelector('#set-display').scrollIntoView({ block: 'start' }));
+  await p.evaluate(() => document.querySelector('#set-text').scrollIntoView({ block: 'start' }));
   await p.waitForTimeout(300);
   await p.screenshot({ path: `${raw}/${prefix}7.png` });
   await p.context().close();
   // 8: three-star results with the Next button
-  p = await gamePage(w, h, 'jade', veteran);
+  p = await gamePage(w, h, 'light', veteran);
   await ready(p);
   await into(p, 'sum', 41);
   for (let i = 0; i < 400; i++) {
@@ -139,19 +152,25 @@ export const CAPTIONS = [
   'Text size and high contrast built in',
   'Harder when you fly, gentler when you are stuck',
 ];
-const BG = ['#0f3d2e,#1d6b4c', '#173a5e,#2c79c9', '#4b2e83,#8a63d2', '#08314f,#1a7fa8', '#0c1222,#24345e', '#0f3d2e,#2a8a62', '#3a1c05,#b5831f', '#6b2848,#e889a8'];
+const DARK_SHOTS = new Set([2, 5]); // Glow Grid and the calendar are shown in the dark theme
+const font = (f) => fs.readFileSync(path.join(root, 'www/fonts', f)).toString('base64');
+const FONTS = `<style>
+  @font-face { font-family: Inter; src: url(data:font/woff2;base64,${font('Inter-latin-wght.woff2')}); font-weight: 100 900; }
+  @font-face { font-family: Newsreader; src: url(data:font/woff2;base64,${font('Newsreader-latin-opsz.woff2')}); font-weight: 200 800; }
+</style>`;
 
-// a caption band on top (72 px on the 1080 canvas), the screenshot below it
+// a caption in the serif on the page colour (76 px on the 1080 canvas), the screenshot below it
 async function frame(prefix, outDir, W, H, scale) {
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-  const cap = Math.round(W * 72 / 1080);
   for (let i = 0; i < CAPTIONS.length; i++) {
+    const cap = Math.round(W * (CAPTIONS[i].length > 40 ? 64 : 76) / 1080); // two lines at most
     const img = fs.readFileSync(`${raw}/${prefix}${i + 1}.png`).toString('base64');
-    const [a, b] = BG[i].split(',');
-    await page.setContent(`<body style="margin:0;width:${W}px;height:${H}px;overflow:hidden;font-family:system-ui,-apple-system,Roboto,sans-serif;background:linear-gradient(170deg,${a},${b});color:#fff;text-align:center">
-      <div style="box-sizing:border-box;height:${Math.round(H * 0.15)}px;padding:0 ${W * 0.06}px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:${cap}px;line-height:1.15;letter-spacing:-.5px">${CAPTIONS[i]}</div>
-      <img src="data:image/png;base64,${img}" style="display:block;margin:0 auto;width:${W * scale}px;border-radius:${W * 0.05}px;box-shadow:0 30px 80px rgba(0,0,0,.45);border:${W * 0.012}px solid #111">
+    const dark = DARK_SHOTS.has(i);
+    await page.setContent(`${FONTS}<body style="margin:0;width:${W}px;height:${H}px;overflow:hidden;background:${dark ? DARK : '#E6E0D2'};color:${dark ? PAPER_ON_DARK : INK};text-align:center">
+      <div style="box-sizing:border-box;height:${Math.round(H * 0.15)}px;padding:0 ${W * 0.06}px;display:flex;align-items:center;justify-content:center;font:600 ${cap}px/1.1 Newsreader;letter-spacing:-.02em;text-wrap:balance">${CAPTIONS[i]}</div>
+      <img src="data:image/png;base64,${img}" style="display:block;box-sizing:border-box;margin:0 auto;width:${W * scale}px;border-radius:${W * 0.05}px;border:${W * 0.009}px solid ${dark ? '#39424E' : INK};box-shadow:${dark ? 'none' : `0 ${W * 0.02}px ${W * 0.05}px -${W * 0.02}px rgba(22,32,42,.35)`}">
     </body>`);
+    await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: `${outDir}/${i + 1}.png` });
   }
   await page.close();
@@ -159,18 +178,20 @@ async function frame(prefix, outDir, W, H, scale) {
 
 await captureRaw(390, 780, 'phone');
 await frame('phone', path.join(OUT, 'phoneScreenshots'), 1080, 1920, 0.74);
-await captureRaw(800, 1100, 'tab');
+await captureRaw(800, 1200, 'tab');
 await frame('tab', path.join(OUT, 'tenInchScreenshots'), 1600, 2560, 0.82);
 
-// feature graphic 1024x500
-const icon = fs.readFileSync(path.join(root, 'www/icons/icon.svg'), 'utf8');
+// feature graphic 1024x500: the mark without its tile, the wordmark and one line, on flat ink
 const fg = await browser.newPage({ viewport: { width: 1024, height: 500 } });
-await fg.setContent(`<body style="margin:0;width:1024px;height:500px;overflow:hidden;background:radial-gradient(120% 120% at 70% 0%,#2a8a62,#0f3d2e);font-family:system-ui,-apple-system,Roboto,sans-serif;color:#fff;position:relative">
-  <div style="position:absolute;left:70px;top:120px;width:260px;height:260px">${icon.replace('<svg ', '<svg width="260" height="260" ')}</div>
-  <div style="position:absolute;left:380px;top:135px;font-weight:900;font-size:96px;letter-spacing:-2px;text-shadow:0 5px 0 rgba(0,0,0,.2)">Brain Games</div>
-  <div style="position:absolute;left:386px;top:262px;font-size:34px;opacity:.92;white-space:nowrap">Words, math, memory and logic</div>
-  <div style="position:absolute;left:386px;top:314px;font-size:26px;color:#f2b544;font-weight:800;white-space:nowrap">3,000 levels · Offline · No ads</div>
+await fg.setContent(`${FONTS}<body style="margin:0;width:1024px;height:500px;overflow:hidden;background:${INK};color:${PAPER};position:relative">
+  <svg style="position:absolute;left:0;top:0" width="1024" height="500" viewBox="0 0 1024 500">
+    <svg x="20" y="55" width="390" height="390" viewBox="0 0 512 512">${pieces()}</svg>
+    ${word(372, 250, 98, PAPER)}
+  </svg>
+  <div style="position:absolute;left:378px;top:280px;font:500 32px/1.3 Inter;color:#C5CAD0;white-space:nowrap">Words, math, memory and logic</div>
+  <div style="position:absolute;left:378px;top:332px;font:600 26px/1.3 Inter;color:${BRASS};white-space:nowrap">3,000 levels · Offline · No ads</div>
 </body>`);
+await fg.evaluate(() => document.fonts.ready);
 await fg.screenshot({ path: path.join(OUT, 'featureGraphic.png') });
 // icon.png (512, full square: Play rounds it) is written by tools/make-icons.mjs
 
