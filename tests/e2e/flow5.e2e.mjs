@@ -38,10 +38,10 @@ test('results at 320×568: title, stars, one sentence and the accent button with
   assert.equal(await page.getAttribute('#r-more', 'aria-expanded'), 'true');
   assert.ok(await page.isVisible('#r-score'));
   assert.ok(await page.locator('#r-stats .well').count() >= 1, 'the stat pairs');
-  // 5.2: then Share, Challenge a friend and All levels; no points, rank, unlock or Brain score line
+  // 5.2: then Share, Challenge a friend and All levels; no points, rank, unlock or Overall score line
   assert.deepEqual(await page.$$eval('#r-details > .btn', (bs) => bs.filter((b) => b.getClientRects().length).map((b) => b.textContent.trim())), ['Share', 'Challenge a friend', 'All levels']);
   assert.equal(await page.locator('#r-xp, #r-focus, #r-unlock, #r-badges, #r-stage').count(), 0);
-  assert.doesNotMatch(await page.textContent('#r-details'), /points|Rank \d|Brain score/);
+  assert.doesNotMatch(await page.textContent('#r-details'), /points|Rank \d|Overall score/);
   await page.click('#r-more');
   assert.equal(await page.isVisible('#r-details'), false);
   noErrors(page);

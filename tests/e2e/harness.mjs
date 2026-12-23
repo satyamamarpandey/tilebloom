@@ -306,7 +306,8 @@ export function auditPage(primarySel) {
         if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') { const ar = a.getBoundingClientRect(); l = Math.max(l, ar.left); rt = Math.min(rt, ar.right); t = Math.max(t, ar.top); b = Math.min(b, ar.bottom); }
       }
       const cs = getComputedStyle(el);
-      if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 1) off.push(`${name(el)} scrolls sideways ${el.scrollWidth}/${el.clientWidth}`);
+      // the skill chips on Games are the one row that scrolls sideways on purpose (DESIGN-v6 §11.3)
+      if (el.id !== 'skill-chips' && (cs.overflowX === 'auto' || cs.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 1) off.push(`${name(el)} scrolls sideways ${el.scrollWidth}/${el.clientWidth}`);
       if (rt - l <= 0 || b - t <= 0) continue; // scrolled out of its container
       if (l < -1 || rt > vw + 1) off.push(`${name(el)} x[${Math.round(l)},${Math.round(rt)}]`);
       const interactive = el.matches('button, a[href], input, select, textarea, [role="button"]');

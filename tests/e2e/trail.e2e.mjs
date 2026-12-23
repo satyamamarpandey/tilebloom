@@ -185,14 +185,14 @@ test('new player: Play, three games, Stage 1 complete, Play stage 2 at once (Mat
   assert.equal((await page.textContent('#bt-label')).trim(), 'Play');
   assert.equal(await page.locator('#stage-row').count(), 0);
   assert.equal((await page.textContent('#wk-line')).trim(), '');
-  assert.equal((await page.textContent('#goal-row .gr-text')).trim(), '0 of 3 games played today');
+  assert.equal((await page.textContent('#goal-row .gr-text')).trim(), '0 of 3 games played');
   // a new player owns the three starters and stage 1 is Spin Hunt, Glow Grid, Letter Lock
   assert.deepEqual(await T(page, () => window.__tilebloom.data.v3.trail.slots.map((x) => x.game)), ['spin', 'glow', 'vine']);
   assert.deepEqual(await T(page, () => window.__tilebloom.data.v3.owned), ['spin', 'glow', 'vine']);
   await T(page, () => window.__tilebloom.show('games'));
   assert.equal((await page.textContent('#wk-stage')).trim(), 'Stage 1');
-  assert.equal((await page.textContent('#bw-l1')).trim(), 'Play');
-  assert.match(await page.textContent('#wk-reward'), /New game after this stage: Math Rush/);
+  assert.equal((await page.textContent('#btn-workout')).trim(), 'Play Spin Hunt');
+  assert.match(await page.textContent('#wk-reward'), /^Stage 1 unlocks Math Rush$/);
   await tapDrawn(page, '#btn-workout');
   const sheets1 = await playStage(page, 1);
   assert.deepEqual(sheets1, ['1 day in a row'], 'the third game makes the day: the goal sheet once');
@@ -231,9 +231,9 @@ test('new player: Play, three games, Stage 1 complete, Play stage 2 at once (Mat
   // Home: state D, never told to wait
   await tapDrawn(page, '#wd-home');
   await page.waitForSelector('#home:not(.hidden)');
-  assert.equal((await page.textContent('#bt-label')).trim(), 'Play Letter Lock', 'Today\'s 5 puzzles come first after stage 1');
+  assert.equal((await page.textContent('#btn-today')).trim(), 'Play Letter Lock', 'Today\'s 5 puzzles come first after stage 1');
   assert.equal((await page.textContent('#wk-line')).trim(), '');
-  assert.equal((await page.textContent('#goal-row')).trim(), "Today's goal done");
+  assert.equal((await page.textContent('#goal-row .gr-sub')).trim(), "Today's goal done");
   assert.doesNotMatch(await page.textContent('#home'), /New workout in|Come back/);
   noErrors(page);
   await page.context().close();
@@ -243,13 +243,14 @@ test('daily goal already done: Today and Games still offer a playable Play / Con
   const trail = { stage: 4, slots: null, prev: ['spin', 'glow', 'sum'], bonus: false };
   const seed = { ...FRESH, xp: 300, streak: { count: 2, best: 2, last: TODAY, freezes: 0, days: { [TODAY]: 1 } }, v3: { onboarded: true, warm: true, seenVersion: APP_VERSION, firstDay: TODAY, sessions: 9, counters: { workouts: 2 }, trail } };
   const page = await open(browser, srv.url, 'Pixel 7', { seed });
-  assert.equal((await page.textContent('#bt-label')).trim(), 'Play Letter Lock');
+  assert.equal((await page.textContent('#btn-today')).trim(), 'Play Letter Lock');
   assert.equal((await page.textContent('#wk-line')).trim(), '');
   // a game of the stage done: Continue, and the tap opens game 2
   await T(page, () => { const T = window.__tilebloom; const t = T.progress.planStage(T.data); t.slots[0].done = true; t.slots[0].stars = 2; T.show('home'); });
   await T(page, () => window.__tilebloom.show('games'));
-  assert.equal((await page.textContent('#wk-count')).trim(), '1 of 3');
+  assert.equal((await page.textContent('#wk-count')).trim(), '1 of 3 done');
   assert.equal((await page.textContent('#bw-l1')).trim(), 'Continue');
+  assert.match(await page.textContent('#btn-workout'), /Continue with [A-Z]/);
   assert.match(await page.getAttribute('#wk-slot-0', 'aria-label'), /, done$/);
   assert.match(await page.getAttribute('#wk-slot-1', 'aria-label'), /, next$/);
   await tapDrawn(page, '#btn-workout');
@@ -274,7 +275,7 @@ test('a 3.1 save that finished today’s workout opens on "Stage 1 ✓ · Play s
   assert.deepEqual(d.streak, seed.streak);
   assert.equal(d.v3.warm, true, 'an existing player gets no warm-up');
   assert.equal(await T(page, () => document.body.className), 'theme-cobalt');
-  assert.equal((await page.textContent('#bt-label')).trim(), 'Play Letter Lock');
+  assert.equal((await page.textContent('#btn-today')).trim(), 'Play Letter Lock');
   assert.equal((await page.textContent('#wk-line')).trim(), '');
   // the what's-new sheet shows once over it; OK closes it and the button is reachable
   assert.match(await page.textContent('#modal'), new RegExp(`What’s new in ${APP_VERSION.replace(/\./g, '\\.')}`));
@@ -594,7 +595,7 @@ test('5.0: a 4.0 veteran save opens with every game it had, the ones its stages 
   if (await page.isVisible('#modal')) await tapDrawn(page, '#m-actions .btn'); // What's new
   await T(page, () => window.__tilebloom.show('games'));
   assert.equal(await page.locator('#game-grid .gcard:not(.locked)').count(), 14);
-  assert.match(await page.textContent('.gcard[data-game="chain"]'), /Opens after stage 13/);
+  assert.match(await page.textContent('.gcard[data-game="chain"]'), /Memory · Unlocks at stage 13/);
   await tapDrawn(page, '.gcard[data-game="forge"]');
   await page.waitForFunction(() => ['intro', 'play'].includes(document.querySelector('.screen:not(.hidden)').id) || !document.querySelector('#howto')?.classList.contains('hidden'));
   noErrors(page);

@@ -88,7 +88,7 @@ test('Play Store text limits: title ≤ 30, short ≤ 80, full ≤ 4,000, releas
   assert.ok(fs.existsSync(path.join(root, META, 'changelogs/default.txt')));
 });
 
-test('the disclaimer and the Brain score caption stay', () => {
+test('the disclaimer and the Overall score caption stay', () => {
   assert.match(read(`${META}/full_description.txt`), /Brain Games is for practice and fun\. It is not a medical product\./);
   assert.match(read('www/index.html'), /Brain Games is for practice and fun\. It is not a medical product\./);
   assert.match(read('www/index.html'), /Based on your play in Brain Games only\./);
@@ -221,10 +221,31 @@ test('5.2: banned words are gone from www (WP3)', () => {
   assert.deepEqual(hits, []);
 });
 
-test('5.2: the new words are used (spare day, Brain score, Today\'s 5 puzzles, Adjust to me, Play without a clock)', () => {
+test('5.2: the new words are used (spare day, Overall score, Today\'s 5 puzzles, Adjust to me, Play without a clock)', () => {
   const html = read('www/index.html');
   for (const w of ["Today's 5 puzzles", 'Adjust to me', 'Easier after misses, harder after wins', 'Play without a clock', 'For anyone who needs more time',
     'Adds stripes and dots to colours', 'Skip the practice', 'Restart level', '>More<', 'Spare day', 'All 5 puzzles']) assert.ok(html.includes(w), w);
   assert.match(read('www/js/calendar.js'), /Spare days: /);
-  assert.match(read('www/js/hub.js'), /Brain score /);
+  assert.match(read('www/js/hub.js'), /Overall score /);
+  // 6.0 (DESIGN-v6 §6.9): "Brain score" is only left in the What's-new history
+  for (const f of ['www/index.html', ...walk('www/js', ['.js'])]) {
+    if (f.includes(`${path.sep}words${path.sep}`)) continue;
+    const src = f.endsWith('onboard.js') ? read(f).replace(/export const WHATS_NEW = \{[\s\S]*?\n\};/, '') : read(f);
+    assert.doesNotMatch(src, /Brain score/i, f);
+  }
+});
+
+test('6.0 icons (DESIGN-v6 §8): one family, every key the code reads, no fixed colours', async () => {
+  const { ICONS } = await import('../www/js/icons.js');
+  const { ALL_GAME_IDS, SKILLS } = await import('../www/js/progress.js');
+  const need = [...ALL_GAME_IDS, ...SKILLS.map((x) => x.icon), 'check', 'chevronR', 'chevronD', 'close', 'lock', 'share', 'map', 'info', 'flame', 'calendar', 'flag', 'drop',
+    'sparkle', 'clock', 'tick', 'up', 'redo', 'back', 'appearance', 'palette', 'sound', 'vib', 'contrast', 'text'];
+  for (const m of read('www/index.html').matchAll(/data-icon="(\w+)"/g)) need.push(m[1]);
+  for (const f of walk('www/js', ['.js'])) for (const m of read(f).matchAll(/\bICONS\.(\w+)/g)) need.push(m[1]);
+  for (const k of new Set(need)) assert.ok(ICONS[k], k);
+  for (const [k, v] of Object.entries(ICONS)) {
+    assert.match(v, /viewBox="0 0 24 24"/, k);
+    assert.match(v, /stroke-width="1\.75" stroke-linecap="round" stroke-linejoin="round"/, k);
+    assert.doesNotMatch(v, /#[0-9a-f]{3,8}\b|rgb/i, k);
+  }
 });

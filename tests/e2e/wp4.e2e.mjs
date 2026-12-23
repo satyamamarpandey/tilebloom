@@ -47,7 +47,7 @@ test('Me: no quests; the calendar row opens the calendar; the trophies row has t
   await page.click('#cal-close');
   assert.ok(await page.isVisible('#me-trophies'));
   assert.equal((await page.textContent('#me-trophy-count')).trim(), '0 of 41');
-  assert.ok(await page.isHidden('#tabbar .tab-dot'));
+  assert.ok(await page.isHidden('#tabbar .tab-count'));
   noErrors(page);
   await page.context().close();
 });
@@ -78,17 +78,18 @@ test('a 3-star Math Rush pass shows the trophy as a banner, lists it in Details,
   await page.context().close();
 });
 
-test('trophies: first pass earns first-clear, 41 tiles, Me dot before the visit and not after', async () => {
+test('trophies: first pass earns first-clear, 41 tiles, a count on Me before the visit and not after', async () => {
   const page = await open(browser, srv.url);
   await passSum(page);
   await page.click('#r-home');
   await page.waitForSelector('#home:not(.hidden)');
-  assert.ok(await page.isVisible('#tabbar .tab-dot'), 'dot before the visit');
+  assert.ok(await page.isVisible('#tabbar .tab-count'), 'the count shows before the visit');
+  assert.match(await page.textContent('#tabbar .tab-count'), /^\d+, \d+ new troph(y|ies)$/);
   await page.click('#btn-stats');
   await page.waitForSelector('#stats:not(.hidden)');
   const earned = +(await page.textContent('#me-trophy-count')).trim().split(' of ')[0];
   assert.ok(earned >= 1, `${earned} earned`);
-  assert.ok(await page.isVisible('#me-trophy-dot'), 'the row shows a dot for a new trophy');
+  assert.match(await page.textContent('#me-trophy-new'), /^\d+ new$/, 'the row says how many are new');
   await page.click('#me-trophies');
   await page.waitForSelector('#trophies:not(.hidden)');
   assert.equal(await page.locator('#trophy-grid .trophy').count(), 41);
@@ -97,7 +98,7 @@ test('trophies: first pass earns first-clear, 41 tiles, Me dot before the visit 
   assert.match(await page.getAttribute('.trophy[data-ach="streak-3"]', 'class'), /\blocked\b/);
   assert.match(await page.textContent('.trophy[data-ach="stars-50"]'), /3 \/ 50/);
   assert.match(await page.textContent('#trophy-count'), /^\d+ of 41$/);
-  assert.ok(await page.isHidden('#tabbar .tab-dot'), 'dot cleared after the visit');
+  assert.ok(await page.isHidden('#tabbar .tab-count'), 'the count clears after the visit');
   // the tile opens a sheet with the description
   await page.click('.trophy[data-ach="streak-7"]');
   await page.waitForSelector('#modal:not(.hidden)');
@@ -108,16 +109,16 @@ test('trophies: first pass earns first-clear, 41 tiles, Me dot before the visit 
   await page.waitForSelector('#stats:not(.hidden)');
   await page.click('#tab-home');
   await page.waitForSelector('#home:not(.hidden)');
-  assert.ok(await page.isHidden('#tabbar .tab-dot'));
+  assert.ok(await page.isHidden('#tabbar .tab-count'));
   // reload: seen state persists
   await page.reload();
   await page.waitForSelector('#home:not(.hidden)');
-  assert.ok(await page.isHidden('#tabbar .tab-dot'));
+  assert.ok(await page.isHidden('#tabbar .tab-count'));
   noErrors(page);
   await page.context().close();
 });
 
-test('veteran save: silent badges on migration (no toasts), Me dot shown; records filled; no Mahjong trophies granted', async () => {
+test('veteran save: silent badges on migration (no toasts), the count on Me shown; records filled; no Mahjong trophies granted', async () => {
   const ctxPage = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await ctxPage.newPage();
   page.errors = [];
@@ -136,7 +137,7 @@ test('veteran save: silent badges on migration (no toasts), Me dot shown; record
   for (const id of ['streak-7', 'first-clear', 'perfect-stage']) assert.ok(v3.ach[id], id);
   assert.equal(v3.ach['mj-20'], undefined, 'retired trophies are never granted');
   assert.equal(await page.locator('#toasts > *').count(), 0, 'no toasts for retroactive badges');
-  assert.ok(await page.isVisible('#tabbar .tab-dot'));
+  assert.ok(await page.isVisible('#tabbar .tab-count'));
   // the update's What's-new sheet, and nothing after it: 5.1 asks no Relaxed question
   await page.click('#m-actions .btn');
   await page.waitForSelector('#modal', { state: 'hidden' });

@@ -1,7 +1,7 @@
 // End-to-end tests for the brain games, Home, stages, streak and the Me screen (DESIGN-v4 §8.3).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serve, launch, open, openAt, DEVICES, FRESH, playLock, unlockAll, levelsFromResults, veteranSave, tapEl } from './harness.mjs';
+import { serve, launch, open, openAt, DEVICES, FRESH, playLock, unlockAll, levelsFromResults, veteranSave, tapEl, passSpin } from './harness.mjs';
 
 let srv, browser;
 before(async () => { srv = await serve(); browser = await launch(); });
@@ -156,29 +156,28 @@ for (const [w, h] of [[320, 568], [360, 800]]) {
     await page.click('#tab-games');
     await page.waitForSelector('#games:not(.hidden)');
     const cards = await page.locator('#game-grid .gcard').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { left: r.left, height: r.height }; }));
-    // 5.2: the owned games and the next two locked ones; one line for the rest
-    assert.equal(cards.length, 5);
-    assert.equal((await page.textContent('#gc-more')).trim(), `+ ${(await page.evaluate(() => window.__tilebloom.games.length)) - 5} more games to unlock`);
+    // 6.0: all fifteen games, locked ones included, in one grouped card
+    assert.equal(cards.length, 15);
+    assert.equal((await page.textContent('#gg-count')).trim(), '3 of 15 unlocked');
     assert.ok(cards.every((c) => Math.abs(c.left - cards[0].left) < 1), 'one column');
-    assert.ok(cards.every((c) => c.height >= 79.5), 'rows 80 high');
+    assert.ok(cards.every((c) => c.height >= 67.5), 'rows 68 high');
     noErrors(page);
     await page.context().close();
   });
 }
 
-test('Games: owned games first, then two locked rows that say when they open and explain themselves on tap', async () => {
+test('Games: all fifteen, locked rows say when they open and explain themselves on tap', async () => {
   const page = await open(browser, srv.url);
   await page.click('#tab-games');
   const ids = await page.locator('#game-grid .gcard').evaluateAll((els) => els.map((e) => e.dataset.game));
   assert.deepEqual(ids.slice(0, 3), ['spin', 'glow', 'vine']);
-  assert.equal(await page.locator('#game-grid .gcard.locked').count(), 2);
-  assert.match(await page.textContent('.gcard[data-game="spin"]'), /Level 1 of 200/);
-  assert.match(await page.textContent('.gcard[data-game="sum"]'), /Opens after stage 1/);
-  assert.match(await page.textContent('.gcard[data-game="sudoku"]'), /Opens after stage 2/);
-  assert.equal(await page.locator('.gcard[data-game="nextup"]').count(), 0, 'later locked games are one line');
-  assert.match(await page.textContent('#gc-more'), /^\+ \d+ more games to unlock$/);
-  assert.equal((await page.textContent('#bw-l1')).trim(), 'Play');
-  assert.match(await page.textContent('#wk-reward'), /^New game after this stage: Math Rush$/);
+  assert.equal(await page.locator('#game-grid .gcard.locked').count(), 12);
+  assert.match(await page.textContent('.gcard[data-game="spin"]'), /Attention · Level 1$/);
+  assert.match(await page.textContent('.gcard[data-game="sum"]'), /Speed · Unlocks at stage 1$/);
+  assert.match(await page.textContent('.gcard[data-game="sudoku"]'), /Logic · Unlocks at stage 2$/);
+  assert.match(await page.textContent('.gcard[data-game="nextup"]'), /Logic · Unlocks at stage 17$/);
+  assert.equal((await page.textContent('#btn-workout')).trim(), 'Play Spin Hunt');
+  assert.equal((await page.textContent('#wk-reward')).trim(), 'Stage 1 unlocks Math Rush');
   await page.click('.gcard[data-game="sudoku"]');
   await page.waitForFunction(() => /Finish stage 2 to open Mini Sudoku/.test(document.body.innerText));
   assert.ok(await page.isVisible('#games'), 'stays on Games');
@@ -187,6 +186,68 @@ test('Games: owned games first, then two locked rows that say when they open and
   await page.click('.gcard[data-game="glow"]');
   await page.waitForSelector('#howto:not(.hidden)');
   assert.equal(await page.isVisible('#intro'), false);
+  noErrors(page);
+  await page.context().close();
+});
+
+test('Games: the skill chips filter the list, one at a time, locked games stay, the choice is not saved', async () => {
+  const page = await openAt(browser, srv.url, [360, 800], FRESH);
+  await page.click('#tab-games');
+  assert.deepEqual(await page.$$eval('#skill-chips .chip', (els) => els.map((e) => e.textContent.trim())), ['All', 'Memory', 'Logic', 'Words', 'Attention', 'Speed', 'Flexibility']);
+  // the cue: a chip is cut off at the right edge
+  const cut = await page.$$eval('#skill-chips .chip', (els) => els.some((e) => { const r = e.getBoundingClientRect(); return r.left < innerWidth - 8 && r.right > innerWidth + 8; }));
+  assert.ok(cut, 'one chip is visibly cut off');
+  const pressed = () => page.$$eval('#skill-chips [aria-pressed="true"]', (els) => els.map((e) => [e.textContent.trim(), getComputedStyle(e.querySelector('.ic')).display !== 'none']));
+  const rows = () => page.$$eval('#game-grid .gcard', (els) => els.map((e) => e.dataset.game));
+  assert.deepEqual(await pressed(), [['All', true]]);
+  assert.equal(await page.getAttribute('#gg-count', 'aria-live'), 'polite');
+  await page.click('.chip[data-skill="memory"]');
+  assert.deepEqual(await pressed(), [['Memory', true]], 'one pressed chip, with a tick');
+  assert.deepEqual(await rows(), ['glow', 'stones', 'chain']);
+  assert.equal(await page.locator('#game-grid .gcard.locked').count(), 2, 'locked games of the skill stay');
+  assert.equal((await page.textContent('#gg-count')).trim(), '3 games');
+  await page.click('.chip[data-skill="flex"]');
+  assert.deepEqual(await rows(), ['ink']);
+  assert.equal((await page.textContent('#gg-count')).trim(), '1 game');
+  await page.reload();
+  await page.waitForSelector('#home:not(.hidden)');
+  await page.click('#tab-games');
+  assert.deepEqual(await pressed(), [['All', true]]);
+  assert.equal((await rows()).length, 15);
+  noErrors(page);
+  await page.context().close();
+});
+
+test('Me on a short phone with Extra large text: the four rows keep their height and scroll into reach', async () => {
+  const page = await openAt(browser, srv.url, [320, 568], FRESH, { textSize: 'xl' });
+  await page.click('#btn-stats');
+  const rows = await page.$$eval('.me-rows > .row', (els) => els.map((e) => e.getBoundingClientRect().height));
+  const card = await page.$eval('.me-rows', (e) => e.getBoundingClientRect().height);
+  assert.equal(rows.length, 4);
+  assert.ok(card >= rows.reduce((a, b) => a + b, 0) - 1, `the card is ${card} px high, its rows ${rows}`);
+  await page.click('#me-trophies');
+  await page.waitForSelector('#trophies:not(.hidden)');
+  noErrors(page);
+  await page.context().close();
+});
+
+test('Me: This week fills from finished games, in light and dark; a finished game lands in the day log', async () => {
+  const page = await openAt(browser, srv.url, [360, 800], FRESH);
+  await page.click('#btn-stats');
+  assert.match(await page.textContent('.week-card'), /Play today to start your week\./);
+  await passSpin(page, 1);
+  assert.deepEqual(await page.evaluate(() => { const T = window.__tilebloom; return T.data.v3.days[T.progress.today()]; }), { n: 1, sk: { attention: 1 } });
+  await page.evaluate(() => { const T = window.__tilebloom, P = T.progress; T.shell.state.phase = 'idle'; T.data.v3.days[P.addDays(P.today(), -2)] = { n: 4, sk: { memory: 4 } }; T.show('stats'); });
+  assert.match(await page.textContent('.week-card'), /5 games · 2 of 7 days/);
+  // passSpin opens every game, so Speed is the first of the skills not played this week
+  assert.match(await page.textContent('.week-line'), /Most played: Memory · Least: Speed/);
+  assert.equal(await page.locator('.week .wd').count(), 7);
+  assert.equal(await page.locator('.week .wd.today').count(), 1);
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    const h = await page.$$eval('.week .wd-bar', (els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    assert.deepEqual([h[4], h[6], h[5]], [40, 10, 5], `${theme}: bars by count, an empty day is a hollow stub`);
+  }
   noErrors(page);
   await page.context().close();
 });
@@ -540,13 +601,13 @@ test('Stages: Play, three games, Play stage 2, the streak counts once a day', as
   await page.click('#wd-home');
   await page.waitForSelector('#home:not(.hidden)');
   assert.ok(await page.isVisible('#btn-today'));
-  assert.equal((await page.textContent('#bt-label')).trim(), 'Play Letter Lock', 'after stage 1: Today\'s 5 puzzles first');
+  assert.equal((await page.textContent('#btn-today')).trim(), 'Play Letter Lock', 'after stage 1: Today\'s 5 puzzles first');
   assert.equal(await page.locator('#stage-row').count(), 0, '5.2: no stage row on Today');
-  assert.equal((await page.textContent('#goal-row')).trim(), "Today's goal done");
+  assert.equal((await page.textContent('#goal-row .gr-sub')).trim(), "Today's goal done");
   // next day: the first stage makes the streak 2
   await page.evaluate(() => { window.__tilebloom.progress.setToday(() => '2026-03-03'); window.__tilebloom.show('home'); });
   assert.equal(await page.textContent('#hub-streak-n'), '1');
-  assert.equal((await page.textContent('#goal-row .gr-text')).trim(), '0 of 3 games played today');
+  assert.equal((await page.textContent('#goal-row .gr-text')).trim(), '0 of 3 games played');
   await page.click('#tab-games');
   await page.click('#btn-workout');
   assert.equal(await playStage(page, 3), 1, 'a new day: the sheet again');
@@ -557,8 +618,7 @@ test('Stages: Play, three games, Play stage 2, the streak counts once a day', as
 
 test('games unlock by finished stages, not by player level (stage 1 → Math Rush, 2 → Mini Sudoku, 3 → Letter Drift, 4 → Ink Clash)', async () => {
   const page = await open(browser, srv.url);
-  // 5.2: a locked game past the next two has no row at all (it is in "+ N more games to unlock")
-  const locked = (id) => page.evaluate((id) => { const c = document.querySelector(`.gcard[data-game="${id}"]`); return !c || c.classList.contains('locked'); }, id);
+  const locked = (id) => page.evaluate((id) => { const c = document.querySelector(`.gcard[data-game="${id}"]`); return c.classList.contains('locked'); }, id);
   await page.click('#tab-games');
   for (const id of ['spin', 'glow', 'vine']) assert.equal(await locked(id), false, id);
   assert.equal(await locked('sum'), true);
@@ -646,7 +706,8 @@ test('Me: the rank card and four rows; each row opens its screen and Back return
   assert.match(await page.textContent('#stats-v2'), /points to rank 14/);
   assert.deepEqual(await page.$$eval('.me-rows .row', (els) => els.map((e) => e.querySelector('.row-text > span').textContent)), ['Calendar', 'Trophies', 'My scores', 'Settings']);
   assert.match(await page.textContent('#me-cal-sub'), /23 days in a row/);
-  assert.match(await page.textContent('#me-fs-sub'), /^Brain score \d/);
+  assert.match(await page.textContent('#st-score'), /^Overall score \d/);
+  assert.equal((await page.textContent('#me-streak')).replace(/\s+/g, ' ').trim(), '23 days');
   assert.equal(await page.locator('#quests').count(), 0, 'no quests');
   // the calendar
   await page.click('#me-calendar');

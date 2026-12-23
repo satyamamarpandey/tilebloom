@@ -248,9 +248,9 @@ async function debugSuite() {
   shot('02-home');
   await page.tap('#tab-games');
   await page.waitFor(() => !!document.querySelector('#games:not(.hidden)'), 'Games screen');
-  assert.equal(await page.eval(() => document.querySelectorAll('#game-grid .gcard').length), 5); // 5.2: owned + the next two
+  assert.equal(await page.eval(() => document.querySelectorAll('#game-grid .gcard').length), 15);
   shot('02b-games');
-  step('Today shows Play and three tabs; Games lists the owned games and the next two');
+  step('Today shows Play and three tabs; Games lists all 15 games, locked ones marked');
   await page.tap('#btn-stats');
   await page.waitFor(() => !!document.querySelector('#stats:not(.hidden)'), 'Me screen');
   shot('03-me');

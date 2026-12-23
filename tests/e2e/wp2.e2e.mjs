@@ -45,7 +45,7 @@ test('fresh Today: the 60 px Play button (DESIGN-v6 §5) above the fold at 320x6
   assert.ok(r.b <= 586, `#btn-today bottom ${r.b}`);
   assert.ok(r.h >= 59.5, `#btn-today height ${r.h}`);
   await page.click('#tab-games');
-  assert.match(await page.textContent('.gcard[data-game="spin"]'), /Level 1 of 200/);
+  assert.match(await page.textContent('.gcard[data-game="spin"]'), /Attention · Level 1$/);
   assert.equal(await page.evaluate(() => document.body.className), 'theme-cobalt');
   noErrors(page); await close(page);
 });

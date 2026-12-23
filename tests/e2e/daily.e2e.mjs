@@ -27,7 +27,7 @@ test('three Games-list rounds (misses count) make the day; the goal sheet shows 
   await home(page);
   // 5.2: the goal row says it; no sentence under the button, no "0 days" chip
   assert.equal((await page.textContent('#wk-line')).trim(), '');
-  assert.equal((await page.textContent('#goal-row .gr-text')).trim(), '0 of 3 games played today');
+  assert.equal((await page.textContent('#goal-row .gr-text')).trim(), '0 of 3 games played');
   assert.equal(await page.isVisible('#hub-streak'), false, 'no chip at 0');
   for (let k = 1; k <= 3; k++) {
     await failSpin(page, 3);
@@ -35,7 +35,8 @@ test('three Games-list rounds (misses count) make the day; the goal sheet shows 
     if (k < 3) {
       assert.equal(await goalVisible(page), false, `no sheet after game ${k}`);
       await home(page);
-      assert.equal((await page.textContent('#goal-row .gr-text')).trim(), `${k} of 3 games played today`);
+      assert.equal((await page.textContent('#goal-row .gr-text')).trim(), `${k} of 3 games played`);
+      assert.equal((await page.textContent('#goal-row .gr-sub')).trim(), `${3 - k} more to reach today's goal`);
       assert.equal((await page.textContent('#wk-line')).trim(), '');
     }
   }
@@ -57,10 +58,11 @@ test('three Games-list rounds (misses count) make the day; the goal sheet shows 
   await page.waitForTimeout(300);
   assert.equal(await goalVisible(page), false, 'once a day');
   await home(page);
-  assert.equal((await page.textContent('#goal-row .gr-text')).trim(), "Today's goal done");
+  assert.equal((await page.textContent('#goal-row .gr-text')).trim(), '3 of 3 games played');
+  assert.equal((await page.textContent('#goal-row .gr-sub')).trim(), "Today's goal done");
   assert.equal((await page.textContent('#wk-line')).trim(), '');
   assert.equal((await page.textContent('#hub-streak-n')).trim(), '1');
-  assert.equal(await page.getAttribute('#hub-streak', 'aria-label'), '1 day in a row. Open the calendar');
+  assert.equal(await page.getAttribute('#hub-streak', 'aria-label'), '1 day in a row. Open calendar');
   noErrors(page);
   await page.context().close();
 });
@@ -227,7 +229,7 @@ test('a daily puzzle: on the clock (5.1), no level or pace change; a miss earns 
 
 test('rows keep their states after a reload; the primary button follows the table', async () => {
   const page = await openAt(browser, srv.url, [360, 800], FIVE);
-  const label = () => page.textContent('#bt-label').then((t) => t.trim());
+  const label = () => page.textContent('#btn-today').then((t) => t.trim());
   assert.equal(await label(), 'Play Letter Lock');
   assert.equal((await page.textContent('#df-left')).trim(), '0 of 5 done');
   await T(page, async () => {
@@ -315,8 +317,8 @@ test('Share today copies the day in marks, with no letters or numbers from a puz
 });
 
 // 5.2 (DESIGN-v5.2 §2.3, WP4): one primary button, no stage row, the sentence only in two states,
-// rows 12 px apart, and a returning player sees the goal row, the button and all five rows at once.
-test('Today at 360×800: one primary button, no stage row, five rows 12 px apart, nothing to scroll', async () => {
+// 6.0: the five rows are one grouped card. A returning player sees the goal row, the button and all five rows at once.
+test('Today at 360×800: one primary button, no stage row, five rows in one card, nothing to scroll', async () => {
   const seed = { ...FIVE, streak: { count: 4, best: 6, last: daysAgo(1), freezes: 0, days: { [daysAgo(1)]: 1 } } };
   const page = await openAt(browser, srv.url, [360, 800], seed);
   await home(page);
@@ -326,7 +328,8 @@ test('Today at 360×800: one primary button, no stage row, five rows 12 px apart
   assert.equal((await page.textContent('#hub-streak')).replace(/\s+/g, ' ').trim(), '4 days');
   const boxes = await page.$$eval('#daily-list .daily-row', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; }));
   assert.equal(boxes.length, 5);
-  for (let i = 1; i < 5; i++) assert.ok(Math.abs(boxes[i].top - boxes[i - 1].bottom - 12) < 1, `rows ${i} and ${i + 1}: ${boxes[i].top - boxes[i - 1].bottom} px apart`);
+  for (let i = 1; i < 5; i++) assert.ok(Math.abs(boxes[i].top - boxes[i - 1].bottom) < 1, `rows ${i} and ${i + 1} share one card: ${boxes[i].top - boxes[i - 1].bottom} px apart`);
+  for (const b of boxes) assert.ok(b.bottom - b.top >= 67.5, `row ${b.bottom - b.top} px high`);
   const tab = await page.locator('#tabbar').boundingBox();
   for (const sel of ['#goal-row', '#btn-today']) { const b = await page.locator(sel).boundingBox(); assert.ok(b.y >= 0 && b.y + b.height <= tab.y, `${sel} in view`); }
   assert.ok(boxes[4].bottom <= tab.y + 0.5, `the fifth row ends at ${boxes[4].bottom}, the tab bar starts at ${tab.y}`);
@@ -336,14 +339,33 @@ test('Today at 360×800: one primary button, no stage row, five rows 12 px apart
   await page.context().close();
 });
 
+test('Today at 320×640 with Extra large text: the button is above the fold, the streak button opens the calendar from Today and Me', async () => {
+  const seed = { ...FIVE, streak: { count: 23, best: 23, last: daysAgo(1), freezes: 0, days: { [daysAgo(1)]: 1 } } };
+  const page = await openAt(browser, srv.url, [320, 640], seed, { textSize: 'xl' });
+  await home(page);
+  const tab = await page.locator('#tabbar').boundingBox(), b = await page.locator('#btn-today').boundingBox();
+  assert.ok(b.y + b.height <= tab.y, `the button ends at ${b.y + b.height}, the tab bar starts at ${tab.y}`);
+  for (const [to, sel] of [['#tab-home', '#hub-streak'], ['#btn-stats', '#me-streak']]) {
+    await page.click(to);
+    await page.click(sel);
+    await page.waitForSelector('#calendar:not(.hidden)');
+    await page.click('#cal-close');
+    await page.waitForSelector('#calendar', { state: 'hidden' });
+  }
+  noErrors(page);
+  await page.context().close();
+});
+
 test('Today label table: Play, Continue, Play <game>, Play a game, Keep playing; Welcome back! after a broken streak', async () => {
-  const label = (page) => page.textContent('#bt-label').then((t) => t.trim());
+  const label = (page) => page.textContent('#btn-today').then((t) => t.trim());
   // stage 1 not finished: Play, then Continue
   let page = await openAt(browser, srv.url, [360, 800], FRESH);
   await home(page);
-  assert.equal(await label(page), 'Play');
+  assert.equal(await label(page), 'Play Spin Hunt');
+  assert.equal((await page.textContent('#bt-label')).trim(), 'Play', 'the verb has its own span (the device test reads it)');
   await T(page, () => { const T = window.__tilebloom, tr = T.progress.ensureTrail(T.data); T.progress.planStage(T.data); tr.slots[0].done = true; T.show('games'); T.show('home'); });
-  assert.equal(await label(page), 'Continue');
+  assert.equal(await label(page), 'Continue with Glow Grid');
+  assert.equal((await page.textContent('#bt-label')).trim(), 'Continue');
   await page.context().close();
   // a broken streak
   page = await openAt(browser, srv.url, [360, 800], { ...FIVE, streak: { count: 3, best: 6, last: daysAgo(9), freezes: 0, days: { [daysAgo(9)]: 1 } } });
