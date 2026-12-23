@@ -33,9 +33,8 @@ body.reduce-motion .rv { transform: none; }
 .intro-wk { margin-bottom: 6px; }
 .intro-meta { margin-top: 6px; color: var(--muted); }
 .intro-meta .badge { margin-left: 4px; }
-/* the how-to pictures (js/games/art.js) are drawn for a dark ground: the ink panel in both themes, as on
-   the how-to sheet, until they take the board tokens (§7.1) */
-.intro-art { align-self: center; width: min(100%, calc(400px * var(--dev))); aspect-ratio: 240 / 140; margin: 20px 0 16px; border-radius: var(--r-lg); overflow: hidden; background: var(--panel); color: var(--panel-ink); box-shadow: inset 0 0 0 var(--edge) var(--panel-line); }
+/* the how-to picture on a card: this element has the edge and the corners, the picture is only clipped by it */
+.intro-art { align-self: center; width: min(100%, calc(400px * var(--dev))); aspect-ratio: 240 / 140; margin: 20px 0 16px; border-radius: var(--r-lg); overflow: hidden; background: var(--surface); color: var(--ink); border: var(--edge) solid var(--line); }
 .intro-art:empty { display: none; }
 .intro-art svg { display: block; width: 100%; height: 100%; }
 .intro-art .ht-tap { fill: none; stroke: var(--panel-ink); stroke-width: 3; }
@@ -108,6 +107,29 @@ body.reduce-motion #r-stars span.in { animation-name: starFade; }
   .intro-art { max-height: 30vh; margin: 12px 0; }
   html[data-text="xl"] .dock .btn-pair :is(.ic, .ic-slot) { display: none; }
   html[data-text="xl"] .dock .btn-pair > .btn { padding: 8px 4px; }
+}
+/* phones: Home stands in the row of plain buttons, so the rows above ("All levels") clear the dock */
+@media (orientation: portrait) and (max-height: 860px) and (max-width: 599px) {
+  #results .dock { flex-flow: row wrap; gap: 10px 8px; }
+  #results .dock > .btn.primary { flex: 1 1 100%; }
+  #results .dock > .btn-pair { display: contents; }
+  #results .dock .btn:not(.primary) { flex: 1 1 auto; min-height: calc(48px * var(--ui)); padding: 8px 10px; font-size: calc(16px * var(--fs)); white-space: nowrap; }
+  html:is([data-text="l"], [data-text="xl"]) #results .dock .btn:not(.primary) { padding-inline: 6px; }
+  html:is([data-text="l"], [data-text="xl"]) #results .dock .btn-pair :is(.ic, .ic-slot) { display: none; }
+}
+/* the smallest phones with large text: the page above packs tighter, so the score and both stats clear the dock */
+@media (orientation: portrait) and (max-height: 600px) {
+  html[data-text="xl"] #results .dock { gap: 8px; }
+  html[data-text="xl"] #results .dock > .btn.primary { padding-inline: 8px; font-size: max(calc(16px * var(--fs)), min(var(--t-btn), 6.4vw)); }
+  html[data-text="xl"] #results .rc-body { padding-top: 6px; }
+  html[data-text="xl"] #results .r-top { padding: 8px 10px; }
+  html[data-text="xl"] #results .r-panel { margin-top: 6px; }
+  html[data-text="xl"] #r-title { font-size: calc(24px * var(--fs)); }
+  html[data-text="xl"] #r-stars span { width: 26px; height: 26px; }
+  html[data-text="xl"] .r-cap, html[data-text="xl"] .r-score-l { margin-top: 2px; line-height: 1.25; }
+  html[data-text="xl"] .r-score { font-size: calc(36px * var(--fs)); }
+  html[data-text="xl"] .badge-new { margin-top: 4px; }
+  html[data-text="xl"] .r-stat { padding: 4px 6px 6px; }
 }
 /* tablets: the column sits in the middle of the page */
 @media (min-width: 600px) and (min-height: 561px) { .rc-body { justify-content: safe center; } .dock { padding-bottom: calc(14px + var(--safe-bottom)); } }

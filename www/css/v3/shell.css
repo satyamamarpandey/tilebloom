@@ -1,5 +1,5 @@
 /* Brain Games · shell.css (DESIGN-v6 §4, §5, §6.14).
-   Navigation chrome (the tab bar, at the bottom on every device), size-class layouts for lists, stats, boards and settings,
+   Navigation chrome (the tab bar: at the bottom, a 72 px rail at the left on a phone held sideways), size-class layouts for lists, stats, boards and settings,
    the modal sheet and toast positions.
 
    Size classes (CSS only, §2.1):
@@ -46,7 +46,7 @@
 #tabbar .tab-label { white-space: nowrap; }
 /* how many new trophies wait on Me */
 #tabbar .tab-count {
-  position: absolute; top: calc(50% - 30px * var(--ui)); left: calc(50% + 7px * var(--ui)); min-width: calc(22px * var(--fs)); height: calc(22px * var(--fs)); padding: 0 5px; border-radius: var(--r-pill);
+  position: absolute; top: calc(50% - 33px * var(--ui)); left: calc(50% + 11px * var(--ui)); min-width: calc(20px * var(--fs)); height: calc(20px * var(--fs)); padding: 0 calc(4px * var(--fs)); border-radius: var(--r-pill);
   display: grid; place-items: center; background: var(--ink); color: var(--surface); box-shadow: 0 0 0 2px var(--surface);
   font-size: var(--t-small); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
 }
@@ -55,11 +55,35 @@
 /* the tabbed screens end above the bar */
 #home, #games, #stats { bottom: calc(var(--tabbar-h) + var(--safe-bottom)); padding-bottom: 0; }
 /* at most 720 wide, centred */
-@media (min-width: 760px) { #tabbar { padding-left: calc((100vw - 720px) / 2); padding-right: calc((100vw - 720px) / 2); } }
+@media (min-width: 760px) and (min-height: 561px), (min-width: 760px) and (orientation: portrait) { #tabbar { padding-left: calc((100vw - 720px) / 2); padding-right: calc((100vw - 720px) / 2); } }
+
+/* a phone held sideways (§4): a 72 px rail at the left, so the height is the screen's */
+@media (orientation: landscape) and (max-height: 560px) {
+  :root { --rail-w: 72px; }
+  #tabbar {
+    right: auto; top: 0; width: calc(var(--rail-w) + var(--safe-l)); height: auto; flex-direction: column; justify-content: center; gap: 4px;
+    padding: var(--safe-top) 0 var(--safe-bottom) var(--safe-l); border-top: 0; border-right: 1px solid var(--line);
+  }
+  #tabbar .tab { flex: 0 1 calc(88px * var(--ui)); width: 100%; max-width: none; letter-spacing: -.02em; }
+  #tabbar .tab[aria-current="page"]::before { top: 50%; left: 0; width: 3px; height: 48px; margin: -24px 0 0; border-radius: 0 3px 3px 0; }
+  #tabbar .tab-count { left: auto; right: 2px; top: calc(50% - 40px * var(--ui)); }
+  #home, #games, #stats { left: calc(var(--rail-w) + var(--safe-l)); bottom: 0; padding-left: 0; }
+}
 
 /* tab switches fade only (§1.5) */
 .screen.enter.tab-fade { animation: tbFade var(--t-base) var(--ease); }
 @keyframes tbFade { from { opacity: 0; } }
+
+/* the title is in the middle of the screen: Back, the title, and as much room again as Back takes. Long titles wrap */
+.screen > .topbar { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); gap: 12px; }
+.screen > .topbar > .bar-btn:not(.spacer) { justify-self: start; }
+.screen > .topbar > .spacer { justify-self: end; }
+@media (max-width: 419px) {
+  .screen > .topbar { gap: 8px; }
+  .screen > .topbar > .bar-btn { padding: 0 10px; gap: 5px; }
+  html[data-text="xl"] .screen > .topbar > .bar-btn .ic-slot { display: none; }
+}
+@media (max-width: 379px) { html[data-text="l"] .screen > .topbar > .bar-btn .ic-slot { display: none; } }
 
 /* screen titles wrap onto a second line (balanced) instead of an ellipsis: long titles, wide system
    fonts and Extra large text. */
@@ -70,6 +94,7 @@
 .toast { top: calc(var(--safe-top) + 64px); bottom: auto; }
 /* tabbed screens: just above the bar */
 html[data-screen="home"] .toast, html[data-screen="games"] .toast, html[data-screen="stats"] .toast { top: auto; bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 16px); }
+@media (orientation: landscape) and (max-height: 560px) { html:is([data-screen="home"], [data-screen="games"], [data-screen="stats"]) .toast { bottom: calc(var(--safe-bottom) + 16px); } }
 #toasts {
   position: fixed; left: var(--safe-l); right: var(--safe-r); top: calc(var(--safe-top) + 8px); z-index: 60; pointer-events: none;
   display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 16px;
@@ -148,6 +173,7 @@ button.setting:active, a.setting:active { background: var(--well); }
 .seg-look > button, .seg-text > button { flex: 1 1 0; min-width: 0; padding-inline: 4px; }
 .seg-text > [data-v="m"], .seg-text > [data-v="xl"] { flex-grow: 1.25; }
 @media (max-width: 359px) {
+  html[data-text="xl"] #set-keys .seg > button { padding-inline: 4px; gap: 4px; font-size: calc(16px * var(--fs)); }
   html[data-text="xl"] .setting .seg-text > button { flex: 1 1 100%; }
   html[data-text="xl"] .seg-look > button { flex: 1 1 auto; }
   html[data-text="l"] .theme-swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -183,10 +209,6 @@ button.setting:active, a.setting:active { background: var(--well); }
 
 /* 5.0 (DESIGN-v5 R7): the settings sub-line sits under its label */
 .s-sub { display: block; font-size: calc(16px * var(--fs)); line-height: 1.38; font-weight: 500; color: var(--muted); margin-top: 2px; }
-/* narrow phones with Large or Extra large text: the invisible twin of Back gives its room to the title,
-   so a one-word title ("Settings") never breaks inside the word */
-@media (max-width: 359px) { span.bar-btn.spacer { display: none; } }
-@media (max-width: 419px) { html[data-text="l"] span.bar-btn.spacer, html[data-text="xl"] span.bar-btn.spacer { display: none; } }
 
 /* ---------------------------------------------------------------- 5.2 Settings (DESIGN-v5.2 §2.10, B5, B6, B7, B13) */
 #settings [hidden], #settings-more [hidden] { display: none !important; }
@@ -201,6 +223,5 @@ button.setting:active, a.setting:active { background: var(--well); }
 .swatch .sw-name { overflow-wrap: normal; word-break: normal; hyphens: none; font-size: calc(16px * var(--fs)); }
 .setting > .s-label { flex: 1 1 0; }
 .setting.set-block > .s-label { flex: 1 1 auto; }
-@media (max-width: 419px) { #settings-more .topbar span.bar-btn.spacer, #gmap .topbar span.bar-btn.spacer { display: none; } }
 /* a row scrolled flush to the top stays 12 px from Back (B13) */
 #settings > .topbar, #settings-more > .topbar { padding-bottom: 12px; }
