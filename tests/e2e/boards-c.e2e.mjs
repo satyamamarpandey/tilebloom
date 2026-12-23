@@ -25,7 +25,8 @@ const measure = (id) => {
   if (id === 'spin') {
     for (const t of all('.spin-tok')) {
       const d = t.querySelector('.spin-disk'), n = t.querySelector('.spin-num'), solid = t.classList.contains('spin-solid');
-      need(n.getComputedTextLength() <= 21.5, `${n.textContent}: ${n.getComputedTextLength().toFixed(1)} units wide in a 23 unit disc`);
+      const wide = n.getBBox().width; // as drawn: WebKit's getComputedTextLength() leaves out textLength, which fits three digits
+      need(wide <= 21.5, `${n.textContent}: ${wide.toFixed(1)} units wide in a 23 unit disc`);
       const under = solid ? cs(d).fill : card;
       need(cr(cs(n).fill, under) >= 4.5, `${n.textContent} on its disc ${cr(cs(n).fill, under).toFixed(2)}`);
       need(cr(cs(d).stroke, card) >= 3, 'disc edge');
