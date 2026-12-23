@@ -1,4 +1,4 @@
-// Letter Drift (DESIGN-v3.3 §2.2): letters float on the water; tap them in order to make a word.
+// Letter Drift (DESIGN-v3.3 §2.2): letters drift in a tray; tap them in order to make a word.
 // Trial runner game. Any valid word that uses the right tiles counts (STALE, LEAST and STEAL all
 // do). A non-word is a soft miss: the tiles slide back and the deadline runs on. build() is pure.
 import { dailyOf } from '../daily.js';
@@ -8,7 +8,7 @@ import { ICONS } from '../icons.js';
 import { isWord, validOf } from '../words/valid.js';
 import { answersOf } from '../words/answers.js';
 import { runTrials, GOAL, GOAL_TIMED, practiceOf } from './trials.js';
-import { svg, txt, disc, tap, timer, goalArt } from './art.js';
+import { svg, txt, box, C, cellBox, tileBox, tap, timer, goalArt } from './art.js';
 
 const ID = 'drift';
 export const TIER_T = [0.30, 0.50, 0.70, 0.80]; // tier k+2 starts at t >= TIER_T[k]
@@ -262,7 +262,7 @@ function mount(stage, spec, api) {
     const rows = cur.tilesEl.querySelectorAll('.drift-row');
     const top = Math.ceil(tiles.length / 2);
     tiles.forEach((t, k) => {
-      t.style.setProperty('--dy', `${[0, 7, -3, 5, -6, 3, -2][k % 7]}px`);
+      t.style.setProperty('--dy', `${[0, 4, -2, 3, -3, 2, -1][k % 7]}px`);
       t.style.setProperty('--bob', `${(k * 0.37) % 1.4}s`);
       rows[k < top ? 0 : 1].appendChild(t);
     });
@@ -352,11 +352,14 @@ function mount(stage, spec, api) {
   return handle;
 }
 
+// the slots on top fill with the picked letters; the tiles they came from leave the tray
 const driftArt = (letters, picked, f) => svg(timer(f ? 0.6 : 0.85)
-  + `<path d="M0 118 q30 -8 60 0 t60 0 t60 0 t60 0 V140 H0Z" fill="rgba(111,211,255,.25)"/>`
-  + letters.map((c, i) => { const x = 40 + i * 54, y = 64 + (i % 2 ? 10 : -6) * (f ? -1 : 1); const on = picked.includes(i);
-    return disc(x, y, 22, on ? '#d9e86a' : 'rgba(255,255,255,.16)') + txt(x, y, c, 18, on ? '#1a1a1a' : '#fff'); }).join('')
-  + (f && picked.length < letters.length ? tap(40 + [...letters.keys()].find((i) => !picked.includes(i)) * 54, 64) : ''));
+  + letters.map((_, i) => { const x = 44 + i * 40, c = picked[i] == null ? null : letters[picked[i]];
+    return c ? tileBox(x, 30, 32, 34) + txt(x + 16, 47, c, 17, C.tileInk) : cellBox(x, 30, 32, 34, 8); }).join('')
+  + box(14, 74, 212, 58, C.cell, 10, C.grid, 1)
+  + letters.map((c, i) => { const x = 27 + i * 49, y = 84 + (i % 2 ? 2 : -2) * (f ? -1 : 1);
+    return picked.includes(i) ? '' : tileBox(x, y, 38, 38) + txt(x + 19, y + 19, c, 18, C.tileInk); }).join('')
+  + (f && picked.length && picked.length < letters.length ? tap(46 + [...letters.keys()].find((i) => !picked.includes(i)) * 49, 105) : ''));
 
 // Today's 5 puzzles (DESIGN-v5 §3.1): the day's puzzle, the same for everyone
 export const buildDaily = (dayKey) => dailyOf(build, 'drift', dayKey);
@@ -368,7 +371,7 @@ export default {
   icon: ICONS[ID],
   help: {
     steps: [
-      { text: 'Letters float on the water.', art: (f) => driftArt(['T', 'A', 'C', 'O'], [], f) },
+      { text: 'Letters drift in the tray.', art: (f) => driftArt(['T', 'A', 'C', 'O'], [], f) },
       { text: 'Tap them in order to make a real word.', art: (f) => driftArt(['C', 'A', 'T', 'S'], f ? [0, 1] : [0], f) },
       { text: GOAL, textTimed: GOAL_TIMED, art: goalArt('No mistakes, answer fast') },
     ],

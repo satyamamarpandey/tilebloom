@@ -1,25 +1,26 @@
-/* Sum Sprint: the expression on a paper card. */
+/* Math Rush (DESIGN-v6 §7.2): the expression on one tile, the missing number as a dashed cell. */
 .sum-card {
   box-sizing: border-box; max-width: 100%;
-  padding: 20px 28px;
-  border-radius: var(--r-lg, 24px);
-  background: var(--paper); color: var(--paper-ink);
-  box-shadow: var(--shadow-1), var(--shadow-2);
+  padding: 24px 28px;
+  border-radius: 16px;
+  background: var(--tile); color: var(--tile-ink);
+  box-shadow: inset 0 0 0 1.5px var(--tile-edge);
   text-align: center;
 }
 .sum-expr {
   display: inline-block; white-space: nowrap;
-  font: 650 calc(40px * var(--fs)) / 1.1 var(--sans); /* fallback without container queries */
-  font-size: max(20px, min(52px, calc((100cqi - 56px) / (var(--len, 9) * .58))));
-  font-variant-numeric: tabular-nums; letter-spacing: .5px;
+  font: 600 calc(40px * var(--fs)) / 1.15 var(--sans); /* fallback without container queries */
+  font-size: max(20px, min(52px, calc((100cqi - 56px) / (var(--len, 9) * .6))));
+  font-variant-numeric: tabular-nums;
 }
-.sum-q { color: var(--accent-ink); background: var(--accent); border-radius: var(--r-sm, 10px); padding: 0 .25em; }
+.sum-q { display: inline-block; min-width: 1.15em; box-sizing: border-box; padding: 0 .2em; border: 2px dashed var(--b-edge); border-radius: 10px; background: var(--b-cell); color: var(--tile-ink); }
 @media (min-width: 600px) and (min-height: 700px) {
-  .sum-card { padding: var(--sp-5, 24px) 40px; }
-  .sum-expr { font-size: max(20px, min(56px, calc((100cqi - 88px) / (var(--len, 9) * .58)))); }
+  .sum-card { padding: 32px 40px; }
+  .sum-expr { font-size: max(20px, min(56px, calc((100cqi - 88px) / (var(--len, 9) * .6)))); }
 }
-
-/* Math Rush 4.0 (DESIGN-v4 §6.3): typed answers and the sign question */
-.sum-q.sum-typing { min-width: 1.2em; display: inline-block; }
-.sum-q.sum-shown { background: var(--good); color: var(--surface); }
-.sum-signs .ans { font-size: calc(28px * var(--fs)); }
+/* typed answers: the player's digits in the accent; after a miss, the answer with the good edge */
+.sum-q.sum-typing { border: 2px solid var(--accent); background: var(--tile); color: var(--b-entry); }
+.sum-q.sum-shown { border: 2.5px solid var(--b-right); background: var(--tile); color: var(--b-right); }
+.sum-signs .ans { font-size: calc(32px * var(--fs)); }
+/* the four answers are secondary buttons */
+.g-sum .ans:not(.is-good):not(.is-bad) { background: var(--surface); }

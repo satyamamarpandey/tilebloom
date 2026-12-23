@@ -8,7 +8,7 @@ import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { runTrials, GOAL, GOAL_TIMED } from './trials.js';
 import { renderNumpad } from './numpad.js';
-import { svg, txt, box, tap, timer, goalArt } from './art.js';
+import { svg, txt, C, tileBox, tap, timer, goalArt } from './art.js';
 
 const ID = 'sum';
 export const OFFSET = 7; // d = curve(eff + 7)
@@ -215,9 +215,9 @@ export function evaluate(text) {
 }
 
 // ---------------------------------------------------------------- how-to scenes
-const opts4 = (vals, ans, f, y = 92) => vals.map((v, i) => box(24 + i * 50, y, 44, 36, 'rgba(255,255,255,.14)', 10) + txt(46 + i * 50, y + 18, v, 16)).join('')
-  + (f ? tap(46 + vals.indexOf(ans) * 50, y + 18) : '');
-const card = (s) => box(50, 26, 140, 48, '#fffaf0', 12) + txt(120, 50, s, 22, '#2b2b2b', 800);
+const opts4 = (vals, ans, f, y = 90) => vals.map((v, i) => tileBox(22 + i * 50, y, 46, 38) + txt(45 + i * 50, y + 19, v, 16, C.tileInk)).join('')
+  + (f ? tap(45 + vals.indexOf(ans) * 50, y + 19) : '');
+const card = (s) => tileBox(44, 28, 152, 48, 10) + txt(120, 52, s, 22, C.tileInk);
 const sumArt = (expr, vals, ans) => (f) => svg(timer(f ? 0.55 : 0.85) + card(expr) + opts4(vals, ans, f));
 
 function mount(stage, spec, api) {
