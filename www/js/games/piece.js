@@ -6,7 +6,7 @@ import { baseSpec, clamp, E_MAX } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { runTrials, GOAL, GOAL_TIMED } from './trials.js';
-import { svg, box, check, goalArt } from './art.js';
+import { svg, box, txt, check, goalArt } from './art.js';
 
 const ID = 'piece';
 // A tile: { shape 0–5, count 1–4, fill 0–2, turn 0–3 (× 45°), size 0–2 }, or an overlay tile
@@ -313,15 +313,19 @@ export const buildDaily = (dayKey) => dailyOf(build, ID, dayKey);
 // how-to scenes: a 3×3 of counts going up, gap bottom right
 function pieceArt(f, step) {
   const t = (count) => ({ shape: 1, count, fill: 2, turn: 0, size: 1 });
-  let s = '';
+  const tile = (x, y, k, c) => `<g transform="translate(${x} ${y}) scale(${k})" color="var(--tile-ink)" fill="currentColor">${tileSvg(t(c)).replace(/<\/?svg[^>]*>/g, '')}</g>`;
+  let s = box(18, 8, 120, 124, 'var(--tile)', 8);
   for (let i = 0; i < 9; i++) {
-    const x = 20 + (i % 3) * 40, y = 8 + Math.floor(i / 3) * 42;
-    s += box(x, y, 36, 38, 'rgba(255,255,255,.12)', 6);
-    if (i !== 8 || (step === 2 && f)) s += `<g transform="translate(${x + 2} ${y + 3}) scale(.32)" color="#fff" fill="#fff">${tileSvg(t((i % 3) + 1)).replace(/<\/?svg[^>]*>/g, '')}</g>`;
+    const x = 18 + (i % 3) * 40, y = 8 + Math.floor(i / 3) * 41.3;
+    if (i !== 8 || (step === 2 && f)) s += tile(x + 3, y + 3.5, 0.34, (i % 3) + 1);
   }
-  if (step === 1) s += `<text x="118" y="121" font-size="26" font-weight="800" fill="#ffd166" text-anchor="middle">?</text>`;
-  [2, 3, 1].forEach((c, k) => { s += box(166, 8 + k * 42, 54, 38, 'rgba(255,255,255,.16)', 6) + `<g transform="translate(176 ${10 + k * 42}) scale(.34)" color="#fff" fill="#fff">${tileSvg(t(c)).replace(/<\/?svg[^>]*>/g, '')}</g>`; });
-  if (step === 2 && f) s += check(204, 55);
+  s += `<path d="M58 8v124M98 8v124M18 49.3h120M18 90.7h120" stroke="var(--b-grid)" stroke-width="1"/>` + box(18, 8, 120, 124, 'none', 8, 'var(--b-edge)', 1.5);
+  if (!(step === 2 && f)) s += `<rect x="102" y="95" width="32" height="33" rx="5" fill="none" stroke="var(--b-edge)" stroke-width="1.5" stroke-dasharray="4 3"/>` + txt(118, 112, '?', 22, 'var(--tile-ink)', 600);
+  [2, 3, 1].forEach((c, k) => {
+    const y = 8 + k * 43, on = step === 2 && f && c === 3;
+    s += box(162, y, 58, 38, 'var(--tile)', 8, on ? 'var(--b-right)' : 'var(--tile-edge)', on ? 3 : 1.5) + tile(on ? 164 : 174, y + 2, 0.34, c);
+    if (on) s += check(204, y + 19, 'var(--b-right)');
+  });
   return svg(s);
 }
 

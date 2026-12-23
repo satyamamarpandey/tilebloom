@@ -235,6 +235,7 @@ function mount(stage, spec, api) {
     const r = RING_R[tk.ring], a = tk.a * Math.PI / 180;
     const cls = ['tok', 'spin-tok', tk.ghost ? 'spin-ghost' : 'spin-solid'];
     if (tk.n >= 100) cls.push('spin-3d');
+    else if (tk.n < 10) cls.push('spin-1d');
     if (!tk.ghost && tk.color != null) cls.push('spin-c' + tk.color);
     const g = el('g', { class: cls.join(' '), 'data-i': i, 'data-n': tk.n,
       transform: `translate(${fmt(r * Math.cos(a))} ${fmt(r * Math.sin(a))})` }, rings[tk.ring]);
@@ -243,7 +244,9 @@ function mount(stage, spec, api) {
     el('circle', { r: TOKEN_R, class: 'spin-disk' }, fx);
     const tx = el('text', { class: 'spin-num', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, fx);
     tx.textContent = tk.n;
+    if (tk.n >= 100) { tx.setAttribute('textLength', 19.5); tx.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
     if (spec.f.tumble) el('rect', { class: 'spin-bar', x: -5, y: 7.5, width: 10, height: 1.4, rx: 0.7 }, fx);
+    el('path', { class: 'spin-tick', d: 'M-5 .5L-1.5 4L5.2 -3.6' }, fx);
     return { g, glyph, fx, tk, found: false, fxUntil: 0 };
   });
 
@@ -486,10 +489,11 @@ function boardArt(f, turn, mark) {
   const rot = turn ? (f ? 24 : 0) : 0;
   const toks = ART_TOK.map(([x, y, n]) => {
     const done = n < mark;
-    return disc(x, y, 17, done ? 'rgba(255,255,255,.25)' : '#ffe9c7') + txt(x, y, n, 16, '#2b2b2b', 800);
+    return disc(x, y, 17, done ? 'var(--b-cell)' : 'var(--tile)', done ? 'var(--b-right)' : 'var(--tile-edge)', 1.5)
+      + (done ? `<path d="M${x - 7} ${y + 1}l5 5l9 -10" fill="none" stroke="var(--b-right)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` : txt(x, y, n, 16, 'var(--tile-ink)', 600));
   }).join('');
   const target = ART_TOK.find((t) => t[2] === mark);
-  return artSvg(`<circle cx="120" cy="72" r="66" fill="rgba(0,0,0,.18)" stroke="rgba(255,255,255,.14)"/><g transform="rotate(${rot} 120 72)">${toks}</g>`
+  return artSvg(`<circle cx="120" cy="72" r="66" fill="none" stroke="var(--b-edge)" stroke-width="1.5"/><g transform="rotate(${rot} 120 72)">${toks}</g>`
     + (target && !turn ? tapRing(target[0], target[1]) : '') + (turn ? timer(f ? 0.55 : 0.8, 6) : ''));
 }
 

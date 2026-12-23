@@ -5,7 +5,7 @@ import { baseSpec } from '../progress.js';
 import { mulberry32, hashString } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { runTrials, GOAL, GOAL_TIMED, practiceOf } from './trials.js';
-import { svg, tap, timer, goalArt } from './art.js';
+import { svg, box, tap, timer, goalArt } from './art.js';
 
 export const T_NOISE = 0.50;
 export const T_ROTATE = 0.80;
@@ -58,17 +58,17 @@ function gapBody(angle) {
 }
 
 // a glyph placed inside a how-to scene
-function artGlyph(g, x, y, size, color = '#c4a5ff') {
+function artGlyph(g, x, y, size, color = 'var(--tile-ink)') {
   const body = g.f === 'petal' ? petalBody(g.n, g.dot) : g.f === 'leaf' ? leafBody(g.angle, g.mirrored) : gapBody(g.angle);
   return `<svg x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}" viewBox="-50 -50 100 100" fill="${color}" color="${color}">${body}</svg>`;
 }
 function artGrid(odd, f, ring = false) {
   let h = '';
   for (let i = 0; i < 9; i++) {
-    const x = 84 + (i % 3) * 36, y = 34 + Math.floor(i / 3) * 36;
-    h += artGlyph(ring ? gap(i === odd ? 90 : 0) : petal(i === odd ? 7 : 5, true), x, y, 30, '#ff9cc7');
+    const x = 84 + (i % 3) * 36, y = 41 + Math.floor(i / 3) * 36;
+    h += box(x - 16, y - 16, 32, 32, 'var(--tile)', 7, 'var(--tile-edge)', 1.5) + artGlyph(ring ? gap(i === odd ? 90 : 0) : petal(i === odd ? 7 : 5, true), x, y, 26);
   }
-  const x = 84 + (odd % 3) * 36, y = 34 + Math.floor(odd / 3) * 36;
+  const x = 84 + (odd % 3) * 36, y = 41 + Math.floor(odd / 3) * 36;
   return svg(timer(f ? 0.6 : 0.9) + h + (f ? tap(x, y) : ''));
 }
 
@@ -143,7 +143,7 @@ function mount(stage, spec, api) {
   function layout() {
     if (!grid || !current) return;
     const r = stage.getBoundingClientRect();
-    const pad = 16;
+    const pad = 6; // room for the edge of a right or wrong tile
     let side = Math.min(r.width, r.height) - pad;
     // the grid sways ±8°: a square of side s then needs s·(cos8°+sin8°) ≈ 1.13·s of room
     if (rotate) side = Math.min(side, (Math.min(r.width, r.height) - pad) / 1.13);

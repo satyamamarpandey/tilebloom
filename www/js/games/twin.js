@@ -6,7 +6,7 @@ import { baseSpec, firstLevelWith, trend } from '../progress.js';
 import { mulberry32, hashString, shuffle } from '../rng.js';
 import { ICONS } from '../icons.js';
 import { runTrials, GOAL, GOAL_TIMED, practiceOf } from './trials.js';
-import { svg, tap, box, timer, goalArt } from './art.js';
+import { svg, tap, box, disc, timer, goalArt } from './art.js';
 
 const ID = 'twin';
 export const TIER_T = [0.25, 0.35, 0.50, 0.70, 0.80]; // tier k+2 starts at t >= TIER_T[k]
@@ -236,8 +236,12 @@ function shapeAt(cells, x, y, angle, mirror, color) {
 function twinArt(f, mirrorStep) {
   const opts = [[90, false], [0, true], [180, false], [270, true]];
   const ans = 0;
-  return svg(timer(f ? 0.55 : 0.85) + shapeAt(L, 120, 46, f && !mirrorStep ? 0 : 0, false, '#5fe3ab')
-    + opts.map(([a, m], i) => box(18 + i * 54, 82, 48, 48, 'rgba(255,255,255,.1)', 10) + shapeAt(L, 42 + i * 54, 106, a, m, mirrorStep && m ? '#ff6b6b' : '#fff')).join('')
+  return svg(timer(f ? 0.55 : 0.85) + box(96, 25, 48, 48, 'var(--tile)', 10, 'var(--tile-edge)', 1.5) + shapeAt(L, 120, 49, 0, false, 'var(--tile-ink)')
+    + opts.map(([a, m], i) => {
+      const x = 18 + i * 54, no = mirrorStep && m;
+      return box(x, 82, 48, 48, 'var(--tile)', 10, no ? 'var(--b-wrong)' : 'var(--tile-edge)', no ? 2.5 : 1.5) + shapeAt(L, x + 24, 106, a, m, 'var(--tile-ink)')
+        + (no ? disc(x + 42, 88, 9, 'var(--b-wrong)') + `<path d="M${x + 38.5} 84.5l7 7m0 -7l-7 7" stroke="var(--tile)" stroke-width="2.5" stroke-linecap="round"/>` : '');
+    }).join('')
     + (f ? tap(42 + ans * 54, 106) : ''));
 }
 

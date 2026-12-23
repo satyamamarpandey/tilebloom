@@ -11,34 +11,42 @@
   -webkit-tap-highlight-color: transparent;
   overflow: visible;
 }
-.spin-disc { fill: var(--b-cell); stroke: var(--b-edge); stroke-width: 1; }
-.spin-guide { fill: none; stroke: var(--b-grid); stroke-width: .8; }
+/* DESIGN-v6 §7.2: flat rings on the card, tokens are tiles with an edge; edges are screen pixels */
+.spin-disc, .spin-guide, .spin-disk { vector-effect: non-scaling-stroke; stroke-width: 1.5px; }
+.spin-disc { fill: none; stroke: var(--b-edge); }
+.spin-guide { fill: none; stroke: var(--b-grid); }
 
 .spin-tok { cursor: pointer; }
-.spin-disk { fill: var(--tile); stroke: var(--tile-edge); stroke-width: .8; }
+.spin-disk { fill: var(--tile); stroke: var(--tile-edge); }
 .spin-num {
-  font-size: calc(16px * var(--fs)); font-weight: 650; fill: var(--paper-ink);
+  /* board units, which grow with the disc: two digits fill it at 16, so only one digit has room to grow;
+     three digits are drawn narrower (textLength in spin.js) */
+  font-size: min(calc(16px * var(--fs)), 16px); font-weight: 600; letter-spacing: -.3px; fill: var(--tile-ink);
   font-variant-numeric: tabular-nums; pointer-events: none;
 }
-.spin-bar { fill: var(--paper-ink); }
+.spin-bar { fill: var(--tile-ink); }
 
-/* colour noise (feature "colors"): four soft fills, colour means nothing; a dark number in both themes */
-.spin-c0, .spin-c1, .spin-c2, .spin-c3 { --paper-ink: #16202A; }
-.spin-c0 .spin-disk { fill: #ffd6a5; }
-.spin-c1 .spin-disk { fill: #c7f0bd; }
-.spin-c2 .spin-disk { fill: #b9e6ff; }
-.spin-c3 .spin-disk { fill: #f3c6f0; }
+/* colour noise (feature "colors"): four soft tints of the tile, colour means nothing */
+.spin-c0 .spin-disk { fill: color-mix(in srgb, var(--accent) 24%, var(--tile)); }
+.spin-c1 .spin-disk { fill: color-mix(in srgb, var(--good) 24%, var(--tile)); }
+.spin-c2 .spin-disk { fill: color-mix(in srgb, var(--reward) 38%, var(--tile)); }
+.spin-c3 .spin-disk { fill: color-mix(in srgb, var(--bad) 24%, var(--tile)); }
 
 /* ghosts: hollow, dashed outline (shape, not colour) */
 .spin-ghost .spin-disk {
-  fill: transparent; stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 3.2 2.4;
+  fill: transparent; stroke: var(--ink); stroke-width: 2px; stroke-dasharray: 5 4;
 }
 .spin-ghost .spin-num, .spin-ghost .spin-bar { fill: var(--ink); }
 
-.spin-found { opacity: .25; cursor: default; }
+/* found: the disc sinks into the board, a good edge and a tick take the number's place */
+.spin-tick { fill: none; stroke: var(--good); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; visibility: hidden; pointer-events: none; }
+.spin-found { cursor: default; }
+.spin-tok.spin-found .spin-disk { fill: var(--b-cell); stroke: var(--b-right); }
+.spin-found .spin-num, .spin-found .spin-bar { visibility: hidden; }
+.spin-found .spin-tick { visibility: visible; }
 
 /* coach mode (§7.3): a pulsing ring marks the next target for 1 to 3 */
-.spin-tok.spin-next .spin-disk { stroke: var(--accent); stroke-width: 2.6; }
+.spin-tok.spin-next .spin-disk { stroke: var(--accent); stroke-width: 4px; }
 .spin-tok.spin-next .spin-fx { animation: spin-coach 1.1s ease-in-out infinite; }
 @keyframes spin-coach { 50% { transform: scale(1.14); } }
 body.reduce-motion .spin-tok.spin-next .spin-fx { animation: none; }
@@ -46,9 +54,9 @@ body.reduce-motion .spin-tok.spin-next .spin-fx { animation: none; }
 
 .spin-fx { transform-box: fill-box; transform-origin: center; }
 .spin-shake { animation: spin-shake .3s linear; }
-.spin-shake .spin-disk { stroke: var(--bad); stroke-width: 2; }
+.spin-tok .spin-shake .spin-disk { stroke: var(--b-wrong); stroke-width: 3px; }
 .spin-pop { animation: spin-pop .12s ease-out; }
-.spin-pop .spin-disk { stroke: var(--good); stroke-width: 2; }
+.spin-tok .spin-pop .spin-disk { stroke: var(--b-right); stroke-width: 3px; }
 @keyframes spin-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 @keyframes spin-pop { 50% { transform: scale(1.12); } }
 
@@ -56,7 +64,7 @@ body.reduce-motion .spin-shake, body.reduce-motion .spin-pop { animation: none; 
 @media (prefers-reduced-motion: reduce) { .spin-shake, .spin-pop { animation: none; } }
 
 /* 4.0 (DESIGN-v4 §6.2): three-digit times-table numbers, blink, swap */
-.spin-3d .spin-num { font-size: calc(16px * var(--fs)); letter-spacing: -.3px; }
+.spin-1d .spin-num { font-size: min(calc(16px * var(--fs)), 19px); }
 .spin-tok.spin-blink .spin-fx { opacity: .25; transition: opacity .2s; }
 .spin-tok .spin-fx { transition: opacity .2s; }
 .spin-moving .spin-tok { pointer-events: none; }
@@ -64,4 +72,6 @@ body.reduce-motion .spin-shake, body.reduce-motion .spin-pop { animation: none; 
 /* "Patterns on colours": token colours are noise, so they all take one colour (DESIGN-v5 §2.3.3) */
 html[data-patterns="on"] .spin-c0 .spin-disk, html[data-patterns="on"] .spin-c1 .spin-disk,
 html[data-patterns="on"] .spin-c2 .spin-disk, html[data-patterns="on"] .spin-c3 .spin-disk { fill: var(--tile); }
-html[data-patterns="on"] .spin-c0, html[data-patterns="on"] .spin-c1, html[data-patterns="on"] .spin-c2, html[data-patterns="on"] .spin-c3 { --paper-ink: var(--tile-ink); }
+
+/* the number to find is shown as the same disc in the prompt (DESIGN-v6 §7.2) */
+#play.spin-on #p-prompt b { border-radius: var(--r-pill); background: var(--tile); color: var(--tile-ink); box-shadow: inset 0 0 0 1.5px var(--tile-edge); font-weight: 600; }
