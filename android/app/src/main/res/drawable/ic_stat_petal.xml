@@ -1,11 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Monochrome petal for reminder notifications (DESIGN-v5 §4.4). The system tints it. -->
+<!-- The mark in one colour for reminder notifications (DESIGN-v6 §8, §9). The system tints it. The file
+     keeps its old name: native.js and scheduled reminders refer to it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M12,2C8.5,6 7,9.5 7,13a5,5 0,0 0,10 0c0,-3.5 -1.5,-7 -5,-11zM12,20.5c-0.6,0 -1,0.4 -1,1v0.5h2v-0.5c0,-0.6 -0.4,-1 -1,-1z"/>
+    android:viewportWidth="344"
+    android:viewportHeight="344">
+    <group
+        android:translateX="-88"
+        android:translateY="-84">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M162,112h48a16,16 0,0 1,16 16v256a16,16 0,0 1,-16 16h-48a16,16 0,0 1,-16 -16v-256a16,16 0,0 1,16 -16z"/>
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M242,112h40a68,68 0,0 1,0 136h-40z"/>
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M242,264h64a68,68 0,0 1,0 136h-64z"/>
+    </group>
 </vector>
