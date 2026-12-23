@@ -60,10 +60,9 @@
   .trials.g-piece:not(.no-pad) .pad { width: min(42%, 340px); }
   .pc-grid { --cell: max(40px, min(var(--pc-max, 104px), calc((100cqh - 8px) / 3), calc((100cqw - 6px) / 3))); }
 }
-/* the smallest phones with large text: the options give up height so the pattern keeps readable shapes */
+/* the smallest phones with large text: the gaps give way so the pattern keeps readable shapes */
 @media (max-height: 600px) and (orientation: portrait) {
   html:is([data-text="l"], [data-text="xl"]) .trials.g-piece { gap: 8px; padding: 4px 0; }
-  html:is([data-text="l"], [data-text="xl"]) .pc-opt { height: 56px; }
   html:is([data-text="l"], [data-text="xl"]) .trials.g-piece .stim-wrap::before { max-height: 4px; }
   html:is([data-text="l"], [data-text="xl"]) .pc-grid { --cell: max(40px, min(var(--pc-max, 88px), calc((100cqh - 6px) / 3), calc((100cqw - 32px) / 3))); }
 }

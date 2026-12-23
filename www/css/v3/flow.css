@@ -110,16 +110,16 @@ body.reduce-motion #r-stars span.in { animation-name: starFade; }
 }
 /* phones: Home stands in the row of plain buttons, so the rows above ("All levels") clear the dock */
 @media (orientation: portrait) and (max-height: 860px) and (max-width: 599px) {
-  #results .dock { flex-flow: row wrap; gap: 10px 8px; }
+  #results .dock { flex-flow: row wrap; gap: 12px; }
   #results .dock > .btn.primary { flex: 1 1 100%; }
   #results .dock > .btn-pair { display: contents; }
   #results .dock .btn:not(.primary) { flex: 1 1 auto; min-height: calc(48px * var(--ui)); padding: 8px 10px; font-size: calc(16px * var(--fs)); white-space: nowrap; }
   html:is([data-text="l"], [data-text="xl"]) #results .dock .btn:not(.primary) { padding-inline: 6px; }
+  @media (max-width: 359px) { #results .dock .btn:not(.primary) { padding-inline: 8px; } #results .dock .btn-pair :is(.ic, .ic-slot) { display: none; } }
   html:is([data-text="l"], [data-text="xl"]) #results .dock .btn-pair :is(.ic, .ic-slot) { display: none; }
 }
 /* the smallest phones with large text: the page above packs tighter, so the score and both stats clear the dock */
 @media (orientation: portrait) and (max-height: 600px) {
-  html[data-text="xl"] #results .dock { gap: 8px; }
   html[data-text="xl"] #results .dock > .btn.primary { padding-inline: 8px; font-size: max(calc(16px * var(--fs)), min(var(--t-btn), 6.4vw)); }
   html[data-text="xl"] #results .rc-body { padding-top: 6px; }
   html[data-text="xl"] #results .r-top { padding: 8px 10px; }

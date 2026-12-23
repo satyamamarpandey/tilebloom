@@ -148,6 +148,9 @@ html[data-contrast="high"] .pr-icon { box-shadow: inset 0 0 0 1.5px var(--line-s
 
 @media (min-width: 600px) and (min-height: 700px) { .play-card:has(> .stage-forge) { max-height: calc(620px * var(--fs)); } }
 
+/* tablets held sideways: the board gets the height */
+@media (orientation: landscape) and (min-height: 561px) { .hud-mid { padding-block: 10px; } }
+
 /* room for a two-line name, so the title is at the same height in every game */
 @media (orientation: portrait) and (min-height: 701px) { .hud-top { min-height: calc(68px * var(--fs)); } }
 
