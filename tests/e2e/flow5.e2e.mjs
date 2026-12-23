@@ -122,7 +122,7 @@ test('the pause sheet: Resume, Restart beside How to play, Leave game, 12 px apa
   const bs = await page.$$eval('#pause .btn', (els) => els.filter((b) => b.getClientRects().length).map((b) => ({ t: b.textContent.trim(), r: b.getBoundingClientRect().toJSON() })));
   assert.deepEqual(bs.map((b) => b.t), ['Resume', 'Restart', 'How to play', 'Leave game']);
   const [resume, restart, how, leave] = bs.map((b) => b.r);
-  assert.equal(restart.top, how.top, 'side by side');
+  assert.ok(Math.abs(restart.top - how.top) < 0.5, `side by side: ${restart.top} and ${how.top}`); // WebKit can differ by hundredths of a pixel
   for (const [what, gap] of [['Resume → Restart', restart.top - resume.bottom], ['Restart → How to play', how.left - restart.right], ['Restart → Leave game', leave.top - restart.bottom]]) assert.ok(gap >= 11.5, `${what}: ${gap} px`);
   assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('p-stage')).visibility), 'hidden', 'the board is not shown behind the sheet');
   await page.click('#pause-quit');
