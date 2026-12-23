@@ -2,15 +2,16 @@
 
 Short, original brain games for **Android, iOS and the web**: word puzzles, mental math, memory and
 logic, played as three-game stages. **3,000 levels in 300 zones** across fifteen games, then endless
-play. Big text and big buttons, no clock unless you want one, five new puzzles every day, levels that
-adapt to you and an ⓘ how-to in every game. Offline, ad-free. Design spec:
-[docs/DESIGN-v5.md](docs/DESIGN-v5.md) (5.0: easy to read for all ages, Relaxed mode, Today's five,
-five new games), building on [docs/DESIGN-v4.md](docs/DESIGN-v4.md), [docs/DESIGN-v3.3.md](docs/DESIGN-v3.3.md),
+play. Big text and big buttons, light and dark, a clock you can turn off, five new puzzles every day,
+levels that adapt to you and a how-to in every game. Offline, ad-free. Design spec:
+[docs/DESIGN-v6.md](docs/DESIGN-v6.md) (6.0: the calm light and dark look, colours, the logo; it
+replaces the visual parts of the older specs), building on [docs/DESIGN-v5.2.md](docs/DESIGN-v5.2.md),
+[docs/DESIGN-v5.md](docs/DESIGN-v5.md), [docs/DESIGN-v4.md](docs/DESIGN-v4.md), [docs/DESIGN-v3.3.md](docs/DESIGN-v3.3.md),
 [docs/DESIGN-v3.2.md](docs/DESIGN-v3.2.md), [docs/DESIGN-v3.md](docs/DESIGN-v3.md) and
-[docs/DESIGN-v2.md](docs/DESIGN-v2.md) (game rules, curve, stars, XP, Focus Score).
+[docs/DESIGN-v2.md](docs/DESIGN-v2.md) (game rules, curve, stars, XP, the overall score).
 
 Until 3.3 the app was called Tilebloom and also had Mahjong Solitaire and Zen Hunt; 4.0 retired both
-(saves keep XP, streak, themes, brain-game progress and earned trophies).
+(saves keep XP, streak, colours, brain-game progress and earned trophies).
 
 ## Games
 
@@ -37,9 +38,9 @@ Until 3.3 the app was called Tilebloom and also had Mahjong Solitaire and Zen Hu
 - **Adaptive pace:** fails make the next try a little easier (and open the how-to after two), clean
   3-star runs step it up. The level number only goes up; a chip says when the pace changed, and a
   setting turns it off.
-- **Hooks without nagging:** streaks with rain checks, 1-3 stars per level, XP and player levels, a new
-  game for each early stage, themes by player level, a Focus Score that only rises, a daily goal and
-  41 trophies. No ads, no purchases; the only notification is an opt-in daily reminder.
+- **Hooks without nagging:** streaks with spare days, 1-3 stars per level, XP and ranks, a new
+  game for each early stage, nine accent colours (six open by rank), an overall score that only rises,
+  a daily goal, a week view and 41 trophies. No ads, no purchases; the only notification is an opt-in daily reminder.
 
 ## Campaigns
 
@@ -50,9 +51,9 @@ Until 3.3 the app was called Tilebloom and also had Mahjong Solitaire and Zen Hu
 
 Planning numbers from `node tools/time-estimate.mjs`, not a deadline.
 
-Large, clear targets (44 px minimum; the Letter Lock keyboard is the one documented exception),
-phone, tablet and landscape layouts, three text sizes (Normal, Large, Extra large), high contrast,
-Relaxed mode with no clock, Reduce motion, 8 themes,
+Large, clear targets (48 px minimum, buttons 56; the Letter Lock keyboard is the one documented exception),
+phone, tablet and landscape layouts, three text sizes (Normal, Large, Extra large),
+light, dark or automatic appearance, high contrast on either, play without a clock, Reduce motion, 9 colours,
 sound and haptics toggles, auto-save, backup and restore by code, share cards, challenge links, and native in-app
 review at good moments (never from a button, never with a pre-prompt). No ads, no tracking, no
 network needed.
@@ -61,21 +62,25 @@ network needed.
 
 ```
 www/                 the game (plain HTML/CSS/JS ES modules, no build step)
-  js/progress.js     shared curve, adaptive pace, stars, XP, Focus Score, streaks, stages (pure logic)
+  js/progress.js     shared curve, adaptive pace, stars, XP, overall score, streaks, stages (pure logic)
   js/games/*.js      the fifteen games (build(level, shift, seed) is pure; mount() draws; loaded on
                      first use), trials.js runner,
                      numpad.js (typed answers), art.js (how-to pictures)
   js/words/          word lists for Letter Lock and Letter Drift (generated)
   js/shell.js        intro / play HUD / pause / results / stage flow / daily word
-  js/howto.js        the ⓘ how-to sheet
-  js/hub.js          Home (Play, daily word, game grid) and the Me screen
+  js/howto.js        the how-to sheet
+  js/hub.js          Today, Games (skill filter), Me (This week) and My scores
   js/campaigns.js    campaign lengths, zones, time estimates (pure logic)
   js/journey.js      the per-game level maps
-  js/achievements.js, quests.js, meta.js, trophies.js   trophies, weekly goal, migrations, records
+  js/achievements.js, meta.js, trophies.js   trophies, week log, migrations, records
   js/onboard.js, rate.js, remind.js, share.js, backup.js, native.js, settings2.js, themes.js   product layer
   js/app.js          UI wiring, tab bar, settings
-  css/v3/            design tokens and the v3 screen styles
-tools/               store-assets.mjs (listing images), time-estimate.mjs (§5 time to finish)
+  css/v3/            tokens.css (colour, type, components, board tokens; mirrored in theme-colors.json)
+                     and one stylesheet per part of the app
+  css/games/         one stylesheet per board (board tokens only, no colour literals)
+  fonts/             Inter and Newsreader (OFL), bundled
+tools/               store-assets.mjs (listing images), make-icons.mjs and brand.mjs (the mark, icons,
+                     splash screens), contrast.mjs (the contrast table), time-estimate.mjs (time to finish)
   dev/play.html      mount one game with a stub HUD: dev/play.html?game=spin&level=30
 android/  ios/       native shells generated by Capacitor
 tests/               unit tests (node --test)
@@ -108,7 +113,9 @@ and run the *Deploy web version to GitHub Pages* workflow.
   achievements, rate rules, reminders, backup, share texts, theme contrast, time estimates, copy rules).
 - `npm run test:e2e`: the real UI driven with touch taps on 5 phone and tablet profiles, plus the v3
   viewport matrix (`tests/e2e/v3.e2e.mjs`: every screen at the 10 audit viewports, with XL text and
-  high contrast, checking overflow, 44 px targets, clipped text and primary buttons).
+  high contrast, checking overflow, targets, clipped text and primary buttons) and the 6.0 matrix
+  (`tests/e2e/qa6.e2e.mjs`: light, dark and high contrast, all nine colours, 5.2 saves, the first
+  launch offline). `THEME=dark` runs the suite in the dark theme.
   `BROWSER=webkit npm run test:e2e` runs the same tests in WebKit, the engine iPhones use.
 - CI also installs the app on an **Android 14 emulator**: it drives the debug build inside
   its WebView, smoke-tests the signed and minified release build, and launches the iOS app
